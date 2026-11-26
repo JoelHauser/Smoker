@@ -32,6 +32,67 @@ public sealed class VariantConfig
     public VariantGameplay Gameplay { get; set; } = new();
     public VariantLoot Loot { get; set; } = new();
     public VariantTrade? Trade { get; set; }
+
+    /// <summary>Optional item stats of the pack (weight, size, value, flea): empty keeps the base pack's.</summary>
+    public VariantItemStats? Item { get; set; }
+
+    /// <summary>Optional single cigarette of this variant: its own item (one cigarette, smoked the same way as the pack's,
+    /// with the same look and effects), with its own loot and trade settings. Cloned from the base pack like the pack.</summary>
+    public VariantCigaretteItem? CigaretteItem { get; set; }
+
+    /// <summary>Retired: the items stay registered (profiles that hold them keep working) but no longer spawn, sell or
+    /// appear on bots. The safe way to take a variant out of the game.</summary>
+    public bool Retired { get; set; }
+
+    /// <summary>Development only: sells the pack and its cigarette for 1 rouble at a trader, apart from the normal trade
+    /// settings, so the variant can be tested without searching raids. Smoker logs a warning while it is on.</summary>
+    public VariantDev? Dev { get; set; }
+
+    /// <summary>Metadata an authoring tool may write (project id, versions, files). Not read by the server.</summary>
+    public System.Text.Json.JsonElement? Creator { get; set; }
+}
+
+public sealed class VariantItemStats
+{
+    /// <summary>kg; the vanilla packs weigh 0.02 (packs) and nothing is lighter than 0.001.</summary>
+    public double? Weight { get; set; }
+
+    /// <summary>Inventory cells (1-3). The model is not resized: a bigger cell only takes more room.</summary>
+    public int? Width { get; set; }
+    public int? Height { get; set; }
+
+    /// <summary>Roubles. Empty: the base pack's (a single cigarette: the pack's divided by its cigarettes).</summary>
+    public double? HandbookPrice { get; set; }
+    public double? FleaPrice { get; set; }
+
+    /// <summary>Whether players may list it on the flea market. Empty: the base pack's (true).</summary>
+    public bool? CanSellOnFlea { get; set; }
+}
+
+public sealed class VariantCigaretteItem
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>The single cigarette's own item template id (24 hex, unused), fixed like the pack's.</summary>
+    public string ItemId { get; set; } = "";
+
+    public string? Name { get; set; }
+    public string? ShortName { get; set; }
+    public string? Description { get; set; }
+
+    public VariantItemStats? Item { get; set; }
+
+    /// <summary>Where single cigarettes spawn (relative to the base pack, like the pack's loot). Default: nowhere.</summary>
+    public VariantLoot Loot { get; set; } = new() { Rarity = 0 };
+
+    public VariantTrade? Trade { get; set; }
+}
+
+public sealed class VariantDev
+{
+    public bool TestOffer { get; set; }
+
+    public string Trader { get; set; } = "therapist";
 }
 
 public sealed class VariantLook
@@ -87,6 +148,22 @@ public sealed class VariantGameplay
 
     /// <summary>Name of an entry in effectProfiles.</summary>
     public string EffectProfile { get; set; } = "standard";
+
+    /// <summary>Optional buzz of this variant's own (replaces the profile's buff set): registered as Buffs_Smoker_V_&lt;id&gt;.
+    /// Supported types: <see cref="Variants.BuffTypes"/>.</summary>
+    public List<BuffConfig>? Buffs { get; set; }
+
+    /// <summary>Multiplies the smoke's length, whichever sets it (the client's 'Smoke duration' or smokeSeconds): 0.8 burns
+    /// 20% faster. The burn-down follows the length, so this is also the burn rate.</summary>
+    public double? DurationScale { get; set; }
+
+    /// <summary>Overrides packs.requireLighter for this variant.</summary>
+    public bool? RequireLighter { get; set; }
+
+    /// <summary>Per cigarette, overriding the shared packs values.</summary>
+    public double? EnergyPerCigarette { get; set; }
+    public double? HydrationPerCigarette { get; set; }
+    public double? PainReliefSeconds { get; set; }
 }
 
 public sealed class VariantLoot
@@ -97,6 +174,33 @@ public sealed class VariantLoot
 
     public bool Containers { get; set; } = true;
     public bool LooseLoot { get; set; } = true;
+
+    /// <summary>Loose-loot rarity, relative to the base pack at the same spawn point. Empty: <see cref="Rarity"/>.</summary>
+    public double? LooseLootRarity { get; set; }
+
+    /// <summary>Maps it may spawn on (database folder names: bigmap, factory4_day, woods...). Empty: every map.</summary>
+    public List<string>? Maps { get; set; }
+
+    /// <summary>Container template ids it may spawn in (filing cabinet, jacket...). Empty: every container the base pack
+    /// spawns in.</summary>
+    public List<string>? ContainerTypes { get; set; }
+
+    /// <summary>Bot inventories (off by default).</summary>
+    public VariantBots? Bots { get; set; }
+}
+
+public sealed class VariantBots
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>Relative to the base pack's weight in the same bot's same slot pool.</summary>
+    public double Rarity { get; set; } = 0.25;
+
+    /// <summary>Bot types (bots/types file names: assault, bossknight...). Empty: every type that carries the base pack.</summary>
+    public List<string>? Types { get; set; }
+
+    /// <summary>Pools: Pockets, Backpack, TacticalVest, SecuredContainer. Only pools that hold the base pack get it.</summary>
+    public List<string> Slots { get; set; } = ["Pockets", "Backpack", "TacticalVest"];
 }
 
 public sealed class VariantTrade
@@ -110,7 +214,10 @@ public sealed class VariantTrade
     /// <summary>Packs in stock per restock; 0 = unlimited.</summary>
     public int Stock { get; set; } = 5;
 
-    /// <summary>Roubles. Empty: the base pack's.</summary>
+    /// <summary>Most a player may buy per restock (0 = no limit). Restock timing is the trader's own, for all its goods.</summary>
+    public int BuyLimit { get; set; }
+
+    /// <summary>Old place for the prices: prefer item.handbookPrice / item.fleaPrice. Roubles. Empty: the base pack's.</summary>
     public double? HandbookPrice { get; set; }
     public double? FleaPrice { get; set; }
 }
@@ -141,6 +248,15 @@ public sealed class ResolvedVariant
     public string? BandColor { get; set; }
     public double Nicotine { get; set; } = 1;
     public string BuffSet { get; set; } = "";
+
+    /// <summary>The variant this item belongs to (pack and single cigarette share it).</summary>
+    public string VariantId { get; set; } = "";
+
+    /// <summary>"pack" or "cigarette" (a single cigarette: drawn as a cigarette, one smoke).</summary>
+    public string Kind { get; set; } = "pack";
+
+    public double? DurationScale { get; set; }
+    public bool? RequireLighter { get; set; }
 }
 
 public static class Variants
@@ -314,41 +430,243 @@ public static class Variants
             errors.Add($"gameplay.effectProfile '{g.EffectProfile}' is not in effectProfiles ({string.Join(", ", config.EffectProfiles.Keys)})");
         }
 
-        var loot = v.Loot ?? new VariantLoot();
-        if (!double.IsFinite(loot.Rarity) || loot.Rarity < 0 || loot.Rarity > 10)
+        if (g.DurationScale is not null && (!double.IsFinite(g.DurationScale.Value) || g.DurationScale < 0.25 || g.DurationScale > 4))
         {
-            errors.Add("loot.rarity must be 0-10 (relative to the base pack)");
+            errors.Add("gameplay.durationScale must be 0.25-4 (1 = the normal length)");
         }
 
-        if (v.Trade is { } t && !string.IsNullOrEmpty(t.Trader))
+        foreach (var (field, value, max) in new[]
+                 {
+                     ("energyPerCigarette", g.EnergyPerCigarette, 20.0), ("hydrationPerCigarette", g.HydrationPerCigarette, 20.0),
+                 })
         {
-            if (TraderId(t.Trader) == null)
+            if (value is not null && (!double.IsFinite(value.Value) || Math.Abs(value.Value) > max))
             {
-                errors.Add($"trade.trader '{t.Trader}' is not a known trader name or id");
+                errors.Add($"gameplay.{field} must be between -{max} and {max}");
+            }
+        }
+
+        if (g.PainReliefSeconds is not null && (!double.IsFinite(g.PainReliefSeconds.Value) || g.PainReliefSeconds < 0 || g.PainReliefSeconds > 1800))
+        {
+            errors.Add("gameplay.painReliefSeconds must be 0-1800");
+        }
+
+        if (g.Buffs != null)
+        {
+            for (var i = 0; i < g.Buffs.Count; i++)
+            {
+                var b = g.Buffs[i];
+                var at = $"gameplay.buffs[{i}]";
+                if (b == null)
+                {
+                    errors.Add($"{at} is empty");
+                    continue;
+                }
+
+                if (!BuffTypes.Contains(b.BuffType ?? ""))
+                {
+                    errors.Add($"{at}.buffType '{b.BuffType}' must be one of {string.Join(", ", BuffTypes)}");
+                }
+                else if (b.BuffType == "SkillRate" && !Skills.Contains(b.SkillName ?? ""))
+                {
+                    errors.Add($"{at}.skillName '{b.SkillName}' must be one of {string.Join(", ", Skills)}");
+                }
+
+                if (!double.IsFinite(b.Duration) || b.Duration < 1 || b.Duration > 3600)
+                {
+                    errors.Add($"{at}.duration must be 1-3600 seconds");
+                }
+
+                if (!double.IsFinite(b.Delay) || b.Delay < 0 || b.Delay > 3600)
+                {
+                    errors.Add($"{at}.delay must be 0-3600 seconds");
+                }
+
+                if (!double.IsFinite(b.Value) || Math.Abs(b.Value) > 100)
+                {
+                    errors.Add($"{at}.value must be between -100 and 100");
+                }
+
+                if (!double.IsFinite(b.Chance) || b.Chance <= 0 || b.Chance > 1)
+                {
+                    errors.Add($"{at}.chance must be above 0 and at most 1");
+                }
+            }
+        }
+
+        CheckLoot(v.Loot ?? new VariantLoot(), "loot", errors);
+        CheckTrade(v.Trade, "trade", errors);
+        CheckStats(v.Item, "item", errors);
+
+        if (v.CigaretteItem is { Enabled: true } single)
+        {
+            if (!cloned)
+            {
+                errors.Add("cigaretteItem needs a new variant (one with cloneFrom)");
             }
 
-            if (!double.IsFinite(t.Price) || t.Price <= 0)
+            if (!MongoId.IsValidMongoId(single.ItemId ?? ""))
             {
-                errors.Add("trade.price must be above 0");
+                errors.Add($"cigaretteItem.itemId '{single.ItemId}' is not a 24-character hex id");
+            }
+            else if (itemExists(single.ItemId!))
+            {
+                errors.Add($"cigaretteItem.itemId {single.ItemId} already belongs to another item: pick a new, unused id");
+            }
+            else if (!seenItems.Add(single.ItemId!.ToLowerInvariant()))
+            {
+                errors.Add($"cigaretteItem.itemId {single.ItemId} is used by another variant or by this variant's pack");
             }
 
-            if (!CurrencyIds.ContainsKey(t.Currency ?? ""))
+            if (string.IsNullOrWhiteSpace(single.Name))
             {
-                errors.Add("trade.currency must be RUB, USD or EUR");
+                errors.Add("cigaretteItem needs a name");
             }
 
-            if (t.LoyaltyLevel is < 1 or > 4)
-            {
-                errors.Add("trade.loyaltyLevel must be 1-4");
-            }
+            CheckLoot(single.Loot ?? new VariantLoot { Rarity = 0 }, "cigaretteItem.loot", errors);
+            CheckTrade(single.Trade, "cigaretteItem.trade", errors);
+            CheckStats(single.Item, "cigaretteItem.item", errors);
+        }
 
-            if (t.Stock < 0)
-            {
-                errors.Add("trade.stock must be 0 (unlimited) or more");
-            }
+        if (v.Dev is { TestOffer: true } dev && TraderId(dev.Trader ?? "") == null)
+        {
+            errors.Add($"dev.trader '{dev.Trader}' is not a known trader name or id");
         }
 
         return errors;
+    }
+
+    /// <summary>Buff types a variant's own buzz may use: the ones the item description can explain.</summary>
+    public static readonly string[] BuffTypes = ["HealthRate", "EnergyRate", "HydrationRate", "SkillRate", "MaxStamina", "StaminaRate"];
+
+    /// <summary>EFT skill names a SkillRate buff may raise or lower.</summary>
+    public static readonly string[] Skills =
+    [
+        "Endurance", "Strength", "Vitality", "Health", "StressResistance", "Metabolism", "Immunity", "Perception", "Intellect",
+        "Attention", "Charisma", "Memory", "Surgery", "AimDrills", "CovertMovement", "Search", "Throwing", "RecoilControl",
+        "TroubleShooting", "LightVests", "HeavyVests", "WeaponTreatment", "Sniping", "ProneMovement", "FieldMedicine",
+        "FirstAid", "HideoutManagement", "Crafting",
+    ];
+
+    public static readonly string[] BotSlots = ["Pockets", "Backpack", "TacticalVest", "SecuredContainer"];
+
+    private static readonly Regex NamePattern = new("^[a-z0-9_]{1,40}$");
+
+    private static void CheckLoot(VariantLoot loot, string at, List<string> errors)
+    {
+        if (!double.IsFinite(loot.Rarity) || loot.Rarity < 0 || loot.Rarity > 10)
+        {
+            errors.Add($"{at}.rarity must be 0-10 (relative to the base pack)");
+        }
+
+        if (loot.LooseLootRarity is { } loose && (!double.IsFinite(loose) || loose < 0 || loose > 10))
+        {
+            errors.Add($"{at}.looseLootRarity must be 0-10 (relative to the base pack)");
+        }
+
+        foreach (var map in loot.Maps ?? [])
+        {
+            if (!NamePattern.IsMatch(map ?? ""))
+            {
+                errors.Add($"{at}.maps entry '{map}' must be a map's database name (bigmap, woods, factory4_day...)");
+            }
+        }
+
+        foreach (var container in loot.ContainerTypes ?? [])
+        {
+            if (!MongoId.IsValidMongoId(container ?? ""))
+            {
+                errors.Add($"{at}.containerTypes entry '{container}' must be a container's 24-character template id");
+            }
+        }
+
+        if (loot.Bots is { Enabled: true } bots)
+        {
+            if (!double.IsFinite(bots.Rarity) || bots.Rarity <= 0 || bots.Rarity > 10)
+            {
+                errors.Add($"{at}.bots.rarity must be above 0 and at most 10 (relative to the base pack)");
+            }
+
+            foreach (var type in bots.Types ?? [])
+            {
+                if (!NamePattern.IsMatch(type ?? ""))
+                {
+                    errors.Add($"{at}.bots.types entry '{type}' must be a bot type's database name (assault, bossknight...)");
+                }
+            }
+
+            foreach (var slot in bots.Slots ?? [])
+            {
+                if (!BotSlots.Contains(slot ?? ""))
+                {
+                    errors.Add($"{at}.bots.slots entry '{slot}' must be one of {string.Join(", ", BotSlots)}");
+                }
+            }
+        }
+    }
+
+    private static void CheckTrade(VariantTrade? t, string at, List<string> errors)
+    {
+        if (t == null || string.IsNullOrEmpty(t.Trader))
+        {
+            return;
+        }
+
+        if (TraderId(t.Trader) == null)
+        {
+            errors.Add($"{at}.trader '{t.Trader}' is not a known trader name or id");
+        }
+
+        if (!double.IsFinite(t.Price) || t.Price <= 0)
+        {
+            errors.Add($"{at}.price must be above 0");
+        }
+
+        if (!CurrencyIds.ContainsKey(t.Currency ?? ""))
+        {
+            errors.Add($"{at}.currency must be RUB, USD or EUR");
+        }
+
+        if (t.LoyaltyLevel is < 1 or > 4)
+        {
+            errors.Add($"{at}.loyaltyLevel must be 1-4");
+        }
+
+        if (t.Stock < 0)
+        {
+            errors.Add($"{at}.stock must be 0 (unlimited) or more");
+        }
+
+        if (t.BuyLimit < 0)
+        {
+            errors.Add($"{at}.buyLimit must be 0 (no limit) or more");
+        }
+    }
+
+    private static void CheckStats(VariantItemStats? s, string at, List<string> errors)
+    {
+        if (s == null)
+        {
+            return;
+        }
+
+        if (s.Weight is { } w && (!double.IsFinite(w) || w < 0.001 || w > 5))
+        {
+            errors.Add($"{at}.weight must be 0.001-5 kg");
+        }
+
+        if (s.Width is < 1 or > 3 || s.Height is < 1 or > 3)
+        {
+            errors.Add($"{at}.width and {at}.height must be 1-3 cells");
+        }
+
+        foreach (var (field, value) in new[] { ("handbookPrice", s.HandbookPrice), ("fleaPrice", s.FleaPrice) })
+        {
+            if (value is { } price && (!double.IsFinite(price) || price < 1 || price > 10_000_000))
+            {
+                errors.Add($"{at}.{field} must be 1-10000000 roubles");
+            }
+        }
     }
 
     public static string? TraderId(string name) =>

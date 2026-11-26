@@ -85,6 +85,14 @@ namespace Smoker.Client
                 __result = seconds * n;
             }
 
+            // a variant's own burn rate (gameplay.durationScale), over whichever length applies; the server already scaled
+            // its own use time, so only the client's setting is scaled here
+            var scale = Backend.VariantOf(food.TemplateId.ToString())?.DurationScale;
+            if (seconds > 0f && scale is float k && k > 0f)
+            {
+                __result *= k;
+            }
+
             // the golden cigarette's reveal and twirl run inside the light-up: its use is that much longer (per cigarette,
             // so x the pack size like the rest), or the game would end the smoke that much sooner
             if (Ignition.IsGolden(food, true))

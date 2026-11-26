@@ -3,7 +3,27 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## Current state (2026-11-26 evening; read this first: pick up exactly here)
+## Current state (2026-11-26 night; read this first: pick up exactly here)
+
+### Variant files + single cigarettes (0.2.0): THIS COMMIT, pushed to smoker main, 55 tests pass, NOT installed (install = 52a5556, 0.1.2), unrun in game
+Next: Joel says "install" (game + server closed): back up the installed pair, build with SptRoot (deploys client + server 0.2.0), then install the two example variants with Joel's authoring tool, then his in-game checklist below.
+Data side for variant authoring tools (Joel's private tooling lives outside this repo: don't name it in this public repo,
+and never ship any of it). Version bumped to 0.2.0 (tools refuse to install variant files into older Smoker).
+- Server: `variants/*.json` beside config.json, one variant per file (SmokerContext.LoadVariantFiles; bad files named in
+  the log). New fields: `cigaretteItem` (a second cloned item, MaxResource 1, same variant look/buffs; own loot/trade/item),
+  `item` stats (weight/size/prices/canSellOnFlea), `loot.looseLootRarity/maps/containerTypes/bots`, `trade.buyLimit`
+  (Upd.BuyRestrictionMax), `gameplay.buffs` (own buzz, Buffs_Smoker_V_<id>) / `durationScale` / `requireLighter` /
+  per-cigarette energy/hydration/pain, `retired` (registered, no loot/trade/bots), `dev.testOffer` (1 RUB, logs a warning).
+  Bots via injected BotTable. Log lines: bot pools per variant at start, container types per map when loot generates.
+- Client: VariantInfo.Kind "cigarette" -> PackArt.ApplyCigarette swaps the pack box mesh for CigaretteItemArt.Model and the
+  texture for a composed atlas (paper/tipping/end/band/tobacco; ArtFiles.Pixels) on the pack's own material. Caught +
+  fixed: pooled models kept a previous variant's texture/tint when the next variant set none. durationScale scales the
+  F12 smoke duration (SmokeDurationPatch); requireLighter per variant (LighterRule).
+- Verified on a headless scratch server (copy of SPT_Runtime, port 6979) with two authored variants: 7 kinds, 2 singles,
+  nothing skipped, items/locale/`/smoker/config` correct, bot pools added. Trader assorts NOT checked (4.1 profile creation
+  is in the web UI). `tools/release/pack.py --variants EXPORT` packs a zip and refuses dev exports, stray files, docs.
+In game to check (Joel): single cigarette icon/inspect/world model (unverified mesh swap!), smoking a single, both items'
+art, test offer at Therapist, Prapor offer + buy limit, bots carrying it, a retired variant still loading in a profile.
 
 ### Visual/authoring pass (2026-11-26 evening): THIS COMMIT, installed in H:\SPT4.1.X (client + server hash-verified, bundle unchanged), 47 tests pass, NOT run in game
 Rollback: 3a3d441 (also session scratchpad backup-smoker-3a3d441, temporary). Next: Joel's raid with F12 Animation diagnostics on

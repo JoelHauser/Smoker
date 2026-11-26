@@ -47,7 +47,47 @@ public sealed class SmokerContext
             ConfigError = $"config.json is invalid, using defaults: {ex.Message}";
             Config = new SmokerConfig();
         }
+
+        LoadVariantFiles();
     }
+
+    /// <summary>Variant files: one variant per *.json in the mod's variants folder, read
+    /// after config.json's own variants and never written back. A file that doesn't parse is reported by name and skipped;
+    /// a variant whose id or item ids are already taken is skipped by the validation like any other duplicate.</summary>
+    private void LoadVariantFiles()
+    {
+        VariantsDirectory = Path.Combine(ModDirectory, "variants");
+        if (!Directory.Exists(VariantsDirectory))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.GetFiles(VariantsDirectory, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var v = JsonSerializer.Deserialize<VariantConfig>(File.ReadAllText(file), SmokerJson.Read);
+                if (v == null)
+                {
+                    FileErrors.Add($"{Path.GetFileName(file)} is empty");
+                    continue;
+                }
+
+                FileVariants.Add((Path.GetFileName(file), v));
+            }
+            catch (Exception ex)
+            {
+                FileErrors.Add($"{Path.GetFileName(file)} is not a valid variant file ({ex.Message.Split('\n')[0]})");
+            }
+        }
+    }
+
+    public string VariantsDirectory { get; private set; } = "";
+
+    /// <summary>Variants from the variants folder, with their file names.</summary>
+    public List<(string File, VariantConfig Variant)> FileVariants { get; } = [];
+
+    public List<string> FileErrors { get; } = [];
 
     public string ModDirectory { get; }
     public string DataDirectory { get; }
