@@ -3,9 +3,34 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## Current state (2026-11-26, 17:30; read this first: pick up exactly here)
+## Current state (2026-11-26 evening; read this first: pick up exactly here)
 
-Installed in H:\SPT4.1.X = this commit (client + server + bundle, hash-verified, 22 tests pass). NOT run in game yet.
+### Visual/authoring pass (2026-11-26 evening): THIS COMMIT, installed in H:\SPT4.1.X (client + server hash-verified, bundle unchanged), 47 tests pass, NOT run in game
+Rollback: 3a3d441 (also session scratchpad backup-smoker-3a3d441, temporary). Next: Joel's raid with F12 Animation diagnostics on
+(the exhale lines show the light readings) against the in-game list below, then the systems brief stage 2.
+Joel's brief (custom-cigarette authoring, visual assets, flames, smoke, performance, cleanup). On top of 3a3d441:
+- Smoke root cause: the raid log read `light probe lum 0.002 -> smoke tint 0.06` on every exhale (lit Factory):
+  every smoke was drawn at 6% brightness = dark blots. Now SmokeLight takes max(light probes, ambient probe) + the sun
+  if a raycast to it is clear; readings under 0.02 count as unknown (SmokeShade, tested); colour never under 55% of
+  albedo; the exhale debug line prints all readings. Next raid: read those lines to tune.
+- Smoke particles under 1/255 alpha are no longer uploaded (measured offline: 20% of exhale, 17% of tip quads).
+- Ember: EmberResponse (two smooth stages, tested) replaces the linear 5.5/s ramp; texture is a wavy soft-edged burn
+  line in charcoal (was a crisp orange band); ash end has flat UVs (was polar: radial streaks); ash darker by the coal.
+- Paper texture is cropped as it burns (property block _MainTex_ST), not squashed.
+- Flames: ribbon + light moved to a "SmokerFlameFx" holder beside the Flame object, so a flame dies down over
+  FlameStyle.OutTime after the clip switches it off; catch blooms over FlameFx.Rise; dropped matches get their own
+  live FlameFx (was a frozen copy of the held ribbon), mesh freed on destroy. flame.py mirrors all of it.
+- F12 Visuals: Ember brightness, Flame brightness, Smoke opacity, Smoke brightness.
+- Variant art: look.packLayout "faces" (PackLayout.cs: Smoker's own six-face UVs on a replacement box, 4.4x the
+  atlas's resolution), packNormal, packGloss, paperTexture, filterTexture, filterEndTexture, bandColor (ArtFiles.cs
+  loader; server validation tested). Guide: docs/custom-cigarettes.md; templates: tools/art/packtemplates.py ->
+  docs/templates (game-derived starters in docs/templates/game, gitignored).
+- Death ends the smoke (SmokeEvents.Smoking checks IsAlive). Dead CigaretteLook.RibbonMaterial removed.
+In game to check: smoke against light/dark walls indoors and out (debug line), ember on drags, flames going out (each
+tool), a dropped storm match, a faces-layout pack (needs real art; none ships), death mid-smoke.
+
+
+The animation build and variants stage 1 below are 3a3d441 (also installed with this commit; NOT run in game yet).
 Rollback: session scratchpad backup-smoker-anim-41d1704 (client, server, old config.json; temporary) or 41d1704.
 Waiting on Joel's in-game test of BOTH parts below (his checklist was given in chat; summarised here):
 - Animation: hunt pop through the torn flap, both match pinches, matchbox reach, golden framing (Force golden), smoke
@@ -50,7 +75,7 @@ stage 3 addiction (separate exposure/dependence/tolerance/withdrawal; raid time 
 has updatedAt), stage 4 audio (ToolSounds procedural + one bundle click today; BetterAudio Character group at 15 m:
 check AI hearing; breathing clips must come from Joel or a free licence).
 
-MEMORY RULE (Joel): Task Manager memory never above 80%. Every heavy process (author.py, gameart.py, smokeview.py,
+MEMORY RULE: SUSPENDED by Joel 2026-11-26 evening ("take the cap off until otherwise told"); the launcher is optional. As it was: Task Manager memory never above 80%. Every heavy process (author.py, gameart.py, smokeview.py,
 any inline script that loads meshes) goes through `python -I H:/SPTMods/_runcap/run.py --log FILE -- <program ...>`:
 a Windows job object with a hard commit ceiling (default 4 GB), 5 slots, start only with room, a watchdog at 79%. It
 refuses shells (`bash -c`) and rewrites `python` to the real interpreter (the Store alias escaped the job once).

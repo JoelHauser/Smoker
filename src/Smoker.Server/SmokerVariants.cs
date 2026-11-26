@@ -48,6 +48,30 @@ public sealed class VariantLook
 
     /// <summary>The shader texture the artwork goes on. Leave as is unless the pack model uses another slot.</summary>
     public string TextureProperty { get; set; } = "_MainTex";
+
+    /// <summary>How PackTexture maps onto the pack: "atlas" (default) is a full copy of the game's shared 2048 px scrap_d
+    /// atlas with this pack's patch repainted; "faces" is Smoker's own six-face layout (docs/templates), much sharper.</summary>
+    public string PackLayout { get; set; } = "atlas";
+
+    /// <summary>Optional pack normal map (PNG, tangent space, green up), in the same layout as PackTexture. With the faces
+    /// layout and no normal map the pack is drawn flat.</summary>
+    public string? PackNormal { get; set; }
+
+    /// <summary>Optional gloss 0..1 for the whole pack (the game reads the artwork's alpha as gloss). Empty: the PNG's own
+    /// alpha, or 0.18 (the vanilla packs' average) when it has none.</summary>
+    public double? PackGloss { get; set; }
+
+    /// <summary>Optional cigarette paper (PNG, u round the cigarette, v from the filter joint to the lit end).</summary>
+    public string? PaperTexture { get; set; }
+
+    /// <summary>Optional tipping paper round the filter (u round, v from the mouth end to the band).</summary>
+    public string? FilterTexture { get; set; }
+
+    /// <summary>Optional mouth end: the filter's last 4 mm round the side (u 0..0.75) and its end face (a disc in u 0.75..1).</summary>
+    public string? FilterEndTexture { get; set; }
+
+    /// <summary>Optional colour of the thin band where the tipping meets the paper, "#RRGGBB".</summary>
+    public string? BandColor { get; set; }
 }
 
 public sealed class VariantGameplay
@@ -108,6 +132,13 @@ public sealed class ResolvedVariant
     public string? PackTexture { get; set; }
     public string? PackTint { get; set; }
     public string TextureProperty { get; set; } = "_MainTex";
+    public string PackLayout { get; set; } = "atlas";
+    public string? PackNormal { get; set; }
+    public double? PackGloss { get; set; }
+    public string? PaperTexture { get; set; }
+    public string? FilterTexture { get; set; }
+    public string? FilterEndTexture { get; set; }
+    public string? BandColor { get; set; }
     public double Nicotine { get; set; } = 1;
     public string BuffSet { get; set; } = "";
 }
@@ -115,6 +146,12 @@ public sealed class ResolvedVariant
 public static class Variants
 {
     public static readonly string[] CigaretteLooks = ["Generic", "Apollo", "Malboro", "Wilston", "Strike"];
+
+    public static readonly string[] PackLayouts = ["atlas", "faces"];
+
+    private static bool IsArtFile(string file) =>
+        !file.Contains("..") && !Path.IsPathRooted(file) && !file.Contains('/') && !file.Contains('\\') &&
+        new[] { ".png", ".jpg", ".jpeg" }.Contains(Path.GetExtension(file).ToLowerInvariant());
 
     public static readonly Dictionary<string, string> TraderIds = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -225,11 +262,35 @@ public static class Variants
             errors.Add($"look.packTint '{look.PackTint}' must look like #RRGGBB");
         }
 
-        if (!string.IsNullOrEmpty(look.PackTexture) &&
-            (look.PackTexture.Contains("..") || Path.IsPathRooted(look.PackTexture) ||
-             !new[] { ".png", ".jpg", ".jpeg" }.Contains(Path.GetExtension(look.PackTexture).ToLowerInvariant())))
+        foreach (var (field, file) in new[]
+                 {
+                     ("packTexture", look.PackTexture), ("packNormal", look.PackNormal), ("paperTexture", look.PaperTexture),
+                     ("filterTexture", look.FilterTexture), ("filterEndTexture", look.FilterEndTexture),
+                 })
         {
-            errors.Add($"look.packTexture '{look.PackTexture}' must be a .png or .jpg file name inside BepInEx/plugins/Smoker/art");
+            if (!string.IsNullOrEmpty(file) && !IsArtFile(file))
+            {
+                errors.Add($"look.{field} '{file}' must be a .png or .jpg file name inside BepInEx/plugins/Smoker/art");
+            }
+        }
+
+        if (!string.IsNullOrEmpty(look.BandColor) && !TintPattern.IsMatch(look.BandColor))
+        {
+            errors.Add($"look.bandColor '{look.BandColor}' must look like #RRGGBB");
+        }
+
+        if (!string.IsNullOrEmpty(look.PackLayout) && !PackLayouts.Contains(look.PackLayout, StringComparer.OrdinalIgnoreCase))
+        {
+            errors.Add($"look.packLayout '{look.PackLayout}' must be one of {string.Join(", ", PackLayouts)}");
+        }
+        else if (string.Equals(look.PackLayout, "faces", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(look.PackTexture))
+        {
+            errors.Add("look.packLayout 'faces' needs a look.packTexture drawn on the faces template");
+        }
+
+        if (look.PackGloss is not null && (!double.IsFinite(look.PackGloss.Value) || look.PackGloss < 0 || look.PackGloss > 1))
+        {
+            errors.Add("look.packGloss must be 0-1");
         }
 
         var g = v.Gameplay ?? new VariantGameplay();

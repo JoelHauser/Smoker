@@ -201,8 +201,9 @@ namespace Smoker.Client
     }
 
     /// <summary>A dropped match: falls with the hand's motion, tumbles, lands and lies there. A storm match (or a match
-    /// dropped mid-light) keeps burning a few seconds, its flame upright, then goes out; gone after 20 s. Copies of
-    /// the held match, so it looks exactly as it did in the fingers (char included).</summary>
+    /// dropped mid-light) keeps burning a few seconds, its flame upright and alive (its own FlameFx: the copy used to
+    /// carry a frozen snapshot of the held flame's ribbon), then dies down; gone after 20 s. Copies of the held match,
+    /// so it looks exactly as it did in the fingers (char included).</summary>
     internal sealed class FallingMatch : MonoBehaviour
     {
         private const int MaxAlive = 6;
@@ -211,9 +212,9 @@ namespace Smoker.Client
         private Vector3 _velocity, _spin;
         private float _bornAt, _landedAt = -1f, _burnUntil;
         private Transform _flame;
-        private Light _light;
+        private FlameFx _fx;
 
-        public static void Drop(Transform held, Vector3 velocity, bool burning, float burnSeconds)
+        public static void Drop(Transform held, Vector3 velocity, bool burning, float burnSeconds, FlameKind kind = FlameKind.Match)
         {
             if (held == null)
             {
@@ -228,6 +229,15 @@ namespace Smoker.Client
             var copy = Instantiate(held.gameObject, held.position, held.rotation);
             copy.name = "SmokerDroppedMatch";
             copy.transform.localScale = held.lossyScale;
+            // the held flame's holder came along with its shared, still-animated mesh: this match gets its own
+            var copiedFx = copy.transform.Find("SmokerFlameFx");
+            if (copiedFx != null)
+            {
+                copiedFx.name = "SmokerFlameFxCopy";
+                copiedFx.gameObject.SetActive(false);
+                Destroy(copiedFx.gameObject);
+            }
+
             var src = held.Find("Match")?.GetComponent<Renderer>();
             var dst = copy.transform.Find("Match")?.GetComponent<Renderer>();
             if (src != null && dst != null)
@@ -246,11 +256,28 @@ namespace Smoker.Client
             m._spin = Random.insideUnitSphere * 400f;
             m._bornAt = Time.time;
             m._flame = copy.transform.Find("Flame");
-            m._light = m._flame != null ? m._flame.GetComponentInChildren<Light>(true) : null;
             m._burnUntil = burning ? Time.time + burnSeconds : -1f;
             if (m._flame != null)
             {
                 m._flame.gameObject.SetActive(burning);
+                if (burning)
+                {
+                    try
+                    {
+                        // the flame material already exists (the held match made it): no template needed
+                        m._fx = FlameFx.Attach(copy.transform, m._flame, null, null);
+                        if (m._fx != null)
+                        {
+                            m._fx.Kind = kind;
+                            m._fx.LightScale = 0.6f;
+                        }
+                    }
+                    catch (System.Exception ex)
+                    {
+                        m._fx = null;
+                        SmokerPlugin.Log.LogWarning($"Smoker: the dropped match's flame stays plain: {ex.Message}");
+                    }
+                }
             }
 
             Alive.Enqueue(m);
@@ -263,6 +290,8 @@ namespace Smoker.Client
                 }
             }
         }
+
+        private void OnDestroy() => _fx?.Dispose();
 
         private void Update()
         {
@@ -277,17 +306,20 @@ namespace Smoker.Client
             {
                 if (Time.time >= _burnUntil)
                 {
-                    _flame.gameObject.SetActive(false);
+                    _flame.gameObject.SetActive(false);       // FlameFx dies it down from here
                 }
                 else
                 {
-                    _flame.rotation = Quaternion.LookRotation(Vector3.up, transform.forward);
-                    if (_light != null)
+                    _flame.rotation = Quaternion.LookRotation(Vector3.up, Mathf.Abs(transform.forward.y) < 0.95f ? transform.forward : transform.up);
+                    if (_fx != null)
                     {
-                        _light.intensity = 0.6f * SmokerPlugin.LighterLight * Mathf.Clamp01((_burnUntil - Time.time) / 1.5f);
+                        // the last second and a half it burns lower as the stick runs out
+                        _fx.HeightScale = Mathf.Lerp(0.55f, 1f, Mathf.Clamp01((_burnUntil - Time.time) / 1.5f));
                     }
                 }
             }
+
+            _fx?.Tick(Vector3.up);
 
             if (_landedAt >= 0f)
             {
@@ -418,12 +450,12 @@ namespace Smoker.Client
 
         private readonly Transform _cigarette, _paper, _scorch, _ash, _ember, _smokePoint, _tobacco;
         private readonly Vector3 _paperScale, _ashScale;
-        private readonly Renderer _emberRenderer, _ashRenderer, _scorchRenderer;
+        private readonly Renderer _emberRenderer, _ashRenderer, _scorchRenderer, _paperRenderer;
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         private readonly List<(Transform Part, Vector3 Position, Quaternion Rotation, Vector3 Scale, bool Active)> _baseline =
             new List<(Transform, Vector3, Quaternion, Vector3, bool)>();
         private readonly Vector3 _rootScale;
-        private float _glow;
+        private EmberResponse _coal;
         private float _ashFrom;
         private bool _everLit;
 
@@ -463,6 +495,7 @@ namespace Smoker.Client
             _emberRenderer = _ember != null ? _ember.GetComponent<Renderer>() : null;
             _ashRenderer = _ash != null ? _ash.GetComponent<Renderer>() : null;
             _scorchRenderer = _scorch != null ? _scorch.GetComponent<Renderer>() : null;
+            _paperRenderer = _paper != null ? _paper.GetComponent<Renderer>() : null;
         }
 
         public static CigaretteBurn For(Transform cigarette, Transform template) =>
@@ -482,7 +515,7 @@ namespace Smoker.Client
             }
 
             Burnt = 0f;
-            _glow = 0f;
+            _coal.Reset();
             _ashFrom = 0f;
             _everLit = false;
 
@@ -550,8 +583,8 @@ namespace Smoker.Client
                 Burnt = Mathf.Min(MaxBurn, Burnt + (MaxBurn - Burnt) * weight * dt / expected);
             }
 
-            // a drag flares the coal fast (air pulled through it) and it cools off slowly
-            _glow = Mathf.MoveTowards(_glow, lit && drawing ? 1f : 0f, dt * (drawing ? 5.5f : 0.9f));
+            // a drag flares the coal (air pulled through it) and it cools off slowly: EmberResponse's two smooth stages
+            _coal.Step(lit && drawing, dt);
             if (lit && dt > 0f)
             {
                 // left alone the burn runs ahead on one side; a drag pulls the whole coal round and evens it out
@@ -681,13 +714,24 @@ namespace Smoker.Client
                 _scorchRenderer.SetPropertyBlock(_block);
             }
 
+            // the paper is shortened by scaling it: crop its texture to match (v from the filter joint) instead of squashing
+            // it, so the print, the seam and the laid lines keep their size as it burns
+            if (_paperRenderer != null)
+            {
+                _paperRenderer.GetPropertyBlock(_block);
+                _block.SetVector(MainTexSt, new Vector4(1f, 1f - Burnt, 0f, 0f));
+                _paperRenderer.SetPropertyBlock(_block);
+            }
+
+            var glow = _coal.Glow;
+            var brightness = SmokerPlugin.EmberBrightness != null ? SmokerPlugin.EmberBrightness.Value : 1f;
             var t = Time.time;
             if (_ashRenderer != null)
             {
                 _ashRenderer.enabled = _everLit;
                 _ashRenderer.GetPropertyBlock(_block);
                 // the cracks at the base of the ash glow through on a drag
-                _block.SetColor(EmissionId, Color.white * (0.06f + 2.6f * _glow));
+                _block.SetColor(EmissionId, Color.white * ((0.06f + 2.6f * glow) * brightness));
                 _block.SetColor(ColorId, new Color(_ashTone, _ashTone, _ashTone * 0.98f, 1f));
                 _block.SetVector(MainTexSt, new Vector4(1f, 1f, _ashU, 0f));
                 _ashRenderer.SetPropertyBlock(_block);
@@ -699,10 +743,10 @@ namespace Smoker.Client
                 var breathe = 1f + 0.28f * (Mathf.PerlinNoise(_emberSeed, t * 0.45f) - 0.5f);
                 // while drawn on it flickers as the air pulls through, and its colour warms from red-orange to orange-
                 // yellow: a drag reads as the coal flaring, not a red lamp getting brighter
-                var flicker = 1f + 0.22f * _glow * (Mathf.PerlinNoise(_emberSeed + 5f, t * 9f) - 0.5f);
-                var warm = new Color(1f, Mathf.Lerp(1f, 1.35f, _glow), Mathf.Lerp(1f, 1.6f, _glow), 1f);
+                var flicker = 1f + 0.22f * glow * (Mathf.PerlinNoise(_emberSeed + 5f, t * 9f) - 0.5f);
+                var warm = new Color(1f, Mathf.Lerp(1f, 1.35f, glow), Mathf.Lerp(1f, 1.6f, glow), 1f);
                 _emberRenderer.GetPropertyBlock(_block);
-                _block.SetColor(EmissionId, warm * ((_emberBase + 5.5f * _glow * _glow + 1.0f * _glow) * breathe * flicker));
+                _block.SetColor(EmissionId, warm * (EmberResponse.Emission(_emberBase, glow, brightness) * breathe * flicker));
                 _block.SetVector(MainTexSt, new Vector4(1f, 1f, _emberU + Burnt * 0.6f, 0f));
                 _emberRenderer.SetPropertyBlock(_block);
             }

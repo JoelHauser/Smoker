@@ -74,7 +74,7 @@ namespace Smoker.Client
                 _tint = _light.Tint(head.TransformPoint(mouth));
                 if (SmokerPlugin.DebugLog.Value)
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: exhale {strength:0.00}, light probe lum {_light.Lum:0.000} -> smoke tint {_tint:0.00}");
+                    SmokerPlugin.Log.LogInfo($"Smoker: exhale {strength:0.00}, {_light.Describe()}");
                 }
             }
         }
@@ -155,10 +155,11 @@ namespace Smoker.Client
             }
 
             var lit = SmokeDraw.BreathAlbedo * _tint;
-            SmokeDraw.Upload(_bodies, _cloud, ref _bodyOut, lit, _isBody);
+            var alpha = _light.Alpha;
+            SmokeDraw.Upload(_bodies, _cloud, ref _bodyOut, lit, alpha, _isBody);
             if (_wisps != null)
             {
-                SmokeDraw.Upload(_wisps, _cloud, ref _wispOut, lit, _isWisp);
+                SmokeDraw.Upload(_wisps, _cloud, ref _wispOut, lit, alpha, _isWisp);
             }
         }
     }

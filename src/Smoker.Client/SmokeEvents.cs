@@ -285,7 +285,7 @@ namespace Smoker.Client
             {
                 if (_exhaleFx == null)
                 {
-                    _exhaleFx = ExhaleFx.Create(CigaretteLook.PuffMaterial(ParticleTemplate), CigaretteLook.RibbonMaterial(ParticleTemplate));
+                    _exhaleFx = ExhaleFx.Create(CigaretteLook.PuffMaterial(ParticleTemplate), CigaretteLook.SmokeMaterial(ParticleTemplate));
                 }
             }
             catch (Exception ex)
@@ -899,6 +899,12 @@ namespace Smoker.Client
             if (Owner == null || Controller == null)
             {
                 return !_wasInHands;
+            }
+
+            // dead: the hands controller isn't guaranteed to change, but nothing may keep burning, smoking or lit
+            if (Owner.HealthController != null && !Owner.HealthController.IsAlive)
+            {
+                return false;
             }
 
             if (ReferenceEquals(Owner.HandsController, Controller))
@@ -1602,7 +1608,8 @@ namespace Smoker.Client
             var burning = _matchLit;
             if (_match.gameObject.activeInHierarchy)
             {
-                FallingMatch.Drop(_match, _matchVelocity, burning, Tool == Tool.HuntingMatches ? 5f : 2.5f);
+                FallingMatch.Drop(_match, _matchVelocity, burning, Tool == Tool.HuntingMatches ? 5f : 2.5f,
+                    Tool == Tool.HuntingMatches ? FlameKind.Storm : FlameKind.Match);
                 if (SmokerPlugin.DebugLog.Value)
                 {
                     SmokerPlugin.Log.LogInfo($"Smoker: dropped the match ({why}; {(burning ? "still burning" : "out")})");
@@ -1727,7 +1734,7 @@ namespace Smoker.Client
                                                    $"{Vector3.Distance(Flame.position, tip) * 100f:0.0}cm and flame top {Vector3.Distance(flameTop, tip) * 100f:0.0}cm " +
                                                    $"from the tip; tip on screen ({tipView.x:0.00}, {tipView.y:0.00}); flame {Vector3.Angle(Flame.forward, transform.TransformVector(BodyUp)):0}deg off body-up");
                         // the ribbon FlameFx draws (2026-11-24: the light showed, the flame never did)
-                        var ribbon = Flame.Find("FlameRibbon");
+                        var ribbon = (Lighter != null ? Lighter.Find("SmokerFlameFx/FlameRibbon") : null) ?? Flame.Find("FlameRibbon");
                         var rr = ribbon != null ? ribbon.GetComponent<MeshRenderer>() : null;
                         var rmf = ribbon != null ? ribbon.GetComponent<MeshFilter>() : null;
                         var rm = rmf != null ? rmf.sharedMesh : null;

@@ -12,6 +12,9 @@ namespace Smoker.Client
     internal static class CigaretteLook
     {
         public const float AshMeshLength = 0.0028f;
+
+        /// <summary>The ordinary paper (BuildCigarette's); null when the bundle's own cigarette is in use.</summary>
+        public static Material PaperMaterial { get; private set; }
         private static Material _smoke, _flame, _spark;
         private static readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>();
 
@@ -157,8 +160,8 @@ namespace Smoker.Client
                     throw new InvalidOperationException("the bundle cigarette has no Paper/Ember materials");
                 }
 
-                SetPart(root, "Paper", ToMesh(CigaretteArt.Cylinder(0.0039f, 0.049f), "paper"),
-                    Clone(opaque, "paper", Tex("paper", CigaretteArt.Paper), Color.white, 0.14f));
+                PaperMaterial = Clone(opaque, "paper", Tex("paper", CigaretteArt.Paper), Color.white, 0.14f);
+                SetPart(root, "Paper", ToMesh(CigaretteArt.Cylinder(0.0039f, 0.049f), "paper"), PaperMaterial);
                 SetPart(root, "Filter", ToMesh(CigaretteArt.Cylinder(0.0039f, 0.023f), "filter"),
                     Clone(opaque, "filter", Tex("filter", CigaretteArt.Filter), Color.white, 0.18f));
                 SetPart(root, "FilterStain", ToMesh(CigaretteArt.Cylinder(0.0039f, 0.004f, true, false, new[] { 0.75f, 0f, 0.25f, 1f }, 0.75f), "filter_end"),
@@ -297,10 +300,6 @@ namespace Smoker.Client
 
             return AshMeshes[v];
         }
-
-        /// <summary>Kept for callers from the ribbon days (SmokeEvents hands it to ExhaleFx as a shader template): the
-        /// ribbons are gone, this is the soft smoke particle material.</summary>
-        public static Material RibbonMaterial(Material template) => SmokeMaterial(template);
 
         /// <summary>The exhaled cloud's puffs, same shader as the smoke.</summary>
         public static Material PuffMaterial(Material template)

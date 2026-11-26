@@ -189,7 +189,7 @@ namespace Smoker.Client
                 _matchDropped = true;
                 if (Match.gameObject.activeInHierarchy)
                 {
-                    FallingMatch.Drop(Match, Vector3.zero, Tool == Tool.HuntingMatches, 5f);
+                    FallingMatch.Drop(Match, Vector3.zero, Tool == Tool.HuntingMatches, 5f, Tool == Tool.HuntingMatches ? FlameKind.Storm : FlameKind.Match);
                 }
             }
 

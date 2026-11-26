@@ -369,8 +369,11 @@ namespace Smoker.Client
         /// round and along where it has split; a flaky, powdery surface with paler and darker flecks.</summary>
         public static Image Ash() => Make(512, 128, (u, v) =>
         {
-            var baseL = Lerp(0.13f, 0.52f, Step(0f, 0.22f, v));
-            baseL = Lerp(baseL, 0.80f, Step(0.25f, 0.85f, v));
+            // dark right at the coal, through charcoal grey (the ring covers the first quarter), paling toward the end; the
+            // pale-out point wanders round the ash so the change is a ragged line, not a ring
+            var dark = 0.30f + 0.10f * (Fbm(u, 0.5f, 6, 1, 2, 158) - 0.5f);
+            var baseL = Lerp(0.10f, 0.50f, Step(0.05f, dark + 0.12f, v));
+            baseL = Lerp(baseL, 0.80f, Step(dark, 0.9f, v));
             // the layers: wavy bands round the ash, each a slightly different grey
             var wave = (Fbm(u, v, 5, 2, 2, 152) - 0.5f) * 0.08f;
             var layer = (float)Math.Floor((v + wave) * 14f);
@@ -405,13 +408,20 @@ namespace Smoker.Client
             return x - (float)Math.Floor(x);
         }
 
-        private static float EmberHeat(float u, float v)
+        /// <summary>How hot the coal ring is at (u round, v across the 1.4 mm ring, 0 paper side .. 1 ash side): the burn front
+        /// is a wavy line round the cigarette (it runs ahead on one side, lags on another), hottest along it in cells of coal
+        /// between darker crust, fading to dead charcoal toward both edges of the ring so it meets the char and the ash's
+        /// dark base without a hard edge. (Was hottest across the whole ring's middle: a crisp orange band.)</summary>
+        public static float EmberHeat(float u, float v)
         {
-            // cells of glowing coal between darker crust, hottest in the middle of the ring
+            var front = 0.45f + 0.34f * (Fbm(u, 0.37f, 7, 1, 3, 63) - 0.5f);
+            var across = (v - front) / 0.2f;
+            var line = (float)Math.Exp(-across * across);
             var heat = Fbm(u, v, 16, 4, 3, 61);
             var crust = Step(0.58f, 0.78f, Fbm(u, v, 26, 6, 2, 62));
             var core = Step(0.62f, 0.85f, heat);
-            return Clamp01((0.2f + heat * 0.9f + core * 0.5f) * (1f - crust * 0.75f)) * (0.4f + 0.6f * (float)Math.Sin(v * Math.PI));
+            var edges = Step(0f, 0.18f, v) * (1f - Step(0.82f, 1f, v));
+            return Clamp01((0.25f + heat * 0.85f + core * 0.5f) * (1f - crust * 0.7f) * line * edges);
         }
 
         /// <summary>The burning ring at the coal, unlit by itself: charcoal crust, dull red where it is hottest. The
@@ -419,7 +429,9 @@ namespace Smoker.Client
         public static Image Ember() => Make(256, 64, (u, v) =>
         {
             var h = EmberHeat(u, v);
-            return new[] { 0.09f + h * 0.28f, 0.06f + h * 0.07f, 0.05f + h * 0.02f };
+            // charcoal: a little lighter toward the ash side (ashing over), never lighter than the ash's dark base
+            var c = 0.06f + 0.05f * Step(0.5f, 1f, v) + 0.02f * (Fbm(u, v, 30, 6, 2, 64) - 0.5f);
+            return new[] { c + h * 0.28f, c * 0.92f + h * 0.07f, c * 0.86f + h * 0.02f };
         });
 
         /// <summary>The coal's glow: orange cells, their hottest cores toward yellow (so a strong drag reads as the coal
@@ -742,7 +754,7 @@ namespace Smoker.Client
                 var ang = a * 2 * Math.PI;
                 var r = R(a % 1f, 1f);
                 edge[j] = m.Add(new V3((float)Math.Cos(ang) * r, (float)Math.Sin(ang) * r, length / 2f),
-                    new V3((float)Math.Cos(ang), (float)Math.Sin(ang), 0.6f), a, 1f);
+                    new V3((float)Math.Cos(ang), (float)Math.Sin(ang), 0.6f), DomeU(ang, 1f), DomeV(ang, 1f));
             }
 
             Array.Copy(edge, prev, edge.Length);
@@ -760,7 +772,7 @@ namespace Smoker.Client
                     var lean = slant * (float)Math.Cos(ang - slantAt) * f;
                     var z = length / 2f + 0.00035f * (float)Math.Sqrt(1f - f * f) + rough + lean;
                     var n = new V3((float)Math.Cos(ang) * f, (float)Math.Sin(ang) * f, 1.2f - f * 0.6f);
-                    ring[j] = m.Add(new V3((float)Math.Cos(ang) * r, (float)Math.Sin(ang) * r, z), n, a, 1f - f * 0.25f);
+                    ring[j] = m.Add(new V3((float)Math.Cos(ang) * r, (float)Math.Sin(ang) * r, z), n, DomeU(ang, f), DomeV(ang, f));
                 }
 
                 for (var j = 0; j < Sides; j++)
@@ -773,6 +785,12 @@ namespace Smoker.Client
 
             return m;
         }
+
+        // The broken end's UVs: a flat projection onto a patch of the ash texture's pale, layered part (the polar u/v the
+        // tube uses converged into radial streaks at the centre of the end). The patch is about the end's real size.
+        private static float DomeU(double ang, float f) => 0.5f + (float)Math.Cos(ang) * f * 0.16f;
+
+        private static float DomeV(double ang, float f) => 0.74f + (float)Math.Sin(ang) * f * 0.16f;
 
         /// <summary>The coal: a ring just proud of the paper and ash where they meet, 1.4 mm wide.</summary>
         public static Mesh EmberRing()
