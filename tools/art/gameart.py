@@ -1,0 +1,578 @@
+"""The ignition tools' moving parts, cut from the game's own models.
+
+    python -I tools/art/gameart.py --spt C:/HUH --art ART [--bin src/Smoker.Client/Generated/toolparts.bin]
+
+The game's Zibbo, SurvL, matchbox and hunting-matches models are single static meshes, and not CPU-readable in game
+(m_IsReadable false), so the client can't cut them at runtime. This reads them from the local install, splits each into
+the parts that move (by connected component: the Zibbo's lid and wheel, the SurvL's cap and bail; the matchbox tray by
+its faces), puts each part in the lighter carrier's frame (x across, y through, top = -z) with its pivot at the part's
+origin and its rest pose closed (lid shut, cap on, tray in, bail folded), and keeps the original UVs, normals and
+tangents. Textures and materials are NOT copied: the client takes the game's own materials from the item's prefab at
+runtime (ToolLook / CigaretteVisuals.PreloadTools) and only builds meshes from this geometry.
+
+Writes, into ART: tools.json (merged over the ToolArt.cs values: the points the clips aim at), game_<tool>_<part>.obj
+(previews) and game_<tool>_<texture>.png (previews only: the local game's diffuse maps); and the runtime part file.
+The part file is generated from the local install and is not committed (it is game geometry).
+"""
+import argparse
+import json
+import math
+import os
+import struct
+import sys
+
+import numpy as np
+import UnityPy
+from UnityPy.helpers.MeshHelper import MeshHandler
+
+ITEMS = "EscapeFromTarkov_Data/StreamingAssets/Windows/assets/content/items/barter"
+SOURCES = {
+    "zibbo": ("lighters/lighters.bundle", "zibbo"),
+    "surv": ("item_barter_flammable_survlighter/item_barter_flammable_survlighter.bundle", "item_barter_flammable_survlighter_LOD0"),
+    "match": ("matches/item_matches.bundle", "matches_LOD0"),
+    "hunt": ("item_barter_flammable_huntermatches/item_barter_flammable_huntermatches.bundle", "item_barter_flammable_huntermatches_LOD0"),
+}
+TEXTURES = {"zibbo": ["lighters_d", "lighters_d_gold"], "surv": ["item_barter_flammable_survlighter_D"], "match": ["matches_d"],
+            "hunt": ["item_barter_flammable_huntermatches_D", "item_barter_flammable_huntermatches_plastic_D"]}
+
+
+# --- reading -------------------------------------------------------------------------------------------------------
+class Raw:
+    def __init__(self, v, n, tg, uv, subs):
+        self.v, self.n, self.tg, self.uv, self.subs = v, n, tg, uv, subs
+
+
+def read_mesh(spt, tool):
+    rel, name = SOURCES[tool]
+    env = UnityPy.load(os.path.join(spt, ITEMS, rel))
+    o = next(o for o in env.objects if o.type.name == "Mesh" and o.read().m_Name == name)
+    h = MeshHandler(o.read())
+    h.process()
+    v = np.array(h.m_Vertices, float).reshape(-1, 3)
+    n = np.array(h.m_Normals, float).reshape(len(v), -1)[:, :3]
+    tg = np.array(h.m_Tangents, float).reshape(len(v), -1)[:, :4]
+    uv = np.array(h.m_UV0, float).reshape(len(v), -1)[:, :2]
+    idx = np.array(h.m_IndexBuffer, int)
+    subs = []
+    for sm in o.read_typetree()["m_SubMeshes"]:
+        first = sm["firstByte"] // (2 if h.m_Use16BitIndices else 4)
+        subs.append(idx[first:first + sm["indexCount"]].reshape(-1, 3))
+    return Raw(v, n, tg, uv, subs)
+
+
+def read_textures(spt, tool):
+    rel = SOURCES[tool][0]
+    files = [rel] + (["lighters/item_zibbo_gold.bundle"] if tool == "zibbo" else [])
+    out = {}
+    for f in files:
+        env = UnityPy.load(os.path.join(spt, ITEMS, f))
+        for o in env.objects:
+            if o.type.name == "Texture2D":
+                t = o.read()
+                if t.m_Name in TEXTURES[tool]:
+                    out[t.m_Name] = t.image.convert("RGB")
+    return out
+
+
+def components(raw, weld=1e-5):
+    """Per-vertex component labels (vertices welded by position, so UV seams don't split a part)."""
+    key = np.round(raw.v / weld).astype(np.int64)
+    _, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.ravel()
+    parent = np.arange(inv.max() + 1)
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for t in raw.subs:
+        for a, b, c in inv[t]:
+            for x, y in ((a, b), (b, c)):
+                rx, ry = find(x), find(y)
+                if rx != ry:
+                    parent[rx] = ry
+    return np.array([find(inv[i]) for i in range(len(raw.v))])
+
+
+# --- parts -----------------------------------------------------------------------------------------------------------
+class Part:
+    """A part: its triangles per submesh (indices into its own vertex arrays), vertices in the tool frame relative to
+    `pivot` (the part's rest localPosition), rest pose = identity rotation at pivot."""
+
+    def __init__(self, name, raw, tri_masks, M, offset, pivot, pre=None):
+        self.name = name
+        self.mats = list(range(len(raw.subs)))      # the game material slot each submesh draws with
+        used = np.zeros(len(raw.v), bool)
+        for t, m in zip(raw.subs, tri_masks):
+            used[t[m].ravel()] = True
+        remap = -np.ones(len(raw.v), int)
+        remap[used] = np.arange(used.sum())
+        self.subs = [remap[t[m]] for t, m in zip(raw.subs, tri_masks)]
+        v, n, tg = raw.v[used], raw.n[used], raw.tg[used]
+        if pre is not None:                       # a rigid move in the game frame first (close a lid, fold the bail)
+            R0, p0 = pre
+            v = (v - p0) @ R0.T + p0
+            n = n @ R0.T
+            tg = np.c_[tg[:, :3] @ R0.T, tg[:, 3]]
+        self.v, self.n, self.tg, self.uv = to_tool(v, M, offset), normal_to_tool(n, M), np.c_[tangent_to_tool(tg[:, :3], M), tg[:, 3]], raw.uv[used]
+        self.pivot = np.asarray(pivot, float)
+        self.v = self.v - self.pivot
+        # a mirror in M flips the winding and the bitangent sign; M here is always a proper rotation times a positive
+        # scale, checked in to_tool
+
+    def obj(self, path):
+        with open(path, "w") as fh:
+            for p, n, uv in zip(self.v + self.pivot, self.n, self.uv):
+                fh.write(f"v {p[0]:.6f} {p[1]:.6f} {p[2]:.6f}\nvn {n[0]:.5f} {n[1]:.5f} {n[2]:.5f}\nvt {uv[0]:.5f} {uv[1]:.5f}\n")
+            for s, t in enumerate(self.subs):
+                fh.write(f"g sub{s}\n")
+                for a, b, c in t:
+                    fh.write(f"f {a + 1}/{a + 1}/{a + 1} {b + 1}/{b + 1}/{b + 1} {c + 1}/{c + 1}/{c + 1}\n")
+
+
+def frame(axes, scale):
+    """Game -> tool: rows are the tool axes in game coordinates (a proper rotation), times a per-tool-axis scale."""
+    R = np.asarray(axes, float)
+    assert abs(np.linalg.det(R) - 1) < 1e-6, "game->tool must be a rotation (no mirror)"
+    return np.diag(scale) @ R
+
+
+def to_tool(p, M, offset):
+    return np.asarray(p, float) @ M.T - offset
+
+
+def normal_to_tool(d, M):
+    """Normals transform with the inverse transpose (row vectors: n @ M^-1)."""
+    out = d @ np.linalg.inv(M)
+    return out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-12)
+
+
+def tangent_to_tool(d, M):
+    """Tangents are directions along the surface: they transform with M."""
+    out = d @ M.T
+    return out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-12)
+
+
+def rot_y(deg):
+    a = math.radians(deg)
+    return np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+
+
+def rot_z(deg):
+    a = math.radians(deg)
+    return np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
+
+
+def tri_mask(raw, keep_vertex):
+    return [np.all(keep_vertex[t], axis=1) for t in raw.subs]
+
+
+def pick_component(raw, lab, near):
+    """The component whose centroid is nearest `near` (game frame); fails loudly if the model changed."""
+    best = None
+    for c in np.unique(lab):
+        d = float(np.linalg.norm(raw.v[lab == c].mean(0) - near))
+        if best is None or d < best[0]:
+            best = (d, c)
+    if best[0] > 0.004:
+        sys.exit(f"no component near {near} (nearest {best[0] * 100:.2f} cm): the game's model changed")
+    return best[1]
+
+
+# --- the Zibbo -------------------------------------------------------------------------------------------------------
+def zibbo(raw):
+    """Game frame: x across, y through, z up; modelled open (lid swung 148 deg over to +x). The case is ~1.55x a real
+    one across and up but true through, so it is scaled to a real 38 x 13 mm case. The lid closes about the hinge line
+    (y) found from its open pose; the wheel turns about its axle (y)."""
+    lab = components(raw)
+    case = pick_component(raw, lab, np.array([-0.0328, 0.0, -0.0191]))
+    lid = pick_component(raw, lab, np.array([0.0293, 0.0, 0.0176]))
+    wheel = pick_component(raw, lab, np.array([-0.0501, 0.0, 0.0248]))
+    leaf = pick_component(raw, lab, np.array([-0.0036, 0.0, 0.0215]))     # the lid's hinge leaf: it turns with the lid
+    lid_p = raw.v[lab == lid]
+    case_p = raw.v[lab == case]
+    wheel_p = raw.v[lab == wheel]
+
+    # the lid's open angle and hinge: its long axis (PCA) is at `tilt` to x; closed, it lies along x on the case top
+    m = lid_p.mean(0)
+    _, _, vt = np.linalg.svd(lid_p - m)
+    long_ax = vt[0] * np.sign(vt[0][0])
+    tilt = math.degrees(math.atan2(long_ax[2], long_ax[0]))           # 32 deg: up toward +x
+    open_deg = 180.0 - tilt                                          # rotation about +y from closed to open
+    R = rot_y(open_deg)
+    # closed lid: its oriented box on the case top, x over the case; the hinge solves c_open = P + R (c_closed - P)
+    proj = (lid_p - m) @ vt.T
+    c_obb = m + vt.T @ ((proj.max(0) + proj.min(0)) / 2)
+    ext = proj.max(0) - proj.min(0)
+    c_closed = np.array([(case_p[:, 0].min() + case_p[:, 0].max()) / 2, 0.0, case_p[:, 2].max() + ext[1] / 2])
+    A = (np.eye(3) - R)[[0, 2]][:, [0, 2]]
+    b = (c_obb - R @ c_closed)[[0, 2]]
+    pxz = np.linalg.solve(A, b)
+    hinge = np.array([pxz[0], 0.0, pxz[1]])
+    # check: the lid closed with R^-1 about the hinge lands on the case top within a mm
+    closed = (lid_p - hinge) @ R + hinge                  # R^-1 = R^T: (p - h) @ R == R^T (p - h)
+    err_x = abs(closed[:, 0].min() - case_p[:, 0].min()), abs(closed[:, 0].max() - case_p[:, 0].max())
+    err_z = closed[:, 2].min() - case_p[:, 2].max()
+    if max(err_x) > 0.0015 or abs(err_z) > 0.0015:
+        sys.exit(f"Zibbo lid doesn't close onto the case (x {err_x}, z gap {err_z}): refit the hinge")
+
+    # game -> tool: x = x, y = -y, z = -z (top = -z); scaled to a real case: 38 mm across, 13 mm through
+    sx = 0.038 / (case_p[:, 0].max() - case_p[:, 0].min())
+    sy = 0.0128 / (case_p[:, 1].max() - case_p[:, 1].min())
+    M = frame([[1, 0, 0], [0, -1, 0], [0, 0, -1]], [sx, sy, sx])
+    cx = (case_p[:, 0].min() + case_p[:, 0].max()) / 2
+    top = case_p[:, 2].max()
+    offset = M @ np.array([cx, 0.0, top]) - np.array([0.0, 0.0, -0.008])       # the case top at z = -0.008, as before
+    T = lambda p: to_tool(np.asarray(p, float)[None], M, offset)[0]
+
+    wc = (wheel_p.min(0) + wheel_p.max(0)) / 2
+    wr = (wheel_p[:, 0].max() - wheel_p[:, 0].min()) / 2
+    keep_case = (lab != lid) & (lab != wheel) & (lab != leaf)
+    parts = [Part("Case", raw, tri_mask(raw, keep_case), M, offset, (0, 0, 0)),
+             Part("Wheel", raw, tri_mask(raw, lab == wheel), M, offset, T(wc)),
+             Part("Lid", raw, tri_mask(raw, (lab == lid) | (lab == leaf)), M, offset, T(hinge), pre=(R.T, hinge))]
+    # the wick: the chimney's centre at its top edge (the flame's root sits on the wick, a little below the rim)
+    chim = pick_component(raw, lab, np.array([-0.0352, 0.0, 0.0275]))
+    cp = raw.v[lab == chim]
+    wick = np.array([(cp[:, 0].min() + cp[:, 0].max()) / 2 + 0.002, 0.0, cp[:, 2].max() - 0.004])
+    # the lid's rotation in the tool frame: y is flipped, so the same physical swing is -open_deg about tool +y
+    case_t = to_tool(case_p, M, offset)
+    lid_t = parts[2].v + parts[2].pivot
+    geo = {"ZibboHalfX": float(case_t[:, 0].max()), "ZibboHalfY": float(case_t[:, 1].max()),
+           "ZibboCaseTop": float(case_t[:, 2].min()), "ZibboCaseBottom": float(case_t[:, 2].max()),
+           "ZibboLidTop": float(lid_t[:, 2].min()), "ZibboHinge": T(hinge).tolist(), "ZibboLidOpen": -float(open_deg),
+           "ZibboWheel": T(wc).tolist(), "ZibboWheelRadius": float(wr * sx), "ZibboWheelWidth": float((wheel_p[:, 1].max() - wheel_p[:, 1].min()) * sy),
+           "ZibboWick": T(wick).tolist(), "ZibboChimneyTop": float(T(np.array([0, 0, cp[:, 2].max()]))[2]),
+           "ZibboChimneyX": [float(T(np.array([cp[:, 0].min(), 0, 0]))[0]), float(T(np.array([cp[:, 0].max(), 0, 0]))[0])]}
+    return parts, geo
+
+
+# --- the SurvL -------------------------------------------------------------------------------------------------------
+def surv(raw):
+    """Game frame: y up the body (0 .. 8.9 cm with the head), a stormproof jet lighter: a windproof head with the jet on
+    top, a flip cap on a side hinge (+x, modelled open: turned 180 deg about the hinge, hanging beside the head), the
+    ignition lever under the head on the far side (-x), a wire bail (modelled splayed out; folded here against the body,
+    or it would stick through the fingers)."""
+    lab = components(raw)
+    cap = pick_component(raw, lab, np.array([0.031, 0.066, 0.0]))
+    bail = [c for c in np.unique(lab) if raw.v[lab == c][:, 0].max() < -0.0135]
+    body_p = raw.v[(lab != cap) & ~np.isin(lab, bail)]
+    cap_p = raw.v[lab == cap]
+    head = pick_component(raw, lab, np.array([0.0008, 0.0833, 0.0]))
+    head_p = raw.v[lab == head]
+    # the cap hinge: the line (along z) half way between the open cap's rim and the body's top rim, on the +x side;
+    # closed = the cap turned back 180 deg about it
+    rim_y = cap_p[:, 1].max()
+    hinge = np.array([(cap_p[:, 0].min() + body_p[:, 0].max()) / 2, rim_y, 0.0])
+    R = rot_z(180.0)
+    closed = (cap_p - hinge) @ R.T + hinge
+    axis_x = (body_p[:, 0].max() + body_p[:, 0].min()) / 2
+    off = (closed[:, 0].min() + closed[:, 0].max()) / 2 - axis_x
+    if abs(off) > 0.002:
+        sys.exit(f"SurvL cap doesn't close over the head ({off * 100:.2f} cm off axis): refit its hinge")
+    # the bail folded flat against the body: turned about its top attachment so its far end comes back to the body
+    bp = raw.v[np.isin(lab, bail)]
+    pivot_b = np.array([bp[:, 0].max(), bp[:, 1].max(), 0.0])
+    far = bp[np.argmin(bp[:, 0])]
+    ang = math.degrees(math.atan2(far[0] - pivot_b[0], -(far[1] - pivot_b[1])))     # its splay from straight down
+    # fold it as far toward the body as it goes while every wire stays 0.5 mm outside the body's surface (folding by its
+    # whole splay buried the wires in the body)
+    axis_xz = np.array([(body_p[:, 0].max() + body_p[:, 0].min()) / 2, (body_p[:, 2].max() + body_p[:, 2].min()) / 2])
+    radius = (body_p[:, 2].max() - body_p[:, 2].min()) / 2
+    fold = 0.0
+    for a in np.arange(0.0, abs(ang) + 0.01, 0.5):
+        q = (bp - pivot_b) @ rot_z(-math.copysign(a, ang)).T + pivot_b
+        low = np.linalg.norm(bp - pivot_b, axis=1) > 0.015     # (the wire by its pins sits on the body by design)
+        r = np.hypot(q[low, 0] - axis_xz[0], q[low, 2] - axis_xz[1])
+        if r.min() < radius + 0.0003:
+            break
+        fold = a
+    Rb = rot_z(-math.copysign(fold, ang))
+    # game -> tool: x = x, y = z, z = -y (top = -z); the body's top rim at z = -0.010
+    M = frame([[1, 0, 0], [0, 0, 1], [0, -1, 0]], [1.0, 1.0, 1.0])
+    ring = pick_component(raw, lab, np.array([0.0, 0.0764, 0.0]))
+    ring_top = raw.v[lab == ring][:, 1].max()
+    axis_z = (body_p[:, 2].max() + body_p[:, 2].min()) / 2
+    offset = M @ np.array([axis_x, ring_top, axis_z]) - np.array([0.0, 0.0, -0.010])
+    T = lambda p: to_tool(np.asarray(p, float)[None], M, offset)[0]
+    keep_body = (lab != cap) & ~np.isin(lab, bail)
+    parts = [Part("Body", raw, tri_mask(raw, keep_body), M, offset, (0, 0, 0)),
+             Part("Cap", raw, tri_mask(raw, lab == cap), M, offset, T(hinge), pre=(R.T, hinge)),
+             Part("Bail", raw, tri_mask(raw, np.isin(lab, bail)), M, offset, T(pivot_b), pre=(Rb, pivot_b))]
+    # the jet: the round port on the head's raised step (its highest flat), the lever: the ribbed black tab on -x
+    top_y = head_p[:, 1].max()
+    port = head_p[head_p[:, 1] > top_y - 0.0004]
+    jet = np.array([port[:, 0].mean(), top_y, port[:, 2].mean()])
+    lever = np.array([body_p[:, 0].min(), 0.069, axis_z])
+    body_t = to_tool(body_p, M, offset)
+    cap_t = parts[1].v + parts[1].pivot
+    geo = {"SurvRadius": float((body_p[:, 2].max() - body_p[:, 2].min()) / 2), "SurvBodyTop": -0.010,
+           "SurvBodyBottom": float(body_t[:, 2].max()), "SurvHeadTop": float(T(np.array([0, top_y, 0]))[2]),
+           "SurvJet": T(jet).tolist(), "SurvLever": T(lever).tolist(), "SurvCapHinge": T(hinge).tolist(), "SurvCapOpen": 180.0,
+           "SurvCapTop": float(cap_t[:, 2].min()), "SurvCapRadius": float((cap_p[:, 2].max() - cap_p[:, 2].min()) / 2)}
+    return parts, geo
+
+
+# --- the matchbox ----------------------------------------------------------------------------------------------------
+def matchbox(raw):
+    """Game frame: x along the box (5 cm sleeve), y through, z across; one welded mesh, its tray modelled 1 cm out at
+    +x. The tray (its end, walls, floor, the strip of matches showing, the back wall seen through the far end) is cut
+    from the sleeve by its faces; it exists only as that stub, so it travels from closed (flush) to 4 mm past the model's
+    pose (1.4 cm out): any further and the empty inside of the sleeve would show."""
+    t = raw.subs[0]
+    v = raw.v
+    lo_x = v[:, 0].min()
+    p = v[t]
+    xmin, xmax = p[:, :, 0].min(1), p[:, :, 0].max(1)
+    fn = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+    sleeve_end = 0.0208
+    tray = xmin >= 0.0170
+    rim = (np.abs(xmin - sleeve_end) < 2e-4) & (np.abs(xmax - sleeve_end) < 2e-4) & (fn[:, 0] > 0.9)
+    lip = (xmax <= sleeve_end + 2e-4) & (fn[:, 1] < -0.9) & (p[:, :, 1].min(1) > 0.006)
+    back = (np.abs(xmin - (-0.0212)) < 2e-4) & (np.abs(xmax - (-0.0212)) < 2e-4)
+    is_tray = (tray & ~rim & ~lip) | back
+    # sleeve centre at the origin; game -> tool is the identity (the clips' box frame: x along, y through, z across)
+    sleeve = v[t[~is_tray].ravel()]
+    c = (sleeve.min(0) + sleeve.max(0)) / 2
+    M = frame(np.eye(3), [1.0, 1.0, 1.0])
+    # closed: the tray's back wall flush with the sleeve's -x end
+    closed_shift = (lo_x + 0.0003) - (-0.0212 - 0.0)  # move the tray this far in x to close it
+    parts = [Part("Sleeve", raw, [~is_tray], M, c, (0, 0, 0)),
+             Part("Tray", raw, [is_tray], M, c, (0, 0, 0), pre=(np.eye(3), np.zeros(3)))]
+    parts[1].v = parts[1].v + np.array([closed_shift, 0.0, 0.0])
+    half = (sleeve.max(0) - sleeve.min(0)) / 2
+    geo = {"BoxHalfX": float(half[0]), "BoxHalfY": float(half[1]), "BoxHalfZ": float(half[2]),
+           "TrayModelled": float(-closed_shift), "TrayOpen": float(-closed_shift + 0.004),
+           # the match strip in the tray: matches lie across the box (along z), heads at -z... measured in previews
+           "StrikerZ": float(half[2])}
+    return parts, geo
+
+
+# --- the hunting matches ---------------------------------------------------------------------------------------------
+def huntcard(raw):
+    """Game frame: a blister card in the xz plane (y up off the card), seven storm matches along x under a clear
+    blister (submesh 0, transparent). The match in the front row (lowest z that is a match) comes out: it is cut from the
+    card (so the card shows an empty blister once it is taken) and is the match the right hand holds. It is the match
+    at +z, nearest the card's free end: the left fist holds the card by its -z end."""
+    lab = components(raw)
+    # matches: components ~6 cm along x, 4-5 mm across z, under the blister; the blister's bubbles are the 46-vertex ones
+    cands = []
+    for c in np.unique(lab):
+        q = raw.v[lab == c]
+        ext = q.max(0) - q.min(0)
+        in_card = any(np.any(np.all(lab[t] == c, axis=1)) for t in raw.subs[1:])
+        if ext[0] > 0.05 and ext[2] < 0.007 and in_card:
+            cands.append((q[:, 2].mean(), c))
+    cands.sort()
+    # which row pops (HUNT_ROW, 0 = -z ... last = +z, the default): with the card face down on the left palm the +z row
+    # lies under the left fingertips, and the right hand picking it met them (~20 mm) at every pick key
+    row = os.environ.get("HUNT_ROW", "last")
+    take = cands[-1 if row == "last" else int(row)][1]
+    M = frame(np.eye(3), [1.0, 1.0, 1.0])
+    card = raw.v
+    c = np.array([(card[:, 0].min() + card[:, 0].max()) / 2, 0.0, (card[:, 2].min() + card[:, 2].max()) / 2])
+    mp = raw.v[lab == take]
+    # the held match in its own frame: tail at the origin, along +z (as the right hand's grip expects), head at +z
+    parts = [Part("Card", raw, [~np.all(lab[t] == take, axis=1) for t in raw.subs], M, c, (0, 0, 0)),
+             Part("Slot", raw, [np.all(lab[t] == take, axis=1) for t in raw.subs], M, c, (0, 0, 0))]
+    # which end is the head: the coated end is thicker (more extent in y and z)
+    xs = mp[:, 0]
+    lo, hi = xs.min(), xs.max()
+    thick = lambda sel: float((mp[sel][:, 1].max() - mp[sel][:, 1].min()) + (mp[sel][:, 2].max() - mp[sel][:, 2].min()))
+    head_hi = thick(xs > hi - 0.01) > thick(xs < lo + 0.01)
+    # match frame: z along the stick (tail -> head), x across the card, y off the card
+    if head_hi:
+        Rm = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]], float)          # rows: tool axes in game coords (x=-z, y=y, z=x)
+        end = mp[xs < lo + 0.005]
+        tail = np.array([lo, (end[:, 1].max() + end[:, 1].min()) / 2, (end[:, 2].max() + end[:, 2].min()) / 2])
+    else:
+        Rm = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)
+        end = mp[xs > hi - 0.005]
+        tail = np.array([hi, (end[:, 1].max() + end[:, 1].min()) / 2, (end[:, 2].max() + end[:, 2].min()) / 2])
+    Mm = frame(Rm, [1.0, 1.0, 1.0])
+    held = Part("HeldMatch", raw, [np.all(lab[t] == take, axis=1) for t in raw.subs], Mm, Mm @ tail, (0, 0, 0))
+    length = float(hi - lo)
+    # the coated head: where the stick's thickness steps up (radius about the match's axis, along it)
+    # (per 2 mm slice: the stick is ~2.5 mm through, the coat ~5)
+    z = held.v[:, 2]
+    stick_t = np.ptp(held.v[z < length * 0.3, 1])
+    coat_from = length
+    for z0 in np.arange(length - 0.002, 0.0, -0.002):
+        sl = (z >= z0) & (z < z0 + 0.002)
+        if sl.sum() >= 3 and np.ptp(held.v[sl, 1]) > stick_t * 1.5:
+            coat_from = float(z0)
+        elif coat_from < length:
+            break
+    # two submeshes, stick and coat, both the card's material (slot 1): the coat chars on its own (ToolLook.Char)
+    tris = np.vstack([t for t in held.subs if len(t)])
+    zc = held.v[tris, 2].mean(1)
+    held.subs = [tris[zc < coat_from], tris[zc >= coat_from]]
+    held.mats = [1, 1]
+    cards = to_tool(card, M, c)
+    geo = {"CardHalfX": float((cards[:, 0].max() - cards[:, 0].min()) / 2), "CardHalfY": float(cards[:, 1].max() / 2),
+           "CardHalfZ": float((cards[:, 2].max() - cards[:, 2].min()) / 2), "CardMinY": float(cards[:, 1].min()),
+           "HuntLength": length, "HuntCoatLength": length - coat_from, "HuntSlot": [float(x) for x in to_tool(mp.mean(0)[None], M, c)[0]],
+           "HuntSlotHeadX": 1.0 if head_hi else -1.0}
+    return parts + [held], geo
+
+
+# --- the classic match: a custom stick, textured from the game's matchbox texture -------------------------------------
+def classic_match(raw_box, geo_box):
+    """A single match (the game has none outside the box): a square stick with a rounded head, its UVs on one match of
+    the matchbox texture's strip of matches (the tray's top face), so it is the game's own wood and head paint."""
+    t = raw_box.subs[0]
+    p = raw_box.v[t]
+    fn = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+    strip = (np.abs(p[:, :, 1] - 0.0042) < 3e-4).all(1) & (fn[:, 1] > 0.9)
+    uvs = raw_box.uv[t[strip].ravel()]
+    # in the texture the strip's matches stand upright, side by side along u, heads down (low v); one clean match is
+    # at u 0.25 (8 px wide), its visible stick from v 0.4355 (the strip's edge) to the head at v 0.27
+    if not (uvs[:, 0].min() < 0.25 < uvs[:, 0].max() and uvs[:, 1].min() < 0.27 and uvs[:, 1].max() > 0.43):
+        sys.exit(f"the matchbox texture's strip moved ({uvs.min(0)} .. {uvs.max(0)}): pick the match's UVs again")
+    return {"MatchUvTail": [0.25, 0.4355], "MatchUvHead": [0.25, 0.27], "MatchUvWidth": 0.016}
+
+
+class Built:
+    """A part made here (not cut from a game mesh)."""
+
+    def __init__(self, name, v, n, tg, uv, subs, mats):
+        self.name, self.v, self.n, self.tg, self.uv, self.subs, self.mats = name, v, n, tg, uv, subs, mats
+        self.pivot = np.zeros(3)
+
+    obj = Part.obj
+
+
+def classic_match_part(G):
+    """The held classic match: a square stick and a rounded head (ToolArt's sizes), UVs on one match of the game's
+    matchbox texture, drawn with the matchbox's own material (slot 0); submesh 0 the stick, 1 the head (it chars)."""
+    L, hw, hl, hr = G["MatchLength"], G["MatchHalfWidth"], G["MatchHeadLength"], G["MatchHeadRadius"]
+    (u0, v0), (u1, v1), w = G["MatchUvTail"], G["MatchUvHead"], G["MatchUvWidth"]
+    V, N, UV, stick, head = [], [], [], [], []
+
+    def uv_at(z, side):
+        f = min(max(z / (L - hl * 0.5), 0.0), 1.0)
+        return (u0 + (u1 - u0) * f + side * w * 0.35, v0 + (v1 - v0) * f)
+
+    z1 = L - hl * 0.6
+    corners = [(hw, hw), (-hw, hw), (-hw, -hw), (hw, -hw)]
+    for k in range(4):
+        (ax, ay), (bx, by) = corners[k], corners[(k + 1) % 4]
+        nx, ny = (ax + bx) / 2, (ay + by) / 2
+        nn = math.hypot(nx, ny)
+        b = len(V)
+        for (x, y), z, side in (((ax, ay), 0.0, -1), ((bx, by), 0.0, 1), ((bx, by), z1, 1), ((ax, ay), z1, -1)):
+            V.append((x, y, z))
+            N.append((nx / nn, ny / nn, 0.0))
+            UV.append(uv_at(z, side))
+        stick += [(b, b + 2, b + 1), (b, b + 3, b + 2)]
+    b = len(V)
+    for x, y in corners:
+        V.append((x, y, 0.0))
+        N.append((0.0, 0.0, -1.0))
+        UV.append(uv_at(0.0, 0))
+    stick += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
+    rings, seg = 6, 10
+    zc = L - hl / 2
+    b = len(V)
+    for i in range(rings + 1):
+        a = -math.pi / 2 + math.pi * i / rings
+        for j in range(seg):
+            c = 2 * math.pi * j / seg
+            x, y, z = hr * math.cos(a) * math.cos(c), hr * math.cos(a) * math.sin(c), hl / 2 * math.sin(a)
+            V.append((x, y, zc + z))
+            nv = np.array([x / hr ** 2, y / hr ** 2, z / (hl / 2) ** 2])
+            N.append(tuple(nv / (np.linalg.norm(nv) + 1e-12)))
+            UV.append(uv_at(zc + z, math.cos(c)))
+    for i in range(rings):
+        for j in range(seg):
+            a0, a1 = b + i * seg + j, b + i * seg + (j + 1) % seg
+            head += [(a0, a1, a0 + seg), (a1, a1 + seg, a0 + seg)]
+    V, N = np.array(V), np.array(N)
+    # tangents: across the stick (u runs across a match in the texture)
+    tg = np.cross(N, [0.0, 0.0, 1.0])
+    tg[np.linalg.norm(tg, axis=1) < 1e-6] = [1.0, 0.0, 0.0]
+    tg /= np.linalg.norm(tg, axis=1, keepdims=True)
+    return Built("HeldMatch", V, N, np.c_[tg, np.ones(len(V))], np.array(UV), [np.array(stick), np.array(head)], [0, 0])
+
+
+# --- output ----------------------------------------------------------------------------------------------------------
+POINTS = ("ZibboWick", "ZibboWheel", "ZibboHinge", "SurvJet", "SurvLever", "SurvCapHinge")
+SCALARS = ("ZibboLidOpen", "ZibboWheelRadius", "SurvCapOpen", "TrayOpen", "MatchLength", "MatchHeadLength", "HuntLength",
+           "HuntCoatLength")
+
+
+def write_bin(path, tools, geo):
+    """NTP3: point count; per point: name, 3f; scalar count; per scalar: name, f; tool count; per tool: name, part count;
+    per part: name, pivot (3f), vertex count, submesh count, positions (3f), normals (3f), tangents (4f), uvs (2f), per
+    submesh: material slot (u8), index count, indices (u16). Little-endian; names are a length byte and UTF-8."""
+    def s(x):
+        b = x.encode()
+        return struct.pack("<B", len(b)) + b
+    out = [b"NTP3", struct.pack("<I", len(POINTS))]
+    for k in POINTS:
+        out += [s(k), struct.pack("<3f", *geo[k])]
+    out += [struct.pack("<I", len(SCALARS))]
+    for k in SCALARS:
+        out += [s(k), struct.pack("<f", float(geo[k]))]
+    out += [struct.pack("<I", len(tools))]
+    for name, parts in tools:
+        out += [s(name), struct.pack("<I", len(parts))]
+        for p in parts:
+            out += [s(p.name), struct.pack("<3f", *p.pivot), struct.pack("<II", len(p.v), len(p.subs))]
+            out += [np.asarray(p.v, "<f4").tobytes(), np.asarray(p.n, "<f4").tobytes(), np.asarray(p.tg, "<f4").tobytes(),
+                    np.asarray(p.uv, "<f4").tobytes()]
+            for mat, sub in zip(p.mats, p.subs):
+                if len(p.v) > 65535:
+                    sys.exit("part too large for 16-bit indices")
+                out += [struct.pack("<BI", mat, sub.size), np.asarray(sub, "<u2").tobytes()]
+    data = b"".join(out)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(data)
+    return len(data)
+
+
+def build(spt):
+    raws = {k: read_mesh(spt, k) for k in SOURCES}
+    zp, zg = zibbo(raws["zibbo"])
+    sp, sg = surv(raws["surv"])
+    mp, mg = matchbox(raws["match"])
+    hp, hg = huntcard(raws["hunt"])
+    mg.update(classic_match(raws["match"], mg))
+    return {"zibbo": zp, "surv": sp, "match": mp, "hunt": hp}, {**zg, **sg, **mg, **hg}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--spt", required=True)
+    ap.add_argument("--art", required=True, help="tools/art output (tools.json is merged)")
+    ap.add_argument("--bin", help="the client's runtime part file")
+    a = ap.parse_args()
+    tools, geo = build(a.spt)
+    os.makedirs(a.art, exist_ok=True)
+    path = os.path.join(a.art, "tools.json")
+    merged = json.load(open(path)) if os.path.exists(path) else {}
+    merged.update(geo)
+    tools["match"] = tools["match"] + [classic_match_part(merged)]
+    for tool, parts in tools.items():
+        for p in parts:
+            p.obj(os.path.join(a.art, f"game_{tool}_{p.name.lower()}.obj"))
+        for name, img in read_textures(a.spt, tool).items():
+            img.save(os.path.join(a.art, f"game_{tool}_{name}.png"))
+    merged["_game"] = 1
+    with open(path, "w") as fh:
+        json.dump(merged, fh, indent=2)
+    print("geometry", json.dumps({k: (np.round(v, 4).tolist() if isinstance(v, list) else round(v, 4)) for k, v in geo.items()}))
+    for tool, parts in tools.items():
+        print(tool, [(p.name, len(p.v), [len(s) for s in p.subs], np.round(p.pivot, 4).tolist()) for p in parts])
+    if a.bin:
+        n = write_bin(a.bin, [(k, v) for k, v in tools.items()], merged)
+        print(f"wrote {a.bin} ({n} bytes)")
+
+
+if __name__ == "__main__":
+    main()
