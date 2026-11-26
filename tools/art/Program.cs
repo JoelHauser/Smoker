@@ -124,6 +124,24 @@ internal static class Program
 
         json.Append("  \"_\": 0\n}\n");
         File.WriteAllText(Path.Combine(dir, "tools.json"), json.ToString());
+
+        // the pack faces layout (PackLayout), for tools/art/packtemplates.py: each face's UV rectangle and its frame on the
+        // vanilla box (right / up on the template, normal, centre, size), so the templates and the in-game mesh agree
+        var pj = new StringBuilder("{\n");
+        pj.Append($"  \"textureSize\": {PackLayout.TextureSize},\n  \"faces\": {{\n");
+        var faces = PackLayout.Faces;
+        string P3(CigaretteArt.V3 v) => $"[{F(v.X)}, {F(v.Y)}, {F(v.Z)}]";
+        for (var i = 0; i < faces.Length; i++)
+        {
+            var r = PackLayout.RectOf(faces[i]);
+            var fr = PackLayout.Frame(faces[i]);
+            pj.Append($"    \"{faces[i]}\": {{\"rect\": [{F(r.U)}, {F(r.V)}, {F(r.W)}, {F(r.H)}], \"right\": {P3(fr.Right)}, \"up\": {P3(fr.Up)}, " +
+                      $"\"normal\": {P3(fr.Normal)}, \"centre\": {P3(fr.Centre)}, \"size\": [{F(fr.Width)}, {F(fr.Height)}]}}" +
+                      (i + 1 < faces.Length ? ",\n" : "\n"));
+        }
+
+        pj.Append("  }\n}\n");
+        File.WriteAllText(Path.Combine(dir, "pack_layout.json"), pj.ToString());
         Console.WriteLine($"wrote {dir}");
     }
 }

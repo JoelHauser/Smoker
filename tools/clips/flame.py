@@ -15,23 +15,23 @@ STYLES = {
     "Petrol": dict(Height=0.034, Width=0.0125, CoreHeight=0.55, CoreWidth=0.42, CoreLift=0.10, Sway=0.0028, SwayRate=1.6,
                    Flicker=0.14, FlickerRate=3.2, Jitter=0.03, Lick=0.22, Root=(0.30, 0.38, 0.95, 0.45), Body=(1, 0.58, 0.16, 0.62),
                    Tip=(0.85, 0.30, 0.06, 0.30), Core=(1, 0.84, 0.52, 0.58), BlueTo=0.10, FlareTime=0.22, FlareSize=0.3,
-                   Settle=0.3, Light=1.05, LightColor=(1, 0.62, 0.30), LightRange=0.55),
+                   Settle=0.3, OutTime=0.16, Light=1.05, LightColor=(1, 0.62, 0.30), LightRange=0.55),
     "Jet": dict(Height=0.026, Width=0.0048, CoreHeight=0.42, CoreWidth=0.55, CoreLift=0.04, Sway=0.0004, SwayRate=9,
                 Flicker=0.05, FlickerRate=24, Jitter=0.05, Lick=0.05, Root=(0.35, 0.55, 1, 0.70), Body=(0.30, 0.45, 1, 0.42),
                 Tip=(0.95, 0.50, 0.25, 0.16), Core=(0.75, 0.88, 1, 0.85), BlueTo=0.75, FlareTime=0.05, FlareSize=0.35,
-                   Settle=0.08, Light=0.45, LightColor=(0.72, 0.78, 1), LightRange=0.35),
+                   Settle=0.08, OutTime=0.06, Light=0.45, LightColor=(0.72, 0.78, 1), LightRange=0.35),
     "Match": dict(Height=0.019, Width=0.0095, CoreHeight=0.55, CoreWidth=0.45, CoreLift=0.06, Sway=0.0016, SwayRate=2.6,
                   Flicker=0.16, FlickerRate=5, Jitter=0.05, Lick=0.18, Root=(0.45, 0.40, 0.85, 0.35), Body=(1, 0.62, 0.20, 0.62),
                   Tip=(0.90, 0.34, 0.08, 0.30), Core=(1, 0.90, 0.62, 0.80), BlueTo=0.12, FlareTime=0.3, FlareSize=0.85,
-                   Settle=0.45, Light=0.8, LightColor=(1, 0.64, 0.32), LightRange=0.45),
+                   Settle=0.45, OutTime=0.25, Light=0.8, LightColor=(1, 0.64, 0.32), LightRange=0.45),
     "Storm": dict(Height=0.030, Width=0.0135, CoreHeight=0.65, CoreWidth=0.55, CoreLift=0.02, Sway=0.0022, SwayRate=4,
                   Flicker=0.26, FlickerRate=11, Jitter=0.12, Lick=0.25, Root=(1, 0.80, 0.55, 0.75), Body=(1, 0.62, 0.22, 0.70),
                   Tip=(0.95, 0.36, 0.10, 0.32), Core=(1, 0.95, 0.80, 0.90), BlueTo=0.02, FlareTime=0.25, FlareSize=0.7,
-                   Settle=0.4, Light=1.25, LightColor=(1, 0.70, 0.40), LightRange=0.6),
+                   Settle=0.4, OutTime=0.3, Light=1.25, LightColor=(1, 0.70, 0.40), LightRange=0.6),
     "Gas": dict(Height=0.024, Width=0.0092, CoreHeight=0.5, CoreWidth=0.45, CoreLift=0.12, Sway=0.0012, SwayRate=2.2,
                 Flicker=0.08, FlickerRate=4, Jitter=0.025, Lick=0.12, Root=(0.25, 0.42, 1, 0.60), Body=(1, 0.62, 0.20, 0.58),
                 Tip=(0.90, 0.36, 0.08, 0.26), Core=(1, 0.90, 0.62, 0.72), BlueTo=0.18, FlareTime=0.08, FlareSize=0.25,
-                   Settle=0.15, Light=0.9, LightColor=(1, 0.66, 0.34), LightRange=0.5),
+                   Settle=0.15, OutTime=0.1, Light=0.9, LightColor=(1, 0.66, 0.34), LightRange=0.5),
 }
 
 
@@ -60,10 +60,15 @@ def lerp4(a, b, u):
     return tuple(x + (y - x) * u for x, y in zip(a, b))
 
 
+def rise_time(st):
+    """FlameFx.Rise: the bloom from spark to flare."""
+    return min(max(st["FlareTime"] * 0.45, 0.035), 0.12)
+
+
 def catch(st, since):
     if since < 0:
         return 0.0
-    rise = min(st["FlareTime"] * 0.35, 0.05)
+    rise = rise_time(st)
     if since < rise:
         return 0.15 + (1 + st["FlareSize"] - 0.15) * since / rise
     if since < st["FlareTime"]:
@@ -75,7 +80,7 @@ def catch(st, since):
 LAYERS = 4          # 0 halo, 1 body, 2 core, 3 blue cup (FlameFx.Layers)
 
 
-def shape(kind, t, since, axis, lean, to_cam, seed=37.0, scale=1.0):
+def shape(kind, t, since, axis, lean, to_cam, seed=37.0, scale=1.0, dying=0.0, bright=1.0):
     """(verts (ROWS*2*LAYERS,3) offsets from the root, colours, energy) as FlameFx.Shape.
 
     Four layers, drawn additively: a faint wide halo in the light's colour; the luminous body, its root faded in a little
@@ -83,6 +88,11 @@ def shape(kind, t, since, axis, lean, to_cam, seed=37.0, scale=1.0):
     white); a short wide translucent blue cup at the root. A brightness ripple runs up the body."""
     st = STYLES[kind]
     grow = catch(st, since)
+    # catching: fades in over the bloom; going out (dying 0..1 of OutTime): sinks toward the root and fades
+    appear = smoothstep(0, rise_time(st), since)
+    fall = smoothstep(0, 1, dying)
+    fade = appear * (1 - fall) * (1 - fall) * max(0.0, bright)
+    grow *= 1 - 0.75 * fall
     flick = 1 + st["Flicker"] * (noise(t * st["FlickerRate"], seed) * 2 - 1) + st["Jitter"] * (noise(t * st["FlickerRate"] * 3.7, seed + 7) * 2 - 1)
     h = st["Height"] * scale * min(grow, 1 + st["FlareSize"] * 0.5) * flick
     w = st["Width"] * scale * (1 + (grow - 1) * 0.6) * (1 + 0.4 * st["Jitter"] * (noise(t * 13, seed + 3) * 2 - 1))
@@ -135,8 +145,9 @@ def shape(kind, t, since, axis, lean, to_cam, seed=37.0, scale=1.0):
             if layer in (1, 2):     # a flare burns a little whiter and brighter
                 white = (1, 0.88, 0.62, min(1.0, col[3] * 1.15))
                 col = list(lerp4(col, white, flare * 0.3))
+            col[3] *= fade
             C[k] = C[k + 1] = col
-    energy = min(max(flick * (1 + (grow - 1) * 0.7), 0), 2.2)
+    energy = min(max(flick * (1 + (grow - 1) * 0.7) * appear * (1 - fall), 0), 2.2)
     return V, C, energy
 
 

@@ -20,6 +20,7 @@ namespace Smoker.Client
         public Color Root, Body, Tip, Core;
         public float BlueTo;                 // how far up the root colour reaches (fraction of the height)
         public float FlareTime, FlareSize, Settle;
+        public float OutTime;                // seconds to die down once its source stops (gas cut, lid shut, match shaken)
         public float Light;                  // relative light strength
         public Color LightColor;
         public float LightRange;
@@ -35,7 +36,7 @@ namespace Smoker.Client
                         Sway = 0.0028f, SwayRate = 1.6f, Flicker = 0.14f, FlickerRate = 3.2f, Jitter = 0.03f, Lick = 0.22f,
                         Root = new Color(0.30f, 0.38f, 0.95f, 0.45f), Body = new Color(1f, 0.58f, 0.16f, 0.62f),
                         Tip = new Color(0.85f, 0.30f, 0.06f, 0.30f), Core = new Color(1f, 0.84f, 0.52f, 0.58f), BlueTo = 0.10f,
-                        FlareTime = 0.22f, FlareSize = 0.3f, Settle = 0.3f,
+                        FlareTime = 0.22f, FlareSize = 0.3f, Settle = 0.3f, OutTime = 0.16f,
                         Light = 1.05f, LightColor = new Color(1f, 0.62f, 0.30f), LightRange = 0.55f,
                     };
                 case FlameKind.Jet:
@@ -45,7 +46,7 @@ namespace Smoker.Client
                         Sway = 0.0004f, SwayRate = 9f, Flicker = 0.05f, FlickerRate = 24f, Jitter = 0.05f, Lick = 0.05f,
                         Root = new Color(0.35f, 0.55f, 1f, 0.70f), Body = new Color(0.30f, 0.45f, 1f, 0.42f),
                         Tip = new Color(0.95f, 0.50f, 0.25f, 0.16f), Core = new Color(0.75f, 0.88f, 1f, 0.85f), BlueTo = 0.75f,
-                        FlareTime = 0.05f, FlareSize = 0.35f, Settle = 0.08f,
+                        FlareTime = 0.05f, FlareSize = 0.35f, Settle = 0.08f, OutTime = 0.06f,
                         Light = 0.45f, LightColor = new Color(0.72f, 0.78f, 1f), LightRange = 0.35f,
                     };
                 case FlameKind.Match:
@@ -55,7 +56,7 @@ namespace Smoker.Client
                         Sway = 0.0016f, SwayRate = 2.6f, Flicker = 0.16f, FlickerRate = 5f, Jitter = 0.05f, Lick = 0.18f,
                         Root = new Color(0.45f, 0.40f, 0.85f, 0.35f), Body = new Color(1f, 0.62f, 0.20f, 0.62f),
                         Tip = new Color(0.90f, 0.34f, 0.08f, 0.30f), Core = new Color(1f, 0.90f, 0.62f, 0.80f), BlueTo = 0.12f,
-                        FlareTime = 0.3f, FlareSize = 0.85f, Settle = 0.45f,
+                        FlareTime = 0.3f, FlareSize = 0.85f, Settle = 0.45f, OutTime = 0.25f,
                         Light = 0.8f, LightColor = new Color(1f, 0.64f, 0.32f), LightRange = 0.45f,
                     };
                 case FlameKind.Storm:
@@ -65,7 +66,7 @@ namespace Smoker.Client
                         Sway = 0.0022f, SwayRate = 4f, Flicker = 0.26f, FlickerRate = 11f, Jitter = 0.12f, Lick = 0.25f,
                         Root = new Color(1f, 0.80f, 0.55f, 0.75f), Body = new Color(1f, 0.62f, 0.22f, 0.70f),
                         Tip = new Color(0.95f, 0.36f, 0.10f, 0.32f), Core = new Color(1f, 0.95f, 0.80f, 0.90f), BlueTo = 0.02f,
-                        FlareTime = 0.25f, FlareSize = 0.7f, Settle = 0.4f,
+                        FlareTime = 0.25f, FlareSize = 0.7f, Settle = 0.4f, OutTime = 0.3f,
                         Light = 1.25f, LightColor = new Color(1f, 0.70f, 0.40f), LightRange = 0.6f,
                     };
                 default:
@@ -75,7 +76,7 @@ namespace Smoker.Client
                         Sway = 0.0012f, SwayRate = 2.2f, Flicker = 0.08f, FlickerRate = 4f, Jitter = 0.025f, Lick = 0.12f,
                         Root = new Color(0.25f, 0.42f, 1f, 0.60f), Body = new Color(1f, 0.62f, 0.20f, 0.58f),
                         Tip = new Color(0.90f, 0.36f, 0.08f, 0.26f), Core = new Color(1f, 0.90f, 0.62f, 0.72f), BlueTo = 0.18f,
-                        FlareTime = 0.08f, FlareSize = 0.25f, Settle = 0.15f,
+                        FlareTime = 0.08f, FlareSize = 0.25f, Settle = 0.15f, OutTime = 0.1f,
                         Light = 0.9f, LightColor = new Color(1f, 0.66f, 0.34f), LightRange = 0.5f,
                     };
             }
@@ -95,16 +96,18 @@ namespace Smoker.Client
         private const int Rows = 10;
         internal const int Layers = 4;        // 0 halo, 1 body, 2 core, 3 blue cup (flame.py's LAYERS)
         internal const int Verts = Rows * 2 * Layers;
-        private readonly Transform _flame, _lighter;
+        private const string HolderName = "SmokerFlameFx";
+        private readonly Transform _flame, _lighter, _holder;
         private Transform _wheel;
         private readonly Light _light;
+        private readonly Renderer _ribbon;
         private readonly ParticleSystem _sparks;
         private readonly Mesh _mesh;
         private readonly Vector3[] _verts = new Vector3[Verts];
         private readonly Color[] _colors = new Color[Verts];
         private bool _wasOn;
         private static bool _nanWarned;
-        private float _litAt = -10f, _spinFrom, _spinAt = -10f, _wheelAngle;
+        private float _litAt = -10f, _outAt = -10f, _spinFrom, _spinAt = -10f, _wheelAngle;
         private Vector3 _lastPos, _lean;
         private bool _hasLast;
         private readonly float _seed = Random.Range(0f, 100f);
@@ -112,11 +115,14 @@ namespace Smoker.Client
         private FlameKind _kind = FlameKind.Gas;
         private static Camera _camera;
 
-        private FlameFx(Transform lighter, Transform flame, Mesh mesh, Light light, ParticleSystem sparks, Transform wheel)
+        private FlameFx(Transform lighter, Transform flame, Transform holder, Mesh mesh, Renderer ribbon, Light light, ParticleSystem sparks,
+            Transform wheel)
         {
             _lighter = lighter;
             _flame = flame;
+            _holder = holder;
             _mesh = mesh;
+            _ribbon = ribbon;
             _light = light;
             _sparks = sparks;
             _wheel = wheel;
@@ -146,6 +152,15 @@ namespace Smoker.Client
 
         public void SetWheel(Transform wheel) => _wheel = wheel;
 
+        /// <summary>For a flame whose carrier is going away for good (a dropped match): its ribbon mesh is its own, free it.</summary>
+        public void Dispose()
+        {
+            if (_mesh != null)
+            {
+                UnityEngine.Object.Destroy(_mesh);
+            }
+        }
+
         public static FlameFx Attach(Transform lighter, Transform flame, Material particleTemplate, Transform wheel = null)
         {
             if (lighter == null || flame == null)
@@ -153,24 +168,33 @@ namespace Smoker.Client
                 return null;
             }
 
+            // The ribbon and its light live in a holder beside the Flame object (under the lighter or match) that follows
+            // the flame while it burns: the clips switch the Flame object itself off, and anything under it vanished in that
+            // frame. Out here the flame can die down over its kind's OutTime first.
+            var holder = lighter.Find(HolderName);
+            if (holder == null)
+            {
+                holder = new GameObject(HolderName).transform;
+                holder.SetParent(lighter, false);
+                holder.gameObject.layer = flame.gameObject.layer;
+            }
+
             var flameMat = CigaretteLook.FlameMaterial(particleTemplate);
             Mesh mesh = null;
+            Renderer ribbonRenderer = null;
             if (flameMat != null)
             {
-                // the bundle's cones and any old flame card off, the ribbon on
+                // the bundle's cones (and anything else under the Flame object) off: the ribbon draws the flame
                 foreach (var r in flame.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    if (r.name != "FlameRibbon")
-                    {
-                        r.enabled = false;
-                    }
+                    r.enabled = false;
                 }
 
-                var ribbon = flame.Find("FlameRibbon");
+                var ribbon = holder.Find("FlameRibbon");
                 if (ribbon == null)
                 {
                     ribbon = new GameObject("FlameRibbon").transform;
-                    ribbon.SetParent(flame, false);
+                    ribbon.SetParent(holder, false);
                     ribbon.gameObject.layer = flame.gameObject.layer;
                     var m = new Mesh { name = "smoker_flame_ribbon" };
                     m.MarkDynamic();
@@ -188,13 +212,15 @@ namespace Smoker.Client
                 }
 
                 mesh = ribbon.GetComponent<MeshFilter>().sharedMesh;
+                ribbonRenderer = ribbon.GetComponent<MeshRenderer>();
+                ribbonRenderer.enabled = false;
             }
 
-            var lightT = flame.Find("FlameLight");
+            var lightT = holder.Find("FlameLight");
             if (lightT == null)
             {
                 lightT = new GameObject("FlameLight").transform;
-                lightT.SetParent(flame, false);
+                lightT.SetParent(holder, false);
                 lightT.gameObject.AddComponent<Light>();
             }
 
@@ -251,7 +277,8 @@ namespace Smoker.Client
                 sparks = sparksT.GetComponent<ParticleSystem>();
             }
 
-            return new FlameFx(lighter, flame, mesh, lightT.GetComponent<Light>(), sparks, wheel != null ? wheel : lighter.Find("Model/Wheel"));
+            return new FlameFx(lighter, flame, holder, mesh, ribbonRenderer, lightT.GetComponent<Light>(), sparks,
+                wheel != null ? wheel : lighter.Find("Model/Wheel"));
         }
 
         private static Vector2[] RibbonUv()
@@ -339,11 +366,15 @@ namespace Smoker.Client
             return s - Mathf.Floor(s);
         }
 
+        /// <summary>How long a flame takes to bloom from the spark to its flare (a gas lighter ~0.04 s, a match ~0.12 s):
+        /// short enough to read as catching, long enough not to pop on in one frame.</summary>
+        public static float Rise(FlameStyle st) => Mathf.Clamp(st.FlareTime * 0.45f, 0.035f, 0.12f);
+
         /// <summary>The flame's growth from catching: a flare to FlareSize (relative) at FlareTime, settling over Settle.</summary>
         public static float Catch(FlameStyle st, float since)
         {
             if (since < 0f) return 0f;
-            var rise = Mathf.Min(st.FlareTime * 0.35f, 0.05f);
+            var rise = Rise(st);
             if (since < rise) return Mathf.Lerp(0.15f, 1f + st.FlareSize, since / rise);
             if (since < st.FlareTime) return 1f + st.FlareSize;
             var u = Mathf.Clamp01((since - st.FlareTime) / Mathf.Max(st.Settle, 0.01f));
@@ -367,13 +398,24 @@ namespace Smoker.Client
             if (on && !_wasOn)
             {
                 _litAt = t;
+                _outAt = -10f;
                 _hasLast = false;
                 _lean = Vector3.zero;
             }
+            else if (!on && _wasOn)
+            {
+                _outAt = t;           // the source stopped: die down where it was
+            }
 
             _wasOn = on;
-            if (!on)
+            var dying = on ? 0f : Mathf.Clamp01((t - _outAt) / Mathf.Max(_style.OutTime, 0.01f));
+            if (!on && (dying >= 1f || _holder == null || !_holder.gameObject.activeInHierarchy))
             {
+                if (_ribbon != null && _ribbon.enabled)
+                {
+                    _ribbon.enabled = false;
+                }
+
                 if (_light != null && _light.enabled)
                 {
                     _light.enabled = false;       // out with the flame, never lingering (cancel, discard, pooled reuse)
@@ -383,6 +425,12 @@ namespace Smoker.Client
                 return;
             }
 
+            if (on && _holder != null)
+            {
+                _holder.SetPositionAndRotation(_flame.position, _flame.rotation);
+            }
+
+            var root = _holder != null ? _holder : _flame;
             // lean away from the carrier's motion (the flame trails), smoothed
             var pos = _lighter.position;
             var v = _hasLast && dt > 0f ? (pos - _lastPos) / dt : Vector3.zero;
@@ -396,15 +444,16 @@ namespace Smoker.Client
                 _camera = Camera.main;
             }
 
-            var toCam = _camera != null ? _camera.transform.position - _flame.position : -_flame.up;
-            var energy = Shape(t, t - _litAt, _flame.forward, _lean, toCam, _verts, _colors, _style, _seed, HeightScale);
+            var toCam = _camera != null ? _camera.transform.position - root.position : -root.up;
+            var energy = Shape(t, t - _litAt, root.forward, _lean, toCam, _verts, _colors, _style, _seed, HeightScale, dying,
+                SmokerPlugin.FlameBrightness != null ? SmokerPlugin.FlameBrightness.Value : 1f);
             if (_mesh != null)
             {
-                // world -> the flame's local frame (the renderer is its child at identity)
+                // world -> the ribbon's frame (the holder's child at identity)
                 var finite = true;
                 for (var i = 0; i < _verts.Length; i++)
                 {
-                    _verts[i] = _flame.InverseTransformPoint(_flame.position + _verts[i]);
+                    _verts[i] = root.InverseTransformPoint(root.position + _verts[i]);
                     finite &= !(float.IsNaN(_verts[i].x) || float.IsNaN(_verts[i].y) || float.IsNaN(_verts[i].z) ||
                                 float.IsInfinity(_verts[i].x) || float.IsInfinity(_verts[i].y) || float.IsInfinity(_verts[i].z));
                 }
@@ -421,6 +470,11 @@ namespace Smoker.Client
                     _nanWarned = true;
                     SmokerPlugin.Log.LogWarning("Smoker: the flame's shape came out invalid (NaN) this frame; kept the last one");
                 }
+
+                if (_ribbon != null && !_ribbon.enabled)
+                {
+                    _ribbon.enabled = true;
+                }
             }
 
             if (_light != null)
@@ -429,7 +483,7 @@ namespace Smoker.Client
                 _light.enabled = strength > 0f;
                 _light.color = _style.LightColor;
                 _light.range = _style.LightRange;
-                _light.transform.position = _flame.position + _flame.forward * _style.Height * HeightScale * 0.35f;
+                _light.transform.position = root.position + root.forward * _style.Height * HeightScale * 0.35f;
                 _light.intensity = 0.85f * strength * LightScale * _style.Light * energy;
             }
         }
@@ -437,9 +491,15 @@ namespace Smoker.Client
         /// <summary>The ribbon at time t (seconds since lit: since), world offsets from the flame's root; returns the light's
         /// relative energy (1 = steady). axis: the flame's up; lean: a sideways offset per unit height; toCam: to the eye.</summary>
         public static float Shape(float t, float since, Vector3 axis, Vector3 lean, Vector3 toCam, Vector3[] verts, Color[] colors,
-            FlameStyle st, float seed, float scale)
+            FlameStyle st, float seed, float scale, float dying = 0f, float bright = 1f)
         {
             var grow = Catch(st, since);
+            // catching: the first spark-sized flame fades in over the bloom instead of appearing at full strength;
+            // going out: it sinks toward its root and fades (gas cut: fast; a match shaken out: a little longer)
+            var appear = Edge(0f, Rise(st), since);
+            var fall = Edge(0f, 1f, dying);
+            var fade = appear * (1f - fall) * (1f - fall) * Mathf.Max(0f, bright);
+            grow *= 1f - 0.75f * fall;
             var flick = 1f + st.Flicker * (Noise(t * st.FlickerRate, seed) * 2f - 1f) + st.Jitter * (Noise(t * st.FlickerRate * 3.7f, seed + 7f) * 2f - 1f);
             var h = st.Height * scale * Mathf.Min(grow, 1f + st.FlareSize * 0.5f) * flick;
             var w = st.Width * scale * Mathf.Lerp(1f, grow, 0.6f) * (1f + 0.4f * st.Jitter * (Noise(t * 13f, seed + 3f) * 2f - 1f));
@@ -504,6 +564,7 @@ namespace Smoker.Client
                         col = Color.Lerp(col, new Color(1f, 0.88f, 0.62f, Mathf.Min(1f, col.a * 1.15f)), flare * 0.3f);
                     }
 
+                    col.a *= fade;
                     var k = layer * Rows * 2 + i * 2;
                     verts[k] = c - side * half;
                     verts[k + 1] = c + side * half;
@@ -512,7 +573,7 @@ namespace Smoker.Client
                 }
             }
 
-            return Mathf.Clamp(flick * Mathf.Lerp(1f, grow, 0.7f), 0f, 2.2f);
+            return Mathf.Clamp(flick * Mathf.Lerp(1f, grow, 0.7f) * appear * (1f - fall), 0f, 2.2f);
         }
     }
 }

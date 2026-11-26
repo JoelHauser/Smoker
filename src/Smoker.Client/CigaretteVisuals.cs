@@ -192,7 +192,10 @@ namespace Smoker.Client
             // at the same ones), each dressed on the reused cigarette and lighter objects
             var opaque = OpaqueMaterial();
             var brand = Ignition.BrandOf(controller.Item, true);
-            ToolLook.ApplyBrand(cigarette, brand, opaque);
+            // a forced brand (F12 testing) shows that brand's own cigarette, not the variant's art
+            var variant = SmokerPlugin.ForceBrand.Value == BrandChoice.Auto && controller.Item != null
+                ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null;
+            ToolLook.ApplyBrand(cigarette, brand, variant, opaque);
             var golden = Ignition.IsGolden(controller.Item, true);
             ToolLook.ApplyGolden(cigarette, golden, opaque);
             var (tool, why) = Ignition.Choose(player, true);
@@ -292,7 +295,7 @@ namespace Smoker.Client
             cigarette.localRotation = HoldRotation;
             var opaque = OpaqueMaterial();
             var brand = Ignition.BrandOf(controller.Item, false);
-            ToolLook.ApplyBrand(cigarette, brand, opaque);
+            ToolLook.ApplyBrand(cigarette, brand, controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, opaque);
             ToolLook.ApplyGolden(cigarette, Ignition.IsGolden(controller.Item, false), opaque);
 
             // the ignition tool this player carries (the same derivation as on their own client), in the left hand for

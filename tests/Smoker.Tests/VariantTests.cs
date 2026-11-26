@@ -105,5 +105,43 @@ namespace Smoker.Tests
             Assert.NotEqual(a, Variants.StableId("offer|x|z"));
             Assert.True(SPTarkov.Server.Core.Models.Common.MongoId.IsValidMongoId(a));
         }
+
+        [Fact]
+        public void CustomArtFieldsAreOptionalAndValidated()
+        {
+            var good = Example();
+            good.Look.PackTexture = "menthol_faces.png";
+            good.Look.PackLayout = "faces";
+            good.Look.PackNormal = "menthol_faces_n.png";
+            good.Look.PackGloss = 0.25;
+            good.Look.PaperTexture = "menthol_paper.png";
+            good.Look.FilterTexture = "menthol_tipping.png";
+            good.Look.FilterEndTexture = "menthol_filter_end.png";
+            good.Look.BandColor = "#2E7D5B";
+            Assert.Empty(Check(good));
+
+            var bad = Example();
+            bad.Look.PackLayout = "cube";
+            bad.Look.PackNormal = "../normal.png";
+            bad.Look.PackGloss = 1.5;
+            bad.Look.PaperTexture = "C:/paper.png";
+            bad.Look.FilterTexture = "tipping.tga";
+            bad.Look.FilterEndTexture = "sub/end.png";
+            bad.Look.BandColor = "green";
+            var errors = Check(bad);
+            foreach (var field in new[] { "packLayout", "packNormal", "packGloss", "paperTexture", "filterTexture", "filterEndTexture", "bandColor" })
+            {
+                Assert.Contains(errors, e => e.Contains(field));
+            }
+        }
+
+        [Fact]
+        public void TheFacesLayoutNeedsArtworkDrawnForIt()
+        {
+            var v = Example();
+            v.Look.PackLayout = "faces";
+            v.Look.PackTexture = null;
+            Assert.Contains(Check(v), e => e.Contains("packLayout 'faces' needs"));
+        }
     }
 }

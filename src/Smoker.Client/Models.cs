@@ -27,6 +27,13 @@ namespace Smoker.Client
         public string PackTexture;
         public string PackTint;
         public string TextureProperty = "_MainTex";
+        public string PackLayout = "atlas";          // "atlas": the vanilla UVs into scrap_d; "faces": PackLayout's own UVs
+        public string PackNormal;                    // optional normal map (RGB tangent space, green up)
+        public float? PackGloss;                     // replaces the art's alpha (gloss) when set
+        public string PaperTexture;                  // the cigarette's paper, tipping and filter end, per variant
+        public string FilterTexture;
+        public string FilterEndTexture;
+        public string BandColor;
         public float Nicotine = 1f;
         public string BuffSet = "";
     }

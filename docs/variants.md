@@ -24,13 +24,16 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
    - Strike: `5734770f24597738025ee254`
 
    Give it a `name`, and optionally a `shortName` and `description`.
-3. **Assign the pack artwork.**
-   - `look.packTexture`: a PNG or JPG in `BepInEx/plugins/Smoker/art/`, replacing the base pack's texture on this
-     variant only. Start from a copy of the base pack's texture so the print lines up with the model's UVs; the size
-     doesn't have to match.
+3. **Assign the artwork.** [custom-cigarettes.md](custom-cigarettes.md) has the exact image requirements, templates
+   and a checklist. In short:
+   - `look.packTexture` + `look.packLayout: "faces"`: one PNG drawn on Smoker's six-face template, this variant only.
+     (The default `"atlas"` layout needs a full copy of the game's shared 2048 px atlas instead.) Optional
+     `look.packNormal` and `look.packGloss`.
    - `look.packTint`: `#RRGGBB`, multiplied over the artwork. Works with or without a texture.
    - `look.cigarette`: one of `Generic`, `Apollo`, `Malboro`, `Wilston`, `Strike`. Leave it empty to use the base
      pack's cigarette.
+   - `look.paperTexture`, `look.filterTexture`, `look.filterEndTexture`, `look.bandColor`: the cigarette's own paper,
+     tipping, mouth end and band, over that brand's.
 4. **Choose the effects.**
    - `gameplay.effectProfile`: a name from `effectProfiles`.
    - `gameplay.nicotine`: 1 is a standard cigarette, 0.5 a light one, 1.5 a strong one. It scales how fast the habit
@@ -64,8 +67,8 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
 }
 ```
 
-The example uses existing assets only: the Wilston model, tinted. For real new artwork, add a PNG and set
-`look.packTexture`. No artwork ships with the mod.
+The example uses existing assets only: the Wilston model, tinted. For real new artwork see
+[custom-cigarettes.md](custom-cigarettes.md). No finished artwork ships with the mod; the templates are in `docs/templates`.
 
 ## How it works
 

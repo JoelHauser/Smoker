@@ -92,7 +92,7 @@ namespace Smoker.Client
         private readonly SmokeLight _light = new SmokeLight();
         private ParticleSystem.Particle[] _out;
         private int _steppedFrame = -1;
-        private float _tint = 1f;
+        private float _tint = 1f, _alpha = 1f;
 
         public void Feed(Vector3 tip, Vector3 velocity, float dt, float strength)
         {
@@ -103,6 +103,7 @@ namespace Smoker.Client
             }
 
             _tint = _light.Tint(tip);
+            _alpha = _light.Alpha;
             Plume.Emit(SmokeDraw.ToV3(tip), SmokeDraw.ToV3(velocity), dt, strength);
         }
 
@@ -127,7 +128,7 @@ namespace Smoker.Client
                     Plume.FadeNear(SmokeDraw.ToV3(cam.transform.position));
                 }
 
-                SmokeDraw.Upload(Draw, Plume, ref _out, SmokeDraw.TipAlbedo * _tint, null);
+                SmokeDraw.Upload(Draw, Plume, ref _out, SmokeDraw.TipAlbedo * _tint, _alpha, null);
             }
             catch (System.Exception ex)
             {
@@ -198,9 +199,14 @@ namespace Smoker.Client
             return ps;
         }
 
-        /// <summary>The sim's particles into the system; which: null = all, else only those it accepts.</summary>
+        /// <summary>Below this opacity (a 255th) a particle can't change a pixel: it is left out rather than drawn as an
+        /// invisible quad (the breath's billows near the eye are large; FadeNear zeroes many of them).</summary>
+        public const float MinAlpha = 1f / 255f;
+
+        /// <summary>The sim's particles into the system; which: null = all, else only those it accepts. alphaScale: the
+        /// light's and the F12 opacity's share.</summary>
         public static void Upload(ParticleSystem ps, SmokeParticles sim, ref ParticleSystem.Particle[] buffer, Color lit,
-            System.Func<int, bool> which)
+            float alphaScale, System.Func<int, bool> which)
         {
             if (buffer == null || buffer.Length < sim.Max)
             {
@@ -211,6 +217,12 @@ namespace Smoker.Client
             for (var i = 0; i < sim.Count; i++)
             {
                 if (which != null && !which(i))
+                {
+                    continue;
+                }
+
+                var alpha = Mathf.Clamp01(sim.Alpha[i] * alphaScale);
+                if (alpha < MinAlpha)
                 {
                     continue;
                 }
@@ -226,8 +238,7 @@ namespace Smoker.Client
                     startLifetime = sim.Life[i] + 1f,
                     remainingLifetime = sim.Life[i] + 1f - sim.Age[i],
                     randomSeed = sim.Seed[i],
-                    startColor = new Color(Mathf.Clamp01(lit.r * shade), Mathf.Clamp01(lit.g * shade), Mathf.Clamp01(lit.b * shade),
-                        Mathf.Clamp01(sim.Alpha[i])),
+                    startColor = new Color(Mathf.Clamp01(lit.r * shade), Mathf.Clamp01(lit.g * shade), Mathf.Clamp01(lit.b * shade), alpha),
                 };
             }
 
@@ -235,54 +246,123 @@ namespace Smoker.Client
         }
     }
 
-    /// <summary>How brightly lit the air around a point is, from the scene's light probes (their irradiance: the light
-    /// a white diffuse surface there gets), so unlit smoke particles take the room's light: grey in shade, faint in the
-    /// dark, never glowing. Sampled a few times a second; 1 where there are no probes.
-    /// (Was sqrt(lum) x 1.5 floored at 0.28, on a 0.9 white: at night and indoors the smoke stayed a glowing light grey.)</summary>
+    /// <summary>How brightly lit the air around a point is, for unlit smoke particles (the legacy particle shader the bundle
+    /// ships ignores scene lights): the strongest of the scene's light probes there, its ambient probe, and the sun if
+    /// nothing blocks the way to it (one raycast). Sampled a few times a second; SmokeShade turns it into the smoke's
+    /// colour and opacity.
+    /// 2026-11-26: the light probes alone read 0.002 on a lit Factory (EFT lights most of its scenes with realtime lights
+    /// the probes don't hold), which drew every smoke at 6% brightness: dark grey blots and ribbons.</summary>
     internal sealed class SmokeLight
     {
         private static readonly Vector3[] Directions = { Vector3.up, Vector3.down, Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+        private static int _mask = -1;
+        private static Light _sun;
+        private static int _sunSearchedIn = -1;
         private readonly Color[] _results = new Color[6];
         private float _at = -10f;
-        private float _tint = 1f;
-        private bool _failed, _sampled;
+        private float _tint = 1f, _alpha = 1f;
+        private bool _sampled;
 
-        /// <summary>The last probe luminance read (-1: none yet, 0: no probes), for the diagnostics log.</summary>
-        public float Lum { get; private set; } = -1f;
+        /// <summary>The last readings (-1: none yet), for the diagnostics log.</summary>
+        public float Probe { get; private set; } = -1f;
+        public float Ambient { get; private set; } = -1f;
+        public float Sun { get; private set; } = -1f;
+        public bool SunBlocked { get; private set; }
 
+        /// <summary>The smoke's opacity share from the light (1 in a lit place, less in the dark), F12 opacity included.</summary>
+        public float Alpha => _alpha * (SmokerPlugin.SmokeOpacity != null ? SmokerPlugin.SmokeOpacity.Value : 1f);
+
+        public string Describe() =>
+            $"light probes {Probe:0.000}, ambient {Ambient:0.000}, sun {Sun:0.000}{(SunBlocked ? " (blocked)" : "")} -> colour {_tint:0.00}, opacity {_alpha:0.00}";
+
+        /// <summary>The smoke's colour scale (times its albedo), F12 brightness included.</summary>
         public float Tint(Vector3 position)
         {
-            if (_failed || Time.time - _at < 0.3f)
+            var user = SmokerPlugin.SmokeBrightness != null ? SmokerPlugin.SmokeBrightness.Value : 1f;
+            if (Time.time - _at < 0.3f)
             {
-                return _tint;
+                return _tint * user;
             }
 
             _at = Time.time;
-            try
+            Probe = Sample(() =>
             {
                 LightProbes.GetInterpolatedProbe(position, null, out SphericalHarmonicsL2 sh);
-                sh.Evaluate(Directions, _results);
-                var sum = 0f;
-                foreach (var c in _results)
+                return Luminance(sh);
+            });
+            Ambient = Sample(() => Luminance(RenderSettings.ambientProbe));
+            Sun = Sample(() => SunAt(position));
+            var (colour, alpha) = SmokeShade.Map(SmokeShade.Light(Probe, Ambient, Sun));
+            _tint = _sampled ? Mathf.Lerp(_tint, colour, 0.5f) : colour;
+            _alpha = _sampled ? Mathf.Lerp(_alpha, alpha, 0.5f) : alpha;
+            _sampled = true;
+            return _tint * user;
+        }
+
+        private float Luminance(SphericalHarmonicsL2 sh)
+        {
+            sh.Evaluate(Directions, _results);
+            var sum = 0f;
+            foreach (var c in _results)
+            {
+                sum += 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            }
+
+            return sum / _results.Length;
+        }
+
+        private float SunAt(Vector3 position)
+        {
+            var sun = RenderSettings.sun;
+            if (sun == null)
+            {
+                // the scene doesn't name its sun: the strongest directional light, looked up once per scene (a search of
+                // every light is too slow to repeat)
+                var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+                if (_sun == null && _sunSearchedIn != scene)
                 {
-                    sum += 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+                    _sunSearchedIn = scene;
+                    var best = 0f;
+                    foreach (var l in Object.FindObjectsOfType<Light>())
+                    {
+                        if (l != null && l.type == LightType.Directional && l.isActiveAndEnabled && l.intensity > best)
+                        {
+                            best = l.intensity;
+                            _sun = l;
+                        }
+                    }
                 }
 
-                var lum = sum / _results.Length;
-                Lum = lum;
-                // no probes: all zero; keep full brightness. Gently compressed (lifted a little in the dark, where the eye
-                // adapts), but no floor that makes it glow
-                var target = lum <= 1e-4f ? 1f : Mathf.Clamp(1.25f * Mathf.Pow(lum, 0.55f), 0.06f, 1f);
-                _tint = _sampled ? Mathf.Lerp(_tint, target, 0.5f) : target;
-                _sampled = true;
+                sun = _sun;
+            }
+
+            SunBlocked = false;
+            if (sun == null || !sun.isActiveAndEnabled || sun.intensity <= 0f)
+            {
+                return 0f;
+            }
+
+            if (_mask == -1)
+            {
+                _mask = LayerMask.GetMask("Terrain", "HighPolyCollider", "LowPolyCollider");
+            }
+
+            SunBlocked = Physics.Raycast(position, -sun.transform.forward, 80f, _mask, QueryTriggerInteraction.Ignore);
+            var c = sun.color;
+            return SunBlocked ? 0f : sun.intensity * (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b);
+        }
+
+        private static float Sample(System.Func<float> read)
+        {
+            try
+            {
+                var v = read();
+                return float.IsNaN(v) || float.IsInfinity(v) ? 0f : Mathf.Max(0f, v);
             }
             catch
             {
-                _failed = true;
-                _tint = 1f;
+                return 0f;
             }
-
-            return _tint;
         }
     }
 }

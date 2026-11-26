@@ -14,8 +14,14 @@ namespace Smoker.Client
     {
         private static readonly Dictionary<Brand, Material[]> BrandMaterials = new Dictionary<Brand, Material[]>();
 
-        /// <summary>The brand's tipping ("Filter"), filter end ("FilterStain") and band on a dressed cigarette.</summary>
-        public static void ApplyBrand(Transform cigarette, Brand brand, Material opaque)
+        private static readonly Dictionary<string, Material> VariantMaterials = new Dictionary<string, Material>();
+
+        /// <summary>The cigarette's paper, tipping ("Filter"), filter end ("FilterStain") and band, every smoke (the cigarette
+        /// object is reused: whatever the last one wore is replaced): the variant's own art files where it names them
+        /// (look.paperTexture, filterTexture, filterEndTexture, bandColor), else the brand's. A missing file falls back
+        /// to the brand's part. Materials are cached per brand and per art file, never edited after creation, so one
+        /// variant's look can't leak onto another's.</summary>
+        public static void ApplyBrand(Transform cigarette, Brand brand, VariantInfo variant, Material opaque)
         {
             if (cigarette == null || opaque == null)
             {
@@ -39,9 +45,10 @@ namespace Smoker.Client
                     BrandMaterials[brand] = m;
                 }
 
-                Set(cigarette, "Filter", m[0]);
-                Set(cigarette, "FilterStain", m[1]);
-                Set(cigarette, "Band", m[2]);
+                Set(cigarette, "Paper", ArtMaterial("paper", variant?.PaperTexture, true, 0.14f, opaque) ?? CigaretteLook.PaperMaterial ?? opaque);
+                Set(cigarette, "Filter", ArtMaterial("filter", variant?.FilterTexture, true, 0.15f, opaque) ?? m[0]);
+                Set(cigarette, "FilterStain", ArtMaterial("filter_end", variant?.FilterEndTexture, false, 0.14f, opaque) ?? m[1]);
+                Set(cigarette, "Band", BandMaterial(variant?.BandColor, opaque) ?? m[2]);
             }
             catch (Exception ex)
             {
@@ -49,15 +56,51 @@ namespace Smoker.Client
             }
         }
 
+        private static Material ArtMaterial(string part, string file, bool wrapU, float gloss, Material opaque)
+        {
+            if (string.IsNullOrEmpty(file))
+            {
+                return null;
+            }
+
+            var key = part + "|" + file;
+            if (VariantMaterials.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            // the cigarette's materials are opaque Standard: alpha is not read (no cut-outs, no gloss map)
+            var tex = ArtFiles.Colour(file, null, 1f, wrapU);
+            var material = tex != null ? CigaretteLook.Clone(opaque, part + "_art_" + System.IO.Path.GetFileNameWithoutExtension(file), tex, Color.white, gloss) : null;
+            VariantMaterials[key] = material;
+            return material;
+        }
+
+        private static Material BandMaterial(string hex, Material opaque)
+        {
+            var colour = ArtFiles.Hex(hex);
+            if (colour == null)
+            {
+                return null;
+            }
+
+            var key = "band|" + hex.ToUpperInvariant();
+            if (!VariantMaterials.TryGetValue(key, out var material) || material == null)
+            {
+                material = CigaretteLook.Clone(opaque, "band_" + hex.TrimStart('#'), CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true), colour.Value, 0.35f);
+                VariantMaterials[key] = material;
+            }
+
+            return material;
+        }
+
         private static Material[] _golden;
-        private static Material _paper;
         private static Mesh _stampMesh;
         public const string StampName = "GoldStamp";
 
-        /// <summary>The rare golden cigarette's finish, put on after the brand (ApplyBrand sets the filter and band every
-        /// smoke): metallic gold paper and filter on the ordinary textures, so the seam, the print and the brand band
-        /// stay readable and the game's reflections give the highlights. Not golden: the ordinary paper back on (the
-        /// cigarette object is reused, a golden one must not leave its paper on the next).</summary>
+        /// <summary>The rare golden cigarette's finish, put on after the brand (ApplyBrand sets the paper, filter and band
+        /// every smoke, so a golden one never leaves its paper on the next): metallic gold paper and filter, the game's
+        /// reflections give the highlights. Not golden: only the stamp needs hiding.</summary>
         public static void ApplyGolden(Transform cigarette, bool golden, Material opaque)
         {
             if (cigarette == null || opaque == null)
@@ -68,19 +111,10 @@ namespace Smoker.Client
             try
             {
                 var paper = cigarette.Find("Paper")?.GetComponent<Renderer>();
-                if (paper != null && _paper == null && (_golden == null || paper.sharedMaterial != _golden[0]))
-                {
-                    _paper = paper.sharedMaterial;      // the ordinary paper, seen before any golden one
-                }
-
                 var stamp = cigarette.Find(StampName);
                 if (!golden)
                 {
-                    if (paper != null && _paper != null)
-                    {
-                        paper.sharedMaterial = _paper;
-                    }
-
+                    // ApplyBrand has already put this smoke's own paper, filter and band back on
                     if (stamp != null && stamp.gameObject.activeSelf)
                     {
                         stamp.gameObject.SetActive(false);

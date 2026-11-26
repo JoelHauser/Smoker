@@ -102,6 +102,13 @@ public sealed class SmokerDatabase(
                     PackTexture = string.IsNullOrEmpty(v.Look?.PackTexture) ? null : v.Look.PackTexture,
                     PackTint = string.IsNullOrEmpty(v.Look?.PackTint) ? null : v.Look.PackTint,
                     TextureProperty = string.IsNullOrEmpty(v.Look?.TextureProperty) ? "_MainTex" : v.Look.TextureProperty,
+                    PackLayout = string.IsNullOrEmpty(v.Look?.PackLayout) ? "atlas" : v.Look.PackLayout.ToLowerInvariant(),
+                    PackNormal = string.IsNullOrEmpty(v.Look?.PackNormal) ? null : v.Look.PackNormal,
+                    PackGloss = v.Look?.PackGloss,
+                    PaperTexture = string.IsNullOrEmpty(v.Look?.PaperTexture) ? null : v.Look.PaperTexture,
+                    FilterTexture = string.IsNullOrEmpty(v.Look?.FilterTexture) ? null : v.Look.FilterTexture,
+                    FilterEndTexture = string.IsNullOrEmpty(v.Look?.FilterEndTexture) ? null : v.Look.FilterEndTexture,
+                    BandColor = string.IsNullOrEmpty(v.Look?.BandColor) ? null : v.Look.BandColor,
                     Nicotine = v.Gameplay?.Nicotine ?? 1,
                     BuffSet = config.EffectProfiles[v.Gameplay?.EffectProfile ?? "standard"].BuffSet,
                 });

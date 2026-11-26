@@ -51,6 +51,7 @@ namespace Smoker.Client
         internal static ConfigEntry<ToolChoice> ForceTool;
         internal static ConfigEntry<BrandChoice> ForceBrand;
         internal static ConfigEntry<GoldenChoice> ForceGolden;
+        internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
 
         private void Awake()
         {
@@ -94,6 +95,17 @@ namespace Smoker.Client
                                       "Replaces the game's skill speed-up while you smoke.", new AcceptableValueRange<float>(0.6f, 1.5f)));
             ForceDiscard = Config.Bind("Debug", "Force discard variant", DiscardVariant.Auto,
                 "Testing: always get rid of the cigarette this way. Auto picks one at random, not the same twice in a row.");
+
+            EmberBrightness = Config.Bind("Visuals", "Ember brightness", 1f,
+                new ConfigDescription("How brightly the coal glows, at rest and on a drag (1 = as made).", new AcceptableValueRange<float>(0.25f, 2f)));
+            FlameBrightness = Config.Bind("Visuals", "Flame brightness", 1f,
+                new ConfigDescription("How bright lighter and match flames are drawn (1 = as made; lower it if bloom washes them out).",
+                    new AcceptableValueRange<float>(0.25f, 1.5f)));
+            SmokeOpacity = Config.Bind("Visuals", "Smoke opacity", 1f,
+                new ConfigDescription("How thick the cigarette's smoke and your exhale look (1 = as made).", new AcceptableValueRange<float>(0.25f, 2f)));
+            SmokeBrightness = Config.Bind("Visuals", "Smoke brightness", 1f,
+                new ConfigDescription("How light the smoke is drawn, on top of what the scene's light gives it (1 = as made).",
+                    new AcceptableValueRange<float>(0.5f, 1.5f)));
 
             Backend.LoadConfig();
 

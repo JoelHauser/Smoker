@@ -17,12 +17,11 @@ namespace Smoker.Client
     /// when a vanilla pack gets a model that once carried art.</summary>
     internal static class PackArt
     {
-        private static readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
-        private static readonly HashSet<string> Reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
         private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int BumpId = Shader.PropertyToID("_BumpMap");
 
-        public static string ArtFolder => Path.Combine(BepInEx.Paths.PluginPath, "Smoker", "art");
+        public static string ArtFolder => ArtFiles.Folder;
 
         public static void Patch(Harmony harmony)
         {
@@ -93,17 +92,20 @@ namespace Smoker.Client
         private static void HashPostfix(Item item, ref int __result)
         {
             var v = item != null ? Backend.VariantOf(item.TemplateId.ToString()) : null;
-            if (v == null || (string.IsNullOrEmpty(v.PackTexture) && string.IsNullOrEmpty(v.PackTint)))
+            if (v == null || (string.IsNullOrEmpty(v.PackTexture) && string.IsNullOrEmpty(v.PackTint) && string.IsNullOrEmpty(v.PackNormal)))
             {
                 return;
             }
 
-            var stamp = (v.PackTint ?? "").GetHashCode();
-            var path = string.IsNullOrEmpty(v.PackTexture) ? null : Path.Combine(ArtFolder, v.PackTexture);
-            if (path != null && File.Exists(path))
+            var stamp = ((v.PackTint ?? "") + "|" + (v.PackLayout ?? "") + "|" + (v.PackGloss?.ToString("0.###") ?? "")).GetHashCode();
+            foreach (var file in new[] { v.PackTexture, v.PackNormal })
             {
-                var info = new FileInfo(path);
-                stamp ^= info.Length.GetHashCode() ^ info.LastWriteTimeUtc.Ticks.GetHashCode();
+                var path = string.IsNullOrEmpty(file) ? null : Path.Combine(ArtFolder, file);
+                if (path != null && File.Exists(path))
+                {
+                    var info = new FileInfo(path);
+                    stamp = stamp * 17 ^ info.Length.GetHashCode() ^ info.LastWriteTimeUtc.Ticks.GetHashCode();
+                }
             }
 
             __result ^= stamp * 31 + 7;
@@ -117,9 +119,18 @@ namespace Smoker.Client
             }
 
             var marker = model.GetComponent<PackArtMarker>();
-            var texture = variant != null ? Load(variant.PackTexture) : null;
-            var tint = variant != null && TryTint(variant.PackTint, out var c) ? c : (Color?)null;
-            if (texture == null && tint == null)
+            var faces = variant != null && string.Equals(variant.PackLayout, "faces", StringComparison.OrdinalIgnoreCase);
+            var texture = variant != null ? ArtFiles.Colour(variant.PackTexture, variant.PackGloss, ArtFiles.VanillaPackGloss) : null;
+            var normal = variant != null ? ArtFiles.Normal(variant.PackNormal) : null;
+            var tint = variant != null ? ArtFiles.Hex(variant.PackTint) : null;
+            // the faces layout only makes sense with artwork drawn for it: without the texture the atlas UVs stay
+            faces &= texture != null;
+            if (faces && normal == null)
+            {
+                normal = ArtFiles.FlatNormal();
+            }
+
+            if (texture == null && tint == null && normal == null)
             {
                 if (marker != null)
                 {
@@ -151,6 +162,11 @@ namespace Smoker.Client
                     Block.SetTexture(property, texture);
                 }
 
+                if (normal != null && material.HasProperty(BumpId))
+                {
+                    Block.SetTexture(BumpId, normal);
+                }
+
                 if (tint != null && material.HasProperty(ColorId))
                 {
                     Block.SetColor(ColorId, material.GetColor(ColorId) * tint.Value);
@@ -158,10 +174,54 @@ namespace Smoker.Client
 
                 r.SetPropertyBlock(Block);
             }
+
+            SetLayout(model, marker, faces && texture != null);
+        }
+
+        /// <summary>The faces layout: the pack box's mesh swapped for one with Smoker's UVs (PackLayout), on this pooled model
+        /// only; the original goes back when the layout isn't wanted. Other meshes (shadow, collider) are left alone.</summary>
+        private static void SetLayout(GameObject model, PackArtMarker marker, bool faces)
+        {
+            foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (marker.Meshes.TryGetValue(filter, out var original))
+                {
+                    if (!faces)
+                    {
+                        filter.sharedMesh = original;
+                        marker.Meshes.Remove(filter);
+                    }
+
+                    continue;
+                }
+
+                var mesh = filter.sharedMesh;
+                if (!faces || mesh == null || !PackLayout.IsPackBox(mesh.bounds.size.x, mesh.bounds.size.y, mesh.bounds.size.z))
+                {
+                    continue;
+                }
+
+                marker.Meshes[filter] = mesh;
+                filter.sharedMesh = FacesMesh(mesh.bounds);
+            }
+        }
+
+        private static readonly Dictionary<Bounds, Mesh> FaceMeshes = new Dictionary<Bounds, Mesh>();
+
+        private static Mesh FacesMesh(Bounds b)
+        {
+            if (!FaceMeshes.TryGetValue(b, out var mesh) || mesh == null)
+            {
+                mesh = CigaretteLook.ToMesh(PackLayout.Box(b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z), "pack_faces");
+                FaceMeshes[b] = mesh;
+            }
+
+            return mesh;
         }
 
         private static void Restore(GameObject model, PackArtMarker marker)
         {
+            SetLayout(model, marker, false);
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
                 var material = r.sharedMaterial;
@@ -176,6 +236,11 @@ namespace Smoker.Client
                     Block.SetTexture(marker.Property, original);
                 }
 
+                if (material.HasProperty(BumpId) && material.GetTexture(BumpId) is Texture bump)
+                {
+                    Block.SetTexture(BumpId, bump);
+                }
+
                 if (material.HasProperty(ColorId))
                 {
                     Block.SetColor(ColorId, material.GetColor(ColorId));
@@ -185,66 +250,11 @@ namespace Smoker.Client
             }
         }
 
-        /// <summary>Loads an art file once and keeps it (one texture per file, shared by every model of that variant).
-        /// A missing or unreadable file is reported once and the pack keeps the base artwork.</summary>
-        private static Texture2D Load(string file)
-        {
-            if (string.IsNullOrEmpty(file))
-            {
-                return null;
-            }
-
-            if (Textures.TryGetValue(file, out var cached))
-            {
-                return cached;
-            }
-
-            Texture2D texture = null;
-            var path = Path.Combine(ArtFolder, file);
-            try
-            {
-                if (!File.Exists(path))
-                {
-                    Report(file, $"pack artwork {path} not found: the pack keeps its base artwork");
-                }
-                else
-                {
-                    texture = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "smoker_pack_" + Path.GetFileNameWithoutExtension(file) };
-                    if (!ImageConversion.LoadImage(texture, File.ReadAllBytes(path), true))
-                    {
-                        UnityEngine.Object.Destroy(texture);
-                        texture = null;
-                        Report(file, $"pack artwork {path} is not a readable PNG/JPG: the pack keeps its base artwork");
-                    }
-                    else
-                    {
-                        texture.anisoLevel = 4;
-                        SmokerPlugin.Log.LogInfo($"Smoker: pack artwork {file} loaded ({texture.width}x{texture.height})");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Report(file, $"pack artwork {path} could not be read ({ex.Message})");
-                texture = null;
-            }
-
-            Textures[file] = texture;
-            return texture;
-        }
-
-        private static void Report(string key, string message)
-        {
-            if (Reported.Add(key))
-            {
-                SmokerPlugin.Log.LogWarning("Smoker: " + message);
-            }
-        }
-
         public static bool TryTint(string hex, out Color color)
         {
-            color = Color.white;
-            return !string.IsNullOrEmpty(hex) && ColorUtility.TryParseHtmlString(hex.StartsWith("#") ? hex : "#" + hex, out color);
+            var c = ArtFiles.Hex(hex);
+            color = c ?? Color.white;
+            return c != null;
         }
     }
 
@@ -252,5 +262,6 @@ namespace Smoker.Client
     internal sealed class PackArtMarker : MonoBehaviour
     {
         public int Property;
+        public readonly Dictionary<MeshFilter, Mesh> Meshes = new Dictionary<MeshFilter, Mesh>();
     }
 }

@@ -25,3 +25,5 @@ obj/
 src/Smoker.Client/Generated/
 !/HANDOFF.md
 !/CLAUDE.md
+# game art cut from the local install by tools/art/packtemplates.py --spt (never committed)
+docs/templates/game/
