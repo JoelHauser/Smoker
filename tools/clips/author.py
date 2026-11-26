@@ -209,6 +209,7 @@ def main():
     grasp.CACHE = os.path.join(args.art, "fitcache")
     style.probe = grasp.Probe(scene0, rig, chans["smoker_start"], build.base_row(rig, chans["smoker_start"]),
                               handset.load(args.spt, handset.FIT + [handset.DEFAULT]))
+    style.fit_match_grip()
     print(f"style {style.name}: lighter yaw/tilt {style.lighter_yaw}, left wrist at the light "
           f"(flex, deviation, twist) {np.round(style.l_light_wrist, 0)}")
 

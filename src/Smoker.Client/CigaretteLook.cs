@@ -266,7 +266,7 @@ namespace Smoker.Client
             return s != null && s.isSupported ? s : fallback;
         }
 
-        /// <summary>Thin wispy smoke (legacy alpha-blended particles, the bundle's smoke shader).</summary>
+        /// <summary>The soft round smoke particle (tip plume, breath wisps): legacy alpha-blended particles, the bundle's smoke shader.</summary>
         public static Material SmokeMaterial(Material template)
         {
             if (_smoke == null && template != null)
@@ -283,7 +283,7 @@ namespace Smoker.Client
             return _smoke;
         }
 
-        private static Material _ribbon, _puff;
+        private static Material _puff;
         private static readonly Mesh[] AshMeshes = new Mesh[CigaretteArt.AshVariants];
 
         /// <summary>One of the ash shapes (built on first use, kept for the session).</summary>
@@ -298,42 +298,9 @@ namespace Smoker.Client
             return AshMeshes[v];
         }
 
-        /// <summary>The tip smoke's thread (particle ribbons), same shader as the smoke.</summary>
-        public static Material RibbonMaterial(Material template)
-        {
-            if (_ribbon == null && template != null)
-            {
-                _ribbon = new Material(template) { name = "smoker_smoke_ribbon", mainTexture = Tex("smoke_ribbon", CigaretteArt.SmokeRibbon) };
-                if (_ribbon.HasProperty("_TintColor"))
-                {
-                    _ribbon.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
-                }
-
-                UnityEngine.Object.DontDestroyOnLoad(_ribbon);
-            }
-
-            return _ribbon;
-        }
-
-        private static Material _wisp;
-
-        /// <summary>The tip smoke's breakup wisps: the exhale's lumpy puff texture, a lighter tint (they are many and
-        /// stretched), same shader as the smoke.</summary>
-        public static Material WispMaterial(Material template)
-        {
-            if (_wisp == null && template != null)
-            {
-                _wisp = new Material(template) { name = "smoker_smoke_wisp", mainTexture = Tex("puff", CigaretteArt.Puff) };
-                if (_wisp.HasProperty("_TintColor"))
-                {
-                    _wisp.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.4f));
-                }
-
-                UnityEngine.Object.DontDestroyOnLoad(_wisp);
-            }
-
-            return _wisp;
-        }
+        /// <summary>Kept for callers from the ribbon days (SmokeEvents hands it to ExhaleFx as a shader template): the
+        /// ribbons are gone, this is the soft smoke particle material.</summary>
+        public static Material RibbonMaterial(Material template) => SmokeMaterial(template);
 
         /// <summary>The exhaled cloud's puffs, same shader as the smoke.</summary>
         public static Material PuffMaterial(Material template)

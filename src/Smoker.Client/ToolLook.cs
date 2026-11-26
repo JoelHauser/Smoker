@@ -147,7 +147,7 @@ namespace Smoker.Client
         internal sealed class Rig
         {
             public Tool Tool;
-            public Transform Root, Lid, Cap, Tray, Wheel, Slot;
+            public Transform Root, Lid, Cap, Tray, Wheel, Slot, Flap;
             public Vector3 Wick;
             public float FlameHeight = 1f;
             public bool HasFlame, Game;
@@ -190,14 +190,22 @@ namespace Smoker.Client
 
             private Vector3? _slotHome;
 
-            /// <summary>The card's match: still in its blister (`full`), slid `tx` m along the card's x by its tail, or
-            /// pressed `ty` m through the card (negative: out of the back, the matches are sealed one by one).</summary>
-            public void SetSlot(bool full, float tx = 0f, float ty = 0f)
+            /// <summary>The card's match: still in its blister (`full`), slid `tx` m along the card's x by its tail, pressed
+            /// `ty` m through the card (negative: out of the back, the matches are sealed one by one) and turned `rz` deg
+            /// about the card's z (its tail levered out of the torn seal; the clip's tx/ty already carry the pivot).</summary>
+            public void SetSlot(bool full, float tx = 0f, float ty = 0f, float rz = 0f)
             {
                 if (Slot == null) return;
                 if (Slot.gameObject.activeSelf != full) Slot.gameObject.SetActive(full);
                 if (_slotHome == null) _slotHome = Slot.localPosition;
-                Slot.localPosition = _slotHome.Value + new Vector3(tx, ty, 0f);
+                Slot.SetLocalPositionAndRotation(_slotHome.Value + new Vector3(tx, ty, 0f), Quaternion.AngleAxis(rz, Vector3.forward));
+            }
+
+            /// <summary>The torn seal over the card's match, turned `deg` about its hinge (0 shut; negative opens it out of
+            /// the back). Part files from before the seal have no flap: nothing to turn.</summary>
+            public void SetFlap(float deg)
+            {
+                if (Flap != null) Flap.localRotation = Quaternion.AngleAxis(deg, Vector3.right);
             }
 
             /// <summary>Open for a light (lid up, cap off) or shut: other players' tools, which have no timeline.</summary>
@@ -223,6 +231,7 @@ namespace Smoker.Client
                 else if (Cap != null) SetScrewCap(0f, 0f, 0f, 0f);
                 SetTray(0f);
                 SetSlot(true);
+                SetFlap(0f);
             }
         }
 
@@ -417,6 +426,12 @@ namespace Smoker.Client
                 case Tool.HuntingMatches:
                     P("Card");
                     rig.Slot = P("Slot");
+                    // the torn seal (part files built before it have none: the card is then the old plain one)
+                    if (GameParts.Get(key, "Flap") != null)
+                    {
+                        rig.Flap = P("Flap");
+                    }
+
                     break;
             }
 

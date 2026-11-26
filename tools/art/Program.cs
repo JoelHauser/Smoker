@@ -8,6 +8,12 @@ internal static class Program
 {
     private static void Main(string[] args)
     {
+        if (args.Length > 1 && args[0] == "smoke")
+        {
+            SmokeScenes.Run(args[1]);
+            return;
+        }
+
         var dir = args.Length > 0 ? args[0] : "art-out";
         Directory.CreateDirectory(dir);
         void Tex(string name, CigaretteArt.Image img)
@@ -28,8 +34,6 @@ internal static class Program
         Tex("ember_glow", CigaretteArt.EmberGlow());
         Tex("tobacco", CigaretteArt.Tobacco());
         Tex("smoke", CigaretteArt.Smoke());
-        Tex("smoke_ribbon", CigaretteArt.SmokeRibbon());
-        Tex("puff", CigaretteArt.Puff());
         Tex("puff_sheet", CigaretteArt.PuffSheet());
         Tex("flame", CigaretteArt.Flame());
         Tex("spark", CigaretteArt.Spark());

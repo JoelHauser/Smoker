@@ -11,6 +11,8 @@ Spec: sections joined by '|':
   Match.regrip=t:v,...                0 the pick grip .. 1 the grip: the match pivots between the thumb and index pads
                                       (about the pinch line, `sign`: which way round), smoothstep
   Wheel.ry, Slot.vis                  the Zibbo's wheel turning under the thumb; the card's match still in its blister
+  Slot.tx/ty/rz, Flap.rx              the card's match levered out of the back (turned about +z, then moved: Unity's
+                                      localRotation then localPosition) and the torn seal over it, about its hinge
   Match.drop=t                        the moment the fingers let the match fall
 """
 

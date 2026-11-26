@@ -108,10 +108,10 @@ namespace Smoker.Client
             return (Tool.Disposable, "no lighter or matches carried");
         }
 
-        /// <summary>Real seconds the golden light-up's reveal and twirl add (tools/clips/golden.py LENGTH, 6.95 clip s, at
+        /// <summary>Real seconds the golden light-up's reveal and twirl add (tools/clips/golden.py LENGTH, 7.50 clip s, at
         /// the slowest pace the F12 setting allows, plus a margin): the game's use time is lengthened by this much so the
         /// smoking after the light-up is as long as a normal cigarette's.</summary>
-        public const float GoldenExtraSeconds = 6.95f / 0.85f + 0.3f;
+        public const float GoldenExtraSeconds = 7.50f / 0.85f + 0.3f;
 
         public static string LightClip(Tool tool) => tool switch
         {

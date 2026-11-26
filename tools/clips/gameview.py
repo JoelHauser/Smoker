@@ -5,7 +5,7 @@ the local game's diffuse maps, for previews), posed exactly as ToolLook/SmokeEve
   SurvL   Cap.ry (deg about +y, at the cap hinge)
   box     Tray.tx (m along +x)
   card    Slot.vis (the match still in its blister), Slot.tx (m along +x: slid out by its tail before the pick),
-          Slot.ty (m along y: pressed out through the back, -y)
+          Slot.ty (m along y: pressed out through the back, -y), Slot.rz (deg: tilted, its tail levered out), Flap.rx (deg: the torn seal over it, about its hinge)
 
 and the held match (classic: a stick on the game's matchbox texture; hunting: the game's own storm match) on the right
 hand's grip.
@@ -44,6 +44,18 @@ def load_obj(path):
 def ry(deg):
     a = math.radians(deg)
     return np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+
+
+def rz(deg):
+    """About +z, as Unity's Quaternion.AngleAxis(deg, Vector3.forward)."""
+    a = math.radians(deg)
+    return np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
+
+
+def rx(deg):
+    """About +x, as Unity's Quaternion.AngleAxis(deg, Vector3.right) maps the same coordinates."""
+    a = math.radians(deg)
+    return np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
 
 
 class GameTools:
@@ -104,8 +116,13 @@ class GameTools:
             items += self._item("match", "tray", I, np.array([state.get("Tray.tx", 0.0), 0, 0]), TEXTURE["match"])
         elif tool == "hunt":
             items += self._item("hunt", "card", I, Z, TEXTURE["hunt"])
+            if ("hunt", "flap") in self.parts:
+                # the torn seal over the taken match, turned about its hinge (negative: up out of the back)
+                items += self._item("hunt", "flap", *about(G["HuntFlapHinge"], rx(state.get("Flap.rx", 0.0))), TEXTURE["hunt"])
             if state.get("Slot.vis", 1.0) > 0.5:
-                items += self._item("hunt", "slot", I, np.array([state.get("Slot.tx", 0.0), state.get("Slot.ty", 0.0), 0]), TEXTURE["hunt"])
+                # turned about +z (the tail levered out, the head end still in the slot), then moved: as Unity places it
+                items += self._item("hunt", "slot", rz(state.get("Slot.rz", 0.0)),
+                                    np.array([state.get("Slot.tx", 0.0), state.get("Slot.ty", 0.0), 0]), TEXTURE["hunt"])
         return items
 
     def match_items(self, hunt, spent=0.0):

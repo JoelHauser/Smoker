@@ -61,7 +61,24 @@ HUNT_CRADLE = float(os.environ.get("HUNT_CRADLE", "0.3"))
 # search (0: off); HUNT_TAILS_X: how far toward screen right the match tails must point
 HUNT_PICK_CLEAR = float(os.environ.get("HUNT_PICK_CLEAR", "0.04"))
 HUNT_TAILS_X = float(os.environ.get("HUNT_TAILS_X", "0.6"))
-HUNT_POP_OUT = float(os.environ.get("HUNT_POP_OUT", "0.008"))    # the popped match stands this proud of the back, held by the torn seal (3 mm proud the thumb could not get under it)
+# the popped match: pushed this far through the back seal, then its tail levered out until it stands this proud
+# (the old pop floated the whole match 8 mm off the card, nothing holding it; 3 mm proud the thumb could not get under it)
+HUNT_PUSH = float(os.environ.get("HUNT_PUSH", "0.0015"))
+HUNT_PROUD = float(os.environ.get("HUNT_PROUD", "0.012"))
+# the matchbox reach (Joel, 2026-11-26: "a broad, open palm across the foreground, with an exaggerated bend between the hand
+# and forearm"): the hand folding off the forearm line costs past BEND_FREE deg, BEND_W per deg, at the pick, the draw
+# and the strike; the approach covering the tray's open end or the left thumb costs SIGHT_W per deg
+BEND_FREE = float(os.environ.get("BEND_FREE", "35"))
+BEND_W = float(os.environ.get("BEND_W", "6"))
+SIGHT_W = float(os.environ.get("SIGHT_W", "40"))
+# the right elbow's directions the arm solver tries (camera frame): the usual low ones, and raised out to the side
+R_HINTS = [(0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3)]
+R_HINTS_HIGH = [(0.95, -0.1, 0.0), (0.97, 0.15, 0.1), (0.85, 0.1, -0.45), (0.7, 0.3, 0.3)]
+R_HIGH = os.environ.get("R_HIGH", "1") == "1"
+PICK_TURNS = [float(x) for x in os.environ.get("PICK_TURNS", "180,150,120,90,60,-60,-90,-120,-150").split(",")]
+HUNT_HOVER = float(os.environ.get("HUNT_HOVER", "0.012"))   # the open right hand held this far off the card's back (m)
+HUNT_POP = (1.12, 1.44)
+HUNT_FLAP_REST = float(os.environ.get("HUNT_FLAP_REST", "100"))   # the torn flap's angle once the match is gone (deg)              # the match coming out (s): slow enough to read, the squeeze round it
 HUNT_FIRST = float(os.environ.get("HUNT_FIRST", "1.28"))         # the right hand's first approach key (s)
 HUNT_TURN = float(os.environ.get("HUNT_TURN", "0.15"))
 OPEN_PALM = {1: (6, 10, 6), 2: (8, 12, 6), 3: (10, 14, 6), 4: (12, 16, 8), 5: (14, 18, 8)}
@@ -93,6 +110,12 @@ def q_of(m):
 def ry(deg):
     a = math.radians(deg)
     return np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+
+
+def rot_z_deg(deg):
+    """About +z (as Unity's Quaternion.AngleAxis(deg, Vector3.forward) maps the same coordinates)."""
+    a = math.radians(deg)
+    return np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
 
 
 def frames(t0, t1):
@@ -706,6 +729,61 @@ class Tools(Classic):
         return self._light_clip("surv", rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, pose, lighter_grip=grip)
 
     # --- matches -----------------------------------------------------------------------------------------
+    def hunt_pop(self):
+        """The hunting match coming out of the card's back (Joel, 2026-11-26: "the match appears through the packaging";
+        the game's backing had no opening, gameart.tear_seal now tears one with a hinged paper flap over the match).
+
+        The squeeze presses the match's blister: the match is pushed evenly through the seal (HUNT_PUSH below the
+        back face), then the tail end, under the harder press, levers out through the tear while the head end stays in
+        the slot (pivoting on its bottom edge), until the tail stands HUNT_PROUD clear of the back for the right hand's
+        pinch. The flap is opened by the match: its angle at every frame is the least that keeps it off every vertex of
+        the match (and it never closes again: the paper is creased).
+
+        Returns pose(u) -> (R 3x3 about the slot part's origin, t, tail point, tail->head axis) in the card frame (the
+        slot part is placed as R p + t, as Unity's localRotation then localPosition) and flap(pose) -> degrees open."""
+        G = self.G
+        tail = np.asarray(G["HuntSlotTail"], float)
+        x_lo, x_hi = (float(x) for x in G["HuntSlotX"])
+        y_lo = float(G["HuntSlotY"][0])
+        back = float(G["HuntBackY"])
+        L = x_hi - x_lo
+        axis0 = np.array([-1.0, 0.0, 0.0])               # tail (+x) -> head (-x): gameart HuntSlotHeadX
+        if float(G["HuntSlotHeadX"]) > 0:
+            raise SystemExit("hunt_pop: the slot match's head is at +x in this model: mirror the pop")
+        piv = np.array([x_lo, y_lo, float(tail[2])])     # the head end's bottom edge (rest)
+        push = (back - HUNT_PUSH) - y_lo                 # the even push: the match's bottom HUNT_PUSH past the back face
+        phi_end = -math.degrees(math.asin((HUNT_PROUD - HUNT_PUSH) / L))   # tail raised: about +z, negative
+
+        def pose(u):
+            u = min(max(u, 0.0), 1.0)
+            e1 = ease(min(u / 0.35, 1.0), "smooth")
+            e2 = ease(min(max((u - 0.3) / 0.7, 0.0), 1.0), "smooth")
+            R = rot_z_deg(phi_end * e2)
+            d = np.array([0.0, push * e1, 0.0])
+            t = piv + d - R @ piv
+            return R, t, R @ tail + t, R @ axis0
+
+        side = float(G.get("HuntFlapSide", 1.0))
+        verts = np.asarray(self.gt.parts[("hunt", "slot")][0], float)
+        hinge = np.asarray(G["HuntFlapHinge"], float)
+        hx0, hx1 = (float(x) for x in G["HuntHoleX"])
+        w = float(G["HuntHoleZ"][1] - G["HuntHoleZ"][0]) + 0.0006     # the flap's width (with its torn teeth)
+        inside_x = (verts[:, 0] > hx0 - 0.001) & (verts[:, 0] < hx1 + 0.001)
+
+        def flap(R, t):
+            p = verts[inside_x] @ R.T + t
+            ry_, rz_ = p[:, 1] - hinge[1], p[:, 2] - hinge[2]
+            rho = np.hypot(ry_, rz_)
+            near = rho < w + 0.0008
+            if not near.any():
+                return 0.0
+            # from the shut flap (pointing -side in z, away from its hinge) toward -y
+            alpha = np.degrees(np.arctan2(-ry_[near], -side * rz_[near]))
+            pad = np.degrees(np.arcsin(np.minimum(1.0, 0.0009 / np.maximum(rho[near], 1e-4))))   # paper + a gap
+            return float(max(0.0, np.max(alpha + pad)))
+
+        return pose, flap, side
+
     def start_match(self, hunt=False):
         G = self.G
         rig = self.rig
@@ -794,9 +872,17 @@ class Tools(Classic):
         # round in the fingers: pinched near its head, its tail out past the fingertips. It is turned round between
         # the thumb and index pads (about the pinch line) on the way to the strike (timeline.match_offset)
         zp = mlen - 0.008
-        q2 = rigfk.qmul(gq, np.array([0.0, 1.0, 0.0, 0.0]))
         pinch = np.asarray(gp, float) + rigfk.qrot(gq, np.array([0.0, 0.0, 0.010]))
-        grip2 = (pinch - rigfk.qrot(q2, np.array([0.0, 0.0, zp])), q2)
+
+        def pick_grip(turn):
+            """The pick grip: the strike grip turned `turn` deg about the pinch line, pinched zp up from the tail. 180 is
+            the match the other way round along the fingers (the old pick: in the tray it put the forearm 145-180 deg
+            twisted, the palm across the foreground, Joel 2026-11-26); nearer 90 it crosses the pads."""
+            a_ = math.radians(turn) / 2
+            q2_ = rigfk.qmul(gq, np.array([0.0, math.sin(a_), 0.0, math.cos(a_)]))
+            return (pinch - rigfk.qrot(q2_, np.array([0.0, 0.0, zp])), q2_)
+        pick_turn = 180.0
+        grip2 = pick_grip(pick_turn)
 
         # the left hand's bones (camera frame) on the box: the right hand picking a match near the fist rolls round it so
         # its tucked fingers stay clear (hunt picked with the right middle and ring 10 mm in the left thumb and palm at
@@ -829,6 +915,12 @@ class Tools(Classic):
 
         # (the matchbox too: re-held in a natural palm-up / thumb-up hand its pick went 10 mm into the left hand at every key)
         pick_avoid = lambda h: clear_of_left(h) + clear_of_card(h)
+
+        def bend_cost(h):
+            """The hand folded off the forearm's line."""
+            return BEND_W * max(0.0, self.wrist_bend("R", h) - BEND_FREE)
+        _pick_base = pick_avoid
+        pick_avoid = lambda h: _pick_base(h) + bend_cost(h)
         if PICK_MESH and not hunt:
             # and the gloves themselves: the bone gap reached 28-31 mm at the pick and the right little finger was
             # still 16-18 mm in the left palm (its palm is only bone lines from the centre to the knuckles), 1.72-1.84 s
@@ -838,9 +930,13 @@ class Tools(Classic):
         def hand_for(mpose, curls=PINCH, pick=False, ref_weight=0.4, avoid=None):
             """The right hand holding the match at mpose (tail position, rotation; root frame), by the grip or (pick)
             the pick grip. Round: its roll is free."""
-            g = grip2 if pick else (gp, gq)
-            c, h, _ = self.held("R", mpose[0], mpose[1], g, curls, {}, thumb_y=self.pinch_thumb_y, ref=prev[0], ref_weight=ref_weight,
-                                avoid=avoid)
+            g = pick_grip(pick_turn) if pick else (gp, gq)
+            # the matchbox pick may also raise the elbow (Joel, 2026-11-26: "use elbow movement and forearm rotation"): with
+            # only the low elbows every pick of a match lying in the tray flexed the wrist ~80 deg, even with no clearance
+            # (the hunt's hand too: its pick put the right middle in the card and the ring in the left palm, 1.4-1.9 s)
+            hints = (R_HINTS + (R_HINTS_HIGH if R_HIGH else [])) if (pick or hunt) else None
+            c, h, _ = self.held("R", mpose[0], mpose[1], g, curls, {}, thumb_y=self.pinch_thumb_y, hints=hints, ref=prev[0],
+                                ref_weight=ref_weight, avoid=avoid)
             prev[0] = h
             return h
 
@@ -854,18 +950,14 @@ class Tools(Classic):
 
         tray_out = 0.0 if hunt else TRAY_THUMB
         if hunt:
-            # the slot's match lies along x, its head toward -x (gameart: HuntSlotHeadX); pulled out by its tail (+x)
-            slot = np.asarray(G["HuntSlot"], float)
-            axis_l = np.array([-1.0, 0.0, 0.0])
-            # pressed through the back seal: the match comes out of the back (-y, toward the eye and the right hand)
-            # until its head coat clears it, then is taken by the tail and lifted straight off the back. The card's
-            # match (Slot.ty) and the held one swap at the pick, at the same spot
-            tail_in = slot - axis_l * mlen / 2
-            pop = -(float(slot[1]) + float(G["HuntCoatRadius"]) + HUNT_POP_OUT)
-            tail0 = tail_in + np.array([0.0, pop, 0.0])
+            # the match comes out of the back seal tail first, its head end still in the slot (hunt_pop); the right hand
+            # pinches the raised tail and draws it out along its length (the head slides out of the slot), then up. The
+            # card's match and the held one swap at the pick on the same tail point (the slot mesh's real tail)
+            pop_pose, pop_flap, flap_side = self.hunt_pop()
+            _R, _t, tail0, axis_l = pop_pose(1.0)
             lie = match_box(tail0, axis_l)
-            out_ = match_box(tail0 + np.array([0.0, -0.012, 0.0]), axis_l)
-            drawn = match_box(tail0 + np.array([0.012, -0.03, 0.0]), axis_l + np.array([0, -0.4, 0]))
+            out_ = match_box(tail0 - axis_l * 0.014 + np.array([0.0, -0.005, 0.0]), axis_l)
+            drawn = match_box(tail0 - axis_l * 0.024 + np.array([0.0, -0.03, 0.0]), axis_l + np.array([0, -0.4, 0]))
             pick = False                             # pulled by its tail: already the right way round
         else:
             # in the tray: matches along x, heads at the open (+x) end; one near the +z side, lying on the others
@@ -880,7 +972,9 @@ class Tools(Classic):
         # hold frame), the match leaning in with its tail ahead of the head; the lean is searched for an easy wrist
         if hunt:
             s_face = lambda along: np.array([-0.0198, -(head_r + 0.0003), along])          # card frame: back face, band
-            strike_from, strike_to = -0.002, 0.040                                          # out from the fist (+z)
+            # out from the fist (+z), stopping short of the torn slot (the band runs over it: the head would scrape across
+            # the open hole and the flap standing up there)
+            strike_from, strike_to = -0.002, min(0.040, float(G["HuntHoleZ"][0]) - 0.004)
             # the lean searched over a grid (the six fixed leans of pass 4 all bent the wrist 70 deg sideways), the match
             # leaning onto the back (-y) from any side, and the stroke run either way along the band
             # (the back is the card's y = 0 face, its body on +y: the stick lies outside it, tail further out, so the
@@ -923,7 +1017,6 @@ class Tools(Classic):
         m_away = match_cam(head_at + np.array([0.07, -0.05, -0.02]) - nrm((-0.2, 0.9, 0.3)) * head_off, (-0.2, 0.9, 0.3))
 
         T_ready, T_reach, T_grip = 1.05, 1.36, 1.46
-        POP_AT = T_reach - 0.08                     # the hunting match pops out of the card's back
         T_pull = 1.66
         T_pick, T_out, T_drawn = 1.84, 1.98, 2.14
         # the matchbox's match is turned round in the fingers between drawn and strike: 0.3 s more for it (turned in
@@ -952,6 +1045,30 @@ class Tools(Classic):
         length = take + 1.25
         stowed = T_s1 + 0.66 if T_c1 is None else T_c1 + 0.62
 
+        if not hunt:
+            # the pick grip's turn searched for the easiest arm through the pick, the draw and the lift (wrist, fold off
+            # the forearm, clear of the left hand and the box)
+            tried = {}
+            for turn_ in PICK_TURNS:
+                pick_turn = turn_
+                prev[0] = None
+                hs = [hand_for(m_, pick=True, avoid=pick_avoid) for m_ in (lie, out_, drawn)]
+                tried[turn_] = (sum(self.cost("R", h_) + pick_avoid(h_) for h_ in hs), hs)
+            pick_turn = min(tried, key=lambda k_: tried[k_][0])
+            self.reports.setdefault("pick turn", {})[name] = {"chosen": pick_turn, **{f"{k_:.0f}": round(v_[0], 1) for k_, v_ in tried.items()}}
+            grip2 = pick_grip(pick_turn)
+            # what the pick pose pays for (diagnostics): wrist, clear of the left hand, clear of the box, fold; and the same
+            # pick solved with no clearance at all (how much the clearance bends the wrist)
+            prev[0] = None
+            _h = hand_for(lie, pick=True, avoid=pick_avoid)
+            prev[0] = None
+            _free = hand_for(lie, pick=True)
+            self.reports.setdefault("pick cost parts", {})[name] = {
+                "wrist cost": round(self.cost("R", _h), 1), "left": round(clear_of_left(_h), 1), "box": round(clear_of_card(_h), 1),
+                "fold cost": round(bend_cost(_h), 1), "wrist": [float(x) for x in self.wrist("R", _h)], "fold": round(self.wrist_bend("R", _h)),
+                "free wrist": [float(x) for x in self.wrist("R", _free)], "free fold": round(self.wrist_bend("R", _free)),
+                "free left/box": (round(clear_of_left(_free), 1), round(clear_of_card(_free), 1))}
+            prev[0] = None
         r_lie = hand_for(lie, pick=pick, avoid=pick_avoid)
         r_out = hand_for(out_, pick=pick, avoid=pick_avoid)
         r_drawn = hand_for(drawn, pick=pick, avoid=pick_avoid)
@@ -1023,7 +1140,7 @@ class Tools(Classic):
         def s_avoid(h):
             r_pts = np.asarray(self.hand_points_cam("R", h))
             d = float(np.min(np.linalg.norm(r_pts[:, None, :] - l_pts_s[None, :, :], axis=2)))
-            return 4000.0 * max(0.0, STRIKE_CLEAR - d)
+            return 4000.0 * max(0.0, STRIKE_CLEAR - d) + bend_cost(h)
         for ax in s_axes:
             # the head never above the stick (camera up): hunt's best lean struck head-up (0.87), the flame would run up
             # to the fingers, and no lighting angle could follow it without a 140 deg turn
@@ -1099,17 +1216,60 @@ class Tools(Classic):
             appr0, appr1 = _out * 0.06 + np.array([0.015, 0.0, 0.01]), _out * 0.02 + np.array([0.005, 0.0, 0.004])
         wait = [key(HUNT_FIRST, with_(r_lie, curls=PICK_REACH, move=tuple(appr0)), "smooth"),
                 key(T_reach, with_(r_lie, curls=PICK_REACH, move=tuple(appr1)), "smooth", (0.03, 0.0, 0.0))]
-        if not hunt:
-            # the left thumb opens the tray; the right hand comes to its open end, above it, and picks
-            # (ring and little tucked: open, the right little dropped 11 mm into the left palm at 1.72 s)
+        if True:
+            # the left thumb opens the tray; the right hand reaches in to its open end and picks (Joel, 2026-11-26): each
+            # approach key is its own arm solve aimed along the path in (the pick pose moved bodily kept its folded wrist
+            # and its open curls spread the whole hand across the box), the thumb and index already a loose pinch, the
+            # other fingers softly curled, the forearm following the reach, the tray's end and the left thumb in sight
             up_ = Bd((0.0, 1.0, 0.0))
-            wait += [key(T_grip, with_(r_lie, curls=PICK_REACH, move=tuple(up_ * 0.025)), "smooth"),
-                     key(T_pull + 0.06, with_(r_lie, curls=PICK_REACH, move=tuple(up_ * 0.008)), "smooth"),
-                     key(T_pick, r_lie)]
-        else:
-            # the hand opens over the popped match, then the thumb closes the pinch
-            wait += [key(T_grip, with_(r_lie, curls=PINCH_OPEN, move=(0.0, 0.0, 0.0))), key(T_pull, with_(r_lie, curls=PINCH_OPEN)),
-                     key(T_pick, r_lie)]
+            loose = {1: tuple((a + b) / 2 for a, b in zip(PINCH[1], PINCH_OPEN[1])),
+                     2: tuple((a + b) / 2 for a, b in zip(PINCH[2], PINCH_OPEN[2])),
+                     3: (48, 62, 38), 4: (56, 68, 40), 5: (60, 66, 40)}
+            if hunt:
+                # the popped match's raised tail and the opened slot
+                sight = [B(tail0), B(np.asarray(G["HuntSlot"], float) * np.array([1.0, 0.0, 1.0]))]
+            else:
+                sight = [B((half[0] + TRAY_THUMB, 0.0, 0.0)), B((half[0] + TRAY_THUMB, half[1], 0.0)),
+                         np.asarray(self.thumb_tip("L", l_thumb1))]
+
+            def approach_avoid(h):
+                pts = self.hand_points_cam("R", h)
+                return pick_avoid(h) + SIGHT_W * sum(self.occludes(pts, t_, 3.0, 0.012) for t_ in sight)
+
+            if hunt:
+                # the hand opens over the popped match held off the card's back, then comes down closing the pinch (opened in
+                # place over the pick pose the index tip swung 5 mm into the card, 1.4-1.9 s)
+                off_back = np.asarray(Bd((0.0, -1.0, 0.0)), float)
+                path = [(HUNT_FIRST, appr0, "smooth"), (T_reach, appr1, "smooth"), (T_grip, off_back * HUNT_HOVER, "smooth"),
+                        (T_pull, off_back * HUNT_HOVER * 0.6, "smooth")]
+            else:
+                path = [(HUNT_FIRST, appr0, "smooth"), (T_reach, appr1, "smooth"), (T_grip, up_ * 0.025, "smooth"),
+                        (T_pull + 0.06, up_ * 0.008, "smooth")]
+            # solved forward from the hand just off the cigarette (1.06 s), each key near the one before: solved back from the
+            # pick, the first approach key was ~180 deg from the release and the hand spun between them (|q| 0.84, 1.18 s)
+            r_rel = self.r_release_pose()
+            appr_keys = [key(1.14, with_(r_rel, move=(0.03, -0.012, 0.0)), "linear")]
+            prev[0] = r_rel
+            for t_, off_, how_ in path:
+                m_ = (rig.to_root(rig.to_cam(lie[0]) + np.asarray(off_, float)), lie[1])
+                appr_keys.append(key(t_, hand_for(m_, curls=loose, pick=pick, ref_weight=1.0, avoid=approach_avoid), how_))
+            # two blended keys between the hand off the cigarette and the first reach key: the raised-elbow reach turns the
+            # hand a long way there, 42 deg per sample across one interval, and the rotation curves flipped (|q| 0.79, 1.22 s)
+            def blend(h0, h1, u):
+                q0 = choreo.palm_rotation(rig, h0.fingers, h0.palmar)
+                q1 = choreo.palm_rotation(rig, h1.fingers, h1.palmar)
+                pos = np.asarray(h0.pos) + (np.asarray(h1.pos) - np.asarray(h0.pos)) * u
+                curls = {d: tuple(a + (b - a) * u for a, b in zip(h0.curls[d], h1.curls[d])) for d in h1.curls if d in h0.curls}
+                hint = nrm(np.asarray(h0.hint) + (np.asarray(h1.hint) - np.asarray(h0.hint)) * u)
+                return self.hand_from_palm("R", rig.to_root(pos), choreo.slerp(q0, q1, u), curls, h1.spreads,
+                                           h0.thumb_y + (h1.thumb_y - h0.thumb_y) * u, tuple(hint))
+            (t0_, h0_, _), (t1_, h1_, w1_) = appr_keys[0][:3], appr_keys[1][:3]
+            mids = [key(t0_ + (t1_ - t0_) * u_, blend(h0_, h1_, u_), "linear") for u_ in (1 / 3, 2 / 3)]
+            appr_keys = appr_keys[:1] + mids + appr_keys[1:]
+            wait = appr_keys + [key(T_pick, r_lie)]
+            self.reports.setdefault("approach", {})[name] = {f"{k[0]:.2f}": {"wrist": [float(x) for x in self.wrist("R", k[1])],
+                                                                             "fold": round(self.wrist_bend("R", k[1]))}
+                                                            for k in appr_keys}
         # drawn out, then up and away from the box and the left hand before the match is turned round in the fingers
         # (turned round 3-5 cm off the box, the match's far end swept through the left palm at 2.0-2.3 s, 10-15 mm)
         # (matchbox: further right, clear of the left hand, and held there while the match turns round)
@@ -1119,7 +1279,8 @@ class Tools(Classic):
         prev[0] = r_drawn
         # (the matchbox keeps the hand moved bodily: its pull-open is the one Joel called perfect, 2026-11-24)
         # (the thumb-push matchbox re-solves too: moved bodily its wrist went to (-80, -75) at 2.31-2.36 s)
-        r_up = hand_for((rig.to_root(rig.to_cam(drawn[0]) + up_v), drawn[1]), pick=pick, ref_weight=1.5)
+        r_up = hand_for((rig.to_root(rig.to_cam(drawn[0]) + up_v), drawn[1]), pick=pick, ref_weight=1.5,
+                        avoid=None if hunt else (lambda h: clear_of_left(h) + bend_cost(h)))
         wait += [key(T_out, r_out), key(T_drawn, r_drawn, "out"), key(T_drawn + (0.1 if hunt else 0.17), r_up, "smooth")]
         if not hunt:
             wait += [key(T_s0 - 0.36, with_(r_up, move=(0.0, 0.004, 0.0)), "smooth")]
@@ -1180,6 +1341,10 @@ class Tools(Classic):
             f"{k[0]:.2f}": (round(float(np.min(np.linalg.norm(np.asarray(self.hand_points_cam("R", k[1]))[:, None, :] - l_pts[None, :, :], axis=2))) * 1000),
                             _named.get(id(k[1]), ""))
             for k in wait if T_reach - 0.01 <= k[0] <= T_s1 + 0.01}
+        # every right key from the reach into the strike: wrist (flex, deviation, twist) and the fold off the forearm
+        self.reports.setdefault("right wrist by key", {})[name] = {
+            f"{k[0]:.2f}": ([float(x) for x in self.wrist("R", k[1])], round(self.wrist_bend("R", k[1])))
+            for k in wait if 1.2 <= k[0] <= 3.0}
         rkeys, lips = self.right_lips(take, length, wait, name)
 
         l_low = self.l_up(l_box)
@@ -1201,8 +1366,9 @@ class Tools(Classic):
             # the nearest was 45 mm off whichever way the card turned)
             pressed = with_(l_box, curls={d_: (l_box.curls[d_][0] + 10, l_box.curls[d_][1] + 8, l_box.curls[d_][2] + 4)
                                           for d_ in (2, 3, 4, 5)})
-            lkeys += [key(T_reach - 0.20, l_box, "smooth"), key(POP_AT - 0.01, pressed, "in"),
-                      key(POP_AT + 0.16, l_box, "out")]
+            # squeezed before the match moves, held while it comes out, eased off once it stands
+            lkeys += [key(HUNT_POP[0] + 0.10, pressed, "in"), key(HUNT_POP[1] - 0.04, pressed),
+                      key(HUNT_POP[1] + 0.16, l_box, "out")]
             self.reports.setdefault("pop", {})[name] = {"pressing finger": press_d,
                                                        "finger to blister mm": round(near(press_d) * 1000, 1)}
         if not hunt:
@@ -1227,10 +1393,34 @@ class Tools(Classic):
             tl.keys("Slot", "vis", [(0.0, 1.0), (T_pick, 0.0)])
             # snapped out through the back by the left finger's press (a little past, settling back), as the right
             # hand comes in; taken at the pick
-            tl.keys("Slot", "ty", [(POP_AT - 0.03, 0.0), (POP_AT + 0.03, pop * 1.35), (POP_AT + 0.11, pop)])
+            # out through the torn seal, keyed every frame (the slot's pose and the flap computed together, so the flap is
+            # never in the match between keys), the flap left creased open
+            pts = frames(HUNT_POP[0] - FRAME, HUNT_POP[1] + FRAME)
+            sx, sy, sr, fl = [], [], [], []
+            worst = 0.0
+            for t_ in pts:
+                R_, t3, _, _ = pop_pose((t_ - HUNT_POP[0]) / (HUNT_POP[1] - HUNT_POP[0]))
+                worst = max(worst, pop_flap(R_, t3))
+                sx.append((t_, float(t3[0])))
+                sy.append((t_, float(t3[1])))
+                sr.append((t_, math.degrees(math.atan2(R_[1, 0], R_[0, 0]))))
+                fl.append((t_, -flap_side * worst))            # Flap.rx opens out of the back on either side
+            # held at the angle the match pushed it to while the match is there; once it has been drawn away the paper
+            # springs part way back up (folded right back to 138 deg it stuck out past the card's edge and the right
+            # middle finger went through it during the strike, 10.9 mm, 2.5-2.6 s)
+            rest = HUNT_FLAP_REST
+            fl += [(T_drawn + 0.04, -flap_side * worst), (T_drawn + 0.24, -flap_side * min(worst, rest))]
+            tl.keys("Slot", "tx", sx)
+            tl.keys("Slot", "ty", sy)
+            tl.keys("Slot", "rz", sr)
+            tl.keys("Flap", "rx", fl)
+            self.reports["hunt pop"] = {"tilt deg": round(sr[-1][1], 1), "flap pushed open deg": round(worst, 1), "flap rest deg": round(rest, 1),
+                                        "tail proud mm": round(-(float(tail0[1]) - float(G["HuntBackY"])) * 1000, 1)}
         tl.keys("Match", "vis", [(0.0, 0.0), (T_pick, 1.0), (T_drop, 0.0)])
         if pick:
-            tl.grip2 = (grip2[0], grip2[1], zp, -1.0)
+            # the regrip's halfway rotation is the grip turned -90 * sign about the pinch line: -turn/180 puts it half way
+            # for any pick turn (180: -1, the old quarter turn either side)
+            tl.grip2 = (grip2[0], grip2[1], zp, -pick_turn / 180.0)
             tl.keys("Match", "regrip", [(T_drawn + 0.12, 0.0), (T_s0 - 0.36, 1.0)])
         tl.keys("Match", "lit", [(0.0, 0.0), (F, 1.0)] + ([(out, 0.0)] if out else []))
         tl.keys("Match", "spent", [(F, 0.0), ((out if out else T_drop + 3.0), 1.0)])
@@ -1323,7 +1513,70 @@ class Tools(Classic):
         x_hint = nrm(np.cross(axis, index_tip - thumb)) if np.linalg.norm(np.cross(axis, index_tip - thumb)) > 1e-6 else np.array([0, 1.0, 0])
         rot = rot_z(axis, x_hint)
         self.pinch_gap = float(np.linalg.norm(index_tip - thumb))
+        # kept for fit_match_grip (the glove meshes come later, from author.py)
+        self._pinch = (h, palm_pos, palm_rot, nrm(index_tip - index_mid))
         return tail, rot
+
+    def fit_match_grip(self, radius=0.0013, length=0.045):
+        """The match pinch fitted on the glove meshes (Joel, 2026-11-26: "floating beside the hand or glued to the index
+        finger"). The bone-line grip ran the shaft back along the index from the point between the tips, its tail 3-6 mm
+        inside the index fingertip's skin on every glove for the whole hold (contact check, 1.9-4.5 s).
+
+        Here the shaft crosses between the thumb pad and the index pad: through the point between their nearest skin
+        vertices (default glove), square to the line joining them, at an angle across the index (30-75 deg: along it the
+        match lies on the finger, "glued"), its tail a few mm past the pads. Searched for: both pads touching the shaft on
+        the default glove, no glove's skin deeper in it than the probe's squash (the thickest ones), and the rest of the
+        hand clear. Sets self.match_grip (the right palm's frame) and reports the fit."""
+        probe = self.probe
+        if probe is None:
+            return
+        h, palm_pos, palm_rot, d = self._pinch
+        M = preview.q2m(choreo.qinv(palm_rot))
+        Vs = [(V - palm_pos) @ M.T for V in probe.verts({"R": h})]
+        k0 = probe.ref
+        pads = {dg: Vs[k0][probe.mask(k0, "R", dg, segs=(3,))] for dg in (1, 2)}
+        D = np.linalg.norm(pads[2][:, None, :] - pads[1][None, :, :], axis=2)
+        i, j = np.unravel_index(int(np.argmin(D)), D.shape)
+        pi, pt = pads[2][i], pads[1][j]
+        C, sdir, gap = (pi + pt) / 2, nrm(pi - pt), float(D[i, j])
+        u = nrm(d - sdir * float(np.dot(d, sdir)))
+        v = np.cross(sdir, u)
+        hand = [V[probe.mask(k, "R")] for k, V in enumerate(Vs)]
+        idx_mask = [probe.mask(k, "R", 2, segs=(3,)) for k in range(len(Vs))]
+        th_mask = [probe.mask(k, "R", 1, segs=(3,)) for k in range(len(Vs))]
+
+        def seg_dist(P, a, b):
+            ab = b - a
+            t = np.clip((P - a) @ ab / float(ab @ ab), 0.0, 1.0)
+            return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
+
+        best = None
+        for beta in [b for b in range(-75, 76, 5) if abs(b) >= 30]:
+            ax = math.cos(math.radians(beta)) * u + math.sin(math.radians(beta)) * v
+            for off in np.arange(-0.0015, 0.00151, 0.0005):
+                c = C + sdir * off
+                # the tail 10 mm behind the pinch: the regrip turns the match about the pinch point at the grip's z 10 mm
+                # (timeline.match_offset, ToolTimeline.MatchOffset)
+                for back in (0.010,):
+                    a, b = c - ax * back, c - ax * back + ax * length
+                    pen = [float(radius - seg_dist(V, a, b).min()) for V in hand]          # > 0: skin in the shaft
+                    ref_pen = pen[k0]
+                    thick = max(p_ for k, p_ in enumerate(pen) if k != k0)
+                    gi = float(seg_dist(Vs[k0][idx_mask[k0]], a, b).min() - radius)
+                    gt = float(seg_dist(Vs[k0][th_mask[k0]], a, b).min() - radius)
+                    cost = (4000.0 * max(0.0, ref_pen - 0.0003) + 4000.0 * max(0.0, thick - probe.SQUASH)
+                            + 800.0 * (abs(gi) + abs(gt)) + 0.02 * abs(abs(beta) - 45) + 50.0 * max(0.0, 0.003 - back))
+                    if best is None or cost < best[0]:
+                        best = (cost, beta, off, back, a, ax, ref_pen, thick, gi, gt)
+        cost, beta, off, back, a, ax, ref_pen, thick, gi, gt = best
+        # the grip's y along the pinch line (index -> thumb as before): the regrip pivots the match about it
+        x_hint = nrm(np.cross(ax, sdir))
+        self.match_grip = (a, rot_z(ax, x_hint))
+        self.match_grip_fit = {"pad gap mm": round(gap * 1000, 1), "angle across the index deg": beta, "off centre mm": round(off * 1000, 2),
+                               "tail past the pads mm": round(back * 1000, 1), "index pad to shaft mm": round(gi * 1000, 2),
+                               "thumb pad to shaft mm": round(gt * 1000, 2), "default glove in shaft mm": round(max(ref_pen, 0.0) * 1000, 2),
+                               "thickest glove in shaft mm": round(max(thick, 0.0) * 1000, 2), "cost": round(cost, 2)}
+        print(f"match grip fitted on the gloves: {self.match_grip_fit}")
 
     def cig_grips(self):
         """More ways to hold the cigarette while smoking (Joel, 2026-11-24: one V grip all smoke felt static), in the

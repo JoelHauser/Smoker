@@ -118,7 +118,7 @@ namespace Smoker.Client
 
         /// <summary>Where round the cigarette the SPT stamp sits (0..1 of a turn from its local +x toward +y): the side
         /// that faces the eye when the PMC brings it up to read it (tools/clips/golden.py reports it as "stamp u").</summary>
-        public static float GoldStampU = 0.015f;
+        public static float GoldStampU = 0.055f;
 
         /// <summary>The stamp's letters run toward the tip (true) or toward the filter (false): left to right as the
         /// PMC holds it up to read (golden.py reports which).</summary>
@@ -440,111 +440,60 @@ namespace Smoker.Client
             return new[] { 0.46f * l, 0.30f * l, 0.15f * l };
         });
 
-        /// <summary>Soft wispy smoke: thin wavy filaments (contour lines of a noise field) over a faint haze, fading
-        /// out toward the edge, no hard disc. White; the alpha is the shape.</summary>
-        public static Image Smoke() => Make(128, 128, (u, v) =>
+        /// <summary>One soft smoke particle (the tip plume, the breath's wisps): round, a smooth falloff to nothing well
+        /// inside the quad (no disc edge, no square corners), only a faint low-frequency unevenness, so a strand of
+        /// overlapping, stretched particles reads as one smooth filament rather than a row of dots. White; the alpha is
+        /// the density. (Was filament contour lines over a haze: visible repeating squiggles in every particle.)</summary>
+        public static Image Smoke() => Make(64, 64, (u, v) =>
         {
             var x = u * 2f - 1f;
             var y = v * 2f - 1f;
-            var r = (float)Math.Sqrt(x * x + y * y);
-            var fall = 1f - Step(0.35f, 1f, r);
-            var n = Fbm(u, v, 3, 3, 4, 81, false);
-            var filament = (float)Math.Exp(-Math.Pow((n - 0.5f) / 0.07f, 2));
-            var n2 = Fbm(u, v, 5, 5, 3, 82, false);
-            var filament2 = (float)Math.Exp(-Math.Pow((n2 - 0.45f) / 0.09f, 2)) * 0.6f;
-            var haze = 0.34f * (0.55f + 0.9f * Fbm(u, v, 4, 4, 2, 83, false));
-            return new[] { 1f, 1f, 1f, Clamp01((filament + filament2) * 0.5f + haze) * fall * fall };
+            var r2 = x * x + y * y;
+            var fall = r2 >= 1f ? 0f : (float)Math.Pow(1f - r2, 2.2) * (float)Math.Exp(-r2 * 1.2f);
+            var even = 0.9f + 0.2f * (Fbm(u, v, 2, 2, 2, 81, false) - 0.5f);
+            return new[] { 1f, 1f, 1f, Clamp01(fall * even) };
         });
 
-        /// <summary>The tip smoke's thread (a particle ribbon: u along the ribbon, v across it): a soft strand with a
-        /// brighter core and a faint second filament beside it, uniform along u so the ribbon never crawls as it grows.</summary>
-        public static Image SmokeRibbon() => Make(16, 64, (u, v) =>
-        {
-            var x = (v - 0.5f) * 2f;
-            var core = (float)Math.Exp(-Math.Pow(x / 0.32f, 2));
-            var side = (float)Math.Exp(-Math.Pow((x - 0.45f) / 0.16f, 2)) * 0.35f;
-            var halo = (float)Math.Exp(-Math.Pow(x / 0.7f, 2)) * 0.25f;
-            // shaded across like a soft round strand (one edge catching the light, the other in its own shadow), so it
-            // reads as a filament with thickness rather than a flat strip
-            var shade = 0.72f + 0.28f * Step(-0.9f, 0.6f, -x);
-            return new[] { shade, shade, shade, Clamp01(core * 0.8f + side + halo) };
-        });
+        public const int PuffTiles = 2;          // the exhale's billow sheet: PuffTiles x PuffTiles different shapes
 
-        /// <summary>An exhaled puff: a soft billow with lumpy, uneven density inside and ragged, wispy edges (no hard
-        /// disc, no bright centre), so overlapping puffs read as one cloud with depth rather than stacked discs.</summary>
-        public static Image Puff() => Make(128, 128, (u, v) =>
-        {
-            var x = u * 2f - 1f;
-            var y = v * 2f - 1f;
-            var r = (float)Math.Sqrt(x * x + y * y);
-            var warp = Fbm(u, v, 3, 3, 3, 91, false) - 0.5f;
-            var edge = 1f - Step(0.45f + warp * 0.35f, 1f, r);
-            var billow = Fbm(u + warp * 0.2f, v - warp * 0.2f, 4, 4, 4, 92, false);
-            var lumps = Step(0.3f, 0.8f, billow);
-            // wisps just outside the billow, gone well before the quad's edge (no square corners)
-            var strands = (float)Math.Exp(-Math.Pow((Fbm(u, v, 6, 6, 3, 93, false) - 0.5f) / 0.06f, 2)) * (1f - edge) * 0.35f;
-            var a = Clamp01(edge * edge * (0.35f + 0.65f * lumps) + strands * Step(0.3f, 0.6f, r) * (1f - Step(0.62f, 0.92f, r)));
-            return new[] { 1f, 1f, 1f, a };
-        });
-
-        public const int PuffTiles = 2;          // the exhale's puff sheet: PuffTiles x PuffTiles different puffs
-
-        /// <summary>One exhaled billow's density (0..1) at u, v in its own tile; seed picks the shape. Three
-        /// overlapping lobes of different sizes (a cauliflower outline, not a disc), lumpy inside, a ragged edge with
-        /// a few faint curls, nothing near the tile's border. (One round lobe with hair-thin edge strands read as four
-        /// fur balls.)</summary>
+        /// <summary>One exhaled billow's density (0..1) at u, v in its own tile; seed picks the shape. A soft mass with an
+        /// irregular, domain-warped outline that fades out over its whole outer half (no rim anywhere), and gentle uneven
+        /// density inside with a few soft streaks, all at low contrast: many overlapping at random rotations make the
+        /// cloud's structure, no single one is recognisable. Nothing reaches the tile's border.</summary>
         private static float PuffDensity(float u, float v, int seed)
         {
-            var x = u * 2f - 1f;
-            var y = v * 2f - 1f;
-            var warp = Fbm(u, v, 3, 3, 3, 91 + seed * 11, false) - 0.5f;
-            var r = 9f;
-            for (var l = 0; l < 3; l++)
-            {
-                var a = 6.2832f * (Hash(seed, l, 401) + l / 3f);
-                var off = l == 0 ? 0.08f : 0.18f + 0.14f * Hash(seed, l, 402);
-                var rad = l == 0 ? 0.62f : 0.36f + 0.16f * Hash(seed, l, 403);
-                var dx = x - off * (float)Math.Cos(a);
-                var dy = y - off * (float)Math.Sin(a) * 0.85f;
-                r = Math.Min(r, (float)Math.Sqrt(dx * dx + dy * dy) / rad * 0.62f);
-            }
-
-            var edge = 1f - Step(0.36f + warp * 0.45f, 0.86f, r);
-            var billow = Fbm(u + warp * 0.2f, v - warp * 0.2f, 4, 4, 4, 92 + seed * 11, false);
-            var lumps = Step(0.3f, 0.8f, billow);
-            var curls = (float)Math.Exp(-Math.Pow((Fbm(u, v, 4, 4, 2, 93 + seed * 11, false) - 0.5f) / 0.05f, 2)) * (1f - edge) * 0.18f;
-            return Clamp01(edge * edge * (0.3f + 0.7f * lumps) + curls * Step(0.3f, 0.55f, r) * (1f - Step(0.6f, 0.82f, r)));
+            var wu = Fbm(u, v, 2.5f, 2.5f, 3, 91 + seed * 11, false) - 0.5f;
+            var wv = Fbm(u, v, 2.5f, 2.5f, 3, 191 + seed * 11, false) - 0.5f;
+            var x = (u + wu * 0.42f) * 2f - 1f;
+            var y = (v + wv * 0.42f) * 2f - 1f;
+            // a slightly elongated mass, the long axis per shape
+            var ang = 6.2832f * Hash(seed, 1, 401);
+            var ca = (float)Math.Cos(ang);
+            var sa = (float)Math.Sin(ang);
+            var px = (x * ca + y * sa) / 0.95f;
+            var py = (-x * sa + y * ca) / 0.72f;
+            var r2 = px * px + py * py;
+            var mass = (float)Math.Exp(-r2 * 2.4f);
+            var detail = Fbm(u + wu * 0.3f, v + wv * 0.3f, 5, 5, 4, 92 + seed * 11, false);
+            var streaks = 1f - Math.Abs(Fbm(u + wv * 0.5f, v + wu * 0.5f, 3, 3, 3, 93 + seed * 11, false) - 0.5f) * 2f;
+            var inner = 0.5f + 0.7f * (detail - 0.5f) + 0.25f * Step(0.55f, 0.95f, streaks);
+            // a window that is 1 in the middle and 0 by the tile's border, whatever the warp did
+            var bx = u * 2f - 1f;
+            var by = v * 2f - 1f;
+            var window = 1f - Step(0.6f, 0.97f, (float)Math.Sqrt(bx * bx + by * by));
+            return Clamp01(mass * inner * window * 1.35f);
         }
 
-        /// <summary>The exhale's puffs (Joel, 2026-11-25: soft 3D wisps, not flat cards): PuffTiles x PuffTiles
-        /// different billows on one sheet (a particle picks one), each shaded as a lit volume: light from above (+v;
-        /// texture rows run bottom up in Unity), so a billow's top is bright and its thick underside sits in its own
-        /// shadow (the density above each texel, marched up, dims it), with a faint bright rim where the edge thins.
-        /// Colour carries the shading, alpha the density.</summary>
+        /// <summary>The exhale's billows: PuffTiles x PuffTiles different soft shapes on one sheet (a particle picks one,
+        /// at any rotation). White, density in alpha: no lighting baked in (it forced the billows to stay upright, so the
+        /// same lumpy shapes repeated); the cloud's light is the particles' colour.</summary>
         public static Image PuffSheet() => Make(128 * PuffTiles, 128 * PuffTiles, (su, sv) =>
         {
             var tx = Math.Min((int)(su * PuffTiles), PuffTiles - 1);
             var ty = Math.Min((int)(sv * PuffTiles), PuffTiles - 1);
             var seed = tx + ty * PuffTiles;
-            var u = su * PuffTiles - tx;
-            var v = sv * PuffTiles - ty;
-            var d = PuffDensity(u, v, seed);
-            if (d <= 0.002f)
-            {
-                return new[] { 1f, 1f, 1f, 0f };
-            }
-
-            // optical depth toward the light: density marched up (and a touch toward the left)
-            var od = 0f;
-            for (var k = 1; k <= 7; k++)
-            {
-                od += PuffDensity(u - k * 0.012f, v + k * 0.045f, seed);
-            }
-
-            var lit = (float)Math.Exp(-od * 0.75f);
-            var rim = (1f - d) * 0.12f;                         // thin edges let light through
-            var shade = Clamp01(0.42f + 0.62f * lit + rim);
-            return new[] { shade, shade, shade, d };
+            var d = PuffDensity(su * PuffTiles - tx, sv * PuffTiles - ty, seed);
+            return new[] { 1f, 1f, 1f, d };
         });
 
         /// <summary>A lighter flame (u across, v up from the nozzle): blue at the root, a bright yellow-white core, an
