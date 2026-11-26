@@ -29,6 +29,7 @@
     <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(SptManagedDir)\UnityEngine.AssetBundleModule.dll" Private="false" />
     <Reference Include="UnityEngine.AudioModule" HintPath="$(SptManagedDir)\UnityEngine.AudioModule.dll" Private="false" />
     <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(SptManagedDir)\UnityEngine.ParticleSystemModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(SptManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
     <Reference Include="UnityEngine.PhysicsModule" HintPath="$(SptManagedDir)\UnityEngine.PhysicsModule.dll" Private="false" />
     <Reference Include="Newtonsoft.Json" HintPath="$(SptManagedDir)\Newtonsoft.Json.dll" Private="false" />
     <Reference Include="spt-common" HintPath="$(SptPluginsDir)\spt\spt-common.dll" Private="false" />

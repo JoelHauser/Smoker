@@ -1,0 +1,109 @@
+using System.Collections.Generic;
+using System.Linq;
+using Smoker.Server;
+using Xunit;
+
+namespace Smoker.Tests
+{
+    /// <summary>Variant validation (server): every default is valid, and each kind of mistake is caught with a message
+    /// that names the field, without stopping the others.</summary>
+    public class VariantTests
+    {
+        private static readonly HashSet<string> Db = new HashSet<string>
+        {
+            "573475fb24597737fb1379e1", "573476d324597737da2adc13", "573476f124597737e04bf328", "5734770f24597738025ee254",
+        };
+
+        private static List<string> Check(VariantConfig v, SmokerConfig config = null, HashSet<string> ids = null, HashSet<string> items = null) =>
+            Variants.Validate(v, config ?? new SmokerConfig(), id => Db.Contains(id), ids ?? new HashSet<string>(), items ?? new HashSet<string>());
+
+        private static VariantConfig Example() => Variants.Defaults().Single(v => v.Id == "wilston_menthol");
+
+        [Fact]
+        public void DefaultsAreValid()
+        {
+            var config = new SmokerConfig();
+            var ids = new HashSet<string>();
+            var items = new HashSet<string>();
+            foreach (var v in config.Variants)
+            {
+                Assert.Empty(Check(v, config, ids, items));
+            }
+        }
+
+        [Fact]
+        public void ExampleSharesTheWilstonModelWithItsOwnArt()
+        {
+            var v = Example();
+            Assert.Equal("573476f124597737e04bf328", v.CloneFrom);
+            Assert.DoesNotContain(v.ItemId, Db);
+            Assert.False(string.IsNullOrEmpty(v.Look.PackTint));
+            Assert.Equal("Wilston", Variants.LookOf(v));
+        }
+
+        [Fact]
+        public void RarityIsNotStrength()
+        {
+            var v = Example();
+            Assert.True(v.Loot.Rarity < 1);
+            Assert.True(v.Gameplay.Nicotine <= 1);
+        }
+
+        [Theory]
+        [InlineData("itemId", "573476f124597737e04bf328")]   // a new variant may not take an existing item's id
+        [InlineData("itemId", "not-an-id")]
+        [InlineData("cloneFrom", "ffffffffffffffffffffffff")]
+        public void BadIdsAreNamed(string field, string value)
+        {
+            var v = Example();
+            if (field == "itemId") v.ItemId = value; else v.CloneFrom = value;
+            Assert.Contains(Check(v), e => e.Contains(field));
+        }
+
+        [Fact]
+        public void DuplicatesAreCaught()
+        {
+            var ids = new HashSet<string>();
+            var items = new HashSet<string>();
+            Assert.Empty(Check(Example(), null, ids, items));
+            var again = Check(Example(), null, ids, items);
+            Assert.Contains(again, e => e.Contains("used by another variant") && e.StartsWith("id"));
+            Assert.Contains(again, e => e.Contains("used by another variant") && e.StartsWith("itemId"));
+        }
+
+        [Fact]
+        public void OptionalFieldsAreChecked()
+        {
+            var v = Example();
+            v.Look.PackTint = "green";
+            v.Look.PackTexture = "../secret.png";
+            v.Look.Cigarette = "Camel";
+            v.Gameplay.Cigarettes = 0;
+            v.Gameplay.Nicotine = 9;
+            v.Gameplay.EffectProfile = "nope";
+            v.Loot.Rarity = -1;
+            v.Trade = new VariantTrade { Trader = "nobody", Price = 0, Currency = "BTC" };
+            var errors = Check(v);
+            foreach (var field in new[] { "packTint", "packTexture", "look.cigarette", "cigarettes", "nicotine", "effectProfile", "rarity", "trade.trader", "trade.price", "trade.currency" })
+            {
+                Assert.Contains(errors, e => e.Contains(field));
+            }
+        }
+
+        [Fact]
+        public void VanillaPackMustExistAndNeedsNoName()
+        {
+            Assert.Empty(Check(new VariantConfig { Id = "apollo", ItemId = "573475fb24597737fb1379e1" }));
+            Assert.Contains(Check(new VariantConfig { Id = "ghost", ItemId = "6b08abfe0e966668cdd164a1" }), e => e.Contains("needs cloneFrom"));
+        }
+
+        [Fact]
+        public void StableIdsAreStableAndValid()
+        {
+            var a = Variants.StableId("offer|x|y");
+            Assert.Equal(a, Variants.StableId("offer|x|y"));
+            Assert.NotEqual(a, Variants.StableId("offer|x|z"));
+            Assert.True(SPTarkov.Server.Core.Models.Common.MongoId.IsValidMongoId(a));
+        }
+    }
+}

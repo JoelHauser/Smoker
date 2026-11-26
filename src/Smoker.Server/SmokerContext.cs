@@ -26,6 +26,8 @@ public sealed class SmokerContext
                     Config.BuffSets.TryAdd(name, entries);
                 }
 
+                Config.EffectProfiles.TryAdd("standard", new EffectProfile());
+
                 var upgraded = JsonSerializer.Serialize(Config, SmokerJson.Write);
                 if (!string.Equals(Normalize(upgraded), Normalize(text), StringComparison.Ordinal))
                 {
