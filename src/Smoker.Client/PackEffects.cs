@@ -71,7 +71,12 @@ namespace Smoker.Client
                 return;
             }
 
-            var set = Backend.Config?.Relief?.CalmBuffSet;
+            var set = Backend.VariantOf(pack.TemplateId.ToString())?.BuffSet;
+            if (string.IsNullOrEmpty(set))
+            {
+                set = Backend.Config?.Relief?.CalmBuffSet;
+            }
+
             var buffs = Singleton<GlobalConfiguration>.Instance.Health?.Effects?.Stimulator?.Buffs;
             if (string.IsNullOrEmpty(set) || buffs == null || !buffs.ContainsKey(set))
             {

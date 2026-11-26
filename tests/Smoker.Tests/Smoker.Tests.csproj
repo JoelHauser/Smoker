@@ -19,5 +19,10 @@
          the installed plugin with a Debug build -->
     <ProjectReference Include="..\..\src\Smoker.Client\Smoker.Client.csproj" AdditionalProperties="DeployToSpt=false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(SptManagedDir)\UnityEngine.CoreModule.dll" />
+    <!-- server-side variant validation (SmokerVariants.cs); the SPT assemblies copied locally for the test host only -->
+    <ProjectReference Include="..\..\src\Smoker.Server\Smoker.Server.csproj" AdditionalProperties="DeployToSpt=false" />
+    <Reference Include="SPTarkov.Server.Core" HintPath="$(SptServerDir)\SPTarkov.Server.Core.dll" />
+    <Reference Include="SPTarkov.Common" HintPath="$(SptServerDir)\SPTarkov.Common.dll" />
+    <Reference Include="SPTarkov.DI" HintPath="$(SptServerDir)\SPTarkov.DI.dll" />
   </ItemGroup>
 </Project>

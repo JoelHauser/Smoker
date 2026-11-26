@@ -202,10 +202,12 @@ namespace Smoker.Client
             _recentSmokes.Add(now);
 
             var wasCraving = Severity() >= Config.Withdrawal.CravingNoticeAt;
-            Relief.Apply(_health, relief, strength, WithdrawalSets());
-            if (!string.IsNullOrEmpty(relief.CalmBuffSet))
+            var variant = Backend.VariantOf(pack?.TemplateId.ToString());
+            var buzz = !string.IsNullOrEmpty(variant?.BuffSet) ? variant.BuffSet : relief.CalmBuffSet;
+            Relief.Apply(_health, relief, strength, WithdrawalSets(), OwnedBuffSets());
+            if (!string.IsNullOrEmpty(buzz))
             {
-                _health.TryDoExternalBuff(relief.CalmBuffSet);
+                _health.TryDoExternalBuff(buzz);
             }
 
             var overdo = Config.Overdo;
@@ -234,7 +236,8 @@ namespace Smoker.Client
 
             var before = _state.Addiction;
             var a = Config.Addiction;
-            _state.Addiction = Mathf.Clamp(before + a.PerCigarette * Mathf.Max(0f, 1f - before / Mathf.Max(1f, a.Ceiling)), 0f, 100f);
+            var nicotine = variant != null ? Mathf.Clamp(variant.Nicotine, 0f, 3f) : 1f;
+            _state.Addiction = Mathf.Clamp(before + a.PerCigarette * nicotine * Mathf.Max(0f, 1f - before / Mathf.Max(1f, a.Ceiling)), 0f, 100f);
             _state.SinceLastSmoke = 0f;
             _state.Smoked++;
             _craving = false;
@@ -350,6 +353,23 @@ namespace Smoker.Client
         }
 
         private HashSet<string> WithdrawalSets() => new HashSet<string>(Config.Withdrawal.Effects.Select(e => e.BuffSet));
+
+        /// <summary>Every buzz this mod applies (the default and each variant's), so relief never treats them as foreign.</summary>
+        private HashSet<string> OwnedBuffSets()
+        {
+            var sets = new HashSet<string>(Backend.Variants.Values.Select(v => v.BuffSet).Where(s => !string.IsNullOrEmpty(s)));
+            if (!string.IsNullOrEmpty(Config.Relief.CalmBuffSet))
+            {
+                sets.Add(Config.Relief.CalmBuffSet);
+            }
+
+            if (!string.IsNullOrEmpty(Config.Overdo.BuffSet))
+            {
+                sets.Add(Config.Overdo.BuffSet);
+            }
+
+            return sets;
+        }
 
         private static void Notify(string message, bool important)
         {

@@ -95,10 +95,13 @@ namespace Smoker.Client
             ForceDiscard = Config.Bind("Debug", "Force discard variant", DiscardVariant.Auto,
                 "Testing: always get rid of the cigarette this way. Auto picks one at random, not the same twice in a row.");
 
+            Backend.LoadConfig();
+
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(SmokerPlugin).Assembly);
             CigaretteVisuals.Patch(harmony);
             LighterRule.Patch(harmony);
+            PackArt.Patch(harmony);
 
             gameObject.AddComponent<Addiction>();
             Log.LogInfo($"Smoker {Version} loaded");

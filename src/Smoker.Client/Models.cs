@@ -8,6 +8,27 @@ namespace Smoker.Client
     {
         public SavedState State;
         public SmokerConfig Config;
+        public List<VariantInfo> Variants;
+    }
+
+    internal sealed class ConfigResponse
+    {
+        public SmokerConfig Config;
+        public List<VariantInfo> Variants;
+    }
+
+    /// <summary>One pack kind as the server resolved it (Smoker.Server ResolvedVariant): only valid, enabled variants arrive.</summary>
+    internal sealed class VariantInfo
+    {
+        public string Id = "";
+        public string ItemId = "";
+        public bool Cloned;
+        public string Cigarette = "";
+        public string PackTexture;
+        public string PackTint;
+        public string TextureProperty = "_MainTex";
+        public float Nicotine = 1f;
+        public string BuffSet = "";
     }
 
     internal sealed class SavedState

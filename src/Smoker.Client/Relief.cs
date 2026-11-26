@@ -11,7 +11,7 @@ namespace Smoker.Client
     {
         private const float MinRemaining = 0.5f;
 
-        public static void Apply(ActiveHealthController health, ReliefConfig config, float strength, ICollection<string> withdrawalSets)
+        public static void Apply(ActiveHealthController health, ReliefConfig config, float strength, ICollection<string> withdrawalSets, ICollection<string> ownSets)
         {
             var effects = health.Effects.ToArray();
             var drivenByBuffs = new HashSet<object>();
@@ -20,7 +20,7 @@ namespace Smoker.Client
             {
                 var name = stimulator.Name ?? "";
                 var withdrawal = withdrawalSets.Contains(name);
-                var ours = withdrawal || name == config.CalmBuffSet;
+                var ours = withdrawal || ownSets.Contains(name);
                 foreach (var buff in stimulator._buffs)
                 {
                     CollectEffects(buff.ValueObj, drivenByBuffs);

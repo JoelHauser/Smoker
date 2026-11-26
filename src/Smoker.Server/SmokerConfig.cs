@@ -12,6 +12,11 @@ public sealed class SmokerConfig
     public WithdrawalConfig Withdrawal { get; set; } = new();
     public OverdoConfig Overdo { get; set; } = new();
 
+    /// <summary>Every kind of cigarette pack (SmokerVariants.cs). Adding a brand = adding an entry here; see docs/variants.md.</summary>
+    public List<VariantConfig> Variants { get; set; } = Smoker.Server.Variants.Defaults();
+
+    public Dictionary<string, EffectProfile> EffectProfiles { get; set; } = new() { ["standard"] = new EffectProfile() };
+
     public Dictionary<string, List<BuffConfig>> BuffSets { get; set; } = DefaultBuffSets();
 
     private static BuffConfig Skill(string skill, double value, double seconds, double delay = 1) =>
@@ -46,6 +51,8 @@ public sealed class SmokerConfig
 
 public sealed class PackConfig
 {
+    /// <summary>Old setting, kept so existing configs still work: an id listed here that no variant has becomes a plain
+    /// variant of its own. New packs go in variants.</summary>
     public List<string> Ids { get; set; } =
     [
         "573475fb24597737fb1379e1",

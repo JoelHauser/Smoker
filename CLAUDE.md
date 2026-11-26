@@ -3,77 +3,58 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## Current state (2026-11-26 evening; read this first: pick up exactly here)
+## Current state (2026-11-26, 17:30; read this first: pick up exactly here)
 
-Installed in H:\SPT4.1.X: still the 150e0a0-era build (renamed to Smoker). NOTHING below is installed yet. Joel wants
-to install and test as soon as the open checks pass. Working on Joel's 2026-11-26 brief (HANDOFF.md top) plus his
-matchbox-reach brief of the same day (pasted in chat: the right hand's approach 1.39-1.69 s showed a broad open palm
-across the foreground with a folded wrist; build a purposeful thumb/index reach with the forearm doing the travel,
-check the strike rotation 2.62-2.84 s, keep the box readable, verify on glove meshes, previews 1.39-2.84 s).
+Installed in H:\SPT4.1.X = this commit (client + server + bundle, hash-verified, 22 tests pass). NOT run in game yet.
+Rollback: session scratchpad backup-smoker-anim-41d1704 (client, server, old config.json; temporary) or 41d1704.
+Waiting on Joel's in-game test of BOTH parts below (his checklist was given in chat; summarised here):
+- Animation: hunt pop through the torn flap, both match pinches, matchbox reach, golden framing (Force golden), smoke
+  ribbon + exhale, one light-up with F12 Debug 'Animation diagnostics' on (jump/flame lines; the ~40 cm frame-0 jump
+  is thought to be the off-screen weapon->entry swap).
+- Variants: `spt give 6b08abfe0e966668cdd164a1 1` (Wilston Menthol): green icon/inspect while plain Wilston stays
+  normal, its description, it smokes with the Wilston cigarette, count + identity survive a restart.
+- Stacking: Stacks 1.4.2 raises the vanilla packs' StackMaxSize to 20 after Smoker sets 1 (pre-existing): check that
+  stacked packs keep their own cigarette counts.
+
+### Animation build (Joel's 2026-11-26 brief, HANDOFF.md top, + his matchbox-reach brief)
+Bundle built from 41d1704's scripts with `--art .work/art_flap2` (log .work/r3/build.log). Checks .work/r3/{m1,m2,h2}
+passed. STRIKE_CLEAR 0.03 vs 0.045 gave identical clips: the matchbox strike crowds the left fingers 11-16 mm at
+2.62-2.83 s in every variant; only a design change fixes it (strike on the other end of the box, or the left fingers
+off the striker side): ask Joel if he judges it wrong. Hunt: the right index/middle tips rest 4.7 mm into the card
+1.4-1.9 s (reads as touching in renders; accepted). The committed Generated/toolparts.bin already had the inner flap.
+What the build contains: torn-seal hunt flap + pop (gameart.tear_seal, style_tools.hunt_pop, Rig.Flap), glove-fitted
+match pinch (fit_match_grip), matchbox pick-turn search + raised elbow (R_HINTS_HIGH), golden framing (golden.py
+AIM_Y), SmokeSim smoke, jump/flame diagnostics; details in git history (41d1704 message).
+Left: previews Joel asked for (first-person + side, 1.39-2.84 s, before/after; before sheets .work/hunt26/before);
+clean-up (`if True:` approach block in style_tools.start_match; remove worktrees H:\SPTMods\_smoker_golden and
+_smoker_smoke with git worktree remove; branches wip/golden-framing, wip/smoke are local only).
+
+### Systems brief (docs/brief-2026-11-26-systems.md: verbatim, Joel's decisions at its top)
+Stage 1, data-driven variants: DONE (this commit), authoring guide docs/variants.md.
+- Server: SmokerVariants.cs (VariantConfig look/gameplay/loot/trade, validation with field-naming messages, stable
+  ids), SmokerDatabase (CustomItemService.CreateItemFromClone at Preload+80100, per-variant ConvertPack and
+  descriptions, LocationTable StaticLoot/LooseLoot transformers at rarity x base, trader offers), /smoker/config
+  route. Legacy packs.ids entries without a variant become plain variants. Verified on a headless server start:
+  5 pack kinds, clone served (/client/items, /client/locale/en), config.json upgraded keeping values. SPT serves
+  HTTPS on 6969 with zlib bodies (compress POST bodies when probing).
+- Client: Backend.LoadConfig (blocking at Awake, before profile items exist), PackArt.cs (postfix on
+  ObjectsFactory.CreateItemAsync, packs only; MaterialPropertyBlock per renderer because pooled models are shared
+  by prefab; restores vanilla look via PackArtMarker; IconsHash.HashForItem stamp for art changes; NEVER await in
+  the wrapper: ObjectsFactory.CreateItem blocks on .Result), variant cigarette look (Ignition.BrandOf), buzz
+  (PackEffects, Addiction) and nicotine (addiction gain); Relief treats every owned buff set as ours.
+- Example: wilston_menthol, itemId 6b08abfe0e966668cdd164a1 (checked unique), Wilston tinted #8FE0B0, nicotine 0.8,
+  rarity 0.25. No art files ship; art goes in BepInEx/plugins/Smoker/art.
+Next: stage 2 effects overhaul (phases; partial cigarettes give proportional effects: today relief/buzz/addiction
+apply only on a finished cigarette via EffectResidualEvent; relief on foreign effects behind a switch, default on),
+stage 3 addiction (separate exposure/dependence/tolerance/withdrawal; raid time + capped offline catch-up, state
+has updatedAt), stage 4 audio (ToolSounds procedural + one bundle click today; BetterAudio Character group at 15 m:
+check AI hearing; breathing clips must come from Joel or a free licence).
 
 MEMORY RULE (Joel): Task Manager memory never above 80%. Every heavy process (author.py, gameart.py, smokeview.py,
 any inline script that loads meshes) goes through `python -I H:/SPTMods/_runcap/run.py --log FILE -- <program ...>`:
 a Windows job object with a hard commit ceiling (default 4 GB), 5 slots, start only with room, a watchdog at 79%. It
 refuses shells (`bash -c`) and rewrites `python` to the real interpreter (the Store alias escaped the job once).
 An author.py check peaks ~1.1 GB. No helper agents for heavy work (one ran an unlaunched inline script to 74 GB).
-
-Done and verified offline (committed with this note):
-1. Hunting matches (brief 1): the game's card backing is one slab, so the match went through it. gameart.tear_seal
-   rebuilds the backing with the slot match's seal torn on three sides: a printed paper Flap part (UVs fitted to the
-   print, ragged edge). HUNT_HINGE=inner (default, hinge on the slot's inner edge, opens toward the card's middle;
-   outer had the open flap in the right middle finger at the pick, 11 mm, 1.4-1.9 s). Style_tools.hunt_pop: pushed
-   1.5 mm through, then the tail levers out about the head end (10 deg, tail 11 mm proud), over 0.32 s (HUNT_POP);
-   Slot.tx/ty/rz + Flap.rx keyed every frame, the flap's angle the least that clears every match vertex, held while
-   the match is there, settling to HUNT_FLAP_REST 100 deg after the draw. Match never in the card (contact 0.0 mm).
-   Fixed: the card/held match swap at the pick jumped 4.3 mm (tail from the vertex mean; now gameart HuntSlotTail).
-   Strike stops 4 mm short of the slot. Client: Rig.Flap (optional part), SetFlap (AngleAxis right), SetSlot(rz),
-   SmokeEvents applies Slot.rz and Flap.rx.
-2. Match pinch (brief 7): fit_match_grip (called from author.py once the probe exists) fits the grip on the glove
-   meshes: shaft between the thumb and index pads, 30 deg across the index, tail 10 mm past the pads (the regrip
-   pivots at grip z 10 mm, both in timeline.match_offset and ToolTimeline.MatchOffset), grip y = the pinch line.
-   Match-in-finger frames: hunt 27 -> 0, matchbox 24 -> 2.
-3. Matchbox pick grip: the strike grip turned PICK_TURN about the pinch line, searched (pick_turn, chosen 120-150);
-   tl.grip2 sign = -turn/180 (the client's halfway formula works for any turn; no client change). The old 180 turn
-   twisted the forearm 145-180 deg (the "broad palm").
-4. Raised elbow (R_HINTS_HIGH, R_HIGH=1): matchbox pick keys flex 78-88 -> 54-60 deg, fold 50-61 -> 31-40, twist ->
-   41-51 (free solve fold 107 -> 42: the low elbows were the limit). Fold cost BEND_W/BEND_FREE (wrist_bend past 35
-   deg), approach keys solved per key from the lips release (loose pinch curls, SIGHT_W keeps the tray end and the
-   left thumb in view), two blended keys 1.14-1.28 s (the raised reach flipped rotation curves, |q| 0.79 at 1.22 s).
-   The hunt uses the same approach scheme now.
-5. Golden framing (brief 3): golden.py AIM_Y band, show/read raised (FOV 65: show 0.76 -> 0.67, read 0.82 -> 0.63
-   of the screen; FOV 50 read 0.95 -> 0.70), read held 1.3 clip s, GoldStampU 0.055 (all six light-ups agree),
-   LENGTH +0.55 (Ignition.GoldenExtraSeconds follows). Measurement scripts: H:\SPTMods\_smoker_golden\.work\golden_framing.
-6. Smoke (brief 4): SmokeSim.cs (plain C#, shared by the game and tools/art `smoke` scenes): decaying jet, buoyancy,
-   divergence-free turbulence, spreading not fading, nothing parented. tools/art/smokeview.py renders scenes (REC 13
-   must match SmokeScenes.Dump; it now refuses a mismatch). Offline: the tip ribbon breaks into curls as wanted; the
-   exhale may be too faint/small (the "puff" nearly invisible): judge in game. 12 tests pass.
-7. Diagnostics (brief 6): the jump line logs both palm positions and whether each was on screen; the flame line also
-   logs the closest the flame came while lit. The ~2 cm match flame offset is the designed tip-in-upper-flame
-   (straight down along body-up); the ~40 cm frame-0 jump is very likely the off-screen weapon->entry swap
-   (continuity check lists it "off screen, swap"). Need one in-game light-up with diagnostics on to confirm.
-8. preview.render depth is perspective-correct now (big faces were drawn behind things under them).
-
-Open, in order (logs in .work; art with the inner flap: .work/art_flap2):
-a. Checks running at handoff: .work/r3/m1.log (matchbox, defaults), .work/r3/m2.log (matchbox, STRIKE_CLEAR=0.045),
-   .work/r3/h2.log (hunt, inner flap, --art .work/art_flap2). Each ends with "EXIT n"; read the reports
-   ('right wrist by key', 'approach', 'pick turn', 'hands overlap mm', 'hunt pop', the clipping lines). The matchbox
-   strike crowds the left fingers 11-16 mm at 2.62-2.83 s in every fold variant (pre-existing); m2 tests more
-   clearance. If m1/m2 still refuse on a sign flip, find the "between keys" 'at' time and add a blended key there.
-   Hunt (outer flap) left: right index tip 4.7 mm in the card 1.4-1.9 s.
-b. Choose the matchbox variant (STRIKE_CLEAR default in style_tools if m2 wins), then regenerate the client part file
-   with the inner flap: run.py -- python -I tools/art/gameart.py --spt H:/SPT4.1.X --art .work/art_flap2 --bin
-   src/Smoker.Client/Generated/toolparts.bin (the committed build tree has the OUTER-flap part file in Generated:
-   regenerate it; old one at .work/toolparts.before-flap.bin).
-c. Full bundle build through run.py: python -I -u tools/clips/author.py --spt H:/SPT4.1.X --art .work/art_flap2
-   (writes unity/Build/smoker.bundle; it refuses on sign flips: the golden copies of tool clips included).
-d. Install (Joel asked): tasklist for EscapeFromTarkov first; back up the installed BepInEx/plugins/Smoker DLL +
-   bundle to the scratchpad; dotnet build src/Smoker.Client/Smoker.Client.csproj -c Release -p:SptRoot=H:/SPT4.1.X
-   (deploys); hash-check installed vs built. Then Joel tests: hunt pop + flap, both pinches, matchbox reach,
-   golden framing, smoke, and one light-up with F12 Animation diagnostics on (jump/flame lines).
-e. Previews Joel asked for: first-person + side, 1.39-2.84 s, before/after (before sheets: .work/hunt26/before).
-f. Clean-up: the `if True:` approach block in style_tools.start_match (always on now); remove worktrees
-   H:\SPTMods\_smoker_golden and _smoker_smoke (merged) with git worktree remove (branches wip/golden-framing,
-   wip/smoke are local only).
 
 The matchbox and hunt designs in `style_tools.py` are the ones Joel chose (see the comment at its top); the rejected
 experiments were removed in the 2026-11-26 cleanup and are in git history before it.

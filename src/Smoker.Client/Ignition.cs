@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using EFT;
@@ -75,7 +76,19 @@ namespace Smoker.Client
                 return (Brand)((int)SmokerPlugin.ForceBrand.Value - 1);
             }
 
-            return pack != null && Brands.TryGetValue(pack.TemplateId.ToString(), out var b) ? b : Brand.Generic;
+            if (pack == null)
+            {
+                return Brand.Generic;
+            }
+
+            // a variant names its cigarette look (server config look.cigarette); the vanilla table is the fallback
+            var variant = Backend.VariantOf(pack.TemplateId.ToString());
+            if (variant != null && Enum.TryParse(variant.Cigarette, true, out Brand look))
+            {
+                return look;
+            }
+
+            return Brands.TryGetValue(pack.TemplateId.ToString(), out var b) ? b : Brand.Generic;
         }
 
         /// <summary>The ignition tool: the first id of the mod's lighter list (Packs.LighterIds, in its order: that order is
