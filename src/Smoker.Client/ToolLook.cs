@@ -1,0 +1,701 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Smoker.Client
+{
+    /// <summary>Brands and ignition tools in game: the brand's tipping, filter end and band materials on a cigarette; each
+    /// tool's model (ToolArt meshes, separate moving parts: the Zibbo's lid, the SurvL's cap, the matchbox tray) on the
+    /// held lighter object; the match. Materials and meshes are built once per brand / tool and shared, and only
+    /// assigned to a cigarette or tool, so one brand never changes another's look; the burn's per-cigarette state stays
+    /// in property blocks (CigaretteBurn). A thrown cigarette is a copy and keeps the materials it had.</summary>
+    internal static class ToolLook
+    {
+        private static readonly Dictionary<Brand, Material[]> BrandMaterials = new Dictionary<Brand, Material[]>();
+
+        /// <summary>The brand's tipping ("Filter"), filter end ("FilterStain") and band on a dressed cigarette.</summary>
+        public static void ApplyBrand(Transform cigarette, Brand brand, Material opaque)
+        {
+            if (cigarette == null || opaque == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (!BrandMaterials.TryGetValue(brand, out var m))
+                {
+                    var key = brand.ToString().ToLowerInvariant();
+                    var band = CigaretteArt.BandColour(brand);
+                    m = new[]
+                    {
+                        CigaretteLook.Clone(opaque, "filter_" + key, CigaretteLook.Tex("filter_" + key, () => CigaretteArt.FilterFor(brand)), Color.white,
+                            brand == Brand.Generic || brand == Brand.Malboro ? 0.18f : 0.12f),
+                        CigaretteLook.Clone(opaque, "filter_end_" + key, CigaretteLook.Tex("filter_end_" + key, () => CigaretteArt.FilterEndFor(brand)), Color.white, 0.14f),
+                        CigaretteLook.Clone(opaque, "band_" + key, CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true),
+                            new Color(band[0], band[1], band[2]), brand == Brand.Strike ? 0.12f : 0.45f, brand == Brand.Generic || brand == Brand.Malboro ? 0.6f : 0f),
+                    };
+                    BrandMaterials[brand] = m;
+                }
+
+                Set(cigarette, "Filter", m[0]);
+                Set(cigarette, "FilterStain", m[1]);
+                Set(cigarette, "Band", m[2]);
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: keeping the default cigarette look for {brand}: {ex.Message}");
+            }
+        }
+
+        private static Material[] _golden;
+        private static Material _paper;
+        private static Mesh _stampMesh;
+        public const string StampName = "GoldStamp";
+
+        /// <summary>The rare golden cigarette's finish, put on after the brand (ApplyBrand sets the filter and band every
+        /// smoke): metallic gold paper and filter on the ordinary textures, so the seam, the print and the brand band
+        /// stay readable and the game's reflections give the highlights. Not golden: the ordinary paper back on (the
+        /// cigarette object is reused, a golden one must not leave its paper on the next).</summary>
+        public static void ApplyGolden(Transform cigarette, bool golden, Material opaque)
+        {
+            if (cigarette == null || opaque == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var paper = cigarette.Find("Paper")?.GetComponent<Renderer>();
+                if (paper != null && _paper == null && (_golden == null || paper.sharedMaterial != _golden[0]))
+                {
+                    _paper = paper.sharedMaterial;      // the ordinary paper, seen before any golden one
+                }
+
+                var stamp = cigarette.Find(StampName);
+                if (!golden)
+                {
+                    if (paper != null && _paper != null)
+                    {
+                        paper.sharedMaterial = _paper;
+                    }
+
+                    if (stamp != null && stamp.gameObject.activeSelf)
+                    {
+                        stamp.gameObject.SetActive(false);
+                    }
+
+                    return;
+                }
+
+                if (_golden == null)
+                {
+                    // the colour is in the textures (CigaretteArt.GoldPaper / GoldFilter): white tints, metal and gloss here
+                    _golden = new[]
+                    {
+                        CigaretteLook.Clone(opaque, "paper_gold", CigaretteLook.Tex("paper_gold", CigaretteArt.GoldPaper), Color.white, 0.82f, 0.95f),
+                        CigaretteLook.Clone(opaque, "filter_gold", CigaretteLook.Tex("filter_gold", CigaretteArt.GoldFilter), Color.white, 0.62f, 0.75f),
+                        CigaretteLook.Clone(opaque, "band_gold", CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true), new Color(0.10f, 0.08f, 0.05f), 0.6f, 0.3f),
+                        // the SPT stamp: enamel, not metal
+                        CigaretteLook.Clone(opaque, "stamp_gold", CigaretteLook.Tex("stamp_gold", CigaretteArt.GoldStamp), Color.white, 0.55f, 0f),
+                    };
+                }
+
+                Set(cigarette, "Paper", _golden[0]);
+                Set(cigarette, "Filter", _golden[1]);
+                Set(cigarette, "Band", _golden[2]);
+                if (stamp == null && paper != null)
+                {
+                    // its own object, outside the paper: the burn-down scales the paper, which would squash the letters
+                    var go = new GameObject(StampName) { layer = paper.gameObject.layer };
+                    go.transform.SetParent(cigarette, false);
+                    _stampMesh = _stampMesh != null ? _stampMesh : CigaretteLook.ToMesh(CigaretteArt.StampMesh(CigaretteBurn.PaperStart), "stamp");
+                    go.AddComponent<MeshFilter>().sharedMesh = _stampMesh;
+                    var r = go.AddComponent<MeshRenderer>();
+                    r.sharedMaterial = _golden[3];
+                    r.shadowCastingMode = paper.shadowCastingMode;
+                    CigaretteLook.InWorldLight(r);
+                    stamp = go.transform;
+                }
+
+                if (stamp != null && !stamp.gameObject.activeSelf)
+                {
+                    stamp.gameObject.SetActive(true);
+                }
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: keeping the ordinary cigarette look: {ex.Message}");
+            }
+        }
+
+        private static void Set(Transform root, string part, Material m)
+        {
+            var r = root.Find(part)?.GetComponent<Renderer>();
+            if (r != null && m != null)
+            {
+                r.sharedMaterial = m;
+            }
+        }
+
+        // --- tools ------------------------------------------------------------------------------------------
+
+        /// <summary>A dressed ignition tool on the held lighter object: its root and moving parts, where its flame starts
+        /// (lighter frame), and what kind of flame it burns. Game = built from the game's own model (GameParts): the cap
+        /// is a flip cap on a hinge (the SurvL's real mechanism); the procedural fallback keeps its screw cap.</summary>
+        internal sealed class Rig
+        {
+            public Tool Tool;
+            public Transform Root, Lid, Cap, Tray, Wheel, Slot;
+            public Vector3 Wick;
+            public float FlameHeight = 1f;
+            public bool HasFlame, Game;
+            public FlameKind Flame = FlameKind.Gas;
+            public float LidOpen = ToolGeometry.ZibboLidOpen, CapOpen = -180f;
+            private Vector3 _capRest;
+
+            internal void Remember() => _capRest = Cap != null ? Cap.localPosition : Vector3.zero;
+
+            public void SetLid(float deg)
+            {
+                if (Lid != null) Lid.localRotation = Quaternion.AngleAxis(deg, Vector3.up);
+            }
+
+            public void SetWheel(float deg)
+            {
+                if (Wheel != null) Wheel.localRotation = Quaternion.AngleAxis(deg, Vector3.up);
+            }
+
+            /// <summary>The game SurvL's flip cap turned `deg` about its hinge (0 shut, CapOpen open beside the head).</summary>
+            public void SetCap(float deg)
+            {
+                if (Cap != null) Cap.SetLocalPositionAndRotation(_capRest, Quaternion.AngleAxis(deg, Vector3.up));
+            }
+
+            /// <summary>The procedural SurvL's screw cap (old timelines: off, lifted and swung on its tether).</summary>
+            public void SetScrewCap(float tx, float tz, float ry, float rz)
+            {
+                if (Cap != null)
+                {
+                    Cap.SetLocalPositionAndRotation(new Vector3(tx, 0f, ToolGeometry.SurvBodyTop + tz),
+                        Quaternion.AngleAxis(ry, Vector3.up) * Quaternion.AngleAxis(rz, Vector3.forward));
+                }
+            }
+
+            public void SetTray(float tx)
+            {
+                if (Tray != null) Tray.localPosition = new Vector3(tx, 0f, 0f);
+            }
+
+            private Vector3? _slotHome;
+
+            /// <summary>The card's match: still in its blister (`full`), slid `tx` m along the card's x by its tail, or
+            /// pressed `ty` m through the card (negative: out of the back, the matches are sealed one by one).</summary>
+            public void SetSlot(bool full, float tx = 0f, float ty = 0f)
+            {
+                if (Slot == null) return;
+                if (Slot.gameObject.activeSelf != full) Slot.gameObject.SetActive(full);
+                if (_slotHome == null) _slotHome = Slot.localPosition;
+                Slot.localPosition = _slotHome.Value + new Vector3(tx, ty, 0f);
+            }
+
+            /// <summary>Open for a light (lid up, cap off) or shut: other players' tools, which have no timeline.</summary>
+            public void Lit(bool open)
+            {
+                SetLid(open ? LidOpen : 0f);
+                if (Game)
+                {
+                    SetCap(open ? CapOpen : 0f);
+                }
+                else if (Cap != null)
+                {
+                    SetScrewCap(open ? 0.026f : 0f, open ? 0.014f : 0f, open ? 160f : 0f, 0f);
+                }
+            }
+
+            /// <summary>Every moving part back to closed (lid shut, cap on, tray in, the card full).</summary>
+            public void Rest()
+            {
+                SetLid(0f);
+                SetWheel(0f);
+                if (Game) SetCap(0f);
+                else if (Cap != null) SetScrewCap(0f, 0f, 0f, 0f);
+                SetTray(0f);
+                SetSlot(true);
+            }
+        }
+
+        /// <summary>The game's own materials for each tool (its prefab's LOD0 renderer), set by CigaretteVisuals.PreloadTools
+        /// once the item bundles have loaded. Shared, never modified: per-object changes go through property blocks.</summary>
+        internal static readonly Dictionary<Tool, Material[]> GameMaterials = new Dictionary<Tool, Material[]>();
+
+        private static string PartsKey(Tool tool) => tool switch
+        {
+            Tool.Zibbo => "zibbo",
+            Tool.GoldZibbo => "zibbo",
+            Tool.SurvL => "surv",
+            Tool.Matches => "match",
+            Tool.HuntingMatches => "hunt",
+            _ => null,
+        };
+
+        /// <summary>Whether `tool` can be built from the game's model right now (parts in this build, materials loaded).</summary>
+        public static bool GameReady(Tool tool)
+        {
+            var key = PartsKey(tool);
+            return key != null && GameParts.Has(key) && GameMaterials.TryGetValue(tool, out var m) && m != null && m.Length > 0 && m[0] != null;
+        }
+
+        private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
+        private static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
+
+        private static Mesh M(string name, Func<CigaretteArt.Mesh> make)
+        {
+            if (!Meshes.TryGetValue(name, out var m) || m == null)
+            {
+                m = CigaretteLook.ToMesh(make(), name);
+                Meshes[name] = m;
+            }
+
+            return m;
+        }
+
+        private static Material Mat(string name, Material opaque, string tex, Func<CigaretteArt.Image> make, Color c, float gloss, float metal = 0f)
+        {
+            if (!Materials.TryGetValue(name, out var m) || m == null)
+            {
+                m = CigaretteLook.Clone(opaque, name, CigaretteLook.Tex(tex, make, true), c, gloss, metal);
+                Materials[name] = m;
+            }
+
+            return m;
+        }
+
+        private static Transform Part(Transform parent, string name, Mesh mesh, Material[] mats, Vector3 pos = default, Quaternion? rot = null)
+        {
+            var t = parent.Find(name);
+            if (t == null)
+            {
+                t = new GameObject(name).transform;
+                t.SetParent(parent, false);
+                t.gameObject.layer = parent.gameObject.layer;
+                t.gameObject.AddComponent<MeshFilter>();
+                var r = t.gameObject.AddComponent<MeshRenderer>();
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+
+            t.localPosition = pos;
+            t.localRotation = rot ?? Quaternion.identity;
+            t.GetComponent<MeshFilter>().sharedMesh = mesh;
+            t.GetComponent<MeshRenderer>().sharedMaterials = mats;
+            return t;
+        }
+
+        private static Vector3 V(float[] a) => new Vector3(a[0], a[1], a[2]);
+
+        /// <summary>Shows `tool` on the held lighter object (building its model the first time) and hides the others; the
+        /// disposable lighter is the existing "Model". Moves the lighter's Flame to the tool's wick. Null for the
+        /// disposable lighter or if the model can't be built (the caller then keeps the disposable lighter).</summary>
+        public static Rig Dress(Transform lighter, Tool tool, Material opaque, Vector3 disposableFlame)
+        {
+            if (lighter == null)
+            {
+                return null;
+            }
+
+            // every tool model off first, the game-model ones (ToolG_) too: hiding only Tool_ here left the last smoke's
+            // matchbox on the hand over the disposable lighter (2026-11-24)
+            foreach (Transform child in lighter)
+            {
+                if (child.name.StartsWith("Tool_") || child.name.StartsWith("ToolG_"))
+                {
+                    child.gameObject.SetActive(false);
+                }
+            }
+
+            var model = lighter.Find("Model");
+            var flame = lighter.Find("Flame");
+            if (tool == Tool.Disposable || opaque == null)
+            {
+                if (model != null) model.gameObject.SetActive(true);
+                if (flame != null) flame.localPosition = disposableFlame;
+                return null;
+            }
+
+            try
+            {
+                var game = GameReady(tool);
+                var rootName = (game ? "ToolG_" : "Tool_") + tool;
+                foreach (Transform child in lighter)
+                {
+                    if (child.name.StartsWith("ToolG_"))
+                    {
+                        child.gameObject.SetActive(false);
+                    }
+                }
+
+                var root = lighter.Find(rootName);
+                if (root == null)
+                {
+                    root = new GameObject(rootName).transform;
+                    root.SetParent(lighter, false);
+                    root.gameObject.layer = lighter.gameObject.layer;
+                }
+
+                var rig = game ? BuildGame(root, tool) : Build(root, tool, opaque);
+                rig.Remember();
+                root.gameObject.SetActive(true);
+                if (model != null) model.gameObject.SetActive(false);
+                if (flame != null)
+                {
+                    flame.localPosition = rig.HasFlame ? rig.Wick : disposableFlame;
+                }
+
+                rig.Rest();
+                return rig;
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: could not build the {tool} model, lighting with the disposable lighter: {ex.Message}");
+                if (model != null) model.gameObject.SetActive(true);
+                if (flame != null) flame.localPosition = disposableFlame;
+                return null;
+            }
+        }
+
+        /// <summary>The tool from the game's own model: GameParts' meshes, the game prefab's materials (by slot).</summary>
+        private static Rig BuildGame(Transform root, Tool tool)
+        {
+            var key = PartsKey(tool);
+            var mats = GameMaterials[tool];
+            var rig = new Rig { Tool = tool, Root = root, Game = true };
+
+            Transform P(string name)
+            {
+                var part = GameParts.Get(key, name);
+                if (part == null)
+                {
+                    throw new InvalidOperationException($"no {key} part {name}");
+                }
+
+                var m = new Material[part.MaterialSlots.Length];
+                for (var i = 0; i < m.Length; i++)
+                {
+                    m[i] = mats[Mathf.Min(part.MaterialSlots[i], mats.Length - 1)];
+                }
+
+                return Part(root, name, part.Mesh(key), m, part.Pivot);
+            }
+
+            switch (tool)
+            {
+                case Tool.Zibbo:
+                case Tool.GoldZibbo:
+                    P("Case");
+                    rig.Wheel = P("Wheel");
+                    rig.Lid = P("Lid");
+                    rig.Wick = GameParts.Point("ZibboWick", V(ToolGeometry.ZibboWick));
+                    rig.LidOpen = GameParts.Scalar("ZibboLidOpen", ToolGeometry.ZibboLidOpen);
+                    rig.HasFlame = true;
+                    rig.Flame = FlameKind.Petrol;
+                    break;
+                case Tool.SurvL:
+                    P("Body");
+                    P("Bail");
+                    rig.Cap = P("Cap");
+                    rig.Wick = GameParts.Point("SurvJet", V(ToolGeometry.SurvWick));
+                    rig.CapOpen = -GameParts.Scalar("SurvCapOpen", 180f);
+                    rig.HasFlame = true;
+                    rig.Flame = FlameKind.Jet;
+                    break;
+                case Tool.Matches:
+                    P("Sleeve");
+                    rig.Tray = P("Tray");
+                    break;
+                case Tool.HuntingMatches:
+                    P("Card");
+                    rig.Slot = P("Slot");
+                    break;
+            }
+
+            return rig;
+        }
+
+        private static Rig Build(Transform root, Tool tool, Material opaque)
+        {
+            var rig = new Rig { Tool = tool, Root = root };
+            var wheelMat = Mat("tool_wheel", opaque, "wheel", CigaretteArt.Wheel, new Color(0.8f, 0.8f, 0.82f), 0.5f, 0.9f);
+            var chimney = Mat("tool_chimney", opaque, "chimney", CigaretteArt.Chimney, Color.white, 0.75f, 1f);
+            switch (tool)
+            {
+                case Tool.Zibbo:
+                case Tool.GoldZibbo:
+                {
+                    var gold = tool == Tool.GoldZibbo;
+                    var caseMat = gold
+                        ? Mat("zibbo_case_gold", opaque, "case", CigaretteArt.Case, new Color(0.85f, 0.66f, 0.22f), 0.7f, 0.9f)
+                        : Mat("zibbo_case", opaque, "case", CigaretteArt.Case, new Color(0.55f, 0.3f, 0.16f), 0.35f, 0.1f);
+                    var lidMat = gold
+                        ? Mat("zibbo_lid_gold", opaque, "brushed", CigaretteArt.Brushed, new Color(0.95f, 0.78f, 0.35f), 0.78f, 1f)
+                        : Mat("zibbo_lid", opaque, "brushed", CigaretteArt.Brushed, new Color(0.3f, 0.3f, 0.32f), 0.7f, 1f);
+                    Part(root, "Case", M("zibbo_case", CigaretteArt.ZibboCase), new[] { caseMat });
+                    Part(root, "Chimney", M("zibbo_chimney", CigaretteArt.ZibboChimney), new[] { chimney });
+                    rig.Wheel = Part(root, "Wheel", M("zibbo_wheel", () => CigaretteArt.Wheel(ToolGeometry.ZibboWheelRadius, 0.0055f)), new[] { wheelMat },
+                        V(ToolGeometry.ZibboWheel));
+                    rig.Lid = Part(root, "Lid", M("zibbo_lid", CigaretteArt.ZibboLid), new[] { lidMat }, V(ToolGeometry.ZibboHinge));
+                    rig.Wick = V(ToolGeometry.ZibboWick);
+                    rig.FlameHeight = 1.45f;           // a petrol lighter's tall, lazy flame
+                    rig.HasFlame = true;
+                    rig.Flame = FlameKind.Petrol;
+                    break;
+                }
+                case Tool.SurvL:
+                {
+                    var orange = Mat("surv_body", opaque, "plastic", CigaretteArt.Plastic, new Color(0.85f, 0.38f, 0.1f), 0.45f);
+                    Part(root, "Body", M("surv_body", CigaretteArt.SurvBody), new[] { orange, chimney });
+                    rig.Wheel = Part(root, "Wheel", M("surv_wheel", () => CigaretteArt.Wheel(ToolGeometry.SurvWheelRadius, 0.0045f)), new[] { wheelMat },
+                        V(ToolGeometry.SurvWheel));
+                    rig.Cap = Part(root, "Cap", M("surv_cap", CigaretteArt.SurvCap), new[] { orange }, new Vector3(0f, 0f, ToolGeometry.SurvBodyTop));
+                    rig.Wick = V(ToolGeometry.SurvWick);
+                    rig.FlameHeight = 1.25f;
+                    rig.HasFlame = true;
+                    break;
+                }
+                case Tool.Matches:
+                {
+                    Part(root, "Sleeve", M("box_sleeve", CigaretteArt.MatchboxSleeve), new[]
+                    {
+                        Mat("box_label", opaque, "match_label", CigaretteArt.MatchLabel, Color.white, 0.12f),
+                        Mat("box_striker", opaque, "striker", CigaretteArt.Striker, Color.white, 0.05f),
+                    });
+                    rig.Tray = Part(root, "Tray", M("box_tray", CigaretteArt.MatchboxTray), new[]
+                    {
+                        Mat("box_tray", opaque, "cardboard", CigaretteArt.Cardboard, Color.white, 0.08f),
+                        Mat("box_matches", opaque, "tray_matches", CigaretteArt.TrayMatches, Color.white, 0.1f),
+                    });
+                    break;
+                }
+                case Tool.HuntingMatches:
+                {
+                    Part(root, "Card", M("hunt_card", CigaretteArt.HuntCard), new[]
+                    {
+                        Mat("hunt_card", opaque, "card", CigaretteArt.Card, Color.white, 0.2f),
+                        Mat("hunt_blister", opaque, "brushed", CigaretteArt.Brushed, new Color(0.75f, 0.75f, 0.78f), 0.85f),
+                    });
+                    Part(root, "Striker", M("card_striker", CigaretteArt.CardStriker), new[]
+                    {
+                        Mat("box_striker", opaque, "striker", CigaretteArt.Striker, Color.white, 0.05f),
+                    });
+                    break;
+                }
+            }
+
+            return rig;
+        }
+
+        /// <summary>The match (classic or storm) the right hand takes, built once under `parent` (the right IK marker) and
+        /// hidden: the match (the game's own when it has loaded) and a Flame at the head (FlameFx draws it).</summary>
+        public static Transform Match(Transform parent, bool hunt, Material opaque, Material particleTemplate)
+        {
+            var name = hunt ? "SmokerMatchHunt" : "SmokerMatch";
+            var tool = hunt ? Tool.HuntingMatches : Tool.Matches;
+            var game = GameReady(tool) && GameParts.Get(PartsKey(tool), "HeldMatch") != null;
+            var t = parent.Find(name);
+            if (t != null)
+            {
+                // built before the game's materials had loaded: rebuild it from the game's model now
+                if (!game || t.Find("MatchG") != null)
+                {
+                    return t;
+                }
+
+                UnityEngine.Object.Destroy(t.gameObject);
+                t.SetParent(null, false);
+            }
+
+            t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.gameObject.layer = parent.gameObject.layer;
+            float length, head;
+            if (game)
+            {
+                // the game's own: the storm match is one of the card's; the classic one is a stick on the matchbox texture
+                var part = GameParts.Get(PartsKey(tool), "HeldMatch");
+                var mats = GameMaterials[tool];
+                var m = new Material[part.MaterialSlots.Length];
+                for (var i = 0; i < m.Length; i++)
+                {
+                    m[i] = mats[Mathf.Min(part.MaterialSlots[i], mats.Length - 1)];
+                }
+
+                Part(t, "MatchG", part.Mesh(PartsKey(tool)), m);
+                length = hunt ? GameParts.Scalar("HuntLength", ToolGeometry.HuntLength) : GameParts.Scalar("MatchLength", ToolGeometry.MatchLength);
+                head = hunt ? GameParts.Scalar("HuntCoatLength", ToolGeometry.HuntCoatLength) : GameParts.Scalar("MatchHeadLength", ToolGeometry.MatchHeadLength);
+            }
+            else
+            {
+                var wood = Mat("match_wood", opaque, "wood", CigaretteArt.Wood, Color.white, 0.1f);
+                var headMat = hunt
+                    ? Mat("hunt_coat", opaque, "hunt_coat", CigaretteArt.HuntCoat, Color.white, 0.08f)
+                    : Mat("match_head", opaque, "match_head", CigaretteArt.MatchHead, Color.white, 0.15f);
+                var mesh = hunt ? M("hunt_match", CigaretteArt.HuntMatch) : M("match", CigaretteArt.Match);
+                Part(t, "Match", mesh, new[] { wood, headMat });
+                length = hunt ? ToolGeometry.HuntLength : ToolGeometry.MatchLength;
+                head = hunt ? ToolGeometry.HuntCoatLength : ToolGeometry.MatchHeadLength;
+            }
+
+            var flame = new GameObject("Flame").transform;
+            flame.SetParent(t, false);
+            flame.gameObject.layer = t.gameObject.layer;
+            flame.localPosition = new Vector3(0f, 0f, length - head * 0.5f);
+            flame.gameObject.SetActive(false);         // FlameFx draws it (its ribbon and light)
+            t.gameObject.SetActive(false);
+            return t;
+        }
+
+        /// <summary>The match's char (0 fresh .. 1 spent): the head goes black, the stick near it darkens.</summary>
+        public static void Char(Transform match, float spent, MaterialPropertyBlock block)
+        {
+            var r = match != null ? (match.Find("MatchG") ?? match.Find("Match"))?.GetComponent<Renderer>() : null;
+            if (r == null)
+            {
+                return;
+            }
+
+            spent = Mathf.Clamp01(spent);
+            block.Clear();
+            block.SetColor("_Color", Color.Lerp(Color.white, new Color(0.18f, 0.16f, 0.15f), spent));
+            r.SetPropertyBlock(block, 1);
+            block.Clear();
+            block.SetColor("_Color", Color.Lerp(Color.white, new Color(0.62f, 0.55f, 0.5f), spent * 0.6f));
+            r.SetPropertyBlock(block, 0);
+        }
+    }
+
+    /// <summary>Short procedural sounds for the tools' mechanisms (the bundle ships only the disposable lighter's click):
+    /// the Zibbo lid's clink open and its duller clap shut, the SurvL cap's threads, a flint wheel, a match striking
+    /// and flaring, the matchbox tray sliding, a match shaken out.</summary>
+    internal static class ToolSounds
+    {
+        private const int Rate = 44100;
+        private static readonly Dictionary<int, AudioClip> Clips = new Dictionary<int, AudioClip>();
+        public const int LidOpen = 0, LidClose = 1, CapOff = 2, CapOn = 3, MatchStrike = 4, Tray = 5, MatchOut = 6, Flint = 7;
+
+        public static AudioClip Get(int kind)
+        {
+            if (Clips.TryGetValue(kind, out var c) && c != null)
+            {
+                return c;
+            }
+
+            var rng = new System.Random(1000 + kind);
+            float Noise() => (float)(rng.NextDouble() * 2 - 1);
+            float[] data;
+            switch (kind)
+            {
+                case LidOpen:
+                case LidClose:
+                {
+                    // a metal clink: a few inharmonic partials, fast decay; the open is brighter, the close duller
+                    var len = kind == LidOpen ? 0.16f : 0.12f;
+                    data = new float[(int)(Rate * len)];
+                    var partials = kind == LidOpen ? new[] { 2650f, 4130f, 6020f, 7900f } : new[] { 1500f, 2380f, 3700f };
+                    for (var i = 0; i < data.Length; i++)
+                    {
+                        var t = i / (float)Rate;
+                        var s = 0f;
+                        for (var p = 0; p < partials.Length; p++)
+                        {
+                            s += Mathf.Sin(2f * Mathf.PI * partials[p] * t) * Mathf.Exp(-t * (40f + p * 25f)) / (p + 1);
+                        }
+
+                        s += Noise() * Mathf.Exp(-t * 300f) * 0.6f;      // the click of contact
+                        data[i] = s * 0.5f;
+                    }
+
+                    break;
+                }
+                case CapOff:
+                case CapOn:
+                {
+                    // plastic threads: a short burst of ticks
+                    data = new float[(int)(Rate * 0.45f)];
+                    for (var k = 0; k < 6; k++)
+                    {
+                        var at = (int)(Rate * (0.02f + k * 0.07f + (float)rng.NextDouble() * 0.015f));
+                        for (var i = 0; i < 400 && at + i < data.Length; i++)
+                        {
+                            data[at + i] += Noise() * Mathf.Exp(-i / 60f) * 0.35f;
+                        }
+                    }
+
+                    break;
+                }
+                case MatchStrike:
+                {
+                    // the scratch along the striker, then the flare (a hissing burst that settles)
+                    data = new float[(int)(Rate * 0.7f)];
+                    float lp = 0f;
+                    for (var i = 0; i < data.Length; i++)
+                    {
+                        var t = i / (float)Rate;
+                        var scratch = t < 0.12f ? Noise() * (0.6f + 0.4f * Mathf.Sin(t * 900f)) : 0f;
+                        var flare = t > 0.11f ? Noise() * Mathf.Exp(-(t - 0.11f) * 7f) * Mathf.Min(1f, (t - 0.11f) * 60f) : 0f;
+                        lp += (flare - lp) * 0.25f;
+                        data[i] = scratch * 0.4f + lp * 0.7f;
+                    }
+
+                    break;
+                }
+                case Tray:
+                {
+                    // cardboard sliding: low, soft rasp
+                    data = new float[(int)(Rate * 0.22f)];
+                    float lp = 0f;
+                    for (var i = 0; i < data.Length; i++)
+                    {
+                        var t = i / (float)Rate;
+                        lp += (Noise() - lp) * 0.08f;
+                        data[i] = lp * Mathf.Sin(Mathf.PI * t / 0.22f) * 1.2f;
+                    }
+
+                    break;
+                }
+                case MatchOut:
+                {
+                    // a short whoosh as the match is shaken out
+                    data = new float[(int)(Rate * 0.3f)];
+                    float lp = 0f;
+                    for (var i = 0; i < data.Length; i++)
+                    {
+                        var t = i / (float)Rate;
+                        lp += (Noise() - lp) * 0.15f;
+                        data[i] = lp * Mathf.Sin(Mathf.PI * t / 0.3f) * 0.8f;
+                    }
+
+                    break;
+                }
+                default:
+                {
+                    // a flint wheel: a gritty scrape and a few sparks' ticks
+                    data = new float[(int)(Rate * 0.18f)];
+                    for (var i = 0; i < data.Length; i++)
+                    {
+                        var t = i / (float)Rate;
+                        data[i] = Noise() * Mathf.Exp(-t * 18f) * (0.5f + 0.5f * Mathf.Sin(t * 2400f)) * 0.5f;
+                    }
+
+                    break;
+                }
+            }
+
+            c = AudioClip.Create("smoker_tool_" + kind, data.Length, 1, Rate, false);
+            c.SetData(data, 0);
+            UnityEngine.Object.DontDestroyOnLoad(c);
+            Clips[kind] = c;
+            return c;
+        }
+    }
+}

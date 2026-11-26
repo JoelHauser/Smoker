@@ -1,0 +1,96 @@
+using EFT;
+using EFT.HealthSystem;
+using EFT.InventoryLogic;
+using EFT.UI;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Smoker.Client
+{
+    [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.DoMedEffect))]
+    internal static class SmokePatch
+    {
+        private const float Margin = 0.001f;
+
+        public static bool IsPack(Item item) => item is FoodDrink && Backend.PackIds.Contains(item.TemplateId.ToString());
+
+        [HarmonyPrefix]
+        private static void Prefix(ActiveHealthController __instance, Item item, ref float? amount)
+        {
+            if (!(item is FoodDrink food) || !IsPack(item) || __instance.Player == null || !__instance.Player.IsYourPlayer)
+            {
+                return;
+            }
+
+            var component = food.FoodDrinkComponent;
+            if (component.MaxResource <= 0f || component.HpPercent <= 0f)
+            {
+                return;
+            }
+
+            var cigarette = Mathf.Min(1f, component.HpPercent);
+            amount = (cigarette > Margin * 2f ? cigarette - Margin : cigarette) / component.MaxResource;
+        }
+    }
+
+    /// <summary>"Use" on food opens the game's how-much slider; a pack always smokes one cigarette, so skip the
+    /// dialog and light one straight away. Other food and drink keep the slider.</summary>
+    [HarmonyPatch(typeof(ItemUiContext), nameof(ItemUiContext.ShowSplitMenuDialog))]
+    internal static class OneCigarettePatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(IHealthController healthController, FoodDrink foodDrink)
+        {
+            if (healthController == null || foodDrink == null || !SmokePatch.IsPack(foodDrink))
+            {
+                return true;
+            }
+
+            var component = foodDrink.FoodDrinkComponent;
+            if (component.MaxResource <= 0f)
+            {
+                return true;
+            }
+
+            // the same call the dialog makes for "1" (SmokePatch then trims it to exactly one cigarette)
+            healthController.ApplyItem(foodDrink, EBodyPart.Common, 1f / component.MaxResource);
+            return false;
+        }
+    }
+
+    /// <summary>The smoke's length: the game spreads one cigarette's use over HealthEffectsComponent.UseTime x the
+    /// amount (one cigarette = 1/MaxResource of the pack), so a pack's use time is the setting x the pack size. The
+    /// energy, hydration and pack resource are spread over that time with the same totals, and the effects apply
+    /// once (afterUse), however many drags the animation fills it with.</summary>
+    [HarmonyPatch(typeof(HealthEffectsComponent), nameof(HealthEffectsComponent.UseTime), MethodType.Getter)]
+    internal static class SmokeDurationPatch
+    {
+        [HarmonyPostfix]
+        private static void Postfix(HealthEffectsComponent __instance, ref float __result)
+        {
+            var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
+            if (!(__instance.Item is FoodDrink food) || !SmokePatch.IsPack(food))
+            {
+                return;
+            }
+
+            var n = food.FoodDrinkComponent != null ? food.FoodDrinkComponent.MaxResource : 0f;
+            if (n <= 0f)
+            {
+                return;
+            }
+
+            if (seconds > 0f)
+            {
+                __result = seconds * n;
+            }
+
+            // the golden cigarette's reveal and twirl run inside the light-up: its use is that much longer (per cigarette,
+            // so x the pack size like the rest), or the game would end the smoke that much sooner
+            if (Ignition.IsGolden(food, true))
+            {
+                __result += Ignition.GoldenExtraSeconds * n;
+            }
+        }
+    }
+}

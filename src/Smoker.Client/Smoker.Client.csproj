@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Smoker.Client</AssemblyName>
+    <RootNamespace>Smoker.Client</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Smoker.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx" HintPath="$(SptRoot)\BepInEx\core\BepInEx.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(SptRoot)\BepInEx\core\0Harmony.dll" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(SptManagedDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Comfort" HintPath="$(SptManagedDir)\Comfort.dll" Private="false" />
+    <Reference Include="Comfort.Unity" HintPath="$(SptManagedDir)\Comfort.Unity.dll" Private="false" />
+    <Reference Include="CommonExtensions" HintPath="$(SptManagedDir)\CommonExtensions.dll" Private="false" />
+    <Reference Include="Sirenix.Serialization" HintPath="$(SptManagedDir)\Sirenix.Serialization.dll" Private="false" />
+    <Reference Include="ItemComponent.Types" HintPath="$(SptManagedDir)\ItemComponent.Types.dll" Private="false" />
+    <Reference Include="DissonanceVoip" HintPath="$(SptManagedDir)\DissonanceVoip.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(SptManagedDir)\UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(SptManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AnimationModule" HintPath="$(SptManagedDir)\UnityEngine.AnimationModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(SptManagedDir)\UnityEngine.AssetBundleModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AudioModule" HintPath="$(SptManagedDir)\UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(SptManagedDir)\UnityEngine.ParticleSystemModule.dll" Private="false" />
+    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(SptManagedDir)\UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(SptManagedDir)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="spt-common" HintPath="$(SptPluginsDir)\spt\spt-common.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- the ignition tools' parts cut from the game's models (tools/art/gameart.py, from the local install; not committed:
+       game geometry). Without it the tools are the procedural models. -->
+  <ItemGroup Condition="Exists('Generated/toolparts.bin')">
+    <EmbeddedResource Include="Generated/toolparts.bin" LogicalName="Smoker.toolparts.bin" />
+  </ItemGroup>
+
+  <!-- fail early and say why: a wrong SptRoot otherwise shows as dozens of unresolved references -->
+  <Target Name="CheckSptRoot" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(SptManagedDir)\Assembly-CSharp.dll')">
+    <Error Text="SPT install not found: no $(SptManagedDir)\Assembly-CSharp.dll. Pass the install with -p:SptRoot=H:/SPT4.1.X (or C:/HUH on the work laptop)." />
+  </Target>
+
+  <!-- without the part file the tools silently fall back to the procedural models (a path typo once kept it out of every
+       build): say so -->
+  <Target Name="WarnNoToolParts" BeforeTargets="CoreCompile" Condition="!Exists('Generated/toolparts.bin')">
+    <Warning Text="Generated/toolparts.bin is missing: the ignition tools will be the procedural models. Build it with tools/art/gameart.py (see CLAUDE.md)." />
+  </Target>
+
+  <Target Name="DeploySmokerClient" AfterTargets="Build" Condition="'$(DeployToSpt)' == 'true' And Exists('$(SptPluginsDir)')">
+    <Copy SourceFiles="$(OutDir)$(AssemblyName).dll" DestinationFolder="$(SptPluginsDir)\Smoker" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\unity\Build\smoker.bundle" DestinationFolder="$(SptPluginsDir)\Smoker"
+          SkipUnchangedFiles="true" Condition="Exists('$(MSBuildThisFileDirectory)..\..\unity\Build\smoker.bundle')" />
+    <Message Importance="high" Text="Smoker client plugin deployed to $(SptPluginsDir)\Smoker" />
+  </Target>
+
+</Project>

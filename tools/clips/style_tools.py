@@ -1,0 +1,1503 @@
+"""Light-ups for each ignition tool, on top of the classic style (style_classic.Classic), on the game's own models
+(tools/art/gameart.py cuts their moving parts; tools.json carries their geometry):
+
+  zibbo   - the Zibbo (and the golden one): the thumb pushes the lid's free end up and the lid flies open on its hinge
+            (a little snap of the wrist throws it), the thumb comes down onto the flint wheel and rolls it toward the
+            case's edge (the wheel turns under it; sparks into the wick) and settles on the case's side; the flame burns
+            on the wick (no lever held) up to the tip; a snap of the wrist swings the lid shut, which puts the flame out
+  surv    - the SurvL, a stormproof jet lighter (the game's model: a flip cap on a side hinge, a vented head, a
+            ribbed ignition lever under the head on the far side, a wire bail): the thumb pushes the cap's free edge up
+            and it flips over on its hinge, the thumb comes down onto the lever and presses it (the jet burns while it is
+            held), lights the tip, lets go (the jet goes out); a snap of the wrist swings the cap shut. One hand: the
+            right hand waits low (pass 2's screw cap on a tether and flint wheel aren't this lighter's)
+  match   - classic matches: the cigarette in the lips; the box held by one end in the left fist, its striker side up;
+            the right hand pinches the tray's end and draws it out, pinches the end of a match by its head (the heads
+            are at the tray's open end), draws it out, turns it round between thumb and index (about the pinch) on the
+            way to the striker, strikes the head along the striker, lights the tip, shakes it out, drops it; the box goes down
+  hunt    - hunting (storm) matches: a match pulled out of its blister by its tail, struck along the dark band on
+            the card's back (the game's card shows no other striker), dropped still burning (it can't be shaken out)
+
+Grips and contacts are fitted on the skinned glove meshes (grasp.py), the thickest of the game's 76 hands meshes
+(handset.FIT), so no top's hands go into a part. The moving contacts (the lid's flick and close, the wheel's roll, the
+cap's flip) are keyed every frame: the thumb's pose and the part's timeline key at the same instants, so the clip's
+curves and the timeline can't drift apart between keys.
+"""
+import itertools
+import json
+import math
+import os
+
+import numpy as np
+
+import choreo
+import contact
+import grasp
+import preview
+import rigfk
+from choreo import Hand
+from style_classic import (CARRY_CURLS, CARRY_THUMB_Y, CIG_GRIP, CIG_OPEN, CIG_OPEN_SPREAD, DIP_LIGHT, LIGHTER_CURLS,
+                           LIGHTER_GRIP, LIGHTER_THUMB_Y, LIP_DIR_LIGHT, RELAXED_R, Classic, Track, ease, key,
+                           nrm, rodrigues, rot_z, with_)
+from timeline import Timeline
+
+FRAME = 1.0 / 30.0
+
+# pinch: the match between the pads of the thumb and the index; middle under it, ring and little tucked
+# the middle, ring and little fingers tucked (40-62 deg left the middle finger hanging into the box and the left palm
+# while picking a match: Rmiddle3 6-10 mm in)
+# The matchbox lies face up on the left palm, turned so the LEFT thumb pushes the tray open toward the right hand,
+# which takes a match with the plain pick, strikes on the box's right side, lights, flicks the match away and pushes
+# the tray shut; the left hand closes round the box as it drops out of view (Joel, 2026-11-25).
+# The hunting card lies face down on the left palm, its back (striker band) to the eye; the hand squeezes and a match
+# pops out of the back seal (Slot.ty), the right hand takes it off the back (Joel, 2026-11-25: "A" + the pop).
+# Rejected designs (box in the fist, flat matchbox, box along the fingers, right index poking or hooking the tray,
+# hunting card upright / in the fist / in the open hand) are in git history before the 2026-11-26 cleanup.
+#
+# Tuning knobs: environment overrides for experiments, the defaults are the shipped clips.
+# how far the left fingers curl round the card (curled to the matchbox's 0.6 the right ring finger met the left little
+# finger at the pick, 10 mm, 1.4-2.1 s)
+HUNT_CRADLE = float(os.environ.get("HUNT_CRADLE", "0.3"))
+# the right hand's working space past the slot match's tail kept this far (m) from every left bone in the card's hold
+# search (0: off); HUNT_TAILS_X: how far toward screen right the match tails must point
+HUNT_PICK_CLEAR = float(os.environ.get("HUNT_PICK_CLEAR", "0.04"))
+HUNT_TAILS_X = float(os.environ.get("HUNT_TAILS_X", "0.6"))
+HUNT_POP_OUT = float(os.environ.get("HUNT_POP_OUT", "0.008"))    # the popped match stands this proud of the back, held by the torn seal (3 mm proud the thumb could not get under it)
+HUNT_FIRST = float(os.environ.get("HUNT_FIRST", "1.28"))         # the right hand's first approach key (s)
+HUNT_TURN = float(os.environ.get("HUNT_TURN", "0.15"))
+OPEN_PALM = {1: (6, 10, 6), 2: (8, 12, 6), 3: (10, 14, 6), 4: (12, 16, 8), 5: (14, 18, 8)}
+CRADLE = float(os.environ.get("CRADLE", "0.6"))
+TRAY_RIGHT = float(os.environ.get("TRAY_RIGHT", "0.6"))     # the tray's opening direction, camera x, at least
+TRAY_RIGHT_W = float(os.environ.get("TRAY_RIGHT_W", "300"))
+STRIKE_CLEAR = float(os.environ.get("STRIKE_CLEAR", "0.03"))   # right-hand bones off the left hand at the strike (m)
+STRIKE_TIP = float(os.environ.get("STRIKE_TIP", "55"))
+BOX_LIFT = float(os.environ.get("BOX_LIFT", "0.001"))    # the matchbox's underside above the palm glove (m)
+LABEL_SEEN = float(os.environ.get("LABEL_SEEN", "0.8"))   # share of the matchbox's label face the eye must see
+PUSH_INDEX = {1: (0, 20, 20), 2: (12, 16, 10), 3: (60, 80, 50), 4: (70, 86, 52), 5: (78, 84, 50)}   # the right index pushing the tray shut
+TRAY_THUMB = float(os.environ.get("TRAY_THUMB", "0.015"))     # how far the thumb pushes the tray out (m)
+PICK_CLEAR = float(os.environ.get("PICK_CLEAR", "0.025"))
+PICK_MESH = os.environ.get("PICK_MESH", "1") == "1"   # the pick also scores the gloves' real overlap (slower)
+ZIBBO_RAISE = float(os.environ.get("ZIBBO_RAISE", "0.014"))
+
+PINCH_GAP = float(os.environ.get("PINCH_GAP", "0.0185"))   # thumb tip to index tip, pinching a match (m)
+PINCH = {1: (0, 20, 20), 2: (26, 40, 26), 3: (64, 82, 50), 4: (74, 86, 52), 5: (80, 84, 50)}
+PINCH_OPEN = {1: (-10, 10, 8), 2: (12, 20, 12), 3: (22, 34, 20), 4: (40, 50, 30), 5: (46, 50, 30)}
+# reaching in to pick from a box in the left palm: thumb, index and middle open, ring and little tucked as in the
+# pinch (open to PINCH_OPEN's 40-50 deg, the right little tip went 10-16 mm into the left palm, 1.36-1.72 s)
+PICK_REACH = {**PINCH_OPEN, 4: PINCH[4], 5: PINCH[5]} if os.environ.get("PICK_TUCK", "1") == "1" else PINCH_OPEN
+
+
+def q_of(m):
+    return choreo.q_from_m(m)
+
+
+def ry(deg):
+    a = math.radians(deg)
+    return np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+
+
+def frames(t0, t1):
+    """Frame instants from t0 to t1 inclusive (on the 30 fps grid the clip is sampled on)."""
+    a, b = int(round(t0 * 30)), int(round(t1 * 30))
+    return [k / 30.0 for k in range(a, b + 1)]
+
+
+class Tools(Classic):
+    def __init__(self, rig, art_dir):
+        super().__init__(rig)
+        with open(os.path.join(art_dir, "tools.json")) as fh:
+            self.G = {k: (np.array(v, float) if isinstance(v, list) else v) for k, v in json.load(fh).items()}
+        if not self.G.get("_game"):
+            raise SystemExit("tools.json has no game geometry: run tools/art/gameart.py first")
+        import gameview
+        self.gt = gameview.GameTools(art_dir, self.G)
+        self.match_grip = self._match_grip()
+        self.reports = {}
+        self.lips_window = {}
+        self.contact_times = {}       # tool -> the instants the left thumb is meant to touch the tool (tool_checks)
+        self.moments = {}             # tool -> the instants close-ups show (contacts, transitions)
+        self.probe = None             # grasp.Probe, set by author.py (the glove meshes)
+
+    # --- small geometry helpers ------------------------------------------------------------------------
+    def tool_point(self, pose, local):
+        """Camera-frame position of a point given in a tool's frame, the tool at `pose` (root frame)."""
+        pos, rot = pose
+        return self.rig.to_cam(pos + rigfk.qrot(rot, np.asarray(local, float)))
+
+    def tool_dir(self, pose, d):
+        return self.rig.dir_to_cam(rigfk.qrot(pose[1], np.asarray(d, float)))
+
+    def tool_pose(self, h, grip):
+        rig = self.rig
+        return choreo.attach(rig, rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar), *grip)
+
+    def parts_root(self, tool, state, pose, merge=False):
+        """The tool's parts (root frame) at a timeline state, the tool at `pose`: [(verts, tris)] (one, if merged)."""
+        M = preview.q2m(pose[1])
+        out = [(it["v"] @ M.T + pose[0], it["t"]) for it in self.gt.posed(tool, state)]
+        if merge:
+            V, T, n = [], [], 0
+            for v, t in out:
+                V.append(v)
+                T.append(t + n)
+                n += len(v)
+            return [(np.vstack(V), np.vstack(T))]
+        return out
+
+    def finger_tip(self, side, h, digit):
+        return self.hand_points_cam(side, h)[1 + 8 * (digit - 1) + 7]
+
+    def thumb_tip(self, side, h):
+        rig = self.rig
+        T, R = rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar)
+        rots = choreo.finger_rotations(rig, side, {1: h.curls[1]}, {1: h.spreads.get(1, 0.0)}, h.thumb_y)
+        last = None
+        for j in (1, 2, 3):
+            p = rig.find(f"Base Human{side}Digit1{j}")
+            T = T + rigfk.qrot(R, rig.rest[p][0])
+            R = rigfk.qmul(R, rots[p])
+            last = rig.rest[p][0]
+        return rig.to_cam(T + rigfk.qrot(R, last))
+
+    def fit_thumb(self, side, h, target_cam):
+        """Thumb curls and abduction putting the thumb's last bone tip on target_cam (the rest of the hand unchanged)."""
+        best = None
+        t = np.asarray(target_cam, float)
+        for a, b, c, ty in itertools.product(range(-48, 49, 8), range(-10, 71, 10), range(0, 71, 10), range(-16, 49, 8)):
+            hh = with_(h, curls={1: (a, b, c)}, thumb_y=float(ty))
+            d = float(np.linalg.norm(self.thumb_tip(side, hh) - t))
+            if best is None or d < best[0]:
+                best = (d, a, b, c, ty)
+        d, a, b, c, ty = best
+        for da, db, dc, dt in itertools.product((-4, 0, 4), (-5, 0, 5), (-5, 0, 5), (-4, 0, 4)):
+            hh = with_(h, curls={1: (a + da, b + db, c + dc)}, thumb_y=float(ty + dt))
+            dd = float(np.linalg.norm(self.thumb_tip(side, hh) - t))
+            if dd < d:
+                d, best = dd, (dd, a + da, b + db, c + dc, ty + dt)
+        _, a, b, c, ty = best
+        return {1: (a, b, c)}, float(ty), d
+
+    def thumbed(self, side, h, target_cam, label=None):
+        curls, ty, d = self.fit_thumb(side, h, target_cam)
+        if label:
+            self.reports.setdefault("thumb bone fit cm", {})[label] = round(d * 100, 2)
+        return with_(h, curls=curls, thumb_y=ty)
+
+    THUMB_PROBES = [((a, b, c), float(ty)) for a, b, c, ty in itertools.product((-30, -10, 10), (10, 30, 50), (20, 45), (0, 20, 40))]
+
+    def fit_light(self, nozzle, above, grip=LIGHTER_GRIP, curls=LIGHTER_CURLS, thumb_y=LIGHTER_THUMB_Y, margin=0.012, reach=None, yaw_step=15):
+        """Where the left hand holds a tool so the tip sits `above` m over its flame root: an easy wrist, the knuckles
+        below the flame, nothing between the eye and the tip."""
+        rig = self.rig
+        tip = self.tip_light
+        best = None
+        for yaw, tilt, lean in itertools.product(range(-180, 180, yaw_step), range(-30, 31, 10), range(-30, 31, 10)):
+            fwd = rigfk.qrot(rigfk.qaxis(self.up, yaw), self.fwd)
+            rot = rot_z(-self.up, fwd)
+            rot = rigfk.qmul(rigfk.qaxis(rigfk.qrot(rot, np.array([1.0, 0, 0])), tilt), rot)
+            rot = rigfk.qmul(rigfk.qaxis(rigfk.qrot(rot, np.array([0, 1.0, 0])), lean), rot)
+            pos = tip - self.up * above - rigfk.qrot(rot, nozzle)
+            palm = self.palm_from_prop(pos, rot, grip)
+            nozzle_y = self.view_y(pos + rigfk.qrot(rot, nozzle), DIP_LIGHT)
+            knuckles = max(self.view_y(p, DIP_LIGHT) for p in self.finger_points("L", *palm, curls))
+            hidden = 300 * max(0.0, knuckles - (nozzle_y - margin)) + 600 * max(0.0, 0.15 - nozzle_y)
+            flame_mid = rig.to_cam(pos + rigfk.qrot(rot, nozzle) + self.up * 0.012)
+            for hint in [(-0.8, -0.55, 0.0), (-0.6, -0.8, 0.1), (-0.9, -0.3, -0.3)]:
+                h = self.hand_from_palm("L", *palm, curls, thumb_y=thumb_y, hint=hint)
+                cost = self.cost("L", h) + hidden
+                if best is not None and cost >= best[0]:
+                    continue
+                if reach is not None:
+                    # the thumb must get its pad onto this spot (the SurvL's lever): some natural thumb pose's last
+                    # bone tip within a pad's thickness of it (held any way round, the lever faced away: 19 mm short)
+                    spot = rig.to_cam(pos + rigfk.qrot(rot, np.asarray(reach[0], float)))
+                    nrm_c = rig.dir_to_cam(rigfk.qrot(rot, np.asarray(reach[1], float)))
+                    aim = spot + nrm_c * 0.0125
+                    gap = min(float(np.linalg.norm(self.thumb_tip("L", with_(h, curls={1: c}, thumb_y=ty)) - aim)) for c, ty in self.THUMB_PROBES)
+                    cost += 6000.0 * max(0.0, gap - 0.006)
+                    if best is not None and cost >= best[0]:
+                        continue
+                cost += 120 * sum(self.occludes(self.hand_points_cam("L", h), target, 5.0, 0.015) for target in (rig.to_cam(tip), flame_mid))
+                if best is None or cost < best[0]:
+                    best = (cost, (pos, rot), h)
+        return best[1], best[2]
+
+    @staticmethod
+    def raised_grip(grip, dz):
+        p, q = grip
+        return np.asarray(p, float) + rigfk.qrot(q, np.array([0.0, 0.0, -dz])), q
+
+    # --- the glove on the tool ---------------------------------------------------------------------------
+    def seat(self, tool, h, grip, state, label, carry_shift=True, margin=0.0):
+        """The tool seated in the left hand on the glove meshes: moved out of the palm (along the palm's normal) until
+        no hands mesh's palm goes into it, the hand moved back by as much (the tool stays where it was aimed), then
+        each finger closed until its glove meets the tool. Returns (hand, grip)."""
+        probe = self.probe
+        rig = self.rig
+        gp, gq = np.asarray(grip[0], float), grip[1]
+        shift = 0.0
+        for _ in range(40):
+            g = (gp + np.array([0.0, -shift, 0.0]), gq)
+            # the hand moved so the tool stays put: palm-frame shift -> camera frame
+            pr = choreo.palm_rotation(rig, h.fingers, h.palmar)
+            d_root = rigfk.qrot(pr, np.array([0.0, -shift, 0.0]))
+            back = rig.to_cam(rig.to_root(h.pos) + d_root) - np.asarray(h.pos)   # (a length: dir_to_cam normalises)
+            hh = with_(h, move=tuple(-back))
+            pose = self.tool_pose(hh, g)
+            parts = self.parts_root(tool, state, pose, merge=True)
+            V = probe.verts({"L": with_(hh, curls={d: (0, 0, 0) for d in (2, 3, 4, 5)}, thumb_y=40.0)})
+            s = min(grasp.Probe.signed(v[probe.mask(k, "L", "palm")], parts[0]) for k, v in enumerate(V) if k != probe.ref)
+            s_ref = grasp.Probe.signed(V[probe.ref][probe.mask(probe.ref, "L", "palm")], parts[0])
+            if s >= -probe.SQUASH + margin and s_ref >= -0.0005 + margin:
+                break
+            shift += max(0.001, -min(s + probe.SQUASH - margin, s_ref - margin) * 0.8)
+        # margin: stop that far short (a 6 mm card: the built clip's fingers sat 2-3.5 mm deeper than the fitted ones,
+        # the card's corner then 4-10 mm into the ring finger on every frame)
+        hh, fingers = grasp.close_fingers(probe, "L", hh, parts, press=0.0008 - margin)
+        self.reports.setdefault("seat", {})[label] = {"palm shift mm": round(shift * 1000, 1),
+                                                     "fingers (closure, mm)": {d: (round(v[0], 2), round(v[1] * 1000, 1)) if v else None for d, v in fingers.items()}}
+        return hh, g
+
+    def hands_overlap(self, hl, hr, k=None):
+        """How deep (m) either hand's glove goes into the other's, on hands mesh k (default: the reference), as
+        contact.Checker measures it; and which parts ("Rindex3 in Lpalm")."""
+        probe = self.probe
+        k = probe.ref if k is None else k
+        V = probe.verts({"L": hl, "R": hr})[k]
+        hm = probe.hands[k]
+        labels = np.asarray(hm.labels)
+        n = contact.vertex_normals(V, hm.tris)
+        side = np.array([l[:1] if l != "arm" else "" for l in labels])
+        worst = (0.0, "")
+        for a, b in (("L", "R"), ("R", "L")):
+            av = np.nonzero(side == a)[0]
+            bv = np.nonzero(side == b)[0]
+            lo, hi = V[bv].min(0), V[bv].max(0)
+            cand = av[contact.near(V[av], lo, hi, 0.0)]
+            if len(cand):
+                depth = contact.inside_surface(V[cand], V[bv], n[bv], max_d=0.03)   # (0.01 capped every report at ~9.9 mm)
+                j = int(np.argmax(depth))
+                if depth[j] > worst[0]:
+                    jj = bv[np.argmin(np.linalg.norm(V[bv] - V[cand[j]], axis=1))]
+                    worst = (float(depth[j]), f"{labels[cand[j]]} in {labels[jj]}")
+        return worst
+
+    def clear_thumb(self, tool, h, grip, state, label, press=0.0008):
+        """The left thumb moved the least (curls, abduction) so no glove's thumb is in the tool at `state` (an open
+        tray under its tip); kept if already clear."""
+        probe = self.probe
+        parts = self.parts_root(tool, state, self.tool_pose(h, grip), merge=True)
+        a0, b0, c0 = h.curls[1]
+        y0 = h.thumb_y
+        best = None
+        for da, db, dc, dy in itertools.product((-12, -6, 0, 6), (-30, -20, -10, 0, 10), (-30, -20, -10, 0, 10), (-12, -6, 0, 6, 12)):
+            change = abs(da) + abs(db) + abs(dc) + abs(dy)
+            if best is not None and change >= best[0]:
+                continue
+            hh = with_(h, curls={1: (a0 + da, b0 + db, c0 + dc)}, thumb_y=y0 + dy)
+            V = probe.verts({"L": hh})
+            if probe.worst(V, "L", 1, parts) < -probe.SQUASH or probe.at_ref(V, "L", 1, parts) < -press:
+                continue
+            best = (change, hh, (da, db, dc, dy), probe.at_ref(V, "L", 1, parts))
+        self.reports.setdefault("thumb cleared", {})[label] = ({"change": best[2], "skin to tool mm": round(best[3] * 1000, 1)}
+                                                              if best else "none: kept")
+        return best[1] if best else h
+
+    def thumb_away(self, tool, h, grip, label, keep_from, press=0.0008, margin=0.003):
+        """The left thumb curled or swung off a stretch of the tool the right hand works at (`keep_from`: camera-frame points, as tool_point gives),
+        its glove kept out of the tool: the pose whose thumb bones are furthest from those points wins (ties: the least
+        change). The hunting card's touch (clear=True) only kept the skin off the card, and the thumb lay straight out
+        along it over the taken match: the right hand picked inside it, 10 mm, 1.36-2.14 s."""
+        probe = self.probe
+        parts = self.parts_root(tool, {}, self.tool_pose(h, grip), merge=True)
+        keep = np.asarray(keep_from, float)          # camera frame (tool_point's)
+        a0, b0, c0 = h.curls[1]
+        y0 = h.thumb_y
+
+        def gap(hh):
+            th = np.asarray(self.hand_points_cam("L", hh)[1:9])          # the thumb's bone points (digit 1 comes first)
+            return float(np.min(np.linalg.norm(th[:, None, :] - keep[None, :, :], axis=2)))
+
+        g0 = gap(h)
+        best = None
+        for da, db, dc, dy in itertools.product((-20, -10, 0, 10, 20), (-30, -15, 0, 15, 30, 45), (-30, -15, 0, 15, 30, 45),
+                                                (-30, -20, -10, 0, 10, 20, 30)):
+            hh = with_(h, curls={1: (a0 + da, b0 + db, c0 + dc)}, thumb_y=y0 + dy)
+            g = gap(hh)
+            if best is not None and g < best[0] - 1e-4:
+                continue
+            V = probe.verts({"L": hh})
+            # `margin` clear: the built clip's thumb sat 4.9 mm in the card where the fit said 0.7 (curve drift)
+            if probe.worst(V, "L", 1, parts) < -probe.SQUASH + margin or probe.at_ref(V, "L", 1, parts) < -press + margin:
+                continue
+            change = abs(da) + abs(db) + abs(dc) + abs(dy)
+            if best is None or g > best[0] + 1e-4 or change < best[2]:
+                best = (g, hh, change, (da, db, dc, dy))
+        self.reports.setdefault("thumb away", {})[label] = ({"thumb to the pick mm": [round(g0 * 1000), round(best[0] * 1000)],
+                                                             "change": best[3]} if best else "none: kept")
+        return best[1] if best and best[0] > g0 else h
+
+    def hook_finger(self, tool, h, grip, label, digit=2, press=0.0008, margin=0.0, state=None):
+        """A left finger hooked round the tool: its three joints searched separately (close_fingers' one curl pattern
+        stops at the first touch: on the matchbox the index met the top face at closure 0.4 and lay straight out along
+        it, 1.05-2.54 s, where the right hand picks). The most flexed pose whose glove stays out of the tool (the
+        seat's rule) with its last segment on the tool wins; none found keeps the hand."""
+        probe = self.probe
+        parts = self.parts_root(tool, state or {}, self.tool_pose(h, grip), merge=True)
+        best = None
+        for a in range(8, 81, 12):
+            for b in range(10, 111, 12):
+                for c in range(6, 81, 15):
+                    hh = with_(h, curls={digit: (a, b, c)})
+                    V = probe.verts({"L": hh})
+                    if probe.worst(V, "L", digit, parts) < -probe.SQUASH + margin or probe.at_ref(V, "L", digit, parts) < -press + margin:
+                        continue
+                    tip = probe.at_ref(V, "L", digit, parts, segs=(3,))
+                    if tip > 0.003:
+                        continue
+                    score = a + b + c
+                    if best is None or score > best[0]:
+                        best = (score, hh, (a, b, c), tip)
+        self.reports.setdefault("hook", {})[label] = ({"curls": best[2], "tip gap mm": round(best[3] * 1000, 1)}
+                                                      if best else "none: kept")
+        return best[1] if best else h
+
+    def snap(self, h, pose, centre_local, axis_local, deg):
+        """Hand h turned `deg` about the line through a point of the tool (tool frame) along a tool-frame direction:
+        a flick of the wrist, the tool turning with the hand."""
+        c = self.tool_point(pose, centre_local)
+        a = nrm(self.tool_dir(pose, axis_local))
+        return with_(h, pos=c + rodrigues(np.asarray(h.pos, float) - c, a, deg), fingers=nrm(rodrigues(h.fingers, a, deg)),
+                     palmar=nrm(rodrigues(h.palmar, a, deg)), hint=nrm(rodrigues(np.asarray(h.hint, float), a, deg * 0.5)))
+
+    def touch(self, h, pose, tool, state, local, normal, label=None, digit=1, press=0.0, alts=(), pick=None, clear=False):
+        """The left thumb's skin onto a point of the tool (tool frame), the tool at `pose`, its parts at `state`.
+        alts: more (local, normal) spots to try; the cleanest wins (no part entered first, then the pad nearest its
+        spot). pick: a list to record which spot won (index), so a sweep keeps one contact all the way."""
+        parts = self.parts_root(tool, state, pose, merge=True)
+        spots = [(local, normal)] + list(alts)
+        best = None
+        for k, (loc, nor) in enumerate(spots):
+            hh, r = grasp.touch(self.probe, self, "L", h, digit, self.tool_point(pose, loc), self.tool_dir(pose, nor), parts[0],
+                                label=None, press=press, clear=clear)
+            score = (10.0 * (max(0.0, -r["skin to part mm"] - press * 1000 - 0.3) + max(0.0, -r["thickest mm"] - grasp.Probe.SQUASH * 1000 - press * 1000))
+                     + (abs(r["skin to part mm"] - 0.8) if clear else r["pad skin to target mm"]))
+            if best is None or score < best[0]:
+                best = (score, hh, r, k)
+        if label:
+            self.reports.setdefault("touch", {})[label] = dict(best[2], spot=best[3])
+            grasp.say(f"    chose {label}: spot {best[3]} {best[2]}")
+        if pick is not None:
+            pick.append(best[3])
+        return best[1]
+
+    # --- the right hand's share of every light-up: cigarette to the lips and back --------------------------
+    def right_lips(self, take, length, wait_keys, name=None):
+        """Up from the entry pose, the cigarette left in the lips at 0.92 s, `wait_keys` (the right hand's job while the
+        cigarette is in the lips), back to the lips to take it at `take`, the relaxed hold by take + 0.8."""
+        r_mouth, lips = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT)
+        r_open = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)[0]
+        r_release = self.r_release_pose()
+        r_take, _ = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)
+        r_grab, _ = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT)
+        keys = [key(0.0, self.entry_r), key(0.40, with_(self.relax, move=(0.0, -0.06, -0.02)), "pass"),
+                key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0)), key(0.86, r_mouth),
+                key(0.92, r_mouth), key(0.97, r_open), key(1.06, r_release, "out")]
+        keys += wait_keys
+        keys += [key(take - 0.12, r_take, "smooth", (0.035, -0.025, 0.0)), key(take, r_grab), key(take + 0.10, r_grab),
+                 key(take + 0.32, self.near_lips(r_grab, 0.03), "pass"),
+                 key(take + 0.80, self.relax, "smooth", (0.03, -0.03, 0.0)), key(length, self.relax)]
+        if name:
+            self.lips_window[f"smoker_start_{name}"] = (0.92, take)
+        return keys, lips
+
+    def r_release_pose(self):
+        """The right hand just off the cigarette it left in the lips (1.06 s)."""
+        r_open = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)[0]
+        return with_(r_open, move=tuple(-nrm(r_open.palmar) * 0.02 + np.array([0.006, -0.012, -0.004])))
+
+    def r_wait_keys(self, take):
+        """The right hand's wait while the left works, going round the left hand on the right both ways."""
+        a = self.r_aside()
+        # off to the right at once after letting go (the left hand brings the lighter up just left of the tip at 1.0-1.1 s)
+        # first a short quick step right, clear of the lighter coming up (all the way aside by 1.13 s flew 17.9 cm in a
+        # frame; aside by 1.26 s left the hands 10 mm into each other at 1.1 s), then on round to the side
+        r_rel = self.r_release_pose()
+        return [key(1.12, with_(r_rel, move=(0.045, 0.012, 0.0)), "linear"), key(1.30, with_(a, move=(0.08, 0.05, 0.0)), "smooth"),
+                key(1.52, a, "smooth"),
+                key(take - 0.5, with_(a, move=(0.0, 0.004, 0.0))), key(take - 0.3, with_(a, move=(0.05, 0.07, 0.0)), "pass", (0.03, 0.0, 0.0))]
+
+    def r_aside(self):
+        """The right hand out of the way while the left hand works: low and to the right (pass 2's wait sat under the
+        left hand's way up: the hands passed through each other at 1.1-1.3 s)."""
+        return self.comfortable("R", np.asarray(self.relax.pos) + np.array([0.035, -0.10, -0.05]), RELAXED_R)
+
+    def left_stow(self, at, stowed, length, hold=None):
+        l_stow = self.comfortable("L", self.rest_l.pos + np.array([0.01, 0.02, 0.03]), CARRY_CURLS)
+        l_stow.thumb_y = CARRY_THUMB_Y
+        if hold is not None:                      # still holding the tool until it's put away
+            l_stow = with_(l_stow, curls=dict(hold.curls), thumb_y=hold.thumb_y)
+        return [key(stowed, l_stow, "smooth", (-0.02, 0.0, 0.0)), key(stowed + 0.45, self.rest_l), key(length, self.rest_l)]
+
+    def entry_l_carry(self):
+        return with_(self.entry_l, curls=CARRY_CURLS, thumb_y=CARRY_THUMB_Y)
+
+    def l_up(self, h):
+        """The left hand on its way up: low and easy (moving the light pose down bent the SurvL's wrist to (-97, 114)
+        deg on the way), the tool in the fist fitted to it, the thumb resting as `h`'s."""
+        low = self.comfortable("L", np.asarray(h.pos) + np.array([-0.07, -0.14, -0.03]), CARRY_CURLS)
+        return with_(low, curls=dict(h.curls), thumb_y=h.thumb_y)
+
+    def entry_holding(self, h):
+        """The entry pose (off screen) with the tool already in the fitted fist."""
+        return with_(self.entry_l, curls=dict(h.curls), thumb_y=h.thumb_y)
+
+    # --- the Zibbo ---------------------------------------------------------------------------------------
+    def start_zibbo(self):
+        G = self.G
+        H = np.asarray(G["ZibboHinge"], float)
+        OPEN = max(float(G["ZibboLidOpen"]), -125.0)       # flung open about as far as a real one's cam holds it
+        W = np.asarray(G["ZibboWheel"], float)
+        r = float(G["ZibboWheelRadius"])
+        hx, hy = float(G["ZibboHalfX"]), float(G["ZibboHalfY"])
+        wick = np.asarray(G["ZibboWick"], float)
+        grip = self.raised_grip(LIGHTER_GRIP, ZIBBO_RAISE)
+        pose, l_light = self.fit_light(wick, 0.024, grip=grip)
+        l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo")
+        # the ring and little fingers: the seat's one curl pattern ran them to full closure under the case (raised 1.4 cm
+        # for the thumb's flick) 9 / 29.5 mm off it; each joint searched on its own hooks them round its lower end
+        for d in (4, 5):
+            l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]}", digit=d)
+        pose = self.tool_pose(l_light, grip)
+        side = self._thumb_side(pose, l_light)
+        about = lambda p, th: H + ry(th) @ (np.asarray(p, float) - H)
+
+        # timing
+        T_flick0, T_flick1, T_flung = 1.10, 1.20, 1.30
+        T_wind, T_roll0, T_roll1 = 1.40, 1.467, 1.60
+        # the flame shown longer (Joel: let the player see it): held lit beside the cigarette SHOW s before it is
+        # raised (0.3 s rise, was 0.14), and TIP s longer at the tip before the ember catches
+        SHOW, TIP = 0.45, 0.30
+        T_tip = 1.86 + SHOW
+        T_show = T_tip - 0.30
+        ember = 2.35 + SHOW + TIP
+        T_away = 2.80 + SHOW + TIP
+        # the close is a flick (Joel: flick it shut): 0.4 s, was a 0.2 s snap that read as a soft swing
+        T_close0, E = 3.067 + SHOW + TIP, 3.467 + SHOW + TIP
+        take = E + 0.42
+        length = take + 1.25
+        stowed = E + 0.62
+        # flicked and struck 3.5 cm left of the tip, where the eye sees past the cigarette in the lips (struck right
+        # under the tip, the cigarette covered the thumb on the wheel), then raised to the tip
+        ready = lambda h: with_(h, move=(-0.035, -0.022, -0.004))
+        away = lambda h: with_(h, move=(-0.006, -0.032, -0.006))
+
+        lid = {}
+        wheel = {}
+        thumb = []           # (t, hand as played, mover: identity, the hand is already where it plays)
+        same = lambda h: h
+        l_ready, l_away = ready(l_light), away(l_light)
+        pose_r, pose_a = self.tool_pose(l_ready, grip), self.tool_pose(l_away, grip)
+        rest_spots = [((-0.006, side * hy, 0.010), (0, side, 0)), ((-hx + 0.003, side * hy, 0.004), (0, side, 0)),
+                      ((-hx + 0.003, side * hy, -0.003), (0, side, 0)), ((-hx, side * 0.002, 0.003), (-1, 0, 0)),
+                      ((-0.012, side * hy, -0.002), (0, side, 0))]
+
+        def rest_at(h, pose_, label=None):
+            """The thumb resting on the case, the hand at h (its tool at pose_), fitted there."""
+            (p0, n0), alts = rest_spots[0], rest_spots[1:]
+            return self.touch(h, pose_, "zibbo", {}, p0, n0, label, clear=True, alts=alts)
+        # the thumb resting on the case's side between moves, its skin on the case: at the light, beside the cigarette
+        rest = rest_at(l_light, pose, "zibbo rest on the case")
+        rest_r = rest_at(l_ready, pose_r, "zibbo rest beside")
+        # the flick: the thumb's pad pushes the lid's free end up through the first 35 deg; the lid flies on open by
+        # itself (a little snap of the wrist throws it), the thumb following through up and off
+        flick_spots = [((-hx + 0.006, side * hy, -0.011), (0.0, side, 0.0)), ((-hx, side * 0.002, -0.010), (-1.0, 0.0, 0.0)),
+                       ((-hx + 0.003, side * hy, -0.012), (0.0, side, 0.0)), ((-hx, side * 0.002, -0.014), (-1.0, 0.0, 0.0))]
+        chosen = []
+        flick = frames(T_flick0, T_flick1)
+        for k, t in enumerate(flick):
+            th = -35.0 * ease(k / (len(flick) - 1), "in")
+            lid[t] = th
+            spots = flick_spots if k == 0 else [flick_spots[chosen[0]]]
+            (p0, n0), alts = spots[0], spots[1:]
+            h = self.touch(l_ready, pose_r, "zibbo", {"Lid.ry": th}, about(p0, th), ry(th) @ np.array(n0),
+                           f"zibbo flick {th:.0f}" if k in (0, len(flick) - 1) else None,
+                           alts=[(about(p, th), ry(th) @ np.array(n)) for p, n in alts], pick=chosen if k == 0 else None)
+            thumb.append((t, h, same))
+        lid[T_flick1 + FRAME] = -85.0                         # flung on over by itself, past the thumb
+        lid[T_flick1 + 2 * FRAME] = OPEN - 4.0                # (a small rebound off the cam)
+        lid[T_flung] = OPEN
+        up = self.tool_dir(pose, (0.0, 0.0, -1.0))
+        thrown = self.snap(thumb[-1][1], pose_r, (0.0, 0.0, 0.012), (0.0, 1.0, 0.0), 7.0)
+        thumb.append((T_flick1 + FRAME, with_(thrown, move=tuple(up * 0.007)), same))
+        # the strike: the pad on the wheel's top (just past it toward the chimney), rolled over it toward the case's
+        # edge and down its outer side; the wheel turns under it; the thumb then rests on the case's side
+        def on_wheel(phi):
+            a = math.radians(phi)
+            n = np.array([math.sin(a), 0.0, -math.cos(a)])
+            return W + n * r, n
+        c, n = on_wheel(12.0)
+        wind = self.touch(l_ready, pose_r, "zibbo", {"Lid.ry": OPEN}, c, n, "zibbo wheel wind")
+        thumb.append((T_wind, wind, same))
+        roll = frames(T_roll0, T_roll1)
+        phis = [12.0 - 107.0 * ease(k / (len(roll) - 1), "in") for k in range(len(roll))]
+        ROLL = 1.35            # the wheel turns a little more than the thumb's arc over it (it drags it)
+        for t, phi in zip(roll, phis):
+            c, n = on_wheel(phi)
+            h = self.touch(l_ready, pose_r, "zibbo", {"Lid.ry": OPEN, "Wheel.ry": ROLL * (12.0 - phi)}, c, n,
+                           f"zibbo roll {phi:.0f}" if phi in (phis[0], phis[-1]) else None)
+            thumb.append((t, h, same))
+            wheel[t] = ROLL * (12.0 - phi)
+        wheel[T_roll1 + 0.10] = ROLL * (12.0 - phis[-1]) + 25.0     # it spins on a little after the thumb leaves it
+        F = roll[len(roll) // 2 + 1]                          # sparks reach the wick as the roll passes the top
+        thumb.append((T_roll1 + 0.12, rest_r, same))
+        # the flame as the eye sees it (Joel, in game: the thumb on the wheel covered the flame): how far each lit pose's
+        # left hand cuts into a 4 deg cone round the flame's middle, at the ready pose and at the tip
+        fl = lambda p_: self.tool_point(p_, wick + np.array([0.0, 0.0, -0.012]))
+        self.reports.setdefault("flame hidden (deg)", {})["zibbo"] = {
+            **{f"{t:.2f}": round(self.occludes(self.hand_points_cam("L", h), fl(pose_r), 4.0, 0.015), 1) for t, h, _ in thumb if t >= F},
+            "at the tip": round(self.occludes(self.hand_points_cam("L", rest), fl(pose), 4.0, 0.015), 1)}
+        # closing: a snap of the wrist about the hinge's axis; the lid's own swing shuts it (it lags the case as the case
+        # turns away under it), the thumb resting on the case all the while. (Thumbing the lid back: the open lid's side
+        # is out of the left thumb's reach, and every fit went 6 mm into it.)
+        # a wind-up the other way, a sharp flick of the wrist (the lid slams shut on its peak), the wrist settling back
+        SNAP, WIND = -26.0, 8.0
+        U_WIND, U_PEAK, U_SHUT = 0.25, 0.45, 0.48
+        close = frames(T_close0, E)
+        sm = lambda x: x * x * (3 - 2 * x)
+        for k, t in enumerate(close):
+            u = k / (len(close) - 1)
+            if u <= U_WIND:
+                deg = WIND * math.sin(0.5 * math.pi * u / U_WIND)
+            elif u <= U_PEAK:
+                deg = WIND + (SNAP - WIND) * sm((u - U_WIND) / (U_PEAK - U_WIND))
+            else:
+                deg = SNAP * (1.0 - sm((u - U_PEAK) / (1.0 - U_PEAK)))
+            h_s = self.snap(l_away, pose_a, (0.0, 0.0, 0.012), (0.0, 1.0, 0.0), deg)
+            thumb.append((t, rest_at(h_s, self.tool_pose(h_s, grip)), same))
+            lid[t] = OPEN if u <= 0.3 else OPEN * (1.0 - ease(min(1.0, (u - 0.3) / (U_SHUT - 0.3)), "in"))
+        lid[E] = 0.0
+        T_slam = T_close0 + (E - T_close0) * U_SHUT
+        E_off = next(t for t in sorted(lid) if t > T_close0 and lid[t] > -14.0)    # the lid over the chimney: out
+
+        rkeys, lips = self.right_lips(take, length, self.r_wait_keys(take), "zibbo")
+        rest_a = thumb[-len(close)][1]                       # the rest fitted lowered (the snap's first frame, 0 deg)
+        lkeys = [key(0.0, self.entry_holding(rest_r)), key(0.62, self.l_up(rest_r), "pass"), key(1.0, rest_r), key(T_flick0 - 0.04, thumb[0][1])]
+        for t, h, mover in thumb:
+            lkeys.append(key(t, mover(h)))
+        lkeys += [key(T_show, with_(rest_r, move=(0.0, 0.003, 0.0)), "smooth"),
+                  key(T_tip, rest, "smooth", (0.01, 0.012, 0.0)), key(ember, with_(rest, move=(0.0, 0.002, 0.001))),
+                  key(T_away - 0.1, rest), key(T_away + 0.12, rest_a), key(T_close0 - FRAME, rest_a)]
+        lkeys = sorted(lkeys, key=lambda k: k[0])
+        lkeys += [key(E + 0.14, with_(rest_a, move=(-0.06, -0.09, -0.02)), "out")] + self.left_stow(E + 0.14, stowed, length, hold=rest_a)
+        tl = Timeline()
+        tl.keys("Lid", "ry", [(T_flick0 - FRAME, 0.0)] + sorted(lid.items()))
+        tl.keys("Wheel", "ry", [(T_roll0 - FRAME, 0.0)] + sorted(wheel.items()))
+        events = [(T_flick0 + 0.03, "SmokerToolSound", "", 0), (roll[1], "SmokerLighterClick"), (T_slam, "SmokerToolSound", "", 1),
+                  (take + 0.6, "SmokerExhale")]
+        self.contact_times["zibbo"] = [t for t, _, _ in thumb]
+        self.moments["zibbo"] = [1.0, flick[0], flick[-1], T_flick1 + FRAME, T_flung, T_wind, roll[1], roll[3], roll[-1], T_roll1 + 0.12, T_tip,
+                                 ember + 0.2, close[0], close[2], close[4], E, E + 0.2, take]
+        self.reports["zibbo"] = {"left wrist at the light": [float(x) for x in self.wrist("L", l_light)], "flame on/off": (round(F, 3), round(E_off, 3))}
+        return self._light_clip("zibbo", rkeys, lkeys, lips, take, length, stowed, F, E_off, ember, events, tl, pose, lighter_grip=grip)
+
+    # --- the SurvL ---------------------------------------------------------------------------------------
+    def start_surv(self):
+        G = self.G
+        H = np.asarray(G["SurvCapHinge"], float)
+        jet = np.asarray(G["SurvJet"], float)
+        lever = np.asarray(G["SurvLever"], float)
+        cap_r = float(G["SurvCapRadius"])
+        OPEN = -float(G["SurvCapOpen"])
+        # the body is 7.7 cm: the fist can hold it higher or lower; the easiest wrist wins (held like the Crickent it
+        # bent the wrist 46 deg sideways)
+        best = None
+        for dz in (-0.012, 0.0, 0.012, 0.024):
+            g = self.raised_grip(LIGHTER_GRIP, dz)
+            p_, h_ = self.fit_light(jet, 0.022, grip=g, reach=(lever, (-1.0, 0.0, 0.0)), yaw_step=10)
+            c = self.cost("L", h_)
+            if best is None or c < best[0]:
+                best = (c, g, p_, h_, dz)
+        _, grip, pose, l_light, dz = best
+        self.reports.setdefault("surv grip", {})["raised"] = dz
+        l_light, grip = self.seat("surv", l_light, grip, {}, "surv")
+        pose = self.tool_pose(l_light, grip)
+        about = lambda p, th: H + ry(th) @ (np.asarray(p, float) - H)
+        ready = lambda h: with_(h, move=(-0.035, -0.022, -0.004))      # beside the cigarette, in view (as the Zibbo)
+        away = lambda h: with_(h, move=(-0.006, -0.032, -0.006))
+
+        T_flip0, T_flip1, T_flung = 1.10, 1.20, 1.33
+        T_lever, F = 1.50, 1.60
+        # the flame shown longer (as the Zibbo): held lit by the cigarette SHOW s, TIP s longer at the tip
+        SHOW, TIP = 0.45, 0.30
+        T_tip = 1.95 + SHOW
+        T_show = T_tip - 0.30
+        ember = 2.45 + SHOW + TIP
+        E = 2.95 + SHOW + TIP        # the lever let go: the jet is out
+        T_close0, T_shut = 3.10 + SHOW + TIP, 3.30 + SHOW + TIP
+        take = T_shut + 0.42
+        length = take + 1.25
+        stowed = T_shut + 0.62
+        cap, thumb = {}, []
+        # the thumb resting by the lever (on the body just below it), and pressing the lever in
+        same = lambda h: h
+        l_ready, l_away = ready(l_light), away(l_light)
+        pose_r, pose_a = self.tool_pose(l_ready, grip), self.tool_pose(l_away, grip)
+
+        def rest_at(h, pose_, label=None):
+            return self.touch(h, pose_, "surv", {}, lever + np.array([0.0, 0.0, 0.010]), (-1, 0, 0), label, clear=True)
+        rest_at(l_light, pose, "surv rest")
+        rest_r = rest_at(l_ready, pose_r, "surv rest beside")
+        on_lever_r = self.touch(l_ready, pose_r, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv on the lever")
+        pressed_r = self.touch(l_ready, pose_r, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv lever pressed", press=0.0015)
+        on_lever = self.touch(l_light, pose, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv on the lever at the tip")
+        pressed = self.touch(l_light, pose, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv lever pressed at the tip", press=0.0015)
+        # the flip: the pad under the cap's free (-x) rim pushes it up through the first 45 deg; it flips on over by
+        # itself on its hinge, the thumb following through up and off
+        flip_spots = [((-cap_r, 0.0, -0.0105), (-1.0, 0.0, 0.0)), ((-cap_r * 0.8, 0.006, -0.0102), (-0.8, 0.6, 0.0)),
+                      ((-cap_r * 0.8, -0.006, -0.0102), (-0.8, -0.6, 0.0))]
+        chosen = []
+        flip = frames(T_flip0, T_flip1)
+        for k, t in enumerate(flip):
+            th = -45.0 * ease(k / (len(flip) - 1), "in")
+            cap[t] = th
+            spots = flip_spots if k == 0 else [flip_spots[chosen[0]]]
+            (p0, n0), alts = spots[0], spots[1:]
+            h = self.touch(l_ready, pose_r, "surv", {"Cap.ry": th}, about(p0, th), ry(th) @ np.array(n0),
+                           f"surv flip {th:.0f}" if k in (0, len(flip) - 1) else None,
+                           alts=[(about(q, th), ry(th) @ np.array(n)) for q, n in alts], pick=chosen if k == 0 else None)
+            thumb.append((t, h, same))
+        cap[T_flip1 + FRAME] = -110.0
+        cap[T_flip1 + 2 * FRAME] = OPEN + 6.0                   # (it bounces on its hinge stop)
+        cap[T_flung] = OPEN
+        up = self.tool_dir(pose, (0.0, 0.0, -1.0))
+        thumb.append((T_flip1 + FRAME, with_(thumb[-1][1], move=tuple(up * 0.008)), same))
+        thumb.append((T_flip1 + 0.14, rest_r, same))
+        thumb += [(T_lever - 0.02, on_lever_r, same), (F - 0.02, pressed_r, same)]
+        # closing: a snap of the wrist about the cap hinge's axis swings the cap shut (it lags as the body turns away
+        # under it); the thumb rests by the lever. (Thumbing the open cap back went 5 mm into it: it hangs past the
+        # hinge, out of the left thumb's reach.)
+        SNAP = -26.0
+        close = frames(T_close0, T_shut)
+        for k, t in enumerate(close):
+            u = k / (len(close) - 1)
+            deg = SNAP * math.sin(math.pi * min(1.0, u * 1.25))
+            h_s = self.snap(l_away, pose_a, (0.0, 0.0, 0.02), (0.0, 1.0, 0.0), deg)
+            thumb.append((t, rest_at(h_s, self.tool_pose(h_s, grip)), same))
+            cap[t] = OPEN * (1.0 - ease(min(1.0, u * 1.35), "in"))
+        cap[T_shut] = 0.0
+
+        rkeys, lips = self.right_lips(take, length, self.r_wait_keys(take), "surv")
+        rest_a = thumb[-len(close)][1]
+        lkeys = [key(0.0, self.entry_holding(rest_r)), key(0.62, self.l_up(rest_r), "pass"), key(1.0, rest_r), key(T_flip0 - 0.04, thumb[0][1])]
+        for t, h, mover in thumb:
+            lkeys.append(key(t, mover(h)))
+        lkeys += [key(T_show, with_(pressed_r, move=(0.0, 0.003, 0.0)), "smooth"), key(T_tip, pressed, "smooth", (0.0, 0.01, 0.0)), key(ember, with_(pressed, move=(0.0, 0.002, 0.001))),
+                  key(E - 0.06, pressed), key(E, on_lever), key(E + 0.12, rest_a)]
+        lkeys = sorted(lkeys, key=lambda k: k[0])
+        lkeys += [key(T_shut + 0.14, with_(rest_a, move=(-0.06, -0.09, -0.02)), "out")] + self.left_stow(T_shut + 0.14, stowed, length, hold=rest_a)
+        tl = Timeline()
+        tl.keys("Cap", "ry", [(T_flip0 - FRAME, 0.0)] + sorted(cap.items()))
+        events = [(T_flip0 + 0.05, "SmokerToolSound", "", 2), (F, "SmokerLighterClick"), (T_shut, "SmokerToolSound", "", 3),
+                  (take + 0.6, "SmokerExhale")]
+        self.contact_times["surv"] = [t for t, _, _ in thumb]
+        self.moments["surv"] = [1.0, flip[0], flip[-1], T_flip1 + FRAME, T_flung, T_lever, F, T_tip, ember + 0.2, E, close[0], close[2],
+                                close[4], T_shut, T_shut + 0.25, take]
+        self.reports["surv"] = {"left wrist at the light": [float(x) for x in self.wrist("L", l_light)]}
+        return self._light_clip("surv", rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, pose, lighter_grip=grip)
+
+    # --- matches -----------------------------------------------------------------------------------------
+    def start_match(self, hunt=False):
+        G = self.G
+        rig = self.rig
+        name = "hunt" if hunt else "match"
+        if hunt:
+            half = np.array([G["CardHalfX"], G["CardHalfY"], G["CardHalfZ"]])
+            mlen, head_len = float(G["HuntLength"]), float(G["HuntCoatLength"])
+        else:
+            half = np.array([G["BoxHalfX"], G["BoxHalfY"], G["BoxHalfZ"]])
+            mlen, head_len = float(G["MatchLength"]), float(G["MatchHeadLength"])
+        head_r = 0.0025 if hunt else float(G["MatchHeadRadius"])
+        # both lie on the open left palm (_box_on_palm): the matchbox face up, the tray's end toward the right hand
+        # (Joel, 2026-11-25), the hunting card face down, its back (striker band) up to the eye (Joel's A, 2026-11-25)
+        box_pose, l_box, grip = self._box_on_palm(half, card=hunt)
+        l_box, grip = self.seat(name, l_box, grip, {}, name, margin=0.003 if hunt else 0.0)
+        # held in the palm, not stuck flat on it (Joel: the open hand looked like the box was glued on): each finger
+        # curled until it meets the box's far edge, but no further than CRADLE (past it they close over the label)
+        seated = self.reports["seat"][name]["fingers (closure, mm)"]
+        # (along the fingers they lie under the box: curled to CRADLE they wrapped the tray's end, where the right
+        # hand works, and the hands met at almost every key)
+        cap = HUNT_CRADLE if hunt else CRADLE
+        # and the label in sight from the eye: at CRADLE 0.6 the fingers closed over the face and the box vanished
+        # (thumb1, first person 1.05-4.4 s: only the match heads showed between the fingers). The hold search scores
+        # sight with the open palm, so the cap comes down here until >= LABEL_SEEN of the face shows
+        _base = l_box
+        _face = [(x * half[0], (-1.0 if hunt else 1.0) * half[1], z * half[2]) for x in (-0.7, -0.35, 0.0, 0.35, 0.7) for z in (-0.6, 0.0, 0.6)]
+        for _cap in [c_ for c_ in (cap, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0) if c_ <= cap]:
+            l_box = with_(_base, curls={d: grasp.curl_pattern(min(float(seated[d][0]) if seated.get(d) else _cap, _cap))
+                                        for d in (2, 3, 4, 5)})
+            _bp = self.tool_pose(l_box, grip)
+            _pts = self.hand_points_cam("L", l_box)
+            _seen = sum(self.occludes(_pts, self.tool_point(_bp, np.asarray(p_, float)), 2.0, 0.008) <= 0.0 for p_ in _face) / len(_face)
+            if _seen >= LABEL_SEEN:
+                break
+        self.reports["cradle"] = {"cap": _cap, "label seen": round(_seen, 2)}
+        box_pose = self.tool_pose(l_box, grip)
+        if hunt:
+            spots = [((0.0, 0.0, -half[2] + 0.012), (0.0, 1.0, 0.0)), ((0.0, -0.004, -half[2] + 0.012), (0.0, -1.0, 0.0)),
+                     ((half[0], 0.002, -half[2] + 0.012), (1.0, 0.0, 0.0)), ((-half[0], 0.002, -half[2] + 0.012), (-1.0, 0.0, 0.0))]
+        else:
+            spots = [((-half[0] + 0.012, 0.0, -half[2]), (0.0, 0.0, -1.0)), ((-half[0] + 0.012, half[1], 0.0), (0.0, 1.0, 0.0)),
+                     ((-half[0] + 0.012, -half[1], 0.0), (0.0, -1.0, 0.0)), ((-half[0] + 0.012, 0.0, half[2]), (0.0, 0.0, 1.0))]
+            # further out along the box (the big faces and the long sides): every pose near the four spots by the fist
+            # crossed the box, so the thumb lifted clear and stuck straight out 5 cm past the box's free end (the
+            # review's "straight horizontal finger", 1.05-2.54 s, where the right hand picks)
+            spots += [((x, s * half[1], z), (0.0, float(s), 0.0)) for x in (-0.012, -0.006, 0.0) for s in (1, -1) for z in (-0.01, 0.0, 0.01)]
+            spots += [((x, 0.0, s * half[2]), (0.0, 0.0, float(s))) for x in (-0.012, -0.006, 0.0) for s in (1, -1)]
+        (p0, n0), alts = spots[0], spots[1:]
+        # fitted with the tray drawn out (it slides under the thumb's tip: fitted closed, the thumb resting at x 1 cm
+        # was 5.5 mm into the open tray 1.6-3.4 s)
+        held = {} if hunt else {"Tray.tx": float(G["TrayOpen"])}
+        # (the palm hold too: the thumb rests on the box's near edge)
+        l_box = self.touch(l_box, box_pose, name, {}, p0, n0, f"{name} thumb by the fist", clear=True, alts=alts)
+        if hunt:
+            # the thumb off the taken match's slot (and the room above it the right hand picks in)
+            _pose = self.tool_pose(l_box, grip)
+            _slot = np.asarray(G["HuntSlot"], float)
+            # and off the striker band on the back (x -2 cm, along z), where the head runs (swung toward it, the thumb had
+            # the match 13 mm in it at 2.7 s)
+            l_box = self.thumb_away(name, l_box, grip, f"{name} thumb",
+                                    [self.tool_point(_pose, _slot + np.array([x, dy, 0.0])) for x in (-0.03, -0.015, 0.0, 0.015, 0.03)
+                                     for dy in (0.0, 0.015)]
+                                    + [self.tool_point(_pose, np.array([-0.0198, -0.006, z])) for z in (-0.02, 0.0, 0.02, 0.04)])
+        if not hunt:
+            # fitted on the closed box, then nudged off the open tray (fitted on the open box no spot was clean and
+            # the thumb lifted straight out again)
+            l_box = self.clear_thumb(name, l_box, grip, held, f"{name} thumb")
+            # the thumb's pad on the tray's far end face, then on it pushed TRAY_THUMB out (the face moves with it)
+            _pose = self.tool_pose(l_box, grip)
+            l_thumb0 = self.touch(l_box, _pose, name, {"Tray.tx": 0.0}, (-half[0] - 0.001, 0.0, 0.0), (-1.0, 0.0, 0.0),
+                                  f"{name} thumb on the tray end", press=0.0005)
+            l_thumb1 = self.touch(l_box, _pose, name, {"Tray.tx": TRAY_THUMB}, (-half[0] + TRAY_THUMB - 0.001, 0.0, 0.0),
+                                  (-1.0, 0.0, 0.0), f"{name} thumb pushed", press=0.0005)
+        # the fingers checked again on the final hold (the seat's own report said <= 0.7 mm while the clip's check had
+        # hunt's ring finger 10 mm in the card on every frame)
+        _parts = self.parts_root(name, {}, self.tool_pose(l_box, grip), merge=True)
+        _V = self.probe.verts({"L": l_box})
+        self.reports.setdefault("hold fingers mm (ref, worst)", {})[name] = {
+            d: (round(self.probe.at_ref(_V, "L", d, _parts) * 1000, 1), round(self.probe.worst(_V, "L", d, _parts) * 1000, 1)) for d in (1, 2, 3, 4, 5)}
+        B = lambda local: self.tool_point(box_pose, local)
+        Bd = lambda d: self.tool_dir(box_pose, d)
+        prev = [None]
+
+        gp, gq = self.match_grip
+        # the pick grip: a match drawn out by its head end (the heads are at the tray's open end) lies the other way
+        # round in the fingers: pinched near its head, its tail out past the fingertips. It is turned round between
+        # the thumb and index pads (about the pinch line) on the way to the strike (timeline.match_offset)
+        zp = mlen - 0.008
+        q2 = rigfk.qmul(gq, np.array([0.0, 1.0, 0.0, 0.0]))
+        pinch = np.asarray(gp, float) + rigfk.qrot(gq, np.array([0.0, 0.0, 0.010]))
+        grip2 = (pinch - rigfk.qrot(q2, np.array([0.0, 0.0, zp])), q2)
+
+        # the left hand's bones (camera frame) on the box: the right hand picking a match near the fist rolls round it so
+        # its tucked fingers stay clear (hunt picked with the right middle and ring 10 mm in the left thumb and palm at
+        # every key 1.36-2.14 s: the solver only weighed the arm)
+        l_pts = np.asarray(self.hand_points_cam("L", l_box))
+        if not hunt:
+            # and the left hand as it is while the right picks: the thumb on the tray end, then pushed (Lthumb3 met the
+            # right ring finger, 1.46 s)
+            l_pts = np.concatenate([l_pts] + [np.asarray(self.hand_points_cam("L", h_)) for h_ in (l_thumb0, l_thumb1)])
+
+        def clear_of_left(h, need=None):
+            need = need if need is not None else (0.035 if hunt else PICK_CLEAR)
+            r_pts = np.asarray(self.hand_points_cam("R", h))
+            d = float(np.min(np.linalg.norm(r_pts[:, None, :] - l_pts[None, :, :], axis=2)))
+            return 4000.0 * max(0.0, need - d)          # 4 per mm closer than `need`
+
+        def clear_of_card(h, skin=0.004 if hunt else 0.007):
+            """Bones of the right hand closer than a glove's thickness to the card (card frame box): the pick's roll
+            had the right index tip 5-10 mm in the card, 1.4-1.9 s."""
+            qi = np.array([-box_pose[1][0], -box_pose[1][1], -box_pose[1][2], box_pose[1][3]])
+            loc = np.array([rigfk.qrot(qi, rig.to_root(p) - box_pose[0]) for p in self.hand_points_cam("R", h)[1:]])
+            if hunt:
+                lo = np.array([-half[0], float(G["CardMinY"]), -half[2]]) - skin
+                hi = np.array([half[0], 2 * half[1], half[2]]) + skin
+            else:                                 # the box, its tray drawn out along +x
+                lo = -half - skin
+                hi = half + np.array([float(G["TrayOpen"]), 0.0, 0.0]) + skin
+            inside = np.min(np.minimum(loc - lo, hi - loc), axis=1)          # > 0: within skin of the card
+            return 4000.0 * float(np.max(np.maximum(inside, 0.0)))
+
+        # (the matchbox too: re-held in a natural palm-up / thumb-up hand its pick went 10 mm into the left hand at every key)
+        pick_avoid = lambda h: clear_of_left(h) + clear_of_card(h)
+        if PICK_MESH and not hunt:
+            # and the gloves themselves: the bone gap reached 28-31 mm at the pick and the right little finger was
+            # still 16-18 mm in the left palm (its palm is only bone lines from the centre to the knuckles), 1.72-1.84 s
+            _bone_avoid = pick_avoid
+            pick_avoid = lambda h: _bone_avoid(h) + 4000.0 * self.hands_overlap(l_box, h)[0]
+
+        def hand_for(mpose, curls=PINCH, pick=False, ref_weight=0.4, avoid=None):
+            """The right hand holding the match at mpose (tail position, rotation; root frame), by the grip or (pick)
+            the pick grip. Round: its roll is free."""
+            g = grip2 if pick else (gp, gq)
+            c, h, _ = self.held("R", mpose[0], mpose[1], g, curls, {}, thumb_y=self.pinch_thumb_y, ref=prev[0], ref_weight=ref_weight,
+                                avoid=avoid)
+            prev[0] = h
+            return h
+
+        def match_box(tail_local, axis_local):
+            tail = box_pose[0] + rigfk.qrot(box_pose[1], np.asarray(tail_local, float))
+            axis = rigfk.qrot(box_pose[1], nrm(axis_local))
+            return tail, rot_z(axis, rigfk.qrot(box_pose[1], np.array([0.0, 1.0, 0.0])))
+
+        def match_cam(tail_cam, axis_cam):
+            return rig.to_root(tail_cam), rot_z(rig.dir_to_root(nrm(axis_cam)), self.up)
+
+        tray_out = 0.0 if hunt else TRAY_THUMB
+        if hunt:
+            # the slot's match lies along x, its head toward -x (gameart: HuntSlotHeadX); pulled out by its tail (+x)
+            slot = np.asarray(G["HuntSlot"], float)
+            axis_l = np.array([-1.0, 0.0, 0.0])
+            # pressed through the back seal: the match comes out of the back (-y, toward the eye and the right hand)
+            # until its head coat clears it, then is taken by the tail and lifted straight off the back. The card's
+            # match (Slot.ty) and the held one swap at the pick, at the same spot
+            tail_in = slot - axis_l * mlen / 2
+            pop = -(float(slot[1]) + float(G["HuntCoatRadius"]) + HUNT_POP_OUT)
+            tail0 = tail_in + np.array([0.0, pop, 0.0])
+            lie = match_box(tail0, axis_l)
+            out_ = match_box(tail0 + np.array([0.0, -0.012, 0.0]), axis_l)
+            drawn = match_box(tail0 + np.array([0.012, -0.03, 0.0]), axis_l + np.array([0, -0.4, 0]))
+            pick = False                             # pulled by its tail: already the right way round
+        else:
+            # in the tray: matches along x, heads at the open (+x) end; one near the +z side, lying on the others
+            head_x = half[0] + tray_out - 0.0045
+            tail0 = np.array([head_x - mlen + head_len * 0.5, 0.0030, 0.008])
+            axis_l = np.array([1.0, 0.0, 0.0])
+            lie = match_box(tail0, axis_l)
+            out_ = match_box(tail0 + axis_l * (mlen * 0.55) + np.array([0.0, 0.004, 0.0]), axis_l)
+            drawn = match_box(tail0 + axis_l * (mlen + 0.004) + np.array([0.0, 0.012, 0.0]), axis_l + np.array([0, 0.35, 0]))
+            pick = True
+        # strike: the head along the striker (the box's -z side; the card's back band), out from the fist (+x in the
+        # hold frame), the match leaning in with its tail ahead of the head; the lean is searched for an easy wrist
+        if hunt:
+            s_face = lambda along: np.array([-0.0198, -(head_r + 0.0003), along])          # card frame: back face, band
+            strike_from, strike_to = -0.002, 0.040                                          # out from the fist (+z)
+            # the lean searched over a grid (the six fixed leans of pass 4 all bent the wrist 70 deg sideways), the match
+            # leaning onto the back (-y) from any side, and the stroke run either way along the band
+            # (the back is the card's y = 0 face, its body on +y: the stick lies outside it, tail further out, so the
+            # tail-to-head axis has +y. Pass 4's -y put the tail through the card: match in the card 2-4 mm at 2.5 s)
+            s_axes = [tuple(nrm(np.array([math.cos(math.radians(a)) * math.sin(math.radians(e)), math.cos(math.radians(e)),
+                                          math.sin(math.radians(a)) * math.sin(math.radians(e))])))
+                      for a in range(0, 360, 30) for e in (25, 45, 60)]
+        else:
+            # struck along the long side (a striker on each) that faces the eye
+            # Joel: struck on the box's right side (the long side facing the right hand); how far each side is from
+            # the left fingers is reported (struck on the side they cradled, the right index went 10 mm into the left
+            # middle and ring fingers, 3.1-3.3 s)
+            fingers_cam = l_pts[9:]
+            clear = {sg: float(np.min(np.linalg.norm(fingers_cam - B((0.0, 0.0, sg * half[2])), axis=1))) for sg in (1.0, -1.0)}
+            sgn = max((1.0, -1.0), key=lambda sg: float(self.tool_dir(box_pose, (0.0, 0.0, sg))[0]))
+            self.reports.setdefault("striker clearance from the left fingers (mm)", {})[name] = {k: round(v * 1000) for k, v in clear.items()}
+            self.reports.setdefault("striker side", {})[name] = "-z" if sgn < 0 else "+z"
+            s_face = lambda along: np.array([along, 0.0, sgn * (half[2] + head_r + 0.0003)])
+            # (from -0.6 cm the stroke ran back to the fist: the right index 10 mm in the left palm, 2.62-2.83 s)
+            strike_from, strike_to = 0.004, half[0] * 0.98
+            # the lean onto the striker (-z) from any side, as for the card: the five fixed leans all put the right hand
+            # over the box, between the eye and the head (pass 3 sheets: the strike was never seen)
+            s_axes = [tuple(nrm(np.array([math.cos(math.radians(a)) * math.sin(math.radians(e)),
+                                          math.sin(math.radians(a)) * math.sin(math.radians(e)), -sgn * math.cos(math.radians(e))])))
+                      for a in range(0, 360, 30) for e in (25, 45, 60)]
+        head_off = mlen - head_len * 0.5
+
+        def strike_pose(along, ax):
+            ax = nrm(ax)
+            head = s_face(along)
+            h_ = head - ax * head_off
+            return (box_s[0] + rigfk.qrot(box_s[1], h_), rot_z(rigfk.qrot(box_s[1], nrm(ax)), rigfk.qrot(box_s[1], np.array([0.0, 1.0, 0.0]))))
+
+        # lighting: the head under the tip (the match flame leaning toward it), from the right
+        tip_c = rig.to_cam(self.tip_light)
+        light_axis = nrm((-0.78, -0.22, 0.58))
+        head_at = tip_c - np.array([0.0, 0.02 if hunt else 0.016, 0.0])
+        m_light = match_cam(head_at - light_axis * head_off, light_axis)
+        m_rise = match_cam(head_at + np.array([0.04, -0.06, -0.01]) - light_axis * head_off, nrm((-0.6, 0.35, 0.7)))
+        m_away = match_cam(head_at + np.array([0.07, -0.05, -0.02]) - nrm((-0.2, 0.9, 0.3)) * head_off, (-0.2, 0.9, 0.3))
+
+        T_ready, T_reach, T_grip = 1.05, 1.36, 1.46
+        POP_AT = T_reach - 0.08                     # the hunting match pops out of the card's back
+        T_pull = 1.66
+        T_pick, T_out, T_drawn = 1.84, 1.98, 2.14
+        # the matchbox's match is turned round in the fingers between drawn and strike: 0.3 s more for it (turned in
+        # 0.06 s and dropped 9 cm back to the striker in 0.12 s, the right hand whipped 10.4 cm in a frame at 2.27 s and
+        # the match's far end swept the left palm 10-15 mm, 2.0-2.3 s)
+        # (hunt: with the card turned round the strike starts further from the drawn match: 7 cm/frame at 2.27 s)
+        TURN = HUNT_TURN if hunt else 0.3
+        T_s0, T_s1 = 2.42 + TURN, 2.54 + TURN
+        F = T_s0 + (T_s1 - T_s0) * 0.6
+        T_rise, T_light = 2.76 + TURN, 3.00 + TURN
+        ember = 3.40 + TURN
+        T_away = 3.92 + TURN
+        out = None if hunt else 4.22 + TURN
+        T_drop = 4.46 + TURN
+        if not hunt:
+            # flicked away: a short wind-back, the flick, let go in the middle of it (the flame goes out as it leaves)
+            T_drop = T_away + 0.16
+            out = T_drop - 0.02
+        take = T_drop + 0.42
+        T_c0 = T_c1 = None
+        if not hunt:
+            # the right index pushes the tray shut after the flick, then takes the cigarette
+            # (T_drop + 0.22: 0.08 s from the flick's end back to the tray, the right hand jumped 14 cm/frame at 4.47 s)
+            T_c0, T_c1 = T_drop + 0.50, T_drop + 0.74
+            take = T_c1 + 0.38
+        length = take + 1.25
+        stowed = T_s1 + 0.66 if T_c1 is None else T_c1 + 0.62
+
+        r_lie = hand_for(lie, pick=pick, avoid=pick_avoid)
+        r_out = hand_for(out_, pick=pick, avoid=pick_avoid)
+        r_drawn = hand_for(drawn, pick=pick, avoid=pick_avoid)
+        # the strike on the box as held for it: the palm matchbox is tipped up on its long edge first, the struck side
+        # turned up out of the palm (struck lying flat, the right index went 10 mm into the left palm, 3.1-3.3 s)
+        l_strike, box_s, l_pts_s = l_box, box_pose, l_pts
+        if not hunt:
+            best_t = None
+            # (a 55 deg tip bent the left wrist to (85, -87, 123): the tip is chosen for the wrist too)
+            # (only this way raises the struck side; chosen on comfort alone it tipped +20, the side down, and the
+            # overlap came back)
+            # the struck side and the tip together: the side that ends up most upward, of those the left fingers stay
+            # 15 mm off (chosen apart, the side came out facing down, -0.1)
+            # (the side the left fingers are furthest from, as chosen above: picking the most upward side instead
+            # struck into the left ring and middle fingers, 2.95-3.33 s)
+            for sg_ in (sgn,):
+                for deg in (-STRIKE_TIP, STRIKE_TIP):
+                    lt = self.snap(l_box, box_pose, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), deg)
+                    bs = self.tool_pose(lt, grip)
+                    up_ = float(rig.dir_to_cam(rigfk.qrot(bs[1], np.array([0.0, 0.0, sg_])))[1])
+                    if best_t is None or up_ > best_t[0]:
+                        best_t = (up_, lt, bs, deg, sg_)
+            _, l_strike, box_s, tilt_deg, sgn = best_t
+            l_pts_s = np.asarray(self.hand_points_cam("L", l_strike))
+            self.reports.setdefault("strike tilt", {})[name] = {"deg": tilt_deg, "struck side up (cam y)": round(best_t[0], 2),
+                                                               "left wrist": [float(x) for x in self.wrist("L", l_strike)]}
+        if hunt:
+            # where the left hand's bones are in the card's frame (cm): which end the fist really holds
+            qi = np.array([-box_pose[1][0], -box_pose[1][1], -box_pose[1][2], box_pose[1][3]])
+            loc = np.array([rigfk.qrot(qi, rig.to_root(p) - box_pose[0]) for p in l_pts])
+            self.reports["left hand in the card frame cm (min, max, mean)"] = [np.round(loc.min(0) * 100, 1).tolist(),
+                                                                               np.round(loc.max(0) * 100, 1).tolist(),
+                                                                               np.round(loc.mean(0) * 100, 1).tolist()]
+            self.reports["hunt slot (card frame cm)"] = np.round(np.asarray(G["HuntSlot"], float) * 100, 1).tolist()
+            self.reports.setdefault("pick clearance to the left hand (bones, mm)", {})[name] = {
+                k: round(float(np.min(np.linalg.norm(np.asarray(self.hand_points_cam("R", h))[:, None, :] - l_pts[None, :, :], axis=2))) * 1000)
+                for k, h in (("lie", r_lie), ("out", r_out), ("drawn", r_drawn))}
+            # where each hand really is at the pick (card frame, cm): the right palm centre and knuckles (points 0 and
+            # the metacarpal ends 8d-6), the left fingertips (8d), and the closest left/right bone pair
+            card_loc = lambda pts_: np.array([rigfk.qrot(qi, rig.to_root(p) - box_pose[0]) for p in pts_])
+            lt = card_loc([l_pts[8 * d] for d in (1, 2, 3, 4, 5)])
+            self.reports["left tips in the card frame cm (thumb..little)"] = np.round(lt * 100, 1).tolist()
+            for k, h in (("lie", r_lie), ("out", r_out), ("drawn", r_drawn)):
+                rp = np.asarray(self.hand_points_cam("R", h))
+                rl = card_loc(rp)
+                dd = np.linalg.norm(rp[:, None, :] - l_pts[None, :, :], axis=2)
+                i, j = np.unravel_index(int(np.argmin(dd)), dd.shape)
+                self.reports.setdefault("right hand at the pick (card frame cm)", {})[k] = {
+                    "palm": np.round(rl[0] * 100, 1).tolist(),
+                    "knuckles i..l": np.round(rl[[8 * d - 6 for d in (2, 3, 4, 5)]] * 100, 1).tolist(),
+                    "closest (R pt, L pt, mm)": (int(i), int(j), round(float(dd[i, j]) * 1000))}
+        best = None
+        head_cam = lambda along: rig.to_cam(box_s[0] + rigfk.qrot(box_s[1], s_face(along)))
+
+        def hidden(h, along):
+            """How far the right hand intrudes on the eye's view of the head (deg; the lighter fits' weight)."""
+            return self.occludes(self.hand_points_cam("R", h), head_cam(along), 4.0, 0.015)
+
+        def turn(h, g):
+            return sum(math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(nrm(x), nrm(y)))))))
+                       for x, y in ((h.fingers, g.fingers), (h.palmar, g.palmar)))
+
+        # the lean also counts the hand's turn from the stroke's end up to the tip (rise): a lean chosen on the stroke
+        # alone left a turn so large that the blend to the rise bent the wrist past 120 deg between keys
+        prev[0] = None
+        rise_ref = hand_for(m_rise)
+        # the stroke kept off the left hand too (with the card turned round, the right index struck 10 mm into the left
+        # index's base, 2.32-2.47 s)
+        def s_avoid(h):
+            r_pts = np.asarray(self.hand_points_cam("R", h))
+            d = float(np.min(np.linalg.norm(r_pts[:, None, :] - l_pts_s[None, :, :], axis=2)))
+            return 4000.0 * max(0.0, STRIKE_CLEAR - d)
+        for ax in s_axes:
+            # the head never above the stick (camera up): hunt's best lean struck head-up (0.87), the flame would run up
+            # to the fingers, and no lighting angle could follow it without a 140 deg turn
+            # and the stick's tail (the hand) on the right of the head: hunt's turn-aware lean pointed the head right,
+            # the right arm reached across from the left (render, 2.32 s)
+            ax_c = rig.dir_to_cam(rigfk.qrot(box_s[1], nrm(ax)))
+            # (heavy costs, not a skip: with the box held palm-up no lean passed both and the search came back empty)
+            off_rule = 300.0 * (max(0.0, float(ax_c[1]) - 0.3) + max(0.0, float(ax_c[0]) - 0.2))
+            for a_from, a_to in ((strike_from, strike_to), (strike_to, strike_from)):
+                prev[0] = r_drawn
+                a0 = hand_for(strike_pose(a_from, ax), avoid=s_avoid)
+                a1 = hand_for(strike_pose(a_to, ax), avoid=s_avoid)
+                c = (self.cost("R", a0) + self.cost("R", a1) + 120 * (hidden(a0, a_from) + hidden(a1, a_to))
+                     + 1.0 * max(0.0, turn(a1, rise_ref) - 60.0) + 0.5 * max(0.0, turn(r_drawn, a0) - 60.0) + off_rule)
+                if best is None or c < best[0]:
+                    best = (c, a0, a1, ax, a_from, a_to)
+        _, r_s0, r_s1, s_axis, strike_from, strike_to = best
+        prev[0] = r_s1
+        self.reports.setdefault("strike lean", {})[name] = [round(x, 2) for x in s_axis]
+        self.reports.setdefault("strike hidden (deg)", {})[name] = [round(hidden(r_s0, strike_from), 1), round(hidden(r_s1, strike_to), 1)]
+        self.reports.setdefault("strike turns (deg)", {})[name] = {"drawn->stroke": round(turn(r_drawn, r_s0)), "stroke->rise": round(turn(r_s1, rise_ref))}
+        # the lighting angle follows the stroke: the hand carries the struck match up to the tip, turning little (a fixed
+        # light angle left 100+ deg of hand turn from any stroke: the wrist passed 120 deg between the keys). Searched
+        # from the stroke's end angle toward the old fixed one; the head kept from pointing up (the flame runs up the
+        # stick), the hand off the eye's line to the tip
+        ax_end = nrm(rig.dir_to_cam(rigfk.qrot(box_s[1], nrm(s_axis))))
+        best_l = None
+        for u in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
+            ax = nrm(ax_end * (1 - u) + light_axis * u)
+            if ax[1] > 0.25 or ax[0] > -0.3:          # head not up; the hand on the right of the tip, not across the face
+                continue
+            ml = match_cam(head_at - ax * head_off, ax)
+            prev[0] = r_s1
+            h = hand_for(ml, ref_weight=1.5)
+            c = (self.cost("R", h) + 120 * self.occludes(self.hand_points_cam("R", h), tip_c, 4.0, 0.015)
+                 + 1.0 * max(0.0, turn(r_s1, h) - 60.0))
+            if best_l is None or c < best_l[0]:
+                best_l = (c, ax, ml)
+        if best_l is not None:
+            light_ax = best_l[1]
+            m_light = best_l[2]
+            # rise and away keep the lighting angle (moves, not turns): turning the head up to pull away flipped the hand
+            # 177 deg; the away angle is only lifted a little, the stick still sloping down to the head
+            ax_r = light_ax
+            m_rise = match_cam(head_at + np.array([0.04, -0.06, -0.01]) - ax_r * head_off, ax_r)
+            ax_a = nrm(light_ax + np.array([0.0, 0.3, 0.0]))
+            m_away = match_cam(head_at + np.array([0.07, -0.05, -0.02]) - ax_a * head_off, ax_a)
+            self.reports.setdefault("light angle", {})[name] = {"axis cam": [round(float(x), 2) for x in light_ax],
+                                                                "stroke end axis cam": [round(float(x), 2) for x in ax_end]}
+        # the chain keeps the hand's roll (at the default weight hunt's rise and light, the same match angle, came out
+        # 130 deg apart: the roll is free about a round stick)
+        prev[0] = r_s1
+        r_rise = hand_for(m_rise, ref_weight=1.5)
+        r_light = hand_for(m_light, ref_weight=1.5)
+        r_away = hand_for(m_away, ref_weight=1.5)
+        self.reports.setdefault("strike turns (deg)", {})[name].update(
+            {"stroke->rise": round(turn(r_s1, r_rise)), "rise->light": round(turn(r_rise, r_light)), "light->away": round(turn(r_light, r_away))})
+        strike = frames(T_s0, T_s1)
+        r_strike = []
+        prev[0] = r_s0                      # (prev was left on the away pose: the stroke's frames must follow its start)
+        for k, t in enumerate(strike):
+            along = strike_from + (strike_to - strike_from) * ease(k / (len(strike) - 1), "linear")
+            r_strike.append((t, hand_for(strike_pose(along, s_axis), avoid=s_avoid)))
+        # from the lips straight to above the box (a detour out to the right at 1.15 s whipped the hand 14 cm in a frame
+        # and spun the wrist between keys on its way back left to the box)
+        # (hunt: the card turned round sits further from the lips, 1.22 had the hand at 6 cm/frame at 1.13 s)
+        # (the palm matchbox on the glove's skin sits higher and nearer: 1.22 had the hand at 12 cm/frame at 1.13 s)
+        appr0, appr1 = np.array([0.02, 0.06, -0.015]), np.array([0.012, 0.018, -0.006])
+        if not hunt:
+            # in along the tray's opening (down and right), a little away from the eye: from above and toward the eye
+            # the right hand crossed in front of the box, 1.36-1.66 s, with the tray opening at the bottom
+            _out = np.asarray(Bd((1.0, 0.0, 0.0)), float)
+            appr0, appr1 = _out * 0.06 + np.array([0.015, 0.0, 0.01]), _out * 0.02 + np.array([0.005, 0.0, 0.004])
+        wait = [key(HUNT_FIRST, with_(r_lie, curls=PICK_REACH, move=tuple(appr0)), "smooth"),
+                key(T_reach, with_(r_lie, curls=PICK_REACH, move=tuple(appr1)), "smooth", (0.03, 0.0, 0.0))]
+        if not hunt:
+            # the left thumb opens the tray; the right hand comes to its open end, above it, and picks
+            # (ring and little tucked: open, the right little dropped 11 mm into the left palm at 1.72 s)
+            up_ = Bd((0.0, 1.0, 0.0))
+            wait += [key(T_grip, with_(r_lie, curls=PICK_REACH, move=tuple(up_ * 0.025)), "smooth"),
+                     key(T_pull + 0.06, with_(r_lie, curls=PICK_REACH, move=tuple(up_ * 0.008)), "smooth"),
+                     key(T_pick, r_lie)]
+        else:
+            # the hand opens over the popped match, then the thumb closes the pinch
+            wait += [key(T_grip, with_(r_lie, curls=PINCH_OPEN, move=(0.0, 0.0, 0.0))), key(T_pull, with_(r_lie, curls=PINCH_OPEN)),
+                     key(T_pick, r_lie)]
+        # drawn out, then up and away from the box and the left hand before the match is turned round in the fingers
+        # (turned round 3-5 cm off the box, the match's far end swept through the left palm at 2.0-2.3 s, 10-15 mm)
+        # (matchbox: further right, clear of the left hand, and held there while the match turns round)
+        # the match lifted and the hand re-solved round it (moving the drawn hand bodily left hunt's wrist at -83 deg flex,
+        # 2.23-2.27 s, past comfort)
+        up_v = np.array((0.09, 0.06, -0.01) if not hunt else (0.06, 0.07, -0.01))
+        prev[0] = r_drawn
+        # (the matchbox keeps the hand moved bodily: its pull-open is the one Joel called perfect, 2026-11-24)
+        # (the thumb-push matchbox re-solves too: moved bodily its wrist went to (-80, -75) at 2.31-2.36 s)
+        r_up = hand_for((rig.to_root(rig.to_cam(drawn[0]) + up_v), drawn[1]), pick=pick, ref_weight=1.5)
+        wait += [key(T_out, r_out), key(T_drawn, r_drawn, "out"), key(T_drawn + (0.1 if hunt else 0.17), r_up, "smooth")]
+        if not hunt:
+            wait += [key(T_s0 - 0.36, with_(r_up, move=(0.0, 0.004, 0.0)), "smooth")]
+        wait += [key(T_s0 - 0.1, with_(r_strike[0][1], move=(0.0, 0.012, 0.0)), "smooth", (0.0, 0.012, 0.0))]
+        wait += [key(t, h, "linear") for t, h in r_strike]
+        def between(m0, m1, t0, t1, n=2):
+            """Keys solved at match poses part way from m0 to m1 (position lerped, rotation slerped): the hand turns a
+            long way strike -> rise and light -> away, and blending the two keys' hands bent the wrist past 120 deg."""
+            out_ = []
+            for k in range(1, n + 1):
+                u = k / (n + 1)
+                mp = (np.asarray(m0[0]) + (np.asarray(m1[0]) - np.asarray(m0[0])) * u, choreo.slerp(m0[1], m1[1], u))
+                out_.append(key(t0 + (t1 - t0) * u, hand_for(mp, ref_weight=1.5)))
+            return out_
+
+        prev[0] = r_s1
+        s_end = strike_pose(strike_to, s_axis)
+        wait += between(s_end, m_rise, T_s1, T_rise)
+        wait += [key(T_rise, r_rise, "out", (0.0, 0.02, 0.0))] + between(m_rise, m_light, T_rise, T_light, 1)
+        wait += [key(T_light, r_light), key(ember, with_(r_light, move=(0.0, 0.002, 0.0))), key(T_away - 0.3, r_light)]
+        prev[0] = r_light
+        wait += between(m_light, m_away, T_away - 0.3, T_away) + [key(T_away, r_away, "smooth", (0.01, -0.01, 0.0))]
+        if hunt:
+            wait += [key(T_drop - 0.12, r_away), key(T_drop, with_(r_away, curls=PINCH_OPEN, move=(0.0, -0.01, 0.0)))]
+        else:
+            # flicked away to the right and forward: back a little, then out fast, let go in the middle of the flick
+            wait += [key(T_away + 0.08, with_(r_away, move=(-0.012, -0.006, -0.006)), "smooth"),
+                     key(T_drop, with_(r_away, curls=PINCH_OPEN, move=(0.03, 0.02, 0.025)), "linear"),
+                     key(T_drop + 0.08, with_(r_away, curls=PINCH_OPEN, move=(0.045, 0.03, 0.035)), "out")]
+            # the index straight onto the tray's open end face (the box flat again), pushing it shut: heading, pitch
+            # and roll tried for the easiest arm, clear of the left hand
+            target = B((half[0] + TRAY_THUMB + 0.004, 0.002, 0.0))
+            best_c = None
+            for yaw_, pitch_, roll_ in itertools.product((-60.0, -30.0, 0.0, 30.0, 60.0), (-30.0, 0.0, 30.0), (-90.0, -45.0, 0.0, 45.0, 90.0)):
+                f_ = nrm(rodrigues(Bd((-1.0, 0.0, 0.0)), Bd((0.0, 1.0, 0.0)), yaw_))
+                f_ = nrm(rodrigues(f_, Bd((0.0, 0.0, 1.0)), pitch_))
+                pal_ = -Bd((0.0, 1.0, 0.0))
+                pal_ = nrm(rodrigues(nrm(pal_ - f_ * float(np.dot(pal_, f_))), f_, roll_))
+                for hint_ in ((0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3)):
+                    h0 = Hand(np.asarray(target) - f_ * 0.06, f_, pal_, nrm(np.array(hint_)), dict(PUSH_INDEX))
+                    h1 = with_(h0, move=tuple(np.asarray(target) - np.asarray(self.finger_tip("R", h0, 2))))
+                    cc = self.cost("R", h1) + clear_of_left(h1)
+                    if best_c is None or cc < best_c[0]:
+                        best_c = (cc, h1)
+            r_close0 = best_c[1]
+            self.reports.setdefault("close pose", {})[name] = {"cost": round(best_c[0], 1),
+                                                                "wrist": [float(x) for x in self.wrist("R", r_close0)]}
+            wait += [key(T_c0 - 0.10, with_(r_close0, move=tuple(Bd((1.0, 0.0, 0.0)) * 0.015 + Bd((0.0, 1.0, 0.0)) * 0.01)), "smooth"),
+                     key(T_c0, r_close0), key(T_c1, with_(r_close0, move=tuple(Bd((-1.0, 0.0, 0.0)) * TRAY_THUMB)))]
+        # the hands against each other at every right key from the reach to the strike's end (the left on the box)
+        self.reports.setdefault("hands overlap mm", {})[name] = {
+            f"{k[0]:.2f}": (round(o[0] * 1000, 1), o[1]) for k in wait if T_reach - 0.01 <= k[0] <= T_s1 + 0.01
+            for o in [self.hands_overlap(l_box, k[1])] if o[0] > 0.0005}
+        # every right key in that span: bone gap to the left hand (mm), which key it is (the pick's three solved poses
+        # carry the avoid cost; the approach and in-between keys do not)
+        _named = {id(h_): n_ for n_, h_ in (("lie", r_lie), ("out", r_out), ("drawn", r_drawn))}
+        self.reports.setdefault("right keys bone gap mm", {})[name] = {
+            f"{k[0]:.2f}": (round(float(np.min(np.linalg.norm(np.asarray(self.hand_points_cam("R", k[1]))[:, None, :] - l_pts[None, :, :], axis=2))) * 1000),
+                            _named.get(id(k[1]), ""))
+            for k in wait if T_reach - 0.01 <= k[0] <= T_s1 + 0.01}
+        rkeys, lips = self.right_lips(take, length, wait, name)
+
+        l_low = self.l_up(l_box)
+        lkeys = [key(0.0, self.entry_holding(l_box)), key(0.62, l_low, "pass"),
+                 key(T_ready, l_box, "smooth", (-0.01, 0.01, 0.0))]
+        if hunt:
+            # the pop (Joel, 2026-11-25; the mechanism of the game's blister-pack pills, our own motion): the left finger
+            # under the top match's blister presses up into it, the match snaps out of the back seal toward the eye
+            # (Slot.ty, with a small overshoot) and the finger eases off as the right hand comes for it
+            _pose = self.tool_pose(l_box, grip)
+            blister = self.tool_point(_pose, np.array([float(G["HuntSlot"][0]), 2.0 * float(half[1]), float(G["HuntSlot"][2])]))
+            # the finger whose base lies under the blister (the tips curl past the card's edge: the nearest tip was 79 mm
+            # off), pressing up with its knuckle
+            _pts = np.asarray(self.hand_points_cam("L", l_box))
+            near = lambda d_: float(np.min(np.linalg.norm(_pts[1 + 8 * (d_ - 1):1 + 8 * d_] - blister, axis=1)))
+            press_d = min((2, 3, 4, 5), key=near)
+            # the card lies face down on the hand, its blisters on the glove: the hand squeezes, every finger closing a
+            # little round the card, and the top match pops out of the back (no single finger lies under its blister:
+            # the nearest was 45 mm off whichever way the card turned)
+            pressed = with_(l_box, curls={d_: (l_box.curls[d_][0] + 10, l_box.curls[d_][1] + 8, l_box.curls[d_][2] + 4)
+                                          for d_ in (2, 3, 4, 5)})
+            lkeys += [key(T_reach - 0.20, l_box, "smooth"), key(POP_AT - 0.01, pressed, "in"),
+                      key(POP_AT + 0.16, l_box, "out")]
+            self.reports.setdefault("pop", {})[name] = {"pressing finger": press_d,
+                                                       "finger to blister mm": round(near(press_d) * 1000, 1)}
+        if not hunt:
+            # the thumb pushes the tray open, rests; the box tipped for the strike, flat again for the close; then put
+            # away, the hand closing round it as it drops out of view
+            lkeys += [key(T_grip - 0.08, l_thumb0, "smooth"), key(T_pull, l_thumb1), key(T_pull + 0.2, l_box, "smooth")]
+            if l_strike is not l_box:
+                lkeys += [key(T_s0 - 0.12, l_strike, "smooth"), key(T_s1 + 0.04, l_strike)]
+            lkeys += [key(T_drop, l_box, "smooth"), key(T_c1 + 0.04, l_box)]
+            half_closed = {d: tuple((a + b) / 2 for a, b in zip(l_box.curls[d], CARRY_CURLS[d])) for d in (1, 2, 3, 4, 5)}
+            lkeys += [key(T_c1 + 0.24, with_(l_box, curls=half_closed, move=(-0.01, -0.06, -0.01)), "smooth")]
+            lkeys += self.left_stow(T_c1 + 0.24, stowed, length)
+        else:
+            lkeys += [key(T_s1 + 0.04, l_box), key(T_s1 + 0.24, with_(l_box, move=(-0.01, -0.06, -0.01)), "smooth")]
+            lkeys += self.left_stow(T_s1 + 0.24, stowed, length, hold=l_box)
+
+        tl = Timeline()
+        tl.grip = self.match_grip
+        if not hunt:
+            tl.keys("Tray", "tx", [(T_grip - 0.04, 0.0), (T_pull, tray_out), (T_c0, tray_out), (T_c1, 0.0)])
+        else:
+            tl.keys("Slot", "vis", [(0.0, 1.0), (T_pick, 0.0)])
+            # snapped out through the back by the left finger's press (a little past, settling back), as the right
+            # hand comes in; taken at the pick
+            tl.keys("Slot", "ty", [(POP_AT - 0.03, 0.0), (POP_AT + 0.03, pop * 1.35), (POP_AT + 0.11, pop)])
+        tl.keys("Match", "vis", [(0.0, 0.0), (T_pick, 1.0), (T_drop, 0.0)])
+        if pick:
+            tl.grip2 = (grip2[0], grip2[1], zp, -1.0)
+            tl.keys("Match", "regrip", [(T_drawn + 0.12, 0.0), (T_s0 - 0.36, 1.0)])
+        tl.keys("Match", "lit", [(0.0, 0.0), (F, 1.0)] + ([(out, 0.0)] if out else []))
+        tl.keys("Match", "spent", [(F, 0.0), ((out if out else T_drop + 3.0), 1.0)])
+        tl.drop = T_drop
+        events = [(T_s0 + 0.02, "SmokerToolSound", "", 4), (take + 0.6, "SmokerExhale")]
+        if not hunt:
+            events += [(T_grip + 0.04, "SmokerToolSound", "", 5), (out - 0.03, "SmokerToolSound", "", 6)]
+        self.moments[name] = [T_ready, T_reach, T_grip, (T_grip + T_pull) / 2, T_pull, T_pick, T_out, T_drawn, T_s0 - 0.1, T_s0,
+                              strike[len(strike) // 2], T_s1, F + 0.1, T_rise, T_light, ember, T_away, T_away + 0.15, T_drop, take]
+        self.reports[name] = {"left wrist on the box": [float(x) for x in self.wrist("L", l_box)],
+                              "right wrist striking": [float(x) for x in self.wrist("R", r_s0)],
+                              "right wrist lighting": [float(x) for x in self.wrist("R", r_light)]}
+        return self._light_clip(name, rkeys, lkeys, lips, take, length, stowed, None, None, ember, events, tl, box_pose, lighter_grip=grip)
+
+    # --- the clip every light-up shares ------------------------------------------------------------------
+    def _light_clip(self, name, rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, tool_pose, lighter_grip=LIGHTER_GRIP):
+        right, left = Track(rkeys), Track(lkeys)
+        self.tracks = getattr(self, "tracks", {})
+        self.tracks[name] = (right, left)
+        bad = []
+        for side, track in (("R", right), ("L", left)):
+            for t, h, *_ in track.keys:
+                f, d, tw = self.wrist(side, h)
+                if abs(f) > 75 or abs(d) > 40 or abs(tw) > 100:
+                    bad.append((side, round(t, 2), [float(f), float(d), float(tw)]))
+        self.reports[name + " extreme keys"] = bad
+        self.timelines = getattr(self, "timelines", {})
+        self.timelines[name] = tl
+        self.tool_grips = getattr(self, "tool_grips", {})
+        self.tool_grips[name] = lighter_grip
+
+        def frame(t):
+            hands = {"R": right.at(t), "L": left.at(t)}
+            props = {"cigarette": ("hand", "R", CIG_GRIP) if (t < 0.92 or t >= take) else ("pose",) + lips,
+                     "lighter": ("hand", "L", lighter_grip)}
+            if tl.grip is not None:
+                props["match"] = ("hand", "R", tl.grip)
+            flags = {"cigarette": True, "lighter": t < stowed, "flame": F is not None and F <= t < E, "ember": t >= ember}
+            return hands, props, flags, DIP_LIGHT
+
+        events = events + [(0.0, "SmokerTimeline", tl.spec(), 0)]
+        return length, frame, events, None, None
+
+    # --- fits ----------------------------------------------------------------------------------------------
+    def _thumb_side(self, pose, h):
+        """Which face (+y or -y of the tool) the thumb rests on."""
+        local = rigfk.qrot(choreo.qinv(pose[1]), self.rig.to_root(self.thumb_tip("L", h)) - pose[0])
+        return 1.0 if local[1] >= 0 else -1.0
+
+    def _match_grip(self):
+        """The match in the right palm's frame: held near its tail between the thumb and index pads, pointing out
+        past the fingertips. From the pinch curls' fingertip positions in the palm frame (rig FK)."""
+        rig = self.rig
+        h = Hand((0.1, -0.15, 0.3), (-0.35, 0.72, 0.58), (-0.62, -0.05, 0.78), (0.75, -0.65, 0.05), PINCH)
+        pts = self.hand_points_cam("R", h)
+        it = np.asarray(pts[1 + 8 + 7])
+        target = it + nrm(np.asarray(h.pos) - it) * 0.013
+        curls, ty, _ = self.fit_thumb("R", h, target)
+        # then closed onto the index pad: tips 1.85 cm apart is the gloved pads meeting on a 2.6 mm match (aimed at a
+        # point 1.3 cm toward the palm the thumb stopped 2.39 cm off and the match floated beside the index, Joel). The
+        # thumb alone could not get closer: the index curls in to meet it, the pair fitted together
+        best_p = None
+        a0, b0, c0 = PINCH[2]
+        for di in (0, 6, 12, 18, 24, 30):
+            hi = with_(h, curls={2: (a0 + di, b0 + di, c0 + di * 0.5)})
+            it_i = np.asarray(self.hand_points_cam("R", hi)[1 + 8 + 7])
+            cu, ty_i = curls, ty
+            for _ in range(3):
+                tt = np.asarray(self.thumb_tip("R", with_(hi, curls=cu, thumb_y=ty_i)))
+                cu, ty_i, _ = self.fit_thumb("R", hi, it_i + nrm(tt - it_i) * PINCH_GAP)
+            gap = float(np.linalg.norm(np.asarray(self.thumb_tip("R", with_(hi, curls=cu, thumb_y=ty_i))) - it_i))
+            score = abs(gap - PINCH_GAP) + 0.0002 * di
+            if best_p is None or score < best_p[0]:
+                best_p = (score, di, cu, ty_i)
+        _, di, curls, ty = best_p
+        PINCH[2] = (a0 + di, b0 + di, c0 + di * 0.5)
+        h = with_(h, curls={2: PINCH[2]})
+        PINCH.update(curls)
+        self.pinch_thumb_y = ty
+        h = with_(h, curls=curls, thumb_y=ty)
+        palm_pos, palm_rot = rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar)
+        inv = choreo.qinv(palm_rot)
+        to_palm = lambda p_cam: rigfk.qrot(inv, rig.to_root(p_cam) - palm_pos)
+        index_tip = to_palm(self.finger_tip("R", h, 2))
+        index_mid = to_palm(self.hand_points_cam("R", h)[1 + 8 * 1 + 3])
+        thumb = to_palm(self.thumb_tip("R", h))
+        pinch = (index_tip + thumb) / 2
+        axis = nrm(index_tip - index_mid)
+        tail = pinch - axis * 0.010
+        x_hint = nrm(np.cross(axis, index_tip - thumb)) if np.linalg.norm(np.cross(axis, index_tip - thumb)) > 1e-6 else np.array([0, 1.0, 0])
+        rot = rot_z(axis, x_hint)
+        self.pinch_gap = float(np.linalg.norm(index_tip - thumb))
+        return tail, rot
+
+    def cig_grips(self):
+        """More ways to hold the cigarette while smoking (Joel, 2026-11-24: one V grip all smoke felt static), in the
+        right palm's frame like CIG_GRIP, each with its curls and thumb abduction, from the fingertips' real positions:
+        pinch: the filter end between the thumb and index pads, the cigarette pointing out past the fingertips;
+        cupped: pinched the same way, the lit end turned back into the hollow of the curled fingers (wind, the ember hidden)."""
+        rig = self.rig
+        out = {}
+        for name, curls in (("pinch", {1: (0, 20, 20), 2: (30, 46, 30), 3: (56, 70, 44), 4: (64, 74, 46), 5: (68, 74, 44)}),
+                            ("cupped", {1: (0, 20, 20), 2: (32, 50, 34), 3: (40, 58, 40), 4: (46, 62, 42), 5: (52, 64, 42)})):
+            h = Hand(self.relax.pos, self.relax.fingers, self.relax.palmar, self.relax.hint, dict(curls))
+            it = np.asarray(self.hand_points_cam("R", h)[1 + 8 + 7])
+            target = it + nrm(np.asarray(h.pos) - it) * 0.013
+            tcurls, ty, _ = self.fit_thumb("R", h, target)
+            curls = {**curls, **tcurls}
+            h = with_(h, curls=curls, thumb_y=ty)
+            palm_pos, palm_rot = rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar)
+            inv = choreo.qinv(palm_rot)
+            to_palm = lambda p_cam: rigfk.qrot(inv, rig.to_root(p_cam) - palm_pos)
+            index_tip = to_palm(self.finger_tip("R", h, 2))
+            index_mid = to_palm(self.hand_points_cam("R", h)[1 + 8 * 1 + 3])
+            thumb = to_palm(self.thumb_tip("R", h))
+            pinch = (index_tip + thumb) / 2
+            out_ = nrm(index_tip - index_mid)
+            palmar = nrm(rigfk.qrot(inv, rig.dir_to_root(h.palmar)))
+            if name == "pinch":
+                axis = out_
+                # held 1.8 cm from the filter (0.8 cm: the hand sat at the lips and its back filled the view)
+                origin = pinch - axis * 0.018
+            else:
+                # back into the cup and off the palm (straight back, 8 cm, would pass through it)
+                axis = nrm(-out_ * 0.75 + palmar * 0.65)
+                origin = pinch - axis * 0.012
+            x_hint = nrm(np.cross(axis, index_tip - thumb))
+            out[name] = ((origin, rot_z(axis, x_hint)), curls, ty)
+        self.reports["cigarette grips"] = {n: {"thumb_y": round(g[2], 1)} for n, g in out.items()}
+        return out
+
+    def _on_skin(self, grip, half):
+        """The grip's centre moved along the palm's normal (palm frame -y) so the box's underside sits BOX_LIFT above the
+        open left hand's glove (every hands mesh, the thickest wins) inside the box's footprint."""
+        rig, probe = self.rig, self.probe
+        if not hasattr(self, "_open_palm_local"):
+            h0 = Hand(np.array([-0.085, -0.10, 0.30]), np.array([0.0, 0.87, 0.5]), np.array([0.0, 0.5, -0.87]),
+                      nrm(np.array([-0.8, -0.55, 0.0])), dict(OPEN_PALM))
+            pr = choreo.palm_rotation(rig, h0.fingers, h0.palmar)
+            M = preview.q2m(pr)
+            p0 = rig.to_root(h0.pos)
+            V = probe.verts({"L": h0})
+            pts = []
+            for k, v in enumerate(V):
+                labels = probe.hands[k].labels
+                # the palm and the fingers' first segments (the box lies over the finger roots; the curled tips drop
+                # below the palm and lifted the box 4.4 cm off the bone)
+                m = np.array([l == "Lpalm" or (l.startswith("L") and l.endswith("1") and "thumb" not in l.lower()) for l in labels])
+                pm = np.array([l == "Lpalm" for l in labels[m]])
+                pts.append(((v[m] - p0) @ M, pm))   # palm frame
+            self._open_palm_local = np.concatenate([p_ for p_, _ in pts])
+            self._open_palm_is_palm = np.concatenate([m_ for _, m_ in pts])
+        P = self._open_palm_local
+        c, q = np.asarray(grip[0], float), grip[1]
+        R = preview.q2m(q)                           # box frame -> palm frame
+        loc = (P - c) @ R                            # palm-frame points in the box frame
+        under = (np.abs(loc[:, 0]) <= half[0]) & (np.abs(loc[:, 2]) <= half[2])
+        depth = float((-P[under, 1]).max()) if under.any() else 0.013
+        pu = under & self._open_palm_is_palm
+        c2 = np.array([c[0], -(depth + half[1] + BOX_LIFT), c[2]])
+        self.reports.setdefault("box on skin (cm: all, palm only)", {})[len(self.reports.get("box on skin (cm: all, palm only)", {}))] = (
+            round(depth * 100, 2), round(float((-P[pu, 1]).max()) * 100, 2) if pu.any() else None)
+        return c2
+
+    def _box_on_palm(self, half, at=(-0.085, -0.10, 0.30), card=False):
+        """The matchbox face up on the open left palm (Joel, 2026-11-25), its tray's end toward the thumb (the right
+        hand's side). Not a free search: the palm faces up, tilted to the eye by 30-60 deg; only the tilt, the fingers'
+        heading and the spot (+-2 cm) are tried, for the easiest arm, a straight wrist and the box in sight."""
+        rig = self.rig
+        knuckles = np.mean([rig.rest[rig.find(f"Base HumanLDigit{d}1")][0] for d in (2, 3, 4, 5)], axis=0)
+        c = knuckles * 0.55
+        c = np.array([c[0], -(0.013 + half[1]), c[2]])
+        thumb_z = 1.0 if rig.rest[rig.find("Base HumanLDigit11")][0][2] > 0 else -1.0
+        # every turn of the box on the palm (about the palm's normal); kept below: the tray opens to the right or
+        # forward, and the thumb's base is a thumb's length from the tray's far (-x) end face.
+        # The hunting card lies face down (its blistered front, +y, on the palm; the back with the striker band, -y, up
+        # to the eye), scored below for the match tails (+x) toward the right hand and its top (+z, the slot's match)
+        # away from the wrist
+        palm_n = np.array([0.0, -1.0, 0.0])
+        by = -palm_n if card else palm_n
+        grips = []
+        for phi in range(0, 360, 15):
+            bx_t = rodrigues(np.array([0.0, 0.0, thumb_z]), palm_n, float(phi))
+            grips.append((c, q_of(np.stack([bx_t, by, np.cross(bx_t, by)], axis=1))))
+        # on the glove's skin, not the palm bone: c sat 1.3 cm + half the box off the bone, which put the whole box
+        # under the palm skin (contact: box 14.9 mm in Lpalm every frame; nothing showed first person, and the seat's
+        # palm-vertex test saw no vertex inside a box buried whole). Each turn is lifted to the thickest hands mesh's
+        # skin under its footprint (palm and finger roots, not the thumb) + BOX_LIFT
+        # (the card's origin is on its back face, its body all on +y: lifted by its whole thickness, not half)
+        _half_skin = np.array([half[0], 2.0 * half[1], half[2]]) if card else half
+        grips = [(self._on_skin(g_, _half_skin), g_[1]) for g_ in grips]
+        best = None
+        _curled = {}                   # the left hand's bones with the fingers curled round the card, per candidate hand
+        for tilt in (30, 45, 60):
+            palmar = nrm(rodrigues(np.array([0.0, 1.0, 0.0]), np.array([1.0, 0.0, 0.0]), -tilt))
+            fwd = nrm(np.array([0.0, 0.0, 1.0]) - palmar * float(np.dot(palmar, [0.0, 0.0, 1.0])))
+            for yaw in range(-60, 61, 15):
+                fingers = nrm(rodrigues(fwd, palmar, yaw))
+                for d in ((0, 0, 0), (0.02, 0, 0), (-0.02, 0, 0), (0, 0.02, 0), (0, -0.02, 0)):
+                    for hint in ((-0.8, -0.55, 0.0), (-0.6, -0.8, 0.1), (-0.9, -0.3, -0.3)):
+                        h = Hand(np.asarray(at, float) + np.asarray(d, float), fingers, palmar, nrm(np.array(hint)), dict(OPEN_PALM))
+                        cst0 = self.cost("L", h) + 3.0 * max(0.0, self.wrist_bend("L", h) - 25.0)
+                        for g_ in grips:
+                            pose = self.tool_pose(h, g_)
+                            _ox = rig.dir_to_cam(rigfk.qrot(pose[1], np.array([1.0, 0.0, 0.0])))
+                            _pts = self.hand_points_cam("L", h)
+                            cst = cst0 + 40.0 * self.occludes(_pts, rig.to_cam(pose[0]), 6.0, 0.02)
+                            if card:
+                                _oz = rig.dir_to_cam(rigfk.qrot(pose[1], np.array([0.0, 0.0, 1.0])))
+                                _fing = nrm(np.asarray(fingers, float))
+                                cst += 300.0 * max(0.0, HUNT_TAILS_X - float(_ox[0])) + 80.0 * max(0.0, 0.3 - float(np.dot(_oz, _fing)))
+                                # the top match (where the right hand picks) clear of the left fingers: over them, the
+                                # right hand's bones came within 8-13 mm of the left's and the hands met at every pick key
+                                _sl = rig.to_cam(pose[0] + rigfk.qrot(pose[1], np.asarray(self.G["HuntSlot"], float)))
+                                _lf = np.asarray(_pts)[1 + 8:]
+                                cst += 3000.0 * max(0.0, 0.045 - float(np.min(np.linalg.norm(_lf - _sl, axis=1))))
+                                # and where the right hand's body will be while it picks: out past the slot match's
+                                # tail (+x) on the eye's side (-y), clear of every left bone. The slot alone was never
+                                # the problem: the left fingers reached 10.5 cm along the card's +x (its edge is at
+                                # 3.7), the tails' side, so the right palm sat on the left ring and little tips, 20-29 mm,
+                                # whichever row popped (2026-11-25: rows 0/3/last, .work/row*.log)
+                                # Measured against the fingers as they will be, curled round the card (HUNT_CRADLE):
+                                # open and flat they lay below the card's back and the zone looked clear (run A,
+                                # .work/pcA.log), curled they rose 2.9 cm over the back at the tails' edge (.work/meas.log)
+                                if HUNT_PICK_CLEAR > 0.0:
+                                    if _curled.get("h") is not h:
+                                        _curled["h"] = h
+                                        _curled["pts"] = np.asarray(self.hand_points_cam(
+                                            "L", with_(h, curls={d_: grasp.curl_pattern(HUNT_CRADLE) for d_ in (2, 3, 4, 5)})))
+                                    _tail = np.asarray(self.G["HuntSlot"], float) + np.array([float(self.G["HuntLength"]) / 2.0, 0.0, 0.0])
+                                    _zone = np.array([rig.to_cam(pose[0] + rigfk.qrot(pose[1], _tail + np.array([s_, -0.015, 0.0])))
+                                                      for s_ in (0.0, 0.02, 0.04, 0.06)])
+                                    _dz = float(np.min(np.linalg.norm(_curled["pts"][None, :, :] - _zone[:, None, :], axis=2)))
+                                    cst += 3000.0 * max(0.0, HUNT_PICK_CLEAR - _dz)
+                            else:
+                                # the thumb presses the far (-x) end and the tray comes out the other end, away from it
+                                # (Joel, 2026-11-25: the tray opened up into the thumb). The old filter only wanted the
+                                # tray opening right/forward; the thumb then lay by the open end and its touch on the far
+                                # end fell back there. Now: the relaxed thumb's tip within reach of the far end's face,
+                                # the open end well beyond it
+                                far_end = rig.to_cam(pose[0] + rigfk.qrot(pose[1], np.array([-half[0], 0.0, 0.0])))
+                                open_end = rig.to_cam(pose[0] + rigfk.qrot(pose[1], np.array([half[0], 0.0, 0.0])))
+                                tip = np.asarray(self.thumb_tip("L", h))
+                                d_far = float(np.linalg.norm(tip - far_end))
+                                if float(np.linalg.norm(tip - open_end)) < d_far + 0.03:
+                                    continue
+                                cst += 300.0 * max(0.0, d_far - 0.02)
+                                # and the open end toward the right hand (down and right): straight down (x 0.04) the
+                                # right hand picked from below, wrist twisted 158-174 deg at every pick key 1.28-2.36 s
+                                cst += TRAY_RIGHT_W * max(0.0, TRAY_RIGHT - float(_ox[0]))
+                            if best is None or cst < best[0]:
+                                best = (cst, pose, h, (tilt, yaw, d), g_)
+        cst, pose, h, choice, grip = best
+        _bxc = rig.dir_to_cam(rigfk.qrot(pose[1], np.array([1.0, 0.0, 0.0])))
+        _byc = rig.dir_to_cam(rigfk.qrot(pose[1], np.array([0.0, 1.0, 0.0])))
+        self.reports["box on palm"] = {"half cm": [round(float(x) * 100, 2) for x in half],
+                                       "turn deg": next(i for i, g_ in enumerate(grips) if g_ is grip) * 15,
+                                       "box x cam": [round(float(x), 2) for x in _bxc], "box y (label) cam": [round(float(x), 2) for x in _byc],
+                                       "palmar cam": [round(float(x), 2) for x in nrm(h.palmar)],
+                                       "centre off palm along palmar cm": round(float(np.dot(rig.to_cam(pose[0]) - np.asarray(h.pos), nrm(h.palmar))) * 100, 2),
+                                       "grip c cm": [round(float(x) * 100, 2) for x in grip[0]]}
+        self.reports["box hold"] = {"palm": True, "cost": round(cst, 1), "tilt/yaw/offset": choice,
+                                    "wrist": [float(x) for x in self.wrist("L", h)], "bend deg": round(self.wrist_bend("L", h))}
+        return pose, h, grip
+
+
+def turned_dev(h, deg):
+    """The wrist flicking sideways (shaking a match out)."""
+    from style_classic import turned
+    return turned(h, dev=deg)

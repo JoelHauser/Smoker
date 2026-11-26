@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Smoker.Server</AssemblyName>
+    <RootNamespace>Smoker.Server</RootNamespace>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="SPTarkov.Server.Core" HintPath="$(SptServerDir)\SPTarkov.Server.Core.dll" Private="false" />
+    <Reference Include="SPTarkov.DI" HintPath="$(SptServerDir)\SPTarkov.DI.dll" Private="false" />
+    <Reference Include="SPTarkov.Common" HintPath="$(SptServerDir)\SPTarkov.Common.dll" Private="false" />
+    <Reference Include="SemanticVersioning" HintPath="$(SptServerDir)\SemanticVersioning.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CheckSptServer" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(SptServerDir)\SPTarkov.Server.Core.dll')">
+    <Error Text="SPT server not found: no $(SptServerDir)\SPTarkov.Server.Core.dll. Pass the install with -p:SptRoot=H:/SPT4.1.X." />
+  </Target>
+
+  <Target Name="DeploySmokerServer" AfterTargets="Build" Condition="'$(DeployToSpt)' == 'true' And Exists('$(SptServerDir)\user\mods')">
+    <PropertyGroup>
+      <SmokerModDir>$(SptServerDir)\user\mods\Smoker</SmokerModDir>
+    </PropertyGroup>
+    <Copy SourceFiles="$(OutDir)$(AssemblyName).dll;$(OutDir)$(AssemblyName).pdb" DestinationFolder="$(SmokerModDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Smoker server mod deployed to $(SmokerModDir)" />
+  </Target>
+
+</Project>

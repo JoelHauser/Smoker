@@ -1,0 +1,314 @@
+"""Rebuild unity/Build/smoker.bundle from unity/Source/smoker.base.bundle with authored smoking clips.
+
+    python -I tools/clips/author.py --spt H:/SPT4.1.X [--check] [--preview DIR]
+
+Needs Python 3 with UnityPy, numpy and Pillow, and an SPT 4.1 install (the hands prefab the clips drive, the
+hands mesh and the Crickent lighter for previews). The clips are authored in style_classic.py (poses and
+timing) through choreo.py (IK, fingers, props) and build.py (curves); smoker_abort keeps the shipped clip.
+"""
+import argparse
+import copy
+import hashlib
+import os
+import sys
+
+import numpy as np
+import UnityPy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build  # noqa: E402
+import choreo  # noqa: E402
+import cliplib  # noqa: E402
+import overrides  # noqa: E402
+import rigfk  # noqa: E402
+import style_tools  # noqa: E402
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+BASE = os.path.join(REPO, "unity", "Source", "smoker.base.bundle")
+OUT = os.path.join(REPO, "unity", "Build", "smoker.bundle")
+
+
+def event(time, name, data="", number=0):
+    return {"time": float(time), "functionName": name, "data": data, "objectReferenceParameter": {"m_FileID": 0, "m_PathID": 0},
+            "floatParameter": 0.0, "intParameter": int(number), "messageOptions": 0}
+
+
+# variant clips added to the bundle, and the clip each is cloned from (same bindings)
+TOOL_STARTS = {"smoker_start_zibbo": "zibbo", "smoker_start_surv": "surv", "smoker_start_match": "match",
+               "smoker_start_hunt": "hunt"}
+# the golden cigarette's light-ups (golden.py): every light-up again with the reveal and twirl inserted
+LIGHT_STARTS = ["smoker_start", "smoker_start_b", "smoker_start_c"] + list(TOOL_STARTS)
+GOLD = {n + "_goldencig": n for n in LIGHT_STARTS}
+VARIANTS = {**{g: "smoker_start" for g in GOLD}, "smoker_start_b": "smoker_start", "smoker_start_c": "smoker_start",
+            **{n: "smoker_start" for n in TOOL_STARTS}, "smoker_flick_b": "smoker_flick", "smoker_flick_c": "smoker_flick",
+            "smoker_lower": "smoker_abort", "smoker_smoke_pinch": "smoker_smoke_1", "smoker_smoke_cupped": "smoker_smoke_1"}
+
+
+# the clips the tool checks and closeups know (the golden ones look up their own shifted timeline by clip name)
+CHECK_TOOLS = {**TOOL_STARTS, **{g: TOOL_STARTS[b] for g, b in GOLD.items() if b in TOOL_STARTS}}
+
+
+def clone_clips(env, objs, wanted):
+    """New AnimationClip assets in the bundle, each copied from its template (same bindings) and listed in the
+    bundle's container so AssetBundle.LoadAllAssets returns it. Path ids are derived from the names. UnityPy reads an
+    object from its original bytes even after save_typetree, so the bundle's container is edited once for all."""
+    bundle = next(o for o in env.objects if o.type.name == "AssetBundle")
+    bt = bundle.read_typetree()
+    for name, base in wanted.items():
+        template = objs[base]
+        sf = template.assets_file
+        new_id = int.from_bytes(hashlib.sha1(name.encode()).digest()[:8], "little", signed=True)
+        if new_id in sf.objects:
+            sys.exit(f"path id clash for {name}")
+        obj = copy.copy(template)
+        obj.path_id = new_id
+        sf.objects[new_id] = obj
+        tree = template.read_typetree()
+        tree["m_Name"] = name
+        obj.save_typetree(tree)
+        bt["m_PreloadTable"].append({"m_FileID": 0, "m_PathID": new_id})
+        bt["m_Container"].append((f"assets/smoker/animations/{name}.anim",
+                                  {"preloadIndex": len(bt["m_PreloadTable"]) - 1, "preloadSize": 1,
+                                   "asset": {"m_FileID": 0, "m_PathID": new_id}}))
+    bt["m_Container"].sort(key=lambda kv: kv[0])
+    bundle.save_typetree(bt)
+
+
+def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
+    """Every place the game or SmokeEvents moves from one clip frame to another without a blend (or with a short
+    one), compared on the IK markers, the elbow goals and the prop carriers (cm) and every bone rotation (deg)."""
+    watch = [rigfk.find(rest, n) for n in ("weapon_R_IK_marker", "weapon_L_IK_marker", "Bend_Goal_Right", "Bend_Goal_Left")]
+    watch += [choreo.CIG_CARRIER]          # (the lighter carrier is parked wherever while the lighter is hidden)
+
+    def snap(name, f):
+        values = built[name][0] if name != "SHIPPED start" else shipped_start
+        ch = chans[name] if name != "SHIPPED start" else shipped_chans
+        f = f % len(values)
+        pose = rigfk.Pose(rest, parent, ch, values)
+        pos = {p: pose.world(f, p)[0] for p in watch}
+        rots = {(p, a): values[f, ix] for p, a, ix in ch if a == 2 and "Camera" not in p and p != choreo.LIGHTER_CARRIER}
+        return pos, rots
+
+    def diff(a, b):
+        cm = max(np.linalg.norm(a[0][p] - b[0][p]) * 100 for p in a[0])
+        deg = max(np.degrees(2 * np.arccos(min(1.0, abs(float(np.dot(a[1][k], b[1][k])))))) for k in a[1] if k in b[1])
+        return cm, deg
+
+    def signs(a, b):
+        """Rotation curves whose keys on the two sides of a boundary have opposite signs (a crossfade between them
+        would pass through ~0 if the blend doesn't correct for it)."""
+        return [k[0].split("/")[-1] for k in a[1] if k in b[1] and float(np.dot(a[1][k], b[1][k])) < 0]
+
+    rate = build.RATE
+    smoke0 = snap("smoker_smoke_1", 0)
+    pairs = [("SHIPPED start f0 -> start f0 (off screen, swap)", snap("SHIPPED start", 0), snap("smoker_start", 0)),
+             ("SHIPPED start f0 -> start_b f0 (off screen, swap)", snap("SHIPPED start", 0), snap("smoker_start_b", 0)),
+             ("start end -> smoke f0", snap("smoker_start", -1), smoke0),
+             ("start_b end -> smoke f0", snap("smoker_start_b", -1), smoke0),
+             ("SHIPPED start f0 -> start_c f0 (off screen, swap)", snap("SHIPPED start", 0), snap("smoker_start_c", 0)),
+             ("start_c end -> smoke f0", snap("smoker_start_c", -1), smoke0),
+             *[p for n in TOOL_STARTS if n in built for p in (
+                 (f"SHIPPED start f0 -> {n} f0 (off screen, swap)", snap("SHIPPED start", 0), snap(n, 0)),
+                 (f"{n} end -> smoke f0", snap(n, -1), smoke0))],
+             ("smoke f0 -> lower f0", smoke0, snap("smoker_lower", 0)),
+             ("lower end -> abort", snap("smoker_lower", -1), snap("smoker_abort", 0)),
+             ("abort -> SHIPPED start f0 (weapon swap)", snap("smoker_abort", 0), snap("SHIPPED start", 0))]
+    for n in ("smoker_flick", "smoker_flick_b", "smoker_flick_c"):
+        pairs += [(f"smoke f0 -> {n} f0", smoke0, snap(n, 0)), (f"{n} end -> abort", snap(n, -1), snap("smoker_abort", 0))]
+    for name, a, b in style.segments:
+        if name == "pad":
+            continue
+        pairs += [(f"segment {name} start", snap("smoker_smoke_1", int(round(a * rate))), smoke0),
+                  (f"segment {name} jump-off (end - 1 frame)", snap("smoker_smoke_1", int(round(b * rate)) - 1), smoke0)]
+    # the grips' libraries: frame 0 is the V (the light-up hands over there); grip_in ends on the grip's rest, every
+    # other segment starts and leaves there; grip_out ends on the V the discards start from
+    for g, table in getattr(style, "grip_segments", {}).items():
+        clip = f"smoker_smoke_{g}"
+        if clip not in built:
+            continue
+        pairs.append((f"{g}: f0 -> smoke f0 (the V)", snap(clip, 0), smoke0))
+        grip_rest = None
+        for name, a_, b_ in table:
+            if name == "grip_in":
+                grip_rest = snap(clip, int(round(b_ * rate)) - 1)
+            elif name == "grip_out":
+                pairs += [(f"{g}: grip_out start", snap(clip, int(round(a_ * rate))), grip_rest),
+                          (f"{g}: grip_out end -> discard f0", snap(clip, int(round(b_ * rate)) - 1), snap("smoker_flick", 0))]
+            elif name != "pad" and grip_rest is not None:
+                pairs += [(f"{g}: segment {name} start", snap(clip, int(round(a_ * rate))), grip_rest),
+                          (f"{g}: segment {name} jump-off", snap(clip, int(round(b_ * rate)) - 1), grip_rest)]
+    worst, flipped = 0.0, 0
+    for label, a, b in pairs:
+        cm, deg = diff(a, b)
+        s = signs(a, b) if "SHIPPED" not in label else []
+        flipped += len(s)
+        if "swap" not in label:
+            worst = max(worst, cm)
+        print(f"   continuity {label}: {cm:.2f} cm, {deg:.1f} deg{f', opposite signs: {s}' if s else ''}")
+    print(f"   continuity worst {worst:.2f} cm; opposite-sign curves at boundaries {flipped}")
+
+
+def tool_plan(style, args):
+    """The tool light-ups to build: all of them, or (checking only) just the ones asked for."""
+    want = {n[:-10] if n.endswith("_goldencig") else n for n in args.only.split(",")} if (args.only and args.check) else set(TOOL_STARTS)
+    makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": style.start_surv,
+              "smoker_start_match": style.start_match, "smoker_start_hunt": lambda: style.start_match(hunt=True)}
+    out = {}
+    for name in TOOL_STARTS:
+        if name in want:
+            print(f"building {name}", flush=True)
+            out[name] = ("smoker_start", makers[name]())
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--spt", required=True, help="SPT 4.1 install")
+    ap.add_argument("--check", action="store_true", help="build and measure, do not write the bundle")
+    ap.add_argument("--preview", help="write preview contact sheets to this folder")
+    ap.add_argument("--dump", help="save the built curves to this .npz (to compare builds)")
+    ap.add_argument("--contact", action="store_true", help="clipping and contact, every frame of the tool clips, on the "
+                    "thickest and the thinnest hands meshes and the default one")
+    ap.add_argument("--closeups", help="close-up contact sheets and GIFs of the tool clips into this folder")
+    ap.add_argument("--only", help="comma-separated tool clips for --contact/--closeups (default all); with --check, the "
+                    "other tool clips aren't built")
+    ap.add_argument("--full", action="store_true", help="--contact on five hands meshes, every other frame")
+    ap.add_argument("--no-overrides", action="store_true", help="build without the hand edits in tools/clips/overrides")
+    ap.add_argument("--art", required=True, help="tools/art output folder (tools.json: the ignition tools' geometry; OBJs for previews)")
+    args = ap.parse_args()
+
+    rest, parent = rigfk.load_rig(args.spt)
+    paths = rigfk.crc_paths(rest, extra=[choreo.CIGARETTE, choreo.LIGHTER, choreo.FLAME, choreo.EMBER])
+    env = UnityPy.load(BASE)
+    # the variant clips are new assets: clone them all in one pass, then reload, so every clip is an independent
+    # object (a shallow-copied ObjectReader keeps reading its template's bytes after its own save)
+    objs = {o.read_typetree()["m_Name"]: o for o in env.objects if o.type.name == "AnimationClip"}
+    missing = {n: b for n, b in VARIANTS.items() if n not in objs}
+    if missing:
+        clone_clips(env, objs, missing)
+        env = UnityPy.load(env.file.save(packer="original"))
+    objs = {o.read_typetree()["m_Name"]: o for o in env.objects if o.type.name == "AnimationClip"}
+    trees = {n: o.read_typetree() for n, o in objs.items()}
+    decoded = {n: cliplib.decode(t) for n, t in trees.items()}
+    chans = {n: cliplib.channels(t, paths) for n, t in trees.items()}
+    unknown = {p for c in chans.values() for p, a, _ in c if p.startswith("?")}
+    if unknown:
+        sys.exit(f"unresolved bindings {unknown}: the rig or the bundle changed")
+
+    ref_name = "smoker_smoke_1"
+    ref = rigfk.Pose(rest, parent, chans[ref_name], decoded[ref_name][1].copy())
+    rig = choreo.Rig(rest, parent, ref, 0)
+    style = style_tools.Tools(rig, args.art)
+    # the hands where the game first shows them (the shipped light-up's frame 0; the shipped abort holds the same pose)
+    style.set_entry(rigfk.Pose(rest, parent, chans["smoker_start"], decoded["smoker_start"][1]))
+    # the tools' grips and contacts are fitted on the game's glove meshes (the thickest tops': handset.FIT)
+    import grasp
+    import handset
+    import lab
+    scene0 = lab.Scene(args.spt, BASE, rig, chans["smoker_start"])
+    grasp.CACHE = os.path.join(args.art, "fitcache")
+    style.probe = grasp.Probe(scene0, rig, chans["smoker_start"], build.base_row(rig, chans["smoker_start"]),
+                              handset.load(args.spt, handset.FIT + [handset.DEFAULT]))
+    print(f"style {style.name}: lighter yaw/tilt {style.lighter_yaw}, left wrist at the light "
+          f"(flex, deviation, twist) {np.round(style.l_light_wrist, 0)}")
+
+    # clip name -> (the base clip it is built on: bindings, blend-in/out source; the clip)
+    plan = {"smoker_start": ("smoker_start", style.start("shield")),
+            "smoker_start_b": ("smoker_start", style.start("twostrike")),
+            "smoker_start_c": ("smoker_start", style.start("open")),
+            **tool_plan(style, args),
+            "smoker_smoke_1": ("smoker_smoke_1", style.smoke_library()),
+            "smoker_smoke_pinch": ("smoker_smoke_1", style.grip_library("pinch")),
+            "smoker_smoke_cupped": ("smoker_smoke_1", style.grip_library("cupped")),
+            "smoker_flick": ("smoker_flick", style.flick(0)),
+            "smoker_flick_b": ("smoker_flick", style.flick(1)),
+            "smoker_flick_c": ("smoker_flick", style.flick(2)),
+            "smoker_lower": ("smoker_abort", style.lower()),
+            "smoker_abort": ("smoker_abort", style.abort())}
+    import golden
+    gold = golden.Golden(style)
+    for g, b in GOLD.items():
+        if b in plan and not getattr(args, "no_gold", False):
+            plan[g] = ("smoker_start", golden.golden_clip(style, gold, plan[b][1], g, b))
+    print(f"golden: {gold.report}")
+    print(f"shield: {style.shield_report}")
+    print(f"tools: {style.reports}; match pinch gap {style.pinch_gap * 100:.2f} cm")
+    print(f"smoke segments{[(n, round(a, 2), round(b, 2)) for n, a, b in style.segments]}")
+    print(f"inspect wrist (flex, deviation, twist) {[list(w) for w in style.inspect_wrist]}")
+    print(f"style wrists (flex, deviation, twist) {({k: [float(x) for x in v] for k, v in style.style_wrists.items()})}")
+    built, clip_chans = {}, {}
+    ref = None
+    for name in ["smoker_smoke_1"] + [n for n in plan if n != "smoker_smoke_1"]:
+        base, clip = plan[name]
+        clip_chans[name] = chans[base]
+        values, reports, events = build.build_clip(rig, style, chans[base], decoded[base][1], clip, ref)
+        if ref is None:
+            ref = {p: values[0, ix].copy() for p, a, ix in chans[base] if a == 2}
+        if not args.no_overrides:
+            note = overrides.apply(name, chans[base], values)   # animimport hand edits (tools/clips/overrides)
+            if note:
+                print(f"   {note}")
+        events = sorted(events, key=lambda e: e[0])
+        built[name] = (values, events)
+        wr = {s: np.array([r[1][s]["wrist"] for r in reports]) for s in "LR"}
+        over = {s: sum(r[1][s]["overreach"] for r in reports) for s in "LR"}
+        print(f"{name}: {len(values)} frames, events {[(round(e[0], 2), e[1]) + tuple(e[3:]) for e in events]}")
+        print(f"   motion {build.check(rig, chans[base], values)}")
+        between = build.between_keys(rig, chans[base], values)
+        print(f"   between keys (as the game samples them) {between}")
+        if between["min |q|"] < 0.9:
+            sys.exit(f"{name}: a rotation curve passes |q| {between['min |q|']} between keys (a sign flip): the bone spins there")
+        for s in "LR":
+            print(f"   {s} wrist flex {wr[s][:, 0].min():.0f}..{wr[s][:, 0].max():.0f}, deviation {wr[s][:, 1].min():.0f}.."
+                  f"{wr[s][:, 1].max():.0f}, twist {wr[s][:, 2].min():.0f}..{wr[s][:, 2].max():.0f}; overreach frames {over[s]}")
+            # every frame (not only the keys) past the comfort limits the key check uses (_light_clip: 75 / 40 / 100 deg)
+            past = [round(float(r[0]), 2) for r, w in zip(reports, wr[s]) if abs(w[0]) > 75 or abs(w[1]) > 40 or abs(w[2]) > 100]
+            if past and name.startswith("smoker_start_"):
+                print(f"   {s} wrist past comfort at {len(past)} frames: {past[:40]}")
+
+    continuity(rest, parent, clip_chans, built, style, decoded["smoker_start"][1], chans["smoker_start"])
+
+    if args.dump:
+        np.savez(args.dump, **{n: v for n, (v, _) in built.items()})
+    if args.preview:
+        import previews
+        starts = {n: a for n, a, _ in style.segments}
+        picks = [("quick", 0.95), ("side", 1.2), ("side", 2.4), ("deep", 2.6), ("across", 1.6), ("across", 3.4),
+                 ("glance", 1.2), ("out", 2.0), ("inspect", 2.1), ("low", 1.5), ("long", 1.0), ("classic", 1.5)]
+        previews.TIMES["smoker_smoke_1"] = [round(starts[n] + t, 2) for n, t in picks if n in starts]
+        previews.sheets(args.spt, BASE, rig, clip_chans, built, args.preview, style=style, tools=CHECK_TOOLS, art=args.art)
+    if args.contact or args.closeups:
+        import tool_checks
+        only = args.only.split(",") if args.only else list(CHECK_TOOLS)
+        only = [n for n in only if n in built and n in CHECK_TOOLS]
+        tool_checks.run(args.spt, BASE, rig, style, clip_chans, built, CHECK_TOOLS, only, contact=args.contact, closeups=args.closeups,
+                        full=args.full)
+    if args.check:
+        return
+
+    for name, (values, events) in built.items():
+        obj = objs[name]
+        tree = obj.read_typetree()
+        stepped = [ix[0] for p, a, ix in clip_chans[name] if a == "active"]
+        cliplib.encode(tree, values, events=[event(*e) for e in events], stepped=stepped)
+        obj.save_typetree(tree)
+    data = env.file.save(packer="original")
+    with open(OUT, "wb") as fh:
+        fh.write(data)
+    env2 = UnityPy.load(OUT)
+    for o in env2.objects:
+        if o.type.name == "AnimationClip":
+            t = o.read_typetree()
+            if t["m_Name"] in built:
+                _, v = cliplib.decode(t)
+                err = float(np.abs(v - built[t["m_Name"]][0]).max())
+                print(f"  wrote {t['m_Name']}: read-back error {err:.1e}, events {[(round(e['time'], 2), e['functionName'], e['intParameter']) for e in t['m_Events']]}")
+    listed = {n.rsplit("/", 1)[-1][:-5] for o in env2.objects if o.type.name == "AssetBundle"
+              for n, _ in o.read_typetree()["m_Container"] if n.endswith(".anim")}
+    if not set(built) <= listed:
+        sys.exit(f"clips missing from the bundle's container: {sorted(set(built) - listed)}")
+    print(f"wrote {OUT} ({os.path.getsize(OUT)} bytes), container lists {sorted(listed)}")
+
+
+if __name__ == "__main__":
+    main()

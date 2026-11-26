@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure-logic checks of the client that run outside the game (Unity's managed math structs only).
+       dotnet test tests/Smoker.Tests -p:SptRoot=H:/SPT4.1.X -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+    <DeployToSpt>false</DeployToSpt>
+    <!-- the repo default (false, for the plugin) leaves the test host without its own dependencies -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- never deploy from a test build: the client deploys into the SPT install by default, and a test run once replaced
+         the installed plugin with a Debug build -->
+    <ProjectReference Include="..\..\src\Smoker.Client\Smoker.Client.csproj" AdditionalProperties="DeployToSpt=false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(SptManagedDir)\UnityEngine.CoreModule.dll" />
+  </ItemGroup>
+</Project>

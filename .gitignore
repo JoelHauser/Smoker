@@ -1,0 +1,26 @@
+/*
+!/.gitignore
+!/README.md
+!/Directory.Build.props
+!/Smoker.sln
+!/media/
+!/src/
+!/tools/
+!/tests/
+!/unity/
+/unity/*
+!/unity/Build/
+/unity/Build/*
+!/unity/Build/smoker.bundle
+!/unity/Source/
+/unity/Source/*
+!/unity/Source/smoker.base.bundle
+__pycache__/
+bin/
+obj/
+.vs/
+*.user
+# game geometry cut from the local install by tools/art/gameart.py (never committed)
+src/Smoker.Client/Generated/
+!/HANDOFF.md
+!/CLAUDE.md

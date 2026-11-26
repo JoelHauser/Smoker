@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dumps CigaretteArt's textures (raw RGBA) and meshes (OBJ with submesh groups) for tools/art/view.py.
+       usage: dotnet run -c Release (args: out folder) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Smoker.Client\CigaretteArt.cs" Link="CigaretteArt.cs" />
+    <Compile Include="..\..\src\Smoker.Client\ToolArt.cs" Link="ToolArt.cs" />
+  </ItemGroup>
+</Project>

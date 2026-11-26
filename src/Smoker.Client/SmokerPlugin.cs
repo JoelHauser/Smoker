@@ -1,0 +1,107 @@
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Smoker.Client
+{
+    internal enum LightVariant { Auto, Shield, TwoStrike, Open }
+
+    // the grip a smoke is held in (SmokeClips in CigaretteVisuals, in this order)
+    internal enum GripChoice { Auto, V, Pinch, Cupped }
+
+    // the small draws that get a cigarette going while the flame is at the tip (Joel's brief, point 3)
+    internal enum PuffChoice { Auto, TwoShort, ShortThenLonger, DrawPauseDraw, Off }
+
+    // names match the segment names in the smoking clip (tools/clips style_classic.smoke_library)
+    internal enum SmokeCycle { Auto, Classic, Long, Double, Low, Quick, Side, Deep, Across, Tap, Inspect, Adjust, Glance, Rest, Still, Out }
+
+    internal enum DiscardVariant { Auto, Flick, Drop, Side }
+
+    // Auto, then the Tool / Brand values in order (ToolArt.cs)
+    internal enum ToolChoice { Auto, Disposable, Zibbo, GoldZibbo, SurvL, Matches, HuntingMatches }
+
+    internal enum BrandChoice { Auto, Generic, Apollo, Malboro, Wilston, Strike }
+
+    // the rare golden cigarette (1 in 100): Auto rolls, the others force it for testing without touching the roll
+    internal enum GoldenChoice { Auto, Normal, Golden }
+
+    [BepInPlugin(Guid, "Smoker", Version)]
+    public sealed class SmokerPlugin : BaseUnityPlugin
+    {
+        public const string Guid = "com.smoker.client";
+        public const string Version = "0.1.2";
+
+        internal static ManualLogSource Log;
+        internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<bool> ShowNotifications;
+        internal static ConfigEntry<bool> ShowSmokeInfo;
+        internal static ConfigEntry<bool> LookDown;
+        internal static ConfigEntry<bool> DebugLog;
+        internal static ConfigEntry<float> SmokeSeconds;
+        internal static ConfigEntry<LightVariant> ForceLight;
+        internal static ConfigEntry<SmokeCycle> ForceCycle;
+        internal static ConfigEntry<GripChoice> ForceGrip;
+        internal static ConfigEntry<PuffChoice> ForcePuffs;
+        internal static ConfigEntry<DiscardVariant> ForceDiscard;
+        // the flame's light on the hands (Joel, 2026-11-24: 2, fixed; was the F12 'Lighter glow', default 1)
+        internal const float LighterLight = 2f;
+        internal static ConfigEntry<float> Pace;
+        internal static ConfigEntry<ToolChoice> ForceTool;
+        internal static ConfigEntry<BrandChoice> ForceBrand;
+        internal static ConfigEntry<GoldenChoice> ForceGolden;
+
+        private void Awake()
+        {
+            Log = Logger;
+            Enabled = Config.Bind("General", "Enabled", true, "Track addiction and withdrawal. One cigarette per use always applies.");
+            ShowNotifications = Config.Bind("General", "Notifications", true, "Craving, withdrawal and milestone messages.");
+            ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack and your addiction.");
+            SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", 30f,
+                new ConfigDescription("How long one cigarette lasts, from use to the throw-away; the PMC fills it with drags and " +
+                                      "pauses and the cigarette burns down over it. Takes effect on the next cigarette. 0 uses the " +
+                                      "pack's own use time (server config smokeSeconds).", new AcceptableValueRange<float>(0f, 180f)));
+            LookDown = Config.Bind("General", "Look down while smoking", true,
+                "Apply the animations' full head movement whatever your Head Bobbing setting (the game scales animation " +
+                "camera moves by Head Bobbing). The light-up is framed for a level view either way.");
+            DebugLog = Config.Bind("Debug", "Animation diagnostics", false,
+                "Log hand, prop, IK and view-squash measurements during each smoke (for tuning the animation; off for normal play).");
+            ForceLight = Config.Bind("Debug", "Force lighting variant", LightVariant.Auto,
+                "Testing: always light up this way (Shield: the right hand cups the flame; TwoStrike: a dud spark first; " +
+                "Open: one strike, no shield). Auto picks one at random, not the same twice in a row.");
+            ForceGrip = Config.Bind("Debug", "Force grip", GripChoice.Auto,
+                "Testing: hold every cigarette this way (V: between index and middle; Pinch: thumb and index; Cupped: the lit end " +
+                "turned into the hand). Auto picks one per cigarette, not the same twice in a row.");
+            ForcePuffs = Config.Bind("Debug", "Force lighting puffs", PuffChoice.Auto,
+                "Testing: the draws taken while the cigarette catches (TwoShort; ShortThenLonger; DrawPauseDraw: a draw, a pause, " +
+                "another). Auto picks one per cigarette, not the same twice in a row. Off: no lighting draws.");
+            ForceCycle = Config.Bind("Debug", "Force smoking cycle", SmokeCycle.Auto,
+                "Testing: always play this drag or idle (when it fits in the time left). Drags: Classic, Long (elbow propped), " +
+                "Double, Low (arm hanging), Quick (short puff), Side (side-on from the right), Deep (long pull, breath held), " +
+                "Across (forearm across the body). Idles: Tap, Inspect, Adjust, Glance, Rest, Still, Out (hand held out). " +
+                "Auto mixes drags with idles between them, mostly quiet ones.");
+            ForceTool = Config.Bind("Debug", "Force ignition tool", ToolChoice.Auto,
+                "Testing: always light up with this (your own player only; other players see what they carry). Auto uses the " +
+                "first lighter or matches from the mod's lighter list that you carry.");
+            ForceGolden = Config.Bind("Debug", "Force golden cigarette", GoldenChoice.Auto,
+                "Testing: Golden makes every cigarette you light the rare golden one, Normal never (your own player only). " +
+                "Auto: a 1 in 100 chance per new cigarette.");
+            ForceBrand = Config.Bind("Debug", "Force cigarette brand", BrandChoice.Auto,
+                "Testing: always smoke this brand's cigarette (your own player only). Auto follows the pack.");
+            Pace = Config.Bind("General", "Animation pace", 0.9f,
+                new ConfigDescription("How fast the smoking animations play (1 = as made; lower is slower and more relaxed). " +
+                                      "Replaces the game's skill speed-up while you smoke.", new AcceptableValueRange<float>(0.6f, 1.5f)));
+            ForceDiscard = Config.Bind("Debug", "Force discard variant", DiscardVariant.Auto,
+                "Testing: always get rid of the cigarette this way. Auto picks one at random, not the same twice in a row.");
+
+            var harmony = new Harmony(Guid);
+            harmony.PatchAll(typeof(SmokerPlugin).Assembly);
+            CigaretteVisuals.Patch(harmony);
+            LighterRule.Patch(harmony);
+
+            gameObject.AddComponent<Addiction>();
+            Log.LogInfo($"Smoker {Version} loaded");
+        }
+    }
+}
