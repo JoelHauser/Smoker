@@ -44,6 +44,41 @@ namespace Smoker.Client
             });
         }
 
+        private static readonly Dictionary<string, CigaretteArt.Image> Images = new Dictionary<string, CigaretteArt.Image>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>An art file's pixels (rows from the bottom, like CigaretteArt's images), for art composed in code (the single
+        /// cigarette's atlas). Null when the file is missing or unreadable (reported once).</summary>
+        public static CigaretteArt.Image Pixels(string file)
+        {
+            if (string.IsNullOrEmpty(file))
+            {
+                return null;
+            }
+
+            if (Images.TryGetValue(file, out var cached))
+            {
+                return cached;
+            }
+
+            CigaretteArt.Image image = null;
+            Get("p|" + file, file, pixels =>
+            {
+                var (px, w, h, _) = pixels;
+                image = new CigaretteArt.Image(w, h);
+                for (var i = 0; i < px.Length; i++)
+                {
+                    image.Rgba[i * 4] = px[i].r;
+                    image.Rgba[i * 4 + 1] = px[i].g;
+                    image.Rgba[i * 4 + 2] = px[i].b;
+                    image.Rgba[i * 4 + 3] = px[i].a;
+                }
+
+                return null;
+            });
+            Images[file] = image;
+            return image;
+        }
+
         /// <summary>A tangent-space normal map as painted (RGB = XYZ, green up, as Unity and most bakers write it), converted
         /// to the layout the game's shaders unpack (r 1, g = Y, b = Y, a = X; the vanilla scrap_n is stored that way).</summary>
         public static Texture2D Normal(string file)

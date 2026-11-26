@@ -48,8 +48,8 @@ namespace Smoker.Client
 
         private static bool Prefix(Player __instance, FoodDrink foodDrink, Callback<IMedsController> callback)
         {
-            if (!Backend.Config.Packs.RequireLighter || !SmokePatch.IsPack(foodDrink) || __instance == null || !__instance.IsYourPlayer ||
-                HasLighter(__instance))
+            if (!SmokePatch.IsPack(foodDrink) || !(Backend.VariantOf(foodDrink.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter) ||
+                __instance == null || !__instance.IsYourPlayer || HasLighter(__instance))
             {
                 return true;
             }

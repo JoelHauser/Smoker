@@ -36,6 +36,12 @@ namespace Smoker.Client
         public string BandColor;
         public float Nicotine = 1f;
         public string BuffSet = "";
+        public string VariantId = "";
+        public string Kind = "pack";                 // "pack", or "cigarette": a variant's single cigarette item
+        public float? DurationScale;                 // x the smoke's length (burn rate)
+        public bool? RequireLighter;                 // overrides packs.requireLighter
+
+        public bool IsSingle => string.Equals(Kind, "cigarette", System.StringComparison.OrdinalIgnoreCase);
     }
 
     internal sealed class SavedState
