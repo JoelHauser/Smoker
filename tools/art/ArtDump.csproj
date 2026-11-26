@@ -10,5 +10,6 @@
   <ItemGroup>
     <Compile Include="..\..\src\Smoker.Client\CigaretteArt.cs" Link="CigaretteArt.cs" />
     <Compile Include="..\..\src\Smoker.Client\ToolArt.cs" Link="ToolArt.cs" />
+    <Compile Include="..\..\src\Smoker.Client\SmokeSim.cs" Link="SmokeSim.cs" />
   </ItemGroup>
 </Project>

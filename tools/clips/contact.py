@@ -126,7 +126,7 @@ class Checker:
         if shown["lighter"] and tool is not None:
             T, R, S = props["lighter"]
             m = preview.trs(T, R, S)
-            state = {k: tl.at(*k.split("."), t) for k in ("Lid.ry", "Wheel.ry", "Cap.ry", "Tray.tx", "Slot.tx", "Slot.ty")}
+            state = {k: tl.at(*k.split("."), t) for k in ("Lid.ry", "Wheel.ry", "Cap.ry", "Tray.tx", "Slot.tx", "Slot.ty", "Slot.rz", "Flap.rx")}
             state["Slot.vis"] = tl.at("Slot", "vis", t, 1.0)
             state["Slot.tx"] = tl.at("Slot", "tx", t)
             state["Slot.ty"] = tl.at("Slot", "ty", t)

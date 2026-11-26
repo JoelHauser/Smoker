@@ -375,9 +375,16 @@ def huntcard(raw):
     card = raw.v
     c = np.array([(card[:, 0].min() + card[:, 0].max()) / 2, 0.0, (card[:, 2].min() + card[:, 2].max()) / 2])
     mp = raw.v[lab == take]
+    # the back seal over the taken match: the game's backing is one plain slab, so the match came out THROUGH it (Joel,
+    # 2026-11-26: "the match appears through the packaging"). The slab is rebuilt with that match's slot torn open on
+    # three sides: a paper flap hinged on the card-edge side (Flap), pushed open by the match as it comes out
+    raw, flap_mask, hole = tear_seal(raw, lab, mp)
+    lab = np.concatenate([lab, np.full(len(raw.v) - len(lab), -1)])
+    not_flap = [~f for f in flap_mask]
     # the held match in its own frame: tail at the origin, along +z (as the right hand's grip expects), head at +z
-    parts = [Part("Card", raw, [~np.all(lab[t] == take, axis=1) for t in raw.subs], M, c, (0, 0, 0)),
-             Part("Slot", raw, [np.all(lab[t] == take, axis=1) for t in raw.subs], M, c, (0, 0, 0))]
+    parts = [Part("Card", raw, [~np.all(lab[t] == take, axis=1) & nf for t, nf in zip(raw.subs, not_flap)], M, c, (0, 0, 0)),
+             Part("Slot", raw, [np.all(lab[t] == take, axis=1) for t in raw.subs], M, c, (0, 0, 0)),
+             Part("Flap", raw, flap_mask, M, c, to_tool(hole["hinge"][None], M, c)[0])]
     # which end is the head: the coated end is thicker (more extent in y and z)
     xs = mp[:, 0]
     lo, hi = xs.min(), xs.max()
@@ -415,8 +422,187 @@ def huntcard(raw):
     geo = {"CardHalfX": float((cards[:, 0].max() - cards[:, 0].min()) / 2), "CardHalfY": float(cards[:, 1].max() / 2),
            "CardHalfZ": float((cards[:, 2].max() - cards[:, 2].min()) / 2), "CardMinY": float(cards[:, 1].min()),
            "HuntLength": length, "HuntCoatLength": length - coat_from, "HuntSlot": [float(x) for x in to_tool(mp.mean(0)[None], M, c)[0]],
-           "HuntSlotHeadX": 1.0 if head_hi else -1.0}
+           "HuntSlotHeadX": 1.0 if head_hi else -1.0,
+           # the slot match's real ends (tool frame): its tail point is the held match's origin (the vertex mean sits
+           # 4 mm toward the thicker head, and the swap at the pick jumped by that)
+           "HuntSlotTail": [float(x) for x in to_tool(tail[None], M, c)[0]],
+           "HuntSlotX": [float(lo - c[0]), float(hi - c[0])],
+           # the torn seal (tool frame): the hinge line (along x, on the back face), the hole's x span and its z span
+           # (torn edge's mean .. hinge), the match's cross-section in the card (z span, y span: the flap is fitted to it)
+           "HuntFlapHinge": [float(x) for x in to_tool(hole["hinge"][None], M, c)[0]],
+           "HuntHoleX": [float(hole["x"][0] - c[0]), float(hole["x"][1] - c[0])],
+           "HuntHoleZ": [float(hole["z"][0] - c[2]), float(hole["z"][1] - c[2])],
+           "HuntSlotZ": [float(mp[:, 2].min() - c[2]), float(mp[:, 2].max() - c[2])],
+           "HuntSlotY": [float(mp[:, 1].min()), float(mp[:, 1].max())],
+           "HuntBackY": float(hole["y"][0]), "HuntFrontY": float(hole["y"][1]),
+           # which side the flap hinges on: +1 the card-edge side (+z), -1 the inner side (it opens toward -z)
+           "HuntFlapSide": float(hole["side"])}
     return parts + [held], geo
+
+
+def _clip(poly, axis, value, keep_le):
+    """Sutherland-Hodgman: a convex polygon (list of (x, z)) cut by the line coord[axis] = value."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        ina = (a[axis] <= value + 1e-12) if keep_le else (a[axis] >= value - 1e-12)
+        inb = (b[axis] <= value + 1e-12) if keep_le else (b[axis] >= value - 1e-12)
+        if ina:
+            out.append(a)
+        if ina != inb:
+            f = (value - a[axis]) / (b[axis] - a[axis])
+            out.append((a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])))
+    return out
+
+
+def _convex_order(pts):
+    c = np.mean(pts, axis=0)
+    return sorted(pts, key=lambda p: math.atan2(p[1] - c[1], p[0] - c[0]))
+
+
+def tear_seal(raw, lab, mp, margin=0.0006, tooth=0.00035, seed=7, side=None):
+    """The card's backing slab rebuilt with the slot of match `mp` torn open on three sides, the fourth (the card-edge
+    side, +z) a hinge. Returns (raw with the new triangles in submesh 1 and the old slab's removed, per-submesh flap
+    triangle masks, hole: hinge point, x and z spans, y of back and front faces; game frame).
+
+    The slab's two big faces map UVs linearly in x and z (fitted here from its own vertices, so the print lines up);
+    the torn edge is a slightly ragged polyline shared by the card and the flap, so the closed flap fills the hole
+    exactly. Every piece is a convex polygon triangulated about its centroid, with the neighbours' vertices on its edges
+    inserted (no T-junctions to crack).
+
+    side: +1 hinges the flap on the card-edge side (+z), -1 on the inner side (HUNT_HINGE outer/inner; the default
+    inner: hinged on the edge side, the open flap stood where the right hand's middle finger hangs while it picks,
+    11 mm in it, 1.4-1.9 s). The cut is made in a frame mirrored in z for -1, so one construction serves both."""
+    S = side if side is not None else (1.0 if os.environ.get("HUNT_HINGE", "inner") == "outer" else -1.0)
+    # the slab: thin in y, the size of the card
+    slab = None
+    for cmp in np.unique(lab):
+        q = raw.v[lab == cmp]
+        ext = q.max(0) - q.min(0)
+        if ext[1] < 0.001 and ext[0] > 0.06 and ext[2] > 0.06:
+            slab = cmp
+    if slab is None:
+        sys.exit("hunting card: no backing slab found (the game's model changed)")
+    si = np.where(lab == slab)[0]
+    sv, sn = raw.v[si], raw.n[si]
+    y0, y1 = float(sv[:, 1].min()), float(sv[:, 1].max())
+    back, front = si[sn[:, 1] < -0.9], si[sn[:, 1] > 0.9]
+
+    def uv_map(ids):
+        A = np.c_[raw.v[ids][:, 0], raw.v[ids][:, 2], np.ones(len(ids))]
+        sol, *_ = np.linalg.lstsq(A, raw.uv[ids], rcond=None)
+        err = float(np.abs(A @ sol - raw.uv[ids]).max())
+        if err > 0.002:
+            sys.exit(f"hunting card: the backing's UVs aren't planar ({err:.4f}): cut the seal another way")
+        return lambda x, z: np.array([x, z, 1.0]) @ sol
+    uv_back, uv_front = uv_map(back), uv_map(front)
+    tg_back, tg_front = raw.tg[back[0]].copy(), raw.tg[front[0]].copy()
+
+    # the outline (convex, chamfered corners) from the back face's vertices
+    # (all z below are in the mirrored frame: z_real = S * z)
+    outline = _convex_order([(float(p[0]), S * float(p[2])) for p in raw.v[back]])
+    # the hole: the match's footprint and a margin; hinge at the +z side of the (mirrored) frame
+    hx0, hx1 = float(mp[:, 0].min()) - margin, float(mp[:, 0].max()) + margin
+    mz = S * mp[:, 2]
+    hz0, hz1 = float(mz.min()) - margin, float(mz.max()) + margin
+    xl = min(p[0] for p in outline)
+    xr = max(p[0] for p in outline)
+    # the outline's straight sides must cover the hole's z span (the chamfers are at the corners)
+    side_z = [p[1] for p in outline if abs(p[0] - xl) < 1e-5]
+    if not (min(side_z) <= hz0 - 2 * tooth and max(side_z) >= hz1):
+        sys.exit("hunting card: the torn slot reaches the card's chamfered corner")
+    # the torn edge: points along x, z jittered round hz0 (deterministic)
+    rng = np.random.default_rng(seed)
+    nseg = 16
+    ex = np.linspace(hx0, hx1, nseg + 1)
+    ez = hz0 + rng.uniform(-tooth, tooth, nseg + 1)
+    ez[0] = ez[-1] = hz0
+    zb = hz0 - 2 * tooth                       # the card's own pieces stop here; a band of quads meets the ragged edge
+
+    card_polys = [_clip(outline, 1, zb, True), _clip(outline, 1, hz1, False),
+                  [(xl, zb), (hx0, zb), (hx0, hz1), (xl, hz1)], [(hx1, zb), (xr, zb), (xr, hz1), (hx1, hz1)]]
+    card_polys += [[(ex[i], zb), (ex[i + 1], zb), (ex[i + 1], ez[i + 1]), (ex[i], ez[i])] for i in range(nseg)]
+    flap_polys = [[(ex[i], ez[i]), (ex[i + 1], ez[i + 1]), (ex[i + 1], hz1), (ex[i], hz1)] for i in range(nseg)]
+
+    def triangulate(polys):
+        allpts = {(round(p[0], 7), round(p[1], 7)) for poly in polys for p in poly}
+        tris = []
+        for poly in polys:
+            ring = []
+            for i in range(len(poly)):
+                a, b = np.array(poly[i]), np.array(poly[(i + 1) % len(poly)])
+                ring.append(tuple(a))
+                ab = b - a
+                L = float(np.dot(ab, ab))
+                on = []
+                for q in allpts:
+                    qa = np.array(q) - a
+                    f = float(np.dot(qa, ab)) / L if L > 0 else 0.0
+                    if 1e-6 < f < 1 - 1e-6 and abs(ab[0] * qa[1] - ab[1] * qa[0]) / math.sqrt(L) < 2e-7:
+                        on.append((f, q))
+                ring += [q for _, q in sorted(on)]
+            if len(ring) == 3:
+                tris.append(ring)
+            elif len(ring) == 4:
+                tris += [[ring[0], ring[1], ring[2]], [ring[0], ring[2], ring[3]]]
+            else:
+                cen = tuple(np.mean(ring, axis=0))
+                tris += [[cen, ring[i], ring[(i + 1) % len(ring)]] for i in range(len(ring))]
+        return [t for t in tris if abs((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0])) > 1e-12]
+
+    V, N, TG, UV, card_t, flap_t = [], [], [], [], [], []
+
+    def add_tri(ps, n, tg, uvf, dest):
+        """Three 3D points, wound so (b-a)x(c-a) points along n (the source mesh's convention)."""
+        a, b, cc = (np.asarray(p, float) * np.array([1.0, 1.0, S]) for p in ps)       # back to the real frame
+        n = np.asarray(n, float) * np.array([1.0, 1.0, S])
+        if np.dot(np.cross(b - a, cc - a), n) < 0:
+            b, cc = cc, b
+        base = len(raw.v) + len(V)
+        for p in (a, b, cc):
+            V.append(p)
+            N.append(n)
+            TG.append(tg)
+            UV.append(uvf(p[0], p[2]))
+        dest.append((base, base + 1, base + 2))
+
+    def faces(polys, dest):
+        for t in triangulate(polys):
+            add_tri([(x, y0, z) for x, z in t], np.array([0.0, -1.0, 0.0]), tg_back, uv_back, dest)
+            add_tri([(x, y1, z) for x, z in t], np.array([0.0, 1.0, 0.0]), tg_front, uv_front, dest)
+
+    def wall(p, q, n, dest):
+        """A 0.4 mm strip between (x, z) points p and q, through the slab, facing n (x, z)."""
+        n3 = np.array([n[0], 0.0, n[1]], float)
+        n3 /= np.linalg.norm(n3)
+        a, b, cc, d = (p[0], y0, p[1]), (q[0], y0, q[1]), (q[0], y1, q[1]), (p[0], y1, p[1])
+        add_tri([a, b, cc], n3, tg_back, uv_back, dest)
+        add_tri([a, cc, d], n3, tg_back, uv_back, dest)
+
+    faces(card_polys, card_t)
+    faces(flap_polys, flap_t)
+    for i in range(nseg):
+        p, q = (ex[i], ez[i]), (ex[i + 1], ez[i + 1])
+        dz = (q[0] - p[0], q[1] - p[1])
+        wall(p, q, (-dz[1], dz[0]), card_t)          # the card's torn edge faces the hole (+z)
+        wall(p, q, (dz[1], -dz[0]), flap_t)          # the flap's faces the card (-z)
+    wall((hx0, hz0), (hx0, hz1), (1.0, 0.0), card_t)
+    wall((hx1, hz0), (hx1, hz1), (-1.0, 0.0), card_t)
+    wall((hx0, hz1), (hx1, hz1), (0.0, -1.0), card_t)          # the crease, seen once the flap is up
+    wall((hx0, hz0), (hx0, hz1), (-1.0, 0.0), flap_t)
+    wall((hx1, hz0), (hx1, hz1), (1.0, 0.0), flap_t)
+
+    old = [np.all(lab[t] == slab, axis=1) for t in raw.subs]
+    subs = [t[~o] for t, o in zip(raw.subs, old)]
+    n_old = [len(s) for s in subs]
+    subs[1] = np.vstack([subs[1], np.array(card_t, int), np.array(flap_t, int)])
+    out = Raw(np.vstack([raw.v, V]), np.vstack([raw.n, N]), np.vstack([raw.tg, TG]), np.vstack([raw.uv, UV]), subs)
+    flap_mask = [np.zeros(len(s), bool) for s in subs]
+    flap_mask[1][n_old[1] + len(card_t):] = True
+    hole = {"hinge": np.array([(hx0 + hx1) / 2, y0, S * hz1]), "x": (hx0, hx1), "z": tuple(sorted((S * hz0, S * hz1))),
+            "y": (y0, y1), "side": S}
+    return out, flap_mask, hole
 
 
 # --- the classic match: a custom stick, textured from the game's matchbox texture -------------------------------------

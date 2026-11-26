@@ -170,8 +170,8 @@ def main():
         im = Image.fromarray((a[..., :3] * 255).astype(np.uint8)).resize((192, 192), Image.NEAREST)
         ImageDraw.Draw(im).text((4, 4), nme, fill=(255, 0, 255))
         tiles.append(im)
-    smokes = ("smoke", "smoke_ribbon", "puff")
-    for nme, bg in (("smoke", (0.18, 0.2, 0.2)), ("smoke_ribbon", (0.18, 0.2, 0.2)), ("puff", (0.18, 0.2, 0.2)),
+    smokes = ("smoke", "puff_sheet")
+    for nme, bg in (("smoke", (0.18, 0.2, 0.2)), ("puff_sheet", (0.18, 0.2, 0.2)),
                     ("flame", (0.02, 0.02, 0.03)), ("spark", (0.05, 0.05, 0.05))):
         a = tex(nme)
         rgb = a[..., :3] if nme not in smokes else np.ones_like(a[..., :3])

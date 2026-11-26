@@ -288,7 +288,9 @@ def render(items, cam_pos, cam_axes, size=(1032, 432), label="", fov=None, squas
         inside = (a >= 0) & (b >= 0) & (a + b <= 1)
         if not inside.any():
             continue
-        zz = z[0] * a + z[1] * b + z[2] * (1 - a - b)
+        # perspective-correct depth (1/z is linear in screen space): z interpolated linearly put a card's big
+        # back-face triangles behind matches 0.5 mm under them
+        zz = 1.0 / (a / z[0] + b / z[1] + (1 - a - b) / z[2])
         sub = zbuf[miny:maxy, minx:maxx]
         win = inside & (zz < sub)
         sub[win] = zz[win]

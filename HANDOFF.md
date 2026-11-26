@@ -3,6 +3,32 @@
 Joel's briefs and decisions, newest first, and how to set up a machine. The current state of the work is in
 CLAUDE.md; older status notes are in git history.
 
+## Joel's matchbox-reach brief, 2026-11-26 (later the same day; from smoker_start_match_moments.png)
+
+> 1. REWORK THE APPROACH: APPROXIMATELY 1.39-1.69 SECONDS
+> The right hand presents a broad, open palm across the foreground, with an exaggerated bend between the hand and
+> forearm. It obscures the matchbox and looks like a sweeping gesture rather than preparation to pick up a small match.
+> Replace this with a purposeful reach: approach with the thumb and index finger already forming a loose precision
+> pinch; keep the other fingers softly curled; align the forearm with the direction of the reach; use elbow movement
+> and forearm rotation; keep the wrist comfortably aligned; leave the tray opening and left thumb's action readable.
+> Do not just straighten the wrist in isolation. Reposition the arm and, if needed, slightly adjust how the left hand
+> presents the box so the contact is naturally reachable.
+>
+> 2. DEVELOP THE EXISTING EXTRACTION POSE (~1.98-2.14 s): approach the exposed match, contact its shaft with opposing
+> thumb/index pads, close the pinch, withdraw through the tray opening, clear the supporting hand before rotating
+> toward the striker. The match must not float beside the index finger, pass through the wrist, or jump into the grip.
+>
+> 3. CHECK THE ROTATION INTO STRIKING (~2.62-2.84 s): the right hand becomes very upright and crowds the box. Keep the
+> pinch stable while orienting the head to the striker; keep clearance from the left fingers and box edges. Do not
+> fix the extraction pose while leaving a wrist kink in the next phase.
+>
+> 4. PRESERVE CORRECT FIRST-PERSON PERSPECTIVE: do not rotate the mouth-held cigarette to fix its screen angle;
+> preserve filter-to-mouth placement and verify flame-to-tip contact in 3D; no global FOV change or forced tilt.
+>
+> 5. VERIFY THE ENTIRE TRANSITION on the glove mesh: wrist shape and forearm alignment, thumb/index contact, tray
+> visibility, clearance between hands, continuous match movement, smooth extraction-to-strike. Provide matching
+> first-person and external previews across 1.39-2.84 s; separate offline improvements from in-game checks.
+
 ## Joel's brief, 2026-11-26 (the next pass; read this first)
 
 From Joel's in-game test of 150e0a0 (raid log 2026-11-25 23:15: every tool forced in turn, golden on and off; no errors).

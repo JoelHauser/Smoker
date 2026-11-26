@@ -327,6 +327,9 @@ namespace Smoker.Client
             _matchDropped = false;
             _matchLit = false;
             _flameLogged = false;
+            _closestLogged = false;
+            _closest = float.MaxValue;
+            _closestText = null;
             _flameSince = -1f;
             _matchLastKnown = false;
             _matchSmokeUntil = -1f;
@@ -1159,22 +1162,39 @@ namespace Smoker.Client
             }
 
             var p = Head.InverseTransformPoint(RightHand.position);
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
+            var clip = $"{(ClipInfo.Count > 0 ? ClipInfo[0].clip.name : "none")} at {state.normalizedTime:0.00}";
+            // where the hand is on screen (viewport x, y in 0..1 and z > 0 is in view): a jump between two off-screen
+            // poses (the weapon put away, the light-up's entry pose low out of view) is never seen
+            var view = Camera.main;
+            var vp = view != null ? view.WorldToViewportPoint(RightHand.position) : new Vector3(-1f, -1f, -1f);
+            var seen = vp.z > 0f && vp.x > 0f && vp.x < 1f && vp.y > 0f && vp.y < 1f;
             if (_palmKnown && (p - _lastPalm).magnitude > 0.04f && Time.deltaTime < 0.05f)
             {
-                var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
-                _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
                 _animator.GetNextAnimatorClipInfo(HandsLayer, NextClipInfo);
                 SmokerPlugin.Log.LogInfo($"Smoker: right hand jumped {(p - _lastPalm).magnitude * 100f:0.0}cm in one frame; clip " +
-                                           $"{(ClipInfo.Count > 0 ? ClipInfo[0].clip.name : "none")} at {state.normalizedTime:0.00}" +
+                                           $"{clip}" +
                                            $"{(_animator.IsInTransition(HandsLayer) ? $" blending into {(NextClipInfo.Count > 0 ? NextClipInfo[0].clip.name : "?")}" : "")}, " +
                                            $"IK right " +
                                            $"{(Owner != null ? RightHandIk(Owner) : -1f):0.00} left {(Owner != null ? LeftHandIk(Owner) : -1f):0.00}; " +
-                                           $"layer weights {LayerWeights()}; dt {Time.deltaTime * 1000f:0}ms");
+                                           $"layer weights {LayerWeights()}; dt {Time.deltaTime * 1000f:0}ms; " +
+                                           $"from {Cm3(_lastPalm)} ({_lastClip}, {(_lastSeen ? "ON SCREEN" : "off screen")} {_lastVp.x:0.00},{_lastVp.y:0.00}) " +
+                                           $"to {Cm3(p)} ({(seen ? "ON SCREEN" : "off screen")} {vp.x:0.00},{vp.y:0.00}) in the head's frame");
             }
 
             _lastPalm = p;
+            _lastClip = clip;
+            _lastVp = vp;
+            _lastSeen = seen;
             _palmKnown = true;
         }
+
+        private string _lastClip = "";
+        private Vector3 _lastVp;
+        private bool _lastSeen;
+
+        private static string Cm3(Vector3 v) => $"({v.x * 100f:0.0}, {v.y * 100f:0.0}, {v.z * 100f:0.0})cm";
 
         private string LayerWeights()
         {
@@ -1410,7 +1430,9 @@ namespace Smoker.Client
                 }
 
                 rig.SetTray(_timeline.At("Tray.tx", t));
-                rig.SetSlot(_timeline.At("Slot.vis", t, 1f) > 0.5f, _timeline.At("Slot.tx", t), _timeline.At("Slot.ty", t));
+                rig.SetSlot(_timeline.At("Slot.vis", t, 1f) > 0.5f, _timeline.At("Slot.tx", t), _timeline.At("Slot.ty", t),
+                    _timeline.At("Slot.rz", t));
+                rig.SetFlap(_timeline.At("Flap.rx", t));
                 // the wheel rolls under the thumb as the clip moves it (its Wheel.ry channel); FlameFx only throws sparks
                 var wheelDriven = _timeline.Has("Wheel.ry");
                 if (wheelDriven)
@@ -1454,13 +1476,17 @@ namespace Smoker.Client
         }
 
         private float _flameSince = -1f;
-        private bool _flameLogged;
+        private bool _flameLogged, _closestLogged;
+        private float _closest = float.MaxValue;
+        private string _closestText;
 
-        /// <summary>Diagnostics: once per smoke, 0.6 s after a flame (the match's, else the lighter's) is lit, where its root
-        /// is against the cigarette's tip (2026-11-24: in game the match did not seem to light the tip).</summary>
+        /// <summary>Diagnostics: where a flame's root (the match's, else the lighter's) is against the cigarette's tip:
+        /// once 0.6 s after it is lit (2026-11-24: in game the match did not seem to light the tip), and, when it goes
+        /// out, the closest it came while lit (the 0.6 s sample can land while the flame is still travelling to the tip:
+        /// the clips put the tip ~2 cm above the wick, in the upper flame, on purpose).</summary>
         private void LogFlameAtTip()
         {
-            if (_flameLogged || !SmokerPlugin.DebugLog.Value || Cigarette == null)
+            if (!SmokerPlugin.DebugLog.Value || Cigarette == null)
             {
                 return;
             }
@@ -1469,6 +1495,12 @@ namespace Smoker.Client
             var flame = mflame != null ? mflame : (Flame != null && Flame.gameObject.activeInHierarchy ? Flame : null);
             if (flame == null)
             {
+                if (_flameSince >= 0f && !_closestLogged && _closestText != null)
+                {
+                    _closestLogged = true;
+                    SmokerPlugin.Log.LogInfo($"Smoker: closest the flame came while lit: {_closestText}");
+                }
+
                 _flameSince = -1f;
                 return;
             }
@@ -1478,19 +1510,26 @@ namespace Smoker.Client
                 _flameSince = Time.time;
             }
 
-            if (Time.time - _flameSince < 0.6f)
+            var tip = Cigarette.TransformPoint(new Vector3(0f, 0f, 0.0825f));
+            var local = Cigarette.InverseTransformPoint(flame.position) - new Vector3(0f, 0f, 0.0825f);
+            var up = transform.TransformVector(BodyUp).normalized;
+            var d = flame.position - tip;
+            string Describe() => $"root {d.magnitude * 100f:0.0}cm from the tip " +
+                                 $"({Vector3.Dot(d, up) * 100f:0.0}cm along body-up, {Vector3.ProjectOnPlane(d, up).magnitude * 100f:0.0}cm sideways); " +
+                                 $"in the cigarette's frame past the tip ({local.x * 100f:0.0}, {local.y * 100f:0.0}, {local.z * 100f:0.0})cm; clip {_timelineClip}";
+            if (d.magnitude < _closest)
+            {
+                _closest = d.magnitude;
+                _closestText = $"{Describe()}, {Time.time - _flameSince:0.00} s after lighting";
+            }
+
+            if (_flameLogged || Time.time - _flameSince < 0.6f)
             {
                 return;
             }
 
             _flameLogged = true;
-            var tip = Cigarette.TransformPoint(new Vector3(0f, 0f, 0.0825f));
-            var local = Cigarette.InverseTransformPoint(flame.position) - new Vector3(0f, 0f, 0.0825f);
-            var up = transform.TransformVector(BodyUp).normalized;
-            var d = flame.position - tip;
-            SmokerPlugin.Log.LogInfo($"Smoker: {(mflame != null ? "match" : "lighter")} flame 0.6 s after lighting: root {d.magnitude * 100f:0.0}cm from the tip " +
-                                       $"({Vector3.Dot(d, up) * 100f:0.0}cm along body-up, {Vector3.ProjectOnPlane(d, up).magnitude * 100f:0.0}cm sideways); " +
-                                       $"in the cigarette's frame past the tip ({local.x * 100f:0.0}, {local.y * 100f:0.0}, {local.z * 100f:0.0})cm; clip {_timelineClip}");
+            SmokerPlugin.Log.LogInfo($"Smoker: {(mflame != null ? "match" : "lighter")} flame 0.6 s after lighting: {Describe()}");
         }
 
         private void SetMatchLit(bool lit)

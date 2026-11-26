@@ -40,14 +40,24 @@ HESITATE = 0.32          # the hand stops short on its way off the cigarette
 REGRAB_OPEN, REGRAB = 0.58, 0.72
 SHOW = 1.40              # held low in the foreground
 TURN_TO, TURN_BACK = 1.80, 2.10
-READ_IN, READ_OUT = 2.55, 3.30   # up close to read the stamp, held
-BACK = 3.70
-TWIRL0, TWIRL1 = 3.80, 5.60     # the fingerpass (Joel: "between all of the fingers", pen spinning)
+# up close to read the stamp, held 1.3 clip s (~0.95 s at the light-ups' 1.38x; Joel 2026-11-26: "hold it long enough
+# to read"; it was 0.75 clip s, ~0.5 s in game)
+READ_IN, READ_OUT = 2.55, 3.85
+_R = 0.55                        # what the longer read added: everything after it is that much later
+BACK = 3.70 + _R
+TWIRL0, TWIRL1 = 3.80 + _R, 5.60 + _R     # the fingerpass (Joel: "between all of the fingers", pen spinning)
 TILT = 0.22                      # from the V to lying across the fingers, and back, at each end of it
-CAUGHT = 5.85
-LOOK = 6.07
-NEAR_LIPS, LIPS, LET_GO = 6.45, 6.63, 6.77
-LENGTH = 6.95
+CAUGHT = 5.85 + _R
+LOOK = 6.07 + _R
+NEAR_LIPS, LIPS, LET_GO = 6.45 + _R, 6.63 + _R, 6.77 + _R
+LENGTH = 6.95 + _R               # Ignition.GoldenExtraSeconds follows this
+# Framing (Joel 2026-11-26: "too low, I have to freelook down to see it"): the shown and read cigarette sit in the lower
+# middle of the screen looking straight ahead. Band of the cigarette's middle, as the view's vertical tangent over the
+# half-FOV tangent at FOV 65 (-1 bottom edge, 0 the horizon): -0.24..-0.36 is 0.62-0.68 of the screen from the top at
+# FOV 65, 0.66-0.75 at FOV 50, 0.60-0.65 at FOV 75 (vertical FOV: the same at any aspect). Before: show 0.76, read 0.82
+# (0.95 at FOV 50, the hand cut by the screen's bottom edge).
+AIM_Y = (-0.36, -0.24)
+TAN65 = math.tan(math.radians(65.0) / 2)
 # the fingers for the pass: nearly straight, a little apart (gaps the cigarette can sit in), the thumb tucked
 SPIN_CURLS = {1: (40, 30, 10), 2: (10, 12, 6), 3: (10, 12, 6), 4: (12, 14, 8), 5: (14, 16, 8)}
 SPIN_SPREAD = {2: -10, 3: 0, 4: 8, 5: 16}
@@ -107,7 +117,7 @@ class Golden:
         rig = self.style.rig
         return [rig.to_cam(pose[0] + rigfk.qrot(pose[1], np.array([0.0, 0.0, a + (b - a) * k / (n - 1)]))) for k in range(n)]
 
-    def _hold(self, at_list, dirs, l_pts, near_stamp=False, ref=None, grip=None):
+    def _hold(self, at_list, dirs, l_pts, near_stamp=False, ref=None, grip=None, aim=None, side_on_max=0.35, side_on_w=120.0):
         """The best (cost, hand, prop pose) over filter spots, directions and rolls: an easy wrist, the cigarette (or
         its stamp) not behind the fingers and side on to the eye, clear of the left hand."""
         s = self.style
@@ -132,7 +142,11 @@ class Golden:
                 hidden = sum(s.occludes(pts, p, 1.5, 0.012) > 0.0 for p in cig) / len(cig)
                 mid = np.asarray(cig[len(cig) // 2])
                 side_on = abs(float(np.dot(nrm(mid), d_)))          # 0: across the view, 1: pointing at the eye
-                cost = c + 200.0 * hidden + 120.0 * max(0.0, side_on - 0.35)
+                cost = c + 200.0 * hidden + side_on_w * max(0.0, side_on - side_on_max)
+                if aim is not None:
+                    # the cigarette's middle (the stamp when reading) in the band of the screen it is presented in
+                    ny = float(mid[1]) / (float(mid[2]) * TAN65)
+                    cost += 600.0 * (max(0.0, aim[0] - ny) + max(0.0, ny - aim[1]))
                 if best is None or cost < best[0]:
                     best = (cost, h, pose, hidden)
         return best
@@ -191,13 +205,16 @@ class Golden:
         pg, pc, pty = s.cig_grips()["pinch"]
         self.pinch = pg
         pinch = (pg, pc, {}, pty)
-        show = self._hold([(x, y, 0.26) for x in (0.03, 0.06, 0.09) for y in (-0.10, -0.075)], dirs, l_pts, grip=pinch)
+        # (held at palm height -0.10..-0.075 the cigarette was 0.76 of the screen down at FOV 65: raised into AIM_Y)
+        show = self._hold([(x, y, 0.26) for x in (0.03, 0.06, 0.09) for y in (-0.075, -0.06, -0.045)], dirs, l_pts, grip=pinch,
+                          aim=AIM_Y)
         # turned: the same spot, the cigarette swung 25 deg about the view's vertical (the light runs along it)
         show_dir = s.rig.dir_to_cam(rigfk.qrot(show[2][1], np.array([0.0, 0.0, 1.0])))
         turned = self._hold([s.rig.to_cam(show[2][0]) + np.array([0.0, 0.006, -0.004])],
                             [rigfk.qrot(_qaxis((0.0, 1.0, 0.0), 25.0), show_dir)], l_pts, ref=show[1], grip=pinch)
-        read = self._hold([(x, y, 0.175) for x in (0.0, 0.025, 0.05) for y in (-0.06, -0.04)], dirs, l_pts, near_stamp=True,
-                          ref=show[1], grip=pinch)
+        # read: up close, the stamp in AIM_Y and nearer square on to the eye (side on up to 0.2, was 0.35: 27 deg off)
+        read = self._hold([(x, y, z) for x in (0.0, 0.025, 0.05) for y in (-0.04, -0.025, -0.01) for z in (0.175, 0.19)], dirs,
+                          l_pts, near_stamp=True, ref=show[1], grip=pinch, aim=AIM_Y, side_on_max=0.2, side_on_w=300.0)
         # back in the V for the twirl, where it was shown
         # (at the show's own direction the V needed the wrist rolled 166 deg: a rotation curve flipped sign between
         # keys and the build refused it): searched near the show spot, every direction, the turn from the show costed
@@ -217,6 +234,8 @@ class Golden:
         self.report.update({k + " hidden": round(v[3], 2) for k, v in out.items()})
         self.report.update({"stamp u": round(stamp_u, 3), "text to tip": tip_right,
                             "read distance cm": round(float(np.linalg.norm(rig.to_cam(mid))) * 100, 1)})
+        # every clip's read pose (each clip's own lowered left hand): one GoldStampU serves them all, so they must agree
+        self.report.setdefault("stamp u per left hand", []).append(round(stamp_u, 3))
         self._poses[key_] = out
         return out
 

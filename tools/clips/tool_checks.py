@@ -81,7 +81,7 @@ def hold_compare(scene, rig, style, clip, tool, values, chans, tl, hm, t=2.0):
     hL = style.tracks[tool][1].at(r["t"])
     pr = style.probe
     Vp = pr.verts({"L": hL})[pr.ref]
-    parts_p = style.parts_root(tool, {k: tl.at(*k.split("."), r["t"]) for k in ("Lid.ry", "Wheel.ry", "Cap.ry", "Tray.tx", "Slot.tx", "Slot.ty")},
+    parts_p = style.parts_root(tool, {k: tl.at(*k.split("."), r["t"]) for k in ("Lid.ry", "Wheel.ry", "Cap.ry", "Tray.tx", "Slot.tx", "Slot.ty", "Slot.rz", "Flap.rx")},
                                style.tool_pose(hL, style.tool_grips.get(clip, style.tool_grips[tool])), merge=True)[0]
     out = {}
     for d, nm in ((1, "thumb"), (2, "index"), (3, "middle"), (4, "ring"), (5, "little")):
@@ -123,7 +123,7 @@ def gaps(scene, rig, style, clip, tool, values, chans, tl, thin, thick):
                 pr = style.probe
                 Vp = pr.verts({"L": hL})[pr.ref]
                 grip = style.tool_grips.get(clip, style.tool_grips[tool])
-                parts_p = style.parts_root(tool, {k: tl.at(*k.split("."), r["t"]) for k in ("Lid.ry", "Wheel.ry", "Cap.ry", "Tray.tx", "Slot.tx", "Slot.ty")},
+                parts_p = style.parts_root(tool, {k: tl.at(*k.split("."), r["t"]) for k in ("Lid.ry", "Wheel.ry", "Cap.ry", "Tray.tx", "Slot.tx", "Slot.ty", "Slot.rz", "Flap.rx")},
                                            style.tool_pose(hL, grip), merge=True)
                 sp = grasp.Probe.signed(Vp[pr.mask(pr.ref, "L", 1, (2, 3))], parts_p[0])
                 import choreo as _ch
