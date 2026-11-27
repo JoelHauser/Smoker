@@ -36,15 +36,14 @@ public sealed class VariantConfig
     /// <summary>Optional item stats of the pack (weight, size, value, flea): empty keeps the base pack's.</summary>
     public VariantItemStats? Item { get; set; }
 
-    /// <summary>Optional single cigarette of this variant: its own item (one cigarette, smoked the same way as the pack's,
-    /// with the same look and effects), with its own loot and trade settings. Cloned from the base pack like the pack.</summary>
-    public VariantCigaretteItem? CigaretteItem { get; set; }
+    /// <summary>Removed in 0.2.1 (single cigarettes are gone: packs only). Read only to say, once, that it is ignored.</summary>
+    public System.Text.Json.JsonElement? CigaretteItem { get; set; }
 
     /// <summary>Retired: the items stay registered (profiles that hold them keep working) but no longer spawn, sell or
     /// appear on bots. The safe way to take a variant out of the game.</summary>
     public bool Retired { get; set; }
 
-    /// <summary>Development only: sells the pack and its cigarette for 1 rouble at a trader, apart from the normal trade
+    /// <summary>Development only: sells the pack for 1 rouble at a trader, apart from the normal trade
     /// settings, so the variant can be tested without searching raids. Smoker logs a warning while it is on.</summary>
     public VariantDev? Dev { get; set; }
 
@@ -61,31 +60,12 @@ public sealed class VariantItemStats
     public int? Width { get; set; }
     public int? Height { get; set; }
 
-    /// <summary>Roubles. Empty: the base pack's (a single cigarette: the pack's divided by its cigarettes).</summary>
+    /// <summary>Roubles. Empty: the base pack's.</summary>
     public double? HandbookPrice { get; set; }
     public double? FleaPrice { get; set; }
 
     /// <summary>Whether players may list it on the flea market. Empty: the base pack's (true).</summary>
     public bool? CanSellOnFlea { get; set; }
-}
-
-public sealed class VariantCigaretteItem
-{
-    public bool Enabled { get; set; } = true;
-
-    /// <summary>The single cigarette's own item template id (24 hex, unused), fixed like the pack's.</summary>
-    public string ItemId { get; set; } = "";
-
-    public string? Name { get; set; }
-    public string? ShortName { get; set; }
-    public string? Description { get; set; }
-
-    public VariantItemStats? Item { get; set; }
-
-    /// <summary>Where single cigarettes spawn (relative to the base pack, like the pack's loot). Default: nowhere.</summary>
-    public VariantLoot Loot { get; set; } = new() { Rarity = 0 };
-
-    public VariantTrade? Trade { get; set; }
 }
 
 public sealed class VariantDev
@@ -249,11 +229,8 @@ public sealed class ResolvedVariant
     public double Nicotine { get; set; } = 1;
     public string BuffSet { get; set; } = "";
 
-    /// <summary>The variant this item belongs to (pack and single cigarette share it).</summary>
+    /// <summary>The variant this item belongs to.</summary>
     public string VariantId { get; set; } = "";
-
-    /// <summary>"pack" or "cigarette" (a single cigarette: drawn as a cigarette, one smoke).</summary>
-    public string Kind { get; set; } = "pack";
 
     public double? DurationScale { get; set; }
     public bool? RequireLighter { get; set; }
@@ -497,36 +474,6 @@ public static class Variants
         CheckLoot(v.Loot ?? new VariantLoot(), "loot", errors);
         CheckTrade(v.Trade, "trade", errors);
         CheckStats(v.Item, "item", errors);
-
-        if (v.CigaretteItem is { Enabled: true } single)
-        {
-            if (!cloned)
-            {
-                errors.Add("cigaretteItem needs a new variant (one with cloneFrom)");
-            }
-
-            if (!MongoId.IsValidMongoId(single.ItemId ?? ""))
-            {
-                errors.Add($"cigaretteItem.itemId '{single.ItemId}' is not a 24-character hex id");
-            }
-            else if (itemExists(single.ItemId!))
-            {
-                errors.Add($"cigaretteItem.itemId {single.ItemId} already belongs to another item: pick a new, unused id");
-            }
-            else if (!seenItems.Add(single.ItemId!.ToLowerInvariant()))
-            {
-                errors.Add($"cigaretteItem.itemId {single.ItemId} is used by another variant or by this variant's pack");
-            }
-
-            if (string.IsNullOrWhiteSpace(single.Name))
-            {
-                errors.Add("cigaretteItem needs a name");
-            }
-
-            CheckLoot(single.Loot ?? new VariantLoot { Rarity = 0 }, "cigaretteItem.loot", errors);
-            CheckTrade(single.Trade, "cigaretteItem.trade", errors);
-            CheckStats(single.Item, "cigaretteItem.item", errors);
-        }
 
         if (v.Dev is { TestOffer: true } dev && TraderId(dev.Trader ?? "") == null)
         {

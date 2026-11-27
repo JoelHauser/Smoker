@@ -51,6 +51,11 @@ public sealed class SmokerDatabase(
             logger.Warning($"[Smoker] Variant file skipped: {error}.");
         }
 
+        foreach (var (file, v) in context.FileVariants.Where(f => f.Variant.CigaretteItem.HasValue))
+        {
+            logger.Info($"[Smoker] {file}: single cigarettes were removed in 0.2.1, its cigaretteItem is ignored (the pack loads as usual).");
+        }
+
         var config = context.Config;
         if (!config.Enabled)
         {
@@ -102,13 +107,7 @@ public sealed class SmokerDatabase(
                 ApplyStats(v.ItemId, v.Item);
                 var buffSet = BuffSetOf(config, v);
                 used.Add(v);
-                Resolved.Add(Resolve(v, v.ItemId, "pack", buffSet));
-
-                if (Single(v) is { } single && CloneSingle(v, single, n) && ConvertPack(v, single.ItemId, 1, config.Packs))
-                {
-                    ApplyStats(single.ItemId, single.Item);
-                    Resolved.Add(Resolve(v, single.ItemId, "cigarette", buffSet));
-                }
+                Resolved.Add(Resolve(v, v.ItemId, buffSet));
             }
             catch (Exception ex)
             {
@@ -131,35 +130,22 @@ public sealed class SmokerDatabase(
 
             AddLoot(v, v.ItemId, v.Loot ?? new VariantLoot());
             AddTrade(v, v.ItemId, v.Trade, "offer");
-            if (Single(v) is { } single && Exists(single.ItemId))
-            {
-                AddLoot(v, single.ItemId, single.Loot ?? new VariantLoot { Rarity = 0 });
-                AddTrade(v, single.ItemId, single.Trade, "offer");
-            }
 
             if (v.Dev is { TestOffer: true } dev)
             {
                 var test = new VariantTrade { Trader = dev.Trader, Price = 1, Currency = "RUB", LoyaltyLevel = 1, Stock = 0 };
                 AddTrade(v, v.ItemId, test, "devoffer");
-                if (Single(v) is { } s && Exists(s.ItemId))
-                {
-                    AddTrade(v, s.ItemId, test, "devoffer");
-                }
 
                 logger.Warning($"[Smoker] TEST OFFER on: '{v.Id}' is sold for 1 rouble at {dev.Trader} (variant dev.testOffer). Turn it off for a release.");
             }
         }
 
         var news = used.Count(v => !string.IsNullOrEmpty(v.CloneFrom));
-        var singles = Resolved.Count(r => r.Kind == "cigarette");
-        logger.Success($"[Smoker] {used.Count} cigarette pack type(s) are now smokable ({news} new brand(s), {singles} single cigarette item(s)).");
+        logger.Success($"[Smoker] {used.Count} cigarette pack type(s) are now smokable ({news} new brand(s)).");
         return Task.CompletedTask;
     }
 
     private bool Exists(string id) => MongoId.IsValidMongoId(id) && templates.Items.ContainsKey(new MongoId(id));
-
-    private static VariantCigaretteItem? Single(VariantConfig v) =>
-        v.CigaretteItem is { Enabled: true } single && !string.IsNullOrEmpty(v.CloneFrom) ? single : null;
 
     /// <summary>A variant's own buzz (gameplay.buffs) is registered under its own name; otherwise the profile's buff set.</summary>
     private string BuffSetOf(SmokerConfig config, VariantConfig v)
@@ -175,11 +161,10 @@ public sealed class SmokerDatabase(
         return config.EffectProfiles[v.Gameplay?.EffectProfile ?? "standard"].BuffSet;
     }
 
-    private static ResolvedVariant Resolve(VariantConfig v, string itemId, string kind, string buffSet) => new()
+    private static ResolvedVariant Resolve(VariantConfig v, string itemId, string buffSet) => new()
     {
         Id = v.Id,
         VariantId = v.Id,
-        Kind = kind,
         ItemId = itemId,
         Cloned = !string.IsNullOrEmpty(v.CloneFrom),
         Cigarette = Variants.LookOf(v),
@@ -223,20 +208,6 @@ public sealed class SmokerDatabase(
         var flea = v.Item?.FleaPrice ?? v.Trade?.FleaPrice ?? (templates.Prices.TryGetValue(baseId, out var p) ? p : 0);
         return Create(v, v.ItemId, "smoker_" + v.Id, handbook?.ParentId, v.Item?.HandbookPrice ?? v.Trade?.HandbookPrice ?? handbook?.Price, flea,
             v.Name!, v.ShortName, v.Description);
-    }
-
-    /// <summary>The single cigarette: the base pack's item again (its model is redrawn as a cigarette by the client), one
-    /// cigarette's resource, worth a pack's share unless its own prices are set.</summary>
-    private bool CloneSingle(VariantConfig v, VariantCigaretteItem single, int perPack)
-    {
-        var baseId = new MongoId(v.CloneFrom!);
-        var handbook = templates.Handbook.Items.FirstOrDefault(h => h.Id == baseId);
-        var packPrice = v.Item?.HandbookPrice ?? v.Trade?.HandbookPrice ?? handbook?.Price ?? 0;
-        var packFlea = v.Item?.FleaPrice ?? v.Trade?.FleaPrice ?? (templates.Prices.TryGetValue(baseId, out var p) ? p : 0);
-        var share = Math.Max(1, perPack);
-        return Create(v, single.ItemId, "smoker_" + v.Id + "_cigarette", handbook?.ParentId,
-            single.Item?.HandbookPrice ?? Math.Max(1, Math.Round(packPrice / share)), single.Item?.FleaPrice ?? Math.Max(1, Math.Round(packFlea / share)),
-            single.Name!, single.ShortName, single.Description);
     }
 
     private bool Create(VariantConfig v, string itemId, string internalName, MongoId? handbookParent, double? handbookPrice, double flea,
@@ -533,11 +504,7 @@ public sealed class SmokerDatabase(
         var details = new Dictionary<string, string>();
         foreach (var v in used)
         {
-            details[v.ItemId] = Details(config, v, false);
-            if (Single(v) is { } single && Exists(single.ItemId))
-            {
-                details[single.ItemId] = Details(config, v, true);
-            }
+            details[v.ItemId] = Details(config, v);
         }
 
         foreach (var language in locales.Global.Values)
@@ -561,7 +528,7 @@ public sealed class SmokerDatabase(
         }
     }
 
-    private static string Details(SmokerConfig config, VariantConfig v, bool single)
+    private static string Details(SmokerConfig config, VariantConfig v)
     {
         var packs = config.Packs;
         var g = v.Gameplay ?? new VariantGameplay();
@@ -574,7 +541,7 @@ public sealed class SmokerDatabase(
         var length = Math.Abs(scale - 1) < 0.01 ? "" : scale < 1 ? $" It burns {Number((1 - scale) * 100)}% faster than most." : $" It burns {Number((scale - 1) * 100)}% slower than most.";
         var lines = new List<string>
         {
-            (single ? "Smokable: a single cigarette." : $"Smokable: {n} cigarettes per pack, one per use. The stats listed are for one cigarette.") + length,
+            $"Smokable: {n} cigarettes per pack, one per use. The stats listed are for one cigarette." + length,
             $"Per cigarette: {Signed(energy)} energy, {Signed(hydration)} hydration" +
             (pain > 0 ? $", {Number(pain)} s of pain relief." : "."),
         };

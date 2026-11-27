@@ -66,7 +66,7 @@ def check_variants(files):
         if vid in ids:
             fail(f"variant id '{vid}' appears twice")
         ids.add(vid)
-        for item in (v.get("itemId"), (v.get("cigaretteItem") or {}).get("itemId")):
+        for item in (v.get("itemId"),):
             if item and item.lower() in items:
                 fail(f"item id {item} is used twice")
             if item:

@@ -16,7 +16,6 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
 | `look` | the pack's artwork or colour, and which cigarette appears in your hands |
 | `gameplay` | pack size, cigarette length, nicotine strength, effect profile |
 | `loot` / `trade` / `item` | how often it spawns, who sells it, its weight, size and value |
-| `cigaretteItem` | an optional single cigarette of the variant, as an item of its own |
 
 ## Adding a variant
 
@@ -50,15 +49,10 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
      0 never. The base pack's own chances are untouched.
    - `trade` (optional): sold by a trader (`trader`, `price`, `currency` RUB/USD/EUR, `loyaltyLevel`, `stock`, where
      0 is unlimited). `handbookPrice` and `fleaPrice` default to the base pack's.
-6. **Optional: a single cigarette.** `cigaretteItem` makes a second item, one cigarette of this variant: same look in the
-   hands, same effects and nicotine, smoked once. It needs its own unused `itemId` and a `name`, and has its own `loot`
-   (default: never spawns), `trade` and `item`. In the inventory and the world it is drawn as that cigarette on the base
-   pack's item (the client swaps the model's mesh and texture), so it keeps the pack's 1x1 slot and pickup box. Smoking
-   from the pack always smokes the variant's own cigarette, with or without this item.
-7. **Validate and test.**
+6. **Validate and test.**
    - Start the server. A mistake prints `[Smoker] Variant '<id>' skipped: ...` with what to fix; the other variants
      still load. A good start prints `N cigarette pack type(s) are now smokable (M new brand(s))`.
-   - Development only: `"dev": { "testOffer": true, "trader": "therapist" }` sells the pack and its cigarette for 1
+   - Development only: `"dev": { "testOffer": true, "trader": "therapist" }` sells the pack for 1
      rouble at that trader (the server logs a warning while it's on). Never ship it: `tools/release/pack.py` refuses it.
    - In game, the BepInEx log lists the pack kinds the client received (`Smoker: N pack kind(s) from the server`).
      A missing art file is reported once, and that pack falls back to the base artwork.

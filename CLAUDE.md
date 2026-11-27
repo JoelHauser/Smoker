@@ -10,6 +10,10 @@ hash-verified; the 0.1.2 install is backed up at H:/SPTMods/_backups/smoker-0.1.
 own variant (Northline, faces layout) loads in game; its icon showed the back until the front fix below, which has NOT
 been seen in game yet. Nothing else from this pass has been judged in game.
 Next: Joel's raid against the "In game to check" list below, then the systems brief stage 2 (effects).
+0.2.1 (2026-11-27, THIS COMMIT, installed hash-verified): single cigarettes REMOVED (Joel: packs only). Server ignores a
+variant file's cigaretteItem with one info line (VariantConfig.CigaretteItem is a JsonElement now); client lost
+CigaretteItemArt and the single draw path; ResolvedVariant.Kind gone. Neither installed variant's single id is in any profile
+(checked), so nothing breaks. 69 tests.
 
 ### Cigarette pass (2026-11-26 late): THIS COMMIT, 74 tests pass, bundle rebuilt, installed, unrun in game
 DLL and bundle must go in TOGETHER (old bundle + new DLL: light-up flame ~1.5 cm off the tip; new bundle + old DLL: the
