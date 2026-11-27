@@ -49,6 +49,8 @@ namespace Smoker.Client
         internal const float LighterLight = 2f;
         internal static ConfigEntry<float> Pace;
         internal static ConfigEntry<ToolChoice> ForceTool;
+        internal static ConfigEntry<bool> ExperimentalMatches;
+        internal static ConfigEntry<bool> ArmedSmoking;
         internal static ConfigEntry<BrandChoice> ForceBrand;
         internal static ConfigEntry<GoldenChoice> ForceGolden;
         internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
@@ -84,7 +86,11 @@ namespace Smoker.Client
                 "Auto mixes drags with idles between them, mostly quiet ones.");
             ForceTool = Config.Bind("Debug", "Force ignition tool", ToolChoice.Auto,
                 "Testing: always light up with this (your own player only; other players see what they carry). Auto uses the " +
-                "first lighter or matches from the mod's lighter list that you carry.");
+                "first lighter from the mod's lighter list that you carry. Matches only with \"Experimental: matches\" on.");
+            ExperimentalMatches = Config.Bind("Debug", "Experimental: matches", Ignition.MatchesDefault,
+                "Unfinished: lets classic and hunting matches light up with their work-in-progress animations. Off: matches " +
+                "don't count as something to light with and never animate (carrying only matches is the same as carrying " +
+                "nothing). Applies to how you see every player.");
             ForceGolden = Config.Bind("Debug", "Force golden cigarette", GoldenChoice.Auto,
                 "Testing: Golden makes every cigarette you light the rare golden one, Normal never (your own player only). " +
                 "Auto: each cigarette has its own independent 1 in 100 (1%) chance, fixed for that cigarette of that pack: " +
@@ -98,6 +104,11 @@ namespace Smoker.Client
             ForceDiscard = Config.Bind("Debug", "Force discard variant", DiscardVariant.Auto,
                 "Testing: always get rid of the cigarette this way. Auto picks one at random, not the same twice in a row.");
 
+            ArmedSmoking = Config.Bind("Experimental", "Smoke with your weapon up", ArmedSmoke.DefaultOn,
+                "Prototype, off by default. Light up from a rifle or pistol held normally: the cigarette stays in your lips, the " +
+                "weapon comes straight back and you can move and fight while it burns. Now and then, when your left hand is free " +
+                "(not aiming, firing, reloading, sprinting, leaning or busy), it leaves the weapon for a drag, and at the end it " +
+                "tosses the butt. Only you see it (not other players in Fika).");
             EmberBrightness = Config.Bind("Visuals", "Ember brightness", 1f,
                 new ConfigDescription("How brightly the coal glows, at rest and on a drag (1 = as made).", new AcceptableValueRange<float>(0.25f, 2f)));
             FlameBrightness = Config.Bind("Visuals", "Flame brightness", 1f,

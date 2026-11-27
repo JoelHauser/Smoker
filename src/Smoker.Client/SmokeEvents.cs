@@ -96,6 +96,7 @@ namespace Smoker.Client
         public Tool Tool = Tool.Disposable;
         public Brand Brand = Brand.Generic;
         public bool Golden;                 // the rare golden cigarette (Ignition.IsGolden), for this smoke
+        public bool Armed;                  // experimental armed smoking planned for this smoke (ArmedSmoke)
         public ToolLook.Rig ToolRig;
         public Material OpaqueTemplate;
         private Tool _flameTool = (Tool)(-1);
@@ -243,6 +244,9 @@ namespace Smoker.Client
 
             _wasInHands = false;
             _released = false;
+            ShowArmedHidden();
+            _handedOff = false;
+            _rightGripKnown = false;
             _trackAt[0] = _trackAt[1] = _trackAt[2] = -1f;
             _cigaretteVelocity = Vector3.zero;
             _cigaretteSpin = Vector3.zero;
@@ -1015,7 +1019,124 @@ namespace Smoker.Client
         private float _drawnMin = float.MaxValue, _drawnMax;
 
         /// <summary>Clip event: the cigarette is left alone in the lips (1) or a hand has it again (0).</summary>
-        public void SmokerLips(int inLips) => _lipsTarget = inLips != 0 ? 1f : 0f;
+        public void SmokerLips(int inLips)
+        {
+            _lipsTarget = inLips != 0 ? 1f : 0f;
+            if (inLips != 0 && Armed && !_rightGripKnown && RightHand != null && Cigarette != null)
+            {
+                // the frame the right hand leaves it in the lips it still holds it in the V: that grip, mirrored, is the
+                // one the left hand takes it in later (ArmedSmoke)
+                _rightGripPos = RightHand.InverseTransformPoint(Cigarette.position);
+                _rightGripRot = Quaternion.Inverse(RightHand.rotation) * Cigarette.rotation;
+                _rightGripKnown = true;
+            }
+        }
+
+        // --- experimental armed smoking (ArmedSmoke) ----------------------------------------------------------------
+        private bool _handedOff, _rightGripKnown;
+        private Vector3 _rightGripPos;
+        private Quaternion _rightGripRot = Quaternion.identity;
+        private readonly List<Renderer> _hiddenForArmed = new List<Renderer>();
+        private const float LowerClip = 0.6f;        // smoker_lower's length (clip s)
+
+        /// <summary>Clip event in every light-up, 0.1 s after the flame goes out while the cigarette is alone in the lips
+        /// (build.py). Ordinary smokes ignore it. Armed: the cigarette goes to ArmedSmoke, the hands lower and the use
+        /// ends naturally right after, so the game applies the cigarette once and draws the weapon back.</summary>
+        public void SmokerHandoff()
+        {
+            if (!Armed || _handedOff || _ending || !isActiveAndEnabled || Cigarette == null || _burn == null || Owner == null || _lipsTarget < 0.5f)
+            {
+                return;
+            }
+
+            var med = UseEffect();
+            if (med == null || med.State != EEffectState.Started)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: armed: the use isn't running yet ({(med != null ? med.State.ToString() : "no effect")}): smoking normally");
+                return;
+            }
+
+            var seconds = SmokerPlugin.SmokeSeconds != null && SmokerPlugin.SmokeSeconds.Value > 0f ? SmokerPlugin.SmokeSeconds.Value : 30f;
+            var scale = Controller != null && Controller.Item != null ? Backend.VariantOf(Controller.Item.TemplateId.ToString())?.DurationScale : null;
+            if (scale is float k && k > 0f)
+            {
+                seconds *= k;
+            }
+
+            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, _rightGripPos, _rightGripRot, _rightGripKnown, seconds))
+            {
+                return;
+            }
+
+            _handedOff = true;
+            _released = true;           // no tip smoke from the hidden one
+            _smoke?.Break();
+            _hiddenForArmed.Clear();
+            foreach (var r in Cigarette.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.enabled)
+                {
+                    r.enabled = false;
+                    _hiddenForArmed.Add(r);
+                }
+            }
+
+            var lower = LowerClip / Mathf.Max(_speed, 0.1f) + MidSegmentBlend + 0.15f;
+            EndUseIn(med, lower);
+            Cancel(AbortLightState, "armed smoking: the cigarette stays in the lips, the weapon comes back");
+        }
+
+        /// <summary>Ends the running use naturally in `seconds` (MedEffect.AddWorkTime from now: not an interruption, so the
+        /// residue applies the cigarette's effects once). The energy and hydration not yet given are folded into the
+        /// shorter rest, so the totals stay the item's.</summary>
+        private static void EndUseIn(ActiveHealthController.MedEffect med, float seconds)
+        {
+            var t = med.StateCurrentTime;
+            var old = med.WorkStateTime;
+            var wt = t + seconds;
+            if (old > wt && old > 0f && seconds > 0f)
+            {
+                var due = Mathf.Clamp01(1f - t / old) * wt / seconds;
+                med._energyPoints *= due;
+                med._hydrationPoints *= due;
+            }
+
+            med.AddWorkTime(seconds, true);
+            SmokerPlugin.Log.LogInfo($"Smoker: armed: the use ends in {seconds:0.00}s (was {old - t:0.00}s)");
+        }
+
+        private ActiveHealthController.MedEffect UseEffect()
+        {
+            var health = Owner != null ? Owner.ActiveHealthController : null;
+            var item = Controller != null ? Controller.Item : null;
+            if (health == null || item == null)
+            {
+                return null;
+            }
+
+            foreach (var effect in health.Effects)
+            {
+                if (effect is ActiveHealthController.MedEffect med && ReferenceEquals(med.MedItem, item))
+                {
+                    return med;
+                }
+            }
+
+            return null;
+        }
+
+        private void ShowArmedHidden()
+        {
+            foreach (var r in _hiddenForArmed)
+            {
+                if (r != null)
+                {
+                    r.enabled = true;
+                }
+            }
+
+            _hiddenForArmed.Clear();
+        }
 
         /// <summary>The ancestor of the cigarette that carries the game's FOV squash (a non-uniform local scale): the
         /// first-person hands prefab. Null when nothing is squashed (FOV 50).</summary>

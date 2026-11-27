@@ -56,6 +56,9 @@ LENGTH = 6.95 + _R               # Ignition.GoldenExtraSeconds follows this
 # half-FOV tangent at FOV 65 (-1 bottom edge, 0 the horizon): -0.24..-0.36 is 0.62-0.68 of the screen from the top at
 # FOV 65, 0.66-0.75 at FOV 50, 0.60-0.65 at FOV 75 (vertical FOV: the same at any aspect). Before: show 0.76, read 0.82
 # (0.95 at FOV 50, the hand cut by the screen's bottom edge).
+# 2026-11-27: raising this band to -0.30..-0.18 did not lift the read (it stayed 0.63 of the screen down), moved the
+# stamp's side (stamp u 0.055 -> 0.028, CigaretteArt.GoldStampU) and folded the turn pose's wrist to -60: reverted; the
+# golden interlude is re-authored in the 2026-11-27 visual pass
 AIM_Y = (-0.36, -0.24)
 TAN65 = math.tan(math.radians(65.0) / 2)
 # the fingers for the pass: nearly straight, a little apart (gaps the cigarette can sit in), the thumb tucked
@@ -202,7 +205,8 @@ class Golden:
                 dirs.append((-math.cos(re) * math.cos(ra), math.sin(re), math.cos(re) * math.sin(ra)))
         # shown, turned and read pinched at the filter between the thumb and index pads (held in the V the hand
         # covered most of it: the pose read as pointing, a stub of cigarette past the fingers)
-        pg, pc, pty = s.cig_grips()["pinch"]
+        # the pinch this interlude was authored with (the bone-built one, frozen until the golden stage re-authors it)
+        pg, pc, pty = s.cig_grips_bone()["pinch"]
         self.pinch = pg
         pinch = (pg, pc, {}, pty)
         # (held at palm height -0.10..-0.075 the cigarette was 0.76 of the screen down at FOV 65: raised into AIM_Y)

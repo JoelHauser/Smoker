@@ -4,7 +4,7 @@ Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works wi
 
 Every pack holds 20 cigarettes: Apollo Soyuz, Malboro, Wilston and Strike. Each smoke has a full first-person animation:
 
-- **Light up** with whatever you carry: a disposable lighter, Zibbo, SurvL, a box of matches or hunting matches. Each one has its own moves, flame and sound.
+- **Light up** with whatever lighter you carry: a disposable lighter, Zibbo, Golden Zibbo or SurvL. Each one has its own moves, flame and sound.
 - **Smoke** in one of three grips (between the fingers, pinched or cupped). Drags and idles vary, the cigarette burns down and drops ash, and you exhale real smoke.
 - **Finish** with a flick, a drop or a toss to the side.
 - One cigarette in a hundred is **golden**.
@@ -32,6 +32,7 @@ Copy into your SPT folder:
 ## Settings
 
 - **In game (F12):** smoke duration, animation pace, and whether the camera follows the animation's full head movement (on by default; off lets your Head Bobbing setting scale it).
+- **Experimental (F12, off by default):** smoke with your weapon up. The cigarette stays in your lips after you light it, the weapon comes back, and your left hand takes the odd drag when it's free. Only you see it.
 - **Server:** `SPT_Runtime/user/mods/Smoker/config.json` holds every number above. SPT creates it on first start; restart SPT after you change it.
 
 ## Building from source
@@ -44,7 +45,7 @@ dotnet build Smoker.sln -c Release -p:SptRoot=<SPT folder>
 
 This copies the plugin, `unity/Build/smoker.bundle` and the server mod into that install. Add `-p:DeployToSpt=false` to build without copying.
 
-The lighters and matches use the game's own models, cut from your install, so they aren't in the repo. Generate them once before building, or the plugin falls back to simpler models (the build warns you):
+The lighters use the game's own models, cut from your install, so they aren't in the repo. Generate them once before building, or the plugin falls back to simpler models (the build warns you):
 
 ```
 dotnet run -c Release --project tools/art -- .work/art

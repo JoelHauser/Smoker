@@ -46,11 +46,11 @@ namespace Smoker.Tests
         [Fact]
         public void MatchesTheClipScriptsModel()
         {
-            // preview.cig_scale / cig_local at SQUASH 0.79 for these rotations (x, y, z, w)
+            // preview.cig_scale / cig_local at SQUASH 0.79 for these rotations (x, y, z, w); anchor 0.029 since the 2026-11-27 V refit
             var cases = new[]
             {
-                (new Quaternion(0.321634f, -0.214423f, 0.536056f, 0.750479f), new Vector3(1.095708f, 1.01224f, 1.107559f), -0.001506f),
-                (Quaternion.identity, new Vector3(1f, 1f, 1.265823f), -0.003722f),
+                (new Quaternion(0.321634f, -0.214423f, 0.536056f, 0.750479f), new Vector3(1.095708f, 1.01224f, 1.107559f), -0.003119f),
+                (Quaternion.identity, new Vector3(1f, 1f, 1.265823f), -0.007709f),
                 (new Quaternion(0.707107f, 0f, 0f, 0.707107f), new Vector3(1f, 1.265823f, 1f), 0f),
             };
             foreach (var (q, k, offset) in cases)

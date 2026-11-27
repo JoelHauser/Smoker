@@ -103,6 +103,13 @@ namespace Smoker.Client
                 __result *= k;
             }
 
+            // experimental armed smoking: the use only has to outlast the light-up (SmokeEvents.SmokerHandoff then ends it a
+            // moment after the hand-over); the smoke itself burns on in ArmedSmoke for the full length above
+            if (ReferenceEquals(SmokePatch.Starting, food) && ArmedSmoke.IsPlanned(food))
+            {
+                __result = ArmedSmoke.PlannedUseSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f) * n;
+            }
+
             // the golden cigarette's reveal and twirl run inside the light-up: its use is that much longer (per cigarette,
             // so x the pack size like the rest), or the game would end the smoke that much sooner. Only when the smoke
             // starts (SmokePatch.Starting): the inspect window's USE TIME reads this too and would show which is golden.

@@ -44,6 +44,11 @@ VARIANTS = {**{g: "smoker_start" for g in GOLD}, "smoker_start_b": "smoker_start
             "smoker_lower": "smoker_abort", "smoker_smoke_pinch": "smoker_smoke_1", "smoker_smoke_cupped": "smoker_smoke_1"}
 
 
+# the match light-ups: held back from release (Ignition.Supported, F12 "Experimental: matches"); --skip-matches keeps the
+# bundle's current curves for these instead of re-solving them (the slowest part of a build)
+MATCH_CLIPS = ("smoker_start_match", "smoker_start_hunt")
+MATCH_ALL = MATCH_CLIPS + tuple(n + "_goldencig" for n in MATCH_CLIPS)
+
 # the clips the tool checks and closeups know (the golden ones look up their own shifted timeline by clip name)
 CHECK_TOOLS = {**TOOL_STARTS, **{g: TOOL_STARTS[b] for g, b in GOLD.items() if b in TOOL_STARTS}}
 
@@ -151,6 +156,8 @@ def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
 def tool_plan(style, args):
     """The tool light-ups to build: all of them, or (checking only) just the ones asked for."""
     want = {n[:-10] if n.endswith("_goldencig") else n for n in args.only.split(",")} if (args.only and args.check) else set(TOOL_STARTS)
+    if getattr(args, "skip_matches", False):
+        want -= set(MATCH_CLIPS)
     makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": style.start_surv,
               "smoker_start_match": style.start_match, "smoker_start_hunt": lambda: style.start_match(hunt=True)}
     out = {}
@@ -174,8 +181,19 @@ def main():
                     "other tool clips aren't built")
     ap.add_argument("--full", action="store_true", help="--contact on five hands meshes, every other frame")
     ap.add_argument("--no-overrides", action="store_true", help="build without the hand edits in tools/clips/overrides")
+    ap.add_argument("--framing", help="write where each clip's cigarette and hands land on screen (FOV 50/65/75) to this "
+                    "file (framing.py); with --check, stop there")
+    ap.add_argument("--stall-minutes", type=float, default=8.0, help="exit with the stack of every thread (code 3) if "
+                    "nothing is printed for this long (stall.py; 0 disables)")
+    ap.add_argument("--views", help="grip views (FP camera + side close-ups) of the clips just built into this folder (grip_views.py)")
+    ap.add_argument("--skip-matches", action="store_true", help="don't re-solve the match light-ups (held back from release): "
+                    "keep their curves from the current unity/Build/smoker.bundle")
+    ap.add_argument("--audit", help="hand-cigarette contact over every held-cigarette clip on several gloves (grip_audit.py) "
+                    "to this file")
     ap.add_argument("--art", required=True, help="tools/art output folder (tools.json: the ignition tools' geometry; OBJs for previews)")
     args = ap.parse_args()
+    import stall
+    stall.arm(args.stall_minutes)
 
     rest, parent = rigfk.load_rig(args.spt)
     paths = rigfk.crc_paths(rest, extra=[choreo.CIGARETTE, choreo.LIGHTER, choreo.FLAME, choreo.EMBER])
@@ -232,6 +250,11 @@ def main():
         if b in plan and not getattr(args, "no_gold", False):
             plan[g] = ("smoker_start", golden.golden_clip(style, gold, plan[b][1], g, b))
     print(f"golden: {gold.report}")
+    if args.framing:
+        import framing
+        framing.report(rig, style, plan, args.framing, golden)
+        if args.check:
+            return
     print(f"shield: {style.shield_report}")
     print(f"tools: {style.reports}; match pinch gap {style.pinch_gap * 100:.2f} cm")
     print(f"smoke segments{[(n, round(a, 2), round(b, 2)) for n, a, b in style.segments]}")
@@ -264,8 +287,15 @@ def main():
                   f"{wr[s][:, 1].max():.0f}, twist {wr[s][:, 2].min():.0f}..{wr[s][:, 2].max():.0f}; overreach frames {over[s]}")
             # every frame (not only the keys) past the comfort limits the key check uses (_light_clip: 75 / 40 / 100 deg)
             past = [round(float(r[0]), 2) for r, w in zip(reports, wr[s]) if abs(w[0]) > 75 or abs(w[1]) > 40 or abs(w[2]) > 100]
-            if past and name.startswith("smoker_start_"):
-                print(f"   {s} wrist past comfort at {len(past)} frames: {past[:40]}")
+            if past and (name.startswith("smoker_start_") or s == "R"):
+                # 2026-11-27: every clip's right hand (the grip libraries had a -86 deg flex nobody saw), with the worst
+                # wrist and, in a segmented clip, which segment each frame is in
+                worst = max(zip(reports, wr[s]), key=lambda x: max(abs(x[1][0]) - 75, abs(x[1][1]) - 40, abs(x[1][2]) - 100))
+                segs = [(n, a_, b_) for n, a_, b_ in (getattr(style, "segments", []) if name == "smoker_smoke_1" else
+                        getattr(style, "grip_segments", {}).get(name.rsplit("_", 1)[-1], []) if name.startswith("smoker_smoke_") else [])]
+                where = sorted({n for t in past for n, a_, b_ in segs if a_ <= t < b_})
+                print(f"   {s} wrist past comfort at {len(past)} frames: {past[:40]}; worst {[float(x) for x in worst[1]]} at "
+                      f"{float(worst[0][0]):.2f}s{'; segments ' + str(where) if where else ''}")
 
     continuity(rest, parent, clip_chans, built, style, decoded["smoker_start"][1], chans["smoker_start"])
 
@@ -278,6 +308,12 @@ def main():
                  ("glance", 1.2), ("out", 2.0), ("inspect", 2.1), ("low", 1.5), ("long", 1.0), ("classic", 1.5)]
         previews.TIMES["smoker_smoke_1"] = [round(starts[n] + t, 2) for n, t in picks if n in starts]
         previews.sheets(args.spt, BASE, rig, clip_chans, built, args.preview, style=style, tools=CHECK_TOOLS, art=args.art)
+    if args.views:
+        import grip_views
+        grip_views.render(args.spt, BASE, rig, clip_chans, built, args.views, "after")
+    if args.audit:
+        import grip_audit
+        grip_audit.run(args.spt, BASE, rig, style, clip_chans, built, args.audit)
     if args.contact or args.closeups:
         import tool_checks
         only = args.only.split(",") if args.only else list(CHECK_TOOLS)
@@ -293,6 +329,18 @@ def main():
         stepped = [ix[0] for p, a, ix in clip_chans[name] if a == "active"]
         cliplib.encode(tree, values, events=[event(*e) for e in events], stepped=stepped)
         obj.save_typetree(tree)
+    if args.skip_matches:
+        # the held-back match light-ups as the current build has them (curves and events), so the experimental setting still
+        # has them; they keep the grips they were built with
+        prev = UnityPy.load(OUT)
+        kept = []
+        for o in prev.objects:
+            if o.type.name == "AnimationClip":
+                t = o.read_typetree()
+                if t["m_Name"] in MATCH_ALL and t["m_Name"] in objs and t["m_Name"] not in built:
+                    objs[t["m_Name"]].save_typetree(t)
+                    kept.append(t["m_Name"])
+        print(f"kept from the previous build (not re-solved): {sorted(kept)}", flush=True)
     data = env.file.save(packer="original")
     with open(OUT, "wb") as fh:
         fh.write(data)

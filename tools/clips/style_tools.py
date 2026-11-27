@@ -938,7 +938,13 @@ class Tools(Classic):
             c, h, _ = self.held("R", mpose[0], mpose[1], g, curls, {}, thumb_y=self.pinch_thumb_y, hints=hints, ref=prev[0],
                                 ref_weight=ref_weight, avoid=avoid)
             prev[0] = h
+            # progress (and the stall watchdog's heartbeat): the hunt's strike search runs hundreds of these, 8+ silent
+            # minutes, and the watchdog stopped a full build there (2026-11-27)
+            calls[0] += 1
+            if calls[0] % 25 == 0:
+                print(f"    {'hunt' if hunt else 'match'} hand searches: {calls[0]}", flush=True)
             return h
+        calls = [0]
 
         def match_box(tail_local, axis_local):
             tail = box_pose[0] + rigfk.qrot(box_pose[1], np.asarray(tail_local, float))
@@ -1578,8 +1584,31 @@ class Tools(Classic):
                                "thickest glove in shaft mm": round(max(thick, 0.0) * 1000, 2), "cost": round(cost, 2)}
         print(f"match grip fitted on the gloves: {self.match_grip_fit}")
 
-    def cig_grips(self):
-        """More ways to hold the cigarette while smoking (Joel, 2026-11-24: one V grip all smoke felt static), in the
+    # fitted on the glove skin by grip_fit.py (2026-11-27): (grip offset in the right palm's frame, curls, thumb_y); the
+    # fingers' spreads are 0 (GRIP_SPREADS), as they were fitted
+    GRIPS_FITTED = {
+        # pinch: the lit end out past the fingertips and away from the back of the hand (PINCH_OUT 0.75), 1.8 cm of filter
+        # free on the palm side (glove skin 5.9-7.5 mm from the lips' hold); straight out the back ran the shaft along the
+        # curled index to 5-7 cm (by the ember)
+        # (the first fits took the fingers' direction from the curled index's last bone, which points back at the palm: this
+        # pinch had its lit end toward the wrist; refitted with the hand's own direction, checked in the palm frame: lit
+        # end out past the fingertips, filter on the palm side)
+        "pinch": ((np.array([-0.10074, -0.07615, -0.04139]), np.array([-0.51597, 0.63167, 0.50675, -0.27922])),
+                  {1: (8, 38, 32), 2: (45, 68, 40), 3: (56, 70, 44), 4: (64, 74, 46), 5: (68, 74, 44)}, -20.0),
+        # cupped: between the thumb pad and the thumb side of the index tip, the lit end back into the palm (the first fit
+        # had it pointing out past the fingertips: caught on the render)
+        # (then the thumb lay along the filter to its end, at the mouth: 1.8 cm of filter free and the thumb kept off its
+        # first 1.2 cm on every glove)
+        # (and with the hand-direction fix the lit end really turns back into the palm; 2.4 cm of filter free, press 1.6 mm)
+        "cupped": ((np.array([-0.14744, -0.05423, -0.04768]), np.array([0.64322, 0.29371, 0.29371, 0.64322])),
+                   {1: (26, 8, 32), 2: (44, 64, 40), 3: (40, 58, 40), 4: (46, 62, 42), 5: (52, 64, 42)}, -20.0),
+    }
+    GRIP_SPREADS = {"pinch": {2: 0, 3: 0, 4: 0, 5: 0}, "cupped": {2: 0, 3: 0, 4: 0, 5: 0}}
+
+    def cig_grips_bone(self):
+        """FROZEN (2026-11-27): the grips as they were built from bone points before the glove-skin refit, kept ONLY for the
+        golden interlude's show/read pose (golden.py), which is re-authored in the visual pass's golden stage; nothing else
+        may use these. Original description: More ways to hold the cigarette while smoking (Joel, 2026-11-24: one V grip all smoke felt static), in the
         right palm's frame like CIG_GRIP, each with its curls and thumb abduction, from the fingertips' real positions:
         pinch: the filter end between the thumb and index pads, the cigarette pointing out past the fingertips;
         cupped: pinched the same way, the lit end turned back into the hollow of the curled fingers (wind, the ember hidden)."""
@@ -1612,6 +1641,20 @@ class Tools(Classic):
                 origin = pinch - axis * 0.012
             x_hint = nrm(np.cross(axis, index_tip - thumb))
             out[name] = ((origin, rot_z(axis, x_hint)), curls, ty)
+        return out
+
+    def cig_grips(self):
+        """More ways to hold the cigarette while smoking (Joel, 2026-11-24: one V grip all smoke felt static), in the
+        right palm's frame like CIG_GRIP, each with its curls and thumb abduction:
+        pinch: between the thumb and index PADS, across the pinch, the lit end out the back of the hand and 1.3 cm of
+               filter free on the palm side for the lips;
+        cupped: the same pinch with the lit end turned back into the hollow of the curled fingers (wind, the ember
+               hidden), the filter free past the fingertips.
+        2026-11-27 (audit .work/audit27/before.txt: both floated on 100% of frames, the pinch's filter sat 1.8 cm back
+        by the index knuckle, the cupped index tip 3 mm inside it): built from bone points before; now fitted on the
+        glove skin (grip_fit.py: thumb and index pads each pressing 1.2 mm on the default glove; thickest 2-3.2 mm,
+        thinnest 0.2-1.7 mm; the other fingers clear)."""
+        out = {n: ((np.asarray(g[0], float), np.asarray(g[1], float)), dict(c), ty) for n, (g, c, ty) in self.GRIPS_FITTED.items()}
         self.reports["cigarette grips"] = {n: {"thumb_y": round(g[2], 1)} for n, g in out.items()}
         return out
 

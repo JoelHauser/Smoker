@@ -557,7 +557,7 @@ public sealed class SmokerDatabase(
 
         if (g.RequireLighter ?? packs.RequireLighter)
         {
-            lines.Insert(1, "Needs a lighter or matches in your gear.");
+            lines.Insert(1, "Needs a lighter in your gear.");
         }
 
         var set = g.Buffs is { Count: > 0 } ? "Buffs_Smoker_V_" + v.Id

@@ -108,8 +108,8 @@ namespace Smoker.Client
             return new[] { Lerp(Lerp(w, 0.8f, stain), t[0], ring), Lerp(Lerp(w * 0.97f, 0.66f, stain), t[1], ring), Lerp(Lerp(w * 0.92f, 0.45f, stain), t[2], ring) };
         });
 
-        // the paper's size, mm: 49 mm long (v from the tipping joint), 24.5 mm round (r 3.9 mm); the first 7.35 mm never
-        // burns (CigaretteBurn.MaxBurn 0.85), so brand print sits in it
+        // the paper's size, mm: 49 mm long (v from the tipping joint), 24.5 mm round (r 3.9 mm); the first 17.6 mm never
+        // burns (CigaretteBurn.MaxBurn 0.64), so brand print sits in it
         private const float PaperRoundMm = 24.5f, PaperAlongMm = 49f;
 
         /// <summary>The cigarette paper per brand (u round, v along from the tipping joint): each brand's own paper

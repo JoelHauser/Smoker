@@ -67,8 +67,9 @@ public sealed class PackConfig
 
     public bool RequireLighter { get; set; } = false;
 
-    // Lighters and matches that count as "something to light it with". The order is also the client's preference
-    // when several are carried (the first one carried is the one used and shown).
+    // Lighters that count as "something to light it with". The order is also the client's preference when several are
+    // carried (the first one carried is the one used and shown). The two match ids stay listed for the client's F12
+    // "Experimental: matches" setting; with it off (the default) the client skips them.
     public List<string> LighterIds { get; set; } =
     [
         "56742c284bdc2d98058b456d",     // Crickent lighter

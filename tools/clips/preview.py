@@ -308,7 +308,7 @@ def render(items, cam_pos, cam_axes, size=(1032, 432), label="", fov=None, squas
 # The client (TrueLength.cs) undoes the squash on the cigarette every frame: a per-axis local scale, with the grip
 # point CIG_ANCHOR left where the squashed carrier puts it (so it never slides in the fingers). The clips are authored
 # with the same model: a cigarette-local point p on a carrier at root rotation R is at R @ cig_local(R, p).
-CIG_ANCHOR = 0.014      # filter end -> where the V grip holds it (fingers touch 0.4..2.36 cm); TrueLength.GripZ
+CIG_ANCHOR = 0.029      # filter end -> where the V grip holds it (fingers touch ~1.3..3.4 cm since 2026-11-27); TrueLength.GripZ
 
 
 def cig_scale(rot):

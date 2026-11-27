@@ -19,8 +19,9 @@ namespace Smoker.Client
     /// centimetre over Blend seconds as the hand takes it.</summary>
     internal static class TrueLength
     {
-        /// <summary>Filter end to the V grip's hold (the fingers touch 0.4 to 2.36 cm): preview.CIG_ANCHOR.</summary>
-        public const float GripZ = 0.014f;
+        /// <summary>Filter end to the V grip's hold (the fingers touch ~1.3 to 3.4 cm since the 2026-11-27 grip refit, was
+        /// 0.014): preview.CIG_ANCHOR. The DLL and the bundle built with it go together.</summary>
+        public const float GripZ = 0.029f;
 
         /// <summary>Filter end to the lit end: style_classic.LIT.</summary>
         public const float TipZ = 0.0825f;
