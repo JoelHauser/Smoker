@@ -31,7 +31,7 @@ namespace Smoker.Client
     public sealed class SmokerPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.smoker.client";
-        public const string Version = "0.2.0";
+        public const string Version = "0.2.1";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
