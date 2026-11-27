@@ -1,0 +1,62 @@
+# Armed smoking (experimental prototype)
+
+F12 → Experimental → "Smoke with your weapon up", **off by default**. Code: `src/Smoker.Client/ArmedSmoke.cs`, with hooks
+in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDurationPatch` (use time), and the
+`SmokerHandoff` clip event written by `tools/clips/build.py`. Nothing here runs unless the setting is on.
+
+## What the game gives us (EFT 0.16.9, decompiled 2026-11-27)
+
+- **Left-hand IK on a weapon.** `Player.VisualPass` → `IkProcess` sets each arm's `LimbIK` target to the weapon
+  animator's marker (`_markers[i]`), blended toward a foregrip target (`_ikTargets`) by distance, then
+  `IkApply` solves and `HandPosers[i].ManualUpdate` poses the fingers. The game's own "left hand leaves the weapon"
+  hook is `LeftHandInteractionTarget` + `ThirdIkWeight` (used by `DoorInteractState` via
+  `MovementContext.SetIKInteraction`). We **don't** use that field (doors own it); a postfix on `IkProcess` blends the
+  solver's target, which already holds this frame's live weapon grip, toward our pose. So the hand always leaves from
+  and returns to the current weapon's own grip, and the right hand is never touched.
+- **When the game lets the left hand go.** `MovementContext.SetInteractInHands` refuses when mounted, sprinting, on a
+  stationary weapon, or when `FirearmsAnimator.IsIdling()` is false (reload, malfunction, check, switch...).
+  `ArmedSmoke.CanGesture` uses the same rules, plus aiming, trigger, inventory, lean, left stance, door IK, animated
+  interactions, movement states other than Idle/Run, a destroyed left arm, and the left IK weight below 0.95.
+- **Fingers.** The game writes the finger bones every frame, so a `VisualPass` postfix lays our V over them (the
+  bind and swing table from Mercy's `Fingers.cs`: child along -X, flexion about +Z).
+- **Ending the use naturally.** `MedEffect.AddWorkTime(t, reset: true)` while Started sets the work time to "now +
+  t". The use then completes without `_interrupted`, so `Residue` applies the effects once (buzz, relief and
+  addiction through `EffectResidualEvent`). The pack's resource drops by one cigarette (`SmokePatch` amount) and
+  the game re-draws the weapon itself. Energy and hydration still due are rescaled into the shorter rest.
+- **The camera.** `ProceduralWeaponAnimation.HandsContainer.CameraTransform` ("Cam") is found again for each
+  weapon prefab and moves toward the sight when aiming. The cigarette's lips pose lives in its frame, read every
+  frame.
+
+## Flow
+
+1. `Player.Proceed(FoodDrink)` prefix (`LighterRule`): the weapon is still in hand. If the setting is on and the
+   state is supported (a firearm, right shoulder, not mounted), the pack is planned armed. If one is already in the
+   lips, the new smoke is refused ("Finish the cigarette in your mouth first.").
+2. `SmokeDurationPatch`: an armed use only needs to outlast the light-up (6.5 clip s at the pace, plus 1.5 s).
+3. The normal light-up plays (any supported lighter, golden included). At `SmokerHandoff` (0.1 s after the flame
+   goes out, cigarette alone in the lips) `ArmedSmoke.Start` copies the dressed cigarette and carries its burn over
+   (`CigaretteBurn.MoveTo`: same ash, coal, char and canoe). The hands-prefab cigarette's renderers are hidden, the
+   hands lower (ABORT 0), and the use ends in about 1 s. If the use isn't Started yet, or anything is missing, the
+   smoke goes on the normal way.
+4. While it burns (the F12 smoke duration × the variant's durationScale, from the handoff): tip smoke, coal, burn
+   to 0.85, and a drag every 7-14 s, only when `CanGesture` holds (deferred otherwise, never forced). A drag means:
+   reach (0.55 s, the V closing over the last 45%), draw (ember flares), then back home (0.6 s, exhale from the
+   mouth). In 35% of drags the cigarette is taken out for the exhale and put back, and it eases back to its exact
+   lips pose.
+5. Burnt down: the discard waits for a safe moment. The ember dies 4 s after the end (no burning on). If there's no
+   safe moment for 60 s, it falls from the lips. The discard is reach, pinch, toss (thrown with the hand's measured
+   velocity, the existing `ThrownCigarette`), then the hand back to the weapon. It happens once, and the session
+   ends when the hand is home.
+6. Interruptions: any gate failure (or a stance change) mid-gesture sends the hand back to the live grip in 0.15 s.
+   A cigarette out of the lips at that moment is dropped, never floated back. Death drops it. The raid ending or
+   the player vanishing cleans everything up (copy, smoke, exhale, IK and finger override).
+
+## Not done / not known (prototype)
+
+- Nothing has been seen in game: elbow path, the left palm pose at the lips (the mirrored V, rolled for a low-left
+  wrist, from a heuristic, not fitted on the glove mesh), finger shape, whether the IK reaches the lips from every
+  weapon pose.
+- Other players (Fika) don't see the armed cigarette or the gestures. The third-person body isn't involved.
+- The golden cigarette keeps its look but not its live reflection probe after the handoff.
+- Underbarrel launcher mode, bipods and one-handed states are untested; the prototype only checks the states above.
+- An old bundle (no `SmokerHandoff` event) with the setting on gives a short normal smoke with a discard.

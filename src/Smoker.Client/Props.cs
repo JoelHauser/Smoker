@@ -440,15 +440,16 @@ namespace Smoker.Client
         /// <summary>The tip (the end of the ash, or the paper end before the light) in the cigarette's frame: where
         /// smoke starts. Off the axis when the ash droops.</summary>
         public Vector3 TipLocal { get; private set; } = new Vector3(0f, 0f, PaperEnd);
-        // Burnt by the end of the smoke: 0.85 of the paper leaves a short butt whose burning end stays 1.2 cm clear of
-        // the fingers (they touch the cigarette up to 2.36 cm from the filter end; the paper starts at 2.82 cm).
-        public const float MaxBurn = 0.85f;
+        // Burnt by the end of the smoke: the burning end stays 1.2 cm clear of the fingers. Since the 2026-11-27 V grip
+        // refit they hold it up to 3.4 cm from the filter end (the paper starts at 2.82 cm): 0.64 of the paper (was 0.85
+        // with the fingers at 2.36 cm) leaves a 4.6 cm butt.
+        public const float MaxBurn = 0.64f;
         // burns this much faster while drawing on it (Joel, 2026-11-25: a puff should visibly eat the cigarette; at 3 the
         // burn was spread so evenly a drag barely showed). The total over the smoke is unchanged: it is budgeted
         private const float DragWeight = 9f;
         private const float DrawShare = 0.2f;    // share of the time spent drawing, assumed for what is left
 
-        private readonly Transform _cigarette, _paper, _scorch, _ash, _ember, _smokePoint, _tobacco;
+        private readonly Transform _cigarette, _paper, _scorch, _ash, _ember, _smokePoint, _tobacco, _template;
         private readonly Vector3 _paperScale, _ashScale;
         private readonly Renderer _emberRenderer, _ashRenderer, _scorchRenderer, _paperRenderer;
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
@@ -471,6 +472,7 @@ namespace Smoker.Client
         private CigaretteBurn(Transform cigarette, Transform template)
         {
             _cigarette = cigarette;
+            _template = template;
             _paper = cigarette.Find("Paper");
             _scorch = cigarette.Find("Scorch");
             _ash = cigarette.Find("Ash");
@@ -500,6 +502,45 @@ namespace Smoker.Client
 
         public static CigaretteBurn For(Transform cigarette, Transform template) =>
             cigarette != null && template != null && cigarette.Find("Paper") != null ? new CigaretteBurn(cigarette, template) : null;
+
+        /// <summary>This burn carried over onto a copy of the cigarette (armed smoking: the copy leaves the hands prefab
+        /// for the lips): the same paper burnt, ash, its break point and shape, canoe, droop, coal and char, so nothing
+        /// about the cigarette changes at the hand-over. The copy's parts were copied with it (Instantiate); Apply
+        /// re-lays the property blocks on its renderers.</summary>
+        public CigaretteBurn MoveTo(Transform copy)
+        {
+            var b = For(copy, _template);
+            if (b == null)
+            {
+                return null;
+            }
+
+            b._ashFresh = _ashFresh;
+            b._ashGrowth = _ashGrowth;
+            b._breakAt = _breakAt;
+            b._ashVariant = _ashVariant;
+            b._canoeMax = _canoeMax;
+            b._canoe = _canoe;
+            b._canoeAxis = _canoeAxis;
+            b._droopMax = _droopMax;
+            b._down = _down;
+            b._droop = _droop;
+            b._emberBase = _emberBase;
+            b._emberSeed = _emberSeed;
+            b._emberU = _emberU;
+            b._scorchU = _scorchU;
+            b._scorchV = _scorchV;
+            b._ashU = _ashU;
+            b._ashTone = _ashTone;
+            b._coal = _coal;
+            b._ashFrom = _ashFrom;
+            b._everLit = _everLit;
+            b.Burnt = Burnt;
+            b.TipZ = TipZ;
+            b.TipLocal = TipLocal;
+            b.Apply();
+            return b;
+        }
 
         /// <summary>A fresh cigarette: every part back to the template's local pose, scale and active state, the
         /// root to the template's scale, unburnt and unlit.</summary>

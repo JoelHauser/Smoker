@@ -3,7 +3,73 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## Current state (2026-11-26 night; read this first: pick up exactly here)
+## Current state (2026-11-27 evening; READ THIS FIRST, pick up exactly here)
+
+Committed + pushed to Smoker main as the 2026-11-27 commit ("Visual pass stage 2: ..."). INSTALLED in H:/SPT4.1.X at
+16:08 (client + bundle hash-verified; server = the 11:30 build, unchanged since), 74 tests pass, NOT run in game yet.
+Joel is testing it in game next; his report decides stage 2's sign-off.
+
+### What Joel asked for today, and where it stands
+1. Brief "matches / framing / armed smoking" (done, installed):
+   - Matches held back from release: Ignition.Supported/Counts gate both match tools behind F12 Debug "Experimental:
+     matches" (Ignition.MatchesDefault = false); Choose, HasLighter, ForceTool, observed players all go through it. Server
+     text "Needs a lighter". tests/ReleaseScopeTests. Match clips/art/scripts kept. MATCHES ARE ON THE BACK BURNER: build
+     with `--skip-matches` (see Build).
+   - Framing: LIP_DIR_LIGHT 0.22 -> 0.34 (light-up tip/flame 0.70 -> 0.67 of the screen from the top at FOV 65), drop +
+     side-toss let-go raised. Golden AIM_Y raise tried and reverted. `author.py --framing FILE` (framing.py) measures it.
+   - Armed smoking prototype (F12 Experimental "Smoke with your weapon up", off by default): ArmedSmoke.cs,
+     docs/armed-smoking.md, clip event SmokerHandoff (build.py). Unrun in game.
+2. Visual-quality brief: H:/SPTMods/_briefs/smoker-2026-11-27-visual-pass.md (kept OUTSIDE this public repo: its points 9-10
+   are about Joel's private creator tool; never name that tool here). Stages, in Joel's order:
+   - Stage 1 audit: DONE. Stage 2 grips + grip changes: DONE offline, installed, awaiting Joel's in-game report.
+   - NEXT: stage 3 = lighter thumbs (each tool's own mechanism; Zibbo wheel readable, ~90 deg thumb bends), the shield
+     hand (a real cup round flame + tip; it covers 69% of the centre box now), lighting flow (velocities, pauses, flips).
+   - Then 4 golden material + re-authored golden animation (golden still uses the FROZEN bone-built pinch,
+     Tools.cig_grips_bone, on purpose), 5 discards (contact is fine; toss wrist dev 46 at 1.07 s and drop twist 100 are
+     pre-existing; release timing/throw matching), 6 creator auto-cigarette + pack wear (private tool repo, not here),
+     7 regression + test build.
+   - Joel's in-game checklist for stage 2 (given in chat): Force grip V/Pinch/Cupped; each looks held; at the lips the
+     filter goes in with fingers just off the lips (V thumb off the filter, pinch no knuckle, cupped reads as cupped);
+     the lips handoff at the start/end of pinch/cupped smokes; burn-down stops clear of the fingers.
+
+### Stage 2 as built (the facts to keep)
+- V: CIG_GRIP slid 1.5 cm along the shaft (fingers at the filter/paper join, ~1.3 cm of filter free) + thumb refit
+  (grip_v.py). Grip anchor 0.014 -> 0.029 in BOTH preview.CIG_ANCHOR and TrueLength.GripZ (TrueLengthTests updated);
+  CigaretteBurn.MaxBurn 0.85 -> 0.64 (ember 1.2 cm clear of the fingers). DLL and bundle must ship together.
+- Pinch + cupped: Tools.GRIPS_FITTED (grip_fit.py, glove skin, thumb + index pads pressing ~1.2-1.6 mm on the default
+  glove; GRIP_SPREADS 0, used by grip_library). Fitted with the HAND's direction (palm -X); the first fits used the curled
+  index's last bone, which points back at the palm, and came out reversed. grip_fit.py now checks the lit end in the palm
+  frame independently (pinch: out past the fingertips; cupped: back into the palm).
+- Grip changes: re-grip AT THE LIPS (grip_library `handoff`: the lips hold it, "pose" + SmokerLips; the hand passes a
+  relaxed open pose between grips; HELD_UNTIL 0.86, TAKEN_AT 2.04, HANDOFF 3.2 s).
+- Grip-library mouth search: wide lip directions, 12 deg view cones (was 22: forced 125 deg twists), hand bones >= 2.4 cm
+  from the lips, lip direction <= 25 deg off the V drag's (mouth_probe.py explores this offline). Comfort waypoints on
+  every grip-library drag (`waypoint`). "across" idle direction eased (wrist 76 -> 68).
+- Gate results (.work/audit27/after6.{txt,log}, views6/grips_after.png): 0 float frames on all three gloves for every grip
+  and handoff; clipping only glove press (<= 2.3 mm); fingers to the lips: V 5.8-9.5 mm, pinch 3.8-7.8, cupped 3.3-4.4
+  (open item: its index lies along the filter). Pinch 1 frame at deviation 41 (limit 40).
+
+### Tools added today (tools/clips)
+- `author.py --audit FILE` (grip_audit.py): per clip phase and glove (default, thickest, thinnest): clipping, supporting
+  fingers and where on the shaft, float frames, nearest finger to the lips, skin over the filter.
+- `author.py --views DIR` / `python -I tools/clips/grip_views.py --spt ... --bundle B --out DIR --label before`: FP camera
+  + side close-ups of the grip moments (from a build, or from any bundle as "before").
+- grip_fit.py (pinch/cupped skin fit; env GRIP_ONLY, PINCH_OUT, GRIP_FREE, GRIP_PRESS), grip_v.py (V), mouth_probe.py.
+- framing.py (`--framing FILE`). Build also prints every clip's frames past wrist comfort with their segments.
+
+### Build rules learned today
+- `--skip-matches` for every build until matches come back (keeps the four match clips' curves from the current bundle;
+  they still have the old V grip, ~1.5 cm off in the fingers with the experimental setting on). A full build is ~7 min.
+- Stall watchdog: author.py exits 3 with every thread's stack after `--stall-minutes` (8) of silence (stall.py); held()
+  and the match hand searches count as progress. Watch long runs (Monitor), never just wait. A check that only needs some
+  tool clips: `--check --only smoker_start_zibbo,smoker_start_surv`.
+- Style.held() is branch-and-bound (same poses, proven identical against the previous bundle).
+
+### Earlier today (history)
+INSTALLED-then-superseded: the 11:30 armed-smoking build (rollback for stage 2 = session scratchpad
+backup-smoker-armed-build + smoker.bundle.before-stage2, temporary; or the previous commit d9e4c2d).
+
+## Earlier state (2026-11-26 night; history)
 
 Installed in H:/SPT4.1.X = this commit (0.2.0 + the cigarette pass + the faces front fix; client, bundle and server
 hash-verified; the 0.1.2 install is backed up at H:/SPTMods/_backups/smoker-0.1.2-installed-2026-11-26). Joel's first
@@ -191,6 +257,14 @@ after). EFT locks the DLL while running: check `tasklist` before installing. Int
   hands, cigarette, match) on several hands meshes; `--closeups DIR` writes contact sheets (penetration in red) and
   GIFs. `tools/clips/flamesheet.py DIR` renders the flames (`flame.py` mirrors `FlameFx.cs`: change both together).
 - Build without installing: add `-p:DeployToSpt=false` (the default build copies into the SPT plugins folder).
+
+- Matches are on the back burner (Joel, 2026-11-27): build with `--skip-matches` (keeps the four match light-up clips'
+  curves from the current bundle instead of re-solving them: the slowest, hang-prone part). Those kept clips still have
+  the pre-2026-11-27 V grip (cigarette ~1.5 cm off in the fingers with "Experimental: matches" on); rebuild them only when
+  matches come back.
+- Stall watchdog: author.py exits with code 3 and every thread's stack if it prints nothing for `--stall-minutes`
+  (default 8; tools/clips/stall.py), after an audit run hung silently 35 min in the classic-match light-up (2026-11-27).
+  Check long runs' logs while they run; build only the clips a check needs (`--check --only ...`).
 
 Offline checks prove timing, continuity and geometry, not looks. The game is the judge: with F12
 "Animation diagnostics" on, the `Smoker:` lines in `BepInEx/LogOutput.log` report every segment choice,

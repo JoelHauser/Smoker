@@ -116,7 +116,7 @@ namespace Smoker.Client
         public static bool GoldTextToTip = false;
 
         // the stamp: its centre this far past the filter joint (paper start), its half length (along) and half height
-        // (round), mm. Clear of the burn: the paper is never burnt shorter than 7.35 mm (CigaretteBurn MaxBurn 0.85)
+        // (round), mm. Clear of the burn: the paper is never burnt shorter than 17.6 mm (CigaretteBurn MaxBurn 0.64)
         public const float StampCentreMm = 4.0f, StampHalfAlongMm = 3.3f, StampHalfRoundMm = 1.75f, StampCornerMm = 0.18f;
         private const float PaperLengthMm = 49f;
 

@@ -48,13 +48,27 @@ namespace Smoker.Client
 
         private static bool Prefix(Player __instance, FoodDrink foodDrink, Callback<IMedsController> callback)
         {
-            if (!SmokePatch.IsPack(foodDrink) || !(Backend.VariantOf(foodDrink.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter) ||
-                __instance == null || !__instance.IsYourPlayer || HasLighter(__instance))
+            if (!SmokePatch.IsPack(foodDrink) || __instance == null || !__instance.IsYourPlayer)
             {
                 return true;
             }
 
-            NotificationManager.DisplayMessageNotification("You need a lighter or matches to smoke.", ENotificationDurationType.Default,
+            // experimental armed smoking: one cigarette at a time (one is still in the lips)
+            if (ArmedSmoke.Current != null && ArmedSmoke.Current.Owns(__instance))
+            {
+                NotificationManager.DisplayMessageNotification("Finish the cigarette in your mouth first.", ENotificationDurationType.Default,
+                    ENotificationIconType.Alert);
+                callback?.Invoke(new Result<IMedsController>(null, "Already smoking"));
+                return false;
+            }
+
+            if (!(Backend.VariantOf(foodDrink.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter) || HasLighter(__instance))
+            {
+                ArmedSmoke.Plan(__instance, foodDrink);     // the hands still hold the weapon here
+                return true;
+            }
+
+            NotificationManager.DisplayMessageNotification("You need a lighter to smoke.", ENotificationDurationType.Default,
                 ENotificationIconType.Alert);
             callback?.Invoke(new Result<IMedsController>(null, "No lighter"));
             return false;
@@ -63,7 +77,7 @@ namespace Smoker.Client
         public static bool HasLighter(Player player)
         {
             var ids = Backend.Config.Packs.LighterIds;
-            return player.Inventory.GetPlayerItems(EPlayerItems.Equipment).Any(i => ids.Contains(i.TemplateId.ToString()));
+            return player.Inventory.GetPlayerItems(EPlayerItems.Equipment).Any(i => ids.Contains(i.TemplateId.ToString()) && Ignition.Counts(i.TemplateId.ToString()));
         }
     }
 }

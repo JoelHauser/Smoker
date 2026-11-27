@@ -107,15 +107,41 @@ namespace Smoker.Client
             return Brands.TryGetValue(pack.TemplateId.ToString(), out var b) ? b : Brand.Generic;
         }
 
+        /// <summary>Whether a tool may light up in this build. The two match light-ups (classic and hunting) are unfinished
+        /// and held back from release: off unless the F12 Debug setting "Experimental: matches" is on. Their clips, art
+        /// and authoring scripts stay in the bundle and repo; with the setting off they can't be chosen, forced or count
+        /// as something to light with.</summary>
+        public static bool Supported(Tool tool) => Supported(tool, MatchesOn);
+
+        /// <summary>The release default of "Experimental: matches" (the F12 entry binds it): off.</summary>
+        public const bool MatchesDefault = false;
+
+        public static bool Supported(Tool tool, bool matches) => !IsMatch(tool) || matches;
+
+        private static bool MatchesOn => SmokerPlugin.ExperimentalMatches != null && SmokerPlugin.ExperimentalMatches.Value;
+
+        /// <summary>Whether an item of the lighter list counts right now (an id with no animation of its own always does:
+        /// it shows the disposable lighter).</summary>
+        public static bool Counts(string id) => Counts(id, MatchesOn);
+
+        public static bool Counts(string id, bool matches) => !Tools.TryGetValue(id, out var t) || Supported(t, matches);
+
         /// <summary>The ignition tool: the first id of the mod's lighter list (Packs.LighterIds, in its order: that order is
-        /// the preference) that the player carries anywhere in their equipment, as its tool kind. An id in the list
-        /// with no animation of its own shows the disposable lighter; nothing carried (when lighters aren't required)
-        /// shows the disposable lighter, as before. Nothing is consumed: lighters and matches never were.</summary>
+        /// the preference) that the player carries anywhere in their equipment and that counts (Counts: matches only with
+        /// the experimental setting), as its tool kind. An id in the list with no animation of its own shows the
+        /// disposable lighter; nothing usable carried (when lighters aren't required) shows the disposable lighter, as
+        /// before. Nothing is consumed: lighters and matches never were.</summary>
         public static (Tool Tool, string Why) Choose(Player player, bool yours)
         {
             if (yours && SmokerPlugin.ForceTool.Value != ToolChoice.Auto)
             {
-                return ((Tool)((int)SmokerPlugin.ForceTool.Value - 1), "forced in the debug settings");
+                var forced = (Tool)((int)SmokerPlugin.ForceTool.Value - 1);
+                if (Supported(forced))
+                {
+                    return (forced, "forced in the debug settings");
+                }
+
+                SmokerPlugin.Log.LogInfo($"Smoker: forced {forced} ignored: matches need the Debug setting \"Experimental: matches\"");
             }
 
             try
@@ -123,7 +149,7 @@ namespace Smoker.Client
                 var carried = new HashSet<string>(player.Inventory.GetPlayerItems(EPlayerItems.Equipment).Select(i => i.TemplateId.ToString()));
                 foreach (var id in Backend.Config.Packs.LighterIds)
                 {
-                    if (carried.Contains(id))
+                    if (carried.Contains(id) && Counts(id))
                     {
                         return Tools.TryGetValue(id, out var t) ? (t, $"carries {id}") : (Tool.Disposable, $"carries {id} (no animation of its own)");
                     }
@@ -134,7 +160,7 @@ namespace Smoker.Client
                 return (Tool.Disposable, $"inventory unreadable ({ex.Message})");
             }
 
-            return (Tool.Disposable, "no lighter or matches carried");
+            return (Tool.Disposable, "no supported lighter carried");
         }
 
         /// <summary>Real seconds the golden light-up's reveal and twirl add (tools/clips/golden.py LENGTH, 7.50 clip s, at

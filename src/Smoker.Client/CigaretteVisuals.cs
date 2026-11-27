@@ -240,6 +240,7 @@ namespace Smoker.Client
             events.Controller = controller;
             events.Prefab = prefab;
             events.SmokeClipName = Pick(SmokeClips, (int)SmokerPlugin.ForceGrip.Value - 1, ref _lastGrip);
+            events.Armed = ArmedSmoke.IsPlanned(controller.Item);
             events.BeginSmoke();
             if (cigarette == null)
             {
