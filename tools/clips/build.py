@@ -47,9 +47,16 @@ def build_clip(rig, style, chans, shipped, clip, ref=None):
     values = np.zeros((n, len(base)))
     reports = []
     cam = rig.find("Camera_animated")
+    # SmokerLips 1/0 where the cigarette is left alone in the lips and where a hand takes it again: the client's true-length
+    # correction (TrueLength.cs) keeps the lit tip where the clip put it meanwhile (at the flame, whatever the FOV squash)
+    events, in_lips = list(events), False
     for f in range(n):
         t = f / RATE
         hands, props, flags, dip = frame(t)
+        lips = props.get("cigarette", ("",))[0] == "pose"
+        if lips != in_lips:
+            events.append((t, "SmokerLips", "", 1 if lips else 0))
+            in_lips = lips
         row = base.copy()
         rep = choreo.write_frame(rig, idx, row, hands, {}, {})
         poses = {}

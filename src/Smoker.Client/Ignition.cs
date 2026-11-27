@@ -29,10 +29,14 @@ namespace Smoker.Client
             ["5e2af2bc86f7746d3f3c33fc"] = Tool.HuntingMatches,  // Hunting matches
         };
 
-        /// <summary>Whether this cigarette is the rare golden one: 1 in 100, rolled once per new cigarette and never at
-        /// random. The roll is a hash of the pack's item id and the cigarettes left in it, so every client that sees the
-        /// same pack (Fika: the observed meds controller's item) agrees, and each cigarette from a pack is its own
-        /// independent roll. The debug override applies to your own player only.</summary>
+        /// <summary>The golden cigarette's odds: 1 in this many, an independent roll for each cigarette.</summary>
+        public const int GoldenOneIn = 100;
+
+        /// <summary>Whether this cigarette is the rare golden one: 1 in GoldenOneIn for each cigarette, decided by the pack
+        /// and which cigarette of it this is, never at random. The roll is a hash of the pack's item id and the cigarette's
+        /// number (GoldenKey), so it is fixed for that cigarette: every client that sees the same pack (Fika: the observed
+        /// meds controller's item) agrees, re-lighting an interrupted one or reloading the profile can't reroll it, and
+        /// each cigarette of a pack is its own independent roll. The debug override applies to your own player only.</summary>
         public static bool IsGolden(Item pack, bool yours)
         {
             if (yours && SmokerPlugin.ForceGolden.Value != GoldenChoice.Auto)
@@ -45,19 +49,31 @@ namespace Smoker.Client
                 return false;
             }
 
-            // the cigarettes left, counting the one being smoked: the game drains the pack's resource over the smoke
-            // (k -> k-1), rounded up it stays k from the setup to the last drag, so the answer never changes mid-smoke
-            var left = UnityEngine.Mathf.CeilToInt(food.FoodDrinkComponent.HpPercent - 0.001f);
-            return GoldenRoll(pack.Id.ToString(), left);
+            return IsGoldenCigarette(pack.Id.ToString(), food.FoodDrinkComponent.HpPercent);
         }
 
-        /// <summary>The roll itself (pure, for tests): FNV-1a over the id and the count, 1 in 100.</summary>
-        public static bool GoldenRoll(string packId, int left)
+        /// <summary>The production decision without the game objects (tests drive it with the pack resource the game
+        /// keeps): the pack's id and its resource (HpPercent, in cigarettes) when the cigarette is lit.</summary>
+        public static bool IsGoldenCigarette(string packId, float hpPercent) =>
+            hpPercent > 0f && GoldenRoll(packId, GoldenKey(hpPercent));
+
+        /// <summary>Which cigarette of the pack this is: the cigarettes left counting the one being smoked. A smoke drains
+        /// the resource from k to k - (1 - SmokePatch.Margin) and the game floors it to k-1 when the smoke ends, finished
+        /// or interrupted (MedEffect.Residue), so rounding up with half the margin of slack gives k at every moment of that
+        /// cigarette's smoke, the last drain tick included, and k-1 for the next.</summary>
+        public static int GoldenKey(float hpPercent) => (int)Math.Ceiling(hpPercent - SmokePatch.Margin * 0.5f);
+
+        /// <summary>The roll itself: golden when the cigarette's bucket is 0.</summary>
+        public static bool GoldenRoll(string packId, int key) => GoldenBucket(packId, key) == 0;
+
+        /// <summary>The cigarette's bucket, 0..GoldenOneIn-1, evenly spread (pure, for tests): FNV-1a over "id:key" and a
+        /// mixing step. 2^32 isn't a multiple of 100, which favours buckets 0..95 by 1 in 43 million: negligible.</summary>
+        public static uint GoldenBucket(string packId, int key)
         {
             unchecked
             {
                 var h = 2166136261u;
-                foreach (var c in packId + ":" + left)
+                foreach (var c in packId + ":" + key)
                 {
                     h = (h ^ c) * 16777619u;
                 }
@@ -65,7 +81,7 @@ namespace Smoker.Client
                 h ^= h >> 15;
                 h *= 0x2c1b3c6du;
                 h ^= h >> 12;
-                return h % 100u == 0u;
+                return h % (uint)GoldenOneIn;
             }
         }
 

@@ -11,8 +11,9 @@ namespace Smoker.Client
     /// from outside the pack with the lid up, so text painted upright on the template reads upright on the pack:
     ///
     ///          [ Top ]                       Top: the lid end (-z), front edge at its bottom
-    ///   [ +X ][ Front ][ -X ][ Back ]        Front: +y (faces up when the pack lies on the ground), Back: -y
-    ///          [Bottom]                      Sides: +x left of the front, -x right of it (they fold onto it)
+    ///   [ -X ][ Front ][ +X ][ Back ]        Front: -y (the icon's and inspect view's face), Back: +y (up when the
+    ///          [Bottom]                      pack lies on the ground). Sides: -x left of the front, +x right of it
+    ///                                        (Face.PlusX / MinusX name the template slots, left and right, from before)
     ///
     /// Texture v runs up (Unity), so the template image's top row is v = 1. Plain arrays, no Unity types: the art tool
     /// writes the same table to pack_layout.json for tools/art/packtemplates.py.</summary>
@@ -50,8 +51,22 @@ namespace Smoker.Client
             public float Width, Height;
         }
 
-        /// <summary>Each face's frame for a box of the given size (x +-hw, y 0..t, z +-hh, lid at -z).</summary>
+        /// <summary>Each face's frame for a box of the given size (x +-hw, y 0..t, z +-hh, lid at -z). The game's front
+        /// is the -y face: the inventory icon and inspect camera look at it, and the vanilla packs' lid and base print
+        /// read upright from it (the Apollo lid, the Malboro base). The first layout put the front on +y, so a variant's
+        /// back showed in its icon (Joel, 2026-11-26): the net is the same, turned 180 degrees about the pack's long axis.</summary>
         public static FaceFrame Frame(Face f, float hw = HalfWidth, float t = Thickness, float hh = HalfHeight)
+        {
+            var fr = FrameUpY(f, hw, t, hh);
+            CigaretteArt.V3 Turn(CigaretteArt.V3 d) => new CigaretteArt.V3(-d.X, -d.Y, d.Z);
+            return new FaceFrame
+            {
+                Normal = Turn(fr.Normal), Right = Turn(fr.Right), Up = Turn(fr.Up),
+                Centre = new CigaretteArt.V3(-fr.Centre.X, t - fr.Centre.Y, fr.Centre.Z), Width = fr.Width, Height = fr.Height,
+            };
+        }
+
+        private static FaceFrame FrameUpY(Face f, float hw, float t, float hh)
         {
             CigaretteArt.V3 V(float x, float y, float z) => new CigaretteArt.V3(x, y, z);
             var lid = V(0f, 0f, -1f);

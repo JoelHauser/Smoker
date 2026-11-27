@@ -10,9 +10,14 @@ namespace Smoker.Client
     [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.DoMedEffect))]
     internal static class SmokePatch
     {
-        private const float Margin = 0.001f;
+        internal const float Margin = 0.001f;
 
         public static bool IsPack(Item item) => item is FoodDrink && Backend.PackIds.Contains(item.TemplateId.ToString());
+
+        /// <summary>The pack whose smoke your player is starting, only while DoMedEffect runs: the one moment the game reads
+        /// UseTime to time a smoke. Anywhere else UseTime is the item's displayed "USE TIME" (inspect, hover), which must
+        /// not give the golden cigarette away.</summary>
+        internal static Item Starting;
 
         [HarmonyPrefix]
         private static void Prefix(ActiveHealthController __instance, Item item, ref float? amount)
@@ -21,6 +26,8 @@ namespace Smoker.Client
             {
                 return;
             }
+
+            Starting = item;
 
             var component = food.FoodDrinkComponent;
             if (component.MaxResource <= 0f || component.HpPercent <= 0f)
@@ -31,6 +38,9 @@ namespace Smoker.Client
             var cigarette = Mathf.Min(1f, component.HpPercent);
             amount = (cigarette > Margin * 2f ? cigarette - Margin : cigarette) / component.MaxResource;
         }
+
+        [HarmonyFinalizer]
+        private static void Finalizer() => Starting = null;
     }
 
     /// <summary>"Use" on food opens the game's how-much slider; a pack always smokes one cigarette, so skip the
@@ -94,8 +104,9 @@ namespace Smoker.Client
             }
 
             // the golden cigarette's reveal and twirl run inside the light-up: its use is that much longer (per cigarette,
-            // so x the pack size like the rest), or the game would end the smoke that much sooner
-            if (Ignition.IsGolden(food, true))
+            // so x the pack size like the rest), or the game would end the smoke that much sooner. Only when the smoke
+            // starts (SmokePatch.Starting): the inspect window's USE TIME reads this too and would show which is golden.
+            if (ReferenceEquals(SmokePatch.Starting, food) && Ignition.IsGolden(food, true))
             {
                 __result += Ignition.GoldenExtraSeconds * n;
             }

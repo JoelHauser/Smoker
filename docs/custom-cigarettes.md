@@ -65,9 +65,9 @@ texture to itself:
 
 | Face | Real size | On the 1024 px template |
 |---|---|---|
-| Front (+Y) | 60.6 × 94.8 mm | 334 × 523 px |
-| Back (−Y) | 60.6 × 94.8 mm | 334 × 523 px |
-| Side +X, Side −X | 27.3 × 94.8 mm | 151 × 523 px |
+| Front (−Y, the icon's side) | 60.6 × 94.8 mm | 334 × 523 px |
+| Back (+Y, up when it lies on the ground) | 60.6 × 94.8 mm | 334 × 523 px |
+| Sides (left and right of the front) | 27.3 × 94.8 mm | 151 × 523 px |
 | Top / lid (−Z), Bottom (+Z) | 60.6 × 27.3 mm | 334 × 151 px |
 
 The vanilla atlas gives the front only about 76 × 118 px, so this is about 4.4× sharper in each direction.
@@ -169,8 +169,11 @@ Any you leave out fall back to the `cigarette` brand's own (Generic, Apollo, Mal
 file is reported once in the BepInEx log and falls back the same way. Materials are made once per file and shared; a
 variant never changes another variant's look.
 
-**What stays shared:** the ash, coal (ember), char line, cut tobacco, smoke and flames are procedural
-(`CigaretteArt.cs`) and the same for every variant. The coal has a base map (charcoal) and an emission map (glow
+Each brand's own paper has its own tone and one small print in the first 7 mm past the band (the part that never
+burns), and its own cut tobacco at the open end; a variant with no `paperTexture` gets its brand's.
+
+**What stays shared:** the ash, coal (ember), char line, smoke and flames are procedural (`CigaretteArt.cs`) and the
+same for every variant; the cut tobacco follows the `cigarette` brand. The coal has a base map (charcoal) and an emission map (glow
 colour). Its brightness is set every frame (`EmberResponse`) and scaled by F12 Visuals → Ember brightness. Changing any
 of these means editing `CigaretteArt.cs` and rebuilding the DLL. Preview it offline with
 `python -I tools/art/view.py ART`.

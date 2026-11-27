@@ -101,18 +101,9 @@ namespace Smoker.Client
         }
 
         /// <summary>Cigarette paper (u round, v along the 49 mm): bright, faintly warm, fine fibres, laid lines, the
-        /// glued seam. Clean: the shipped texture had brown blotches that read as dirt in first person.</summary>
-        public static Image Paper() => Make(256, 512, (u, v) =>
-        {
-            var grain = Fbm(u, v, 64, 256, 2, 11) - 0.5f;
-            var fibre = Fbm(u, v, 96, 12, 2, 12) - 0.5f;
-            var laid = (float)Math.Cos(v * 2 * Math.PI * 60) * 0.006f;
-            var l = 0.955f + grain * 0.025f + fibre * 0.03f + laid;
-            var seam = Step(0.0f, 0.004f, u) * (1f - Step(0.028f, 0.034f, u));
-            var glue = Math.Max(0f, 1f - Math.Abs(u - 0.031f) / 0.0035f);
-            l -= seam * 0.018f + glue * 0.04f;
-            return new[] { l, l * 0.993f, l * 0.968f };
-        });
+        /// glued seam, the tipping's lip shadow. Clean: the shipped texture had brown blotches that read as dirt in first
+        /// person. The plain paper of PaperFor (other packs, and the template).</summary>
+        public static Image Paper() => PaperFor(Brand.Generic);
 
         // --- the golden cigarette (1 in 100) -------------------------------------------------------------------
 

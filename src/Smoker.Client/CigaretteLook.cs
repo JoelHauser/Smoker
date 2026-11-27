@@ -15,6 +15,7 @@ namespace Smoker.Client
 
         /// <summary>The ordinary paper (BuildCigarette's); null when the bundle's own cigarette is in use.</summary>
         public static Material PaperMaterial { get; private set; }
+        public static Material TobaccoMaterial { get; private set; }
         private static Material _smoke, _flame, _spark;
         private static readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>();
 
@@ -182,7 +183,8 @@ namespace Smoker.Client
                 tobacco.transform.localPosition = new Vector3(0f, 0f, CigaretteBurn.PaperEnd);
                 tobacco.AddComponent<MeshFilter>().sharedMesh = ToMesh(CigaretteArt.Disc(0.00385f), "tobacco");
                 var tr = tobacco.AddComponent<MeshRenderer>();
-                tr.sharedMaterial = Clone(opaque, "tobacco", Tex("tobacco", CigaretteArt.Tobacco), Color.white, 0.02f);
+                TobaccoMaterial = Clone(opaque, "tobacco", Tex("tobacco", CigaretteArt.Tobacco), Color.white, 0.02f);
+                tr.sharedMaterial = TobaccoMaterial;
                 tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
                 // the tip smoke is CigaretteSmoke now (world space, emitted where the tip is rendered)

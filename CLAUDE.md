@@ -5,8 +5,42 @@ Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; pu
 
 ## Current state (2026-11-26 night; read this first: pick up exactly here)
 
-### Variant files + single cigarettes (0.2.0): THIS COMMIT, pushed to smoker main, 55 tests pass, NOT installed (install = 52a5556, 0.1.2), unrun in game
-Next: Joel says "install" (game + server closed): back up the installed pair, build with SptRoot (deploys client + server 0.2.0), then install the two example variants with Joel's authoring tool, then his in-game checklist below.
+Installed in H:/SPT4.1.X = this commit (0.2.0 + the cigarette pass + the faces front fix; client, bundle and server
+hash-verified; the 0.1.2 install is backed up at H:/SPTMods/_backups/smoker-0.1.2-installed-2026-11-26). Joel's first
+own variant (Northline, faces layout) loads in game; its icon showed the back until the front fix below, which has NOT
+been seen in game yet. Nothing else from this pass has been judged in game.
+Next: Joel's raid against the "In game to check" list below, then the systems brief stage 2 (effects).
+
+### Cigarette pass (2026-11-26 late): THIS COMMIT, 74 tests pass, bundle rebuilt, installed, unrun in game
+DLL and bundle must go in TOGETHER (old bundle + new DLL: light-up flame ~1.5 cm off the tip; new bundle + old DLL: the
+same in reverse). Before/after previews: .work/length/before.png, after.png; reports .work/length/{base,new,build}.log.
+- Length at the mouth, ROOT CAUSE: EFT squashes the FP hands prefab along its local Z (RibcageScaleCurrent: 1 at FOV 50,
+  0.79 at 65, 0.65 at 75); the cigarette inherited it, so pointing into the view (lips) it drew 6.6 cm, across it 8.2 cm
+  (true 8.25). Fix: TrueLength.cs sets the cigarette's local scale per axis every frame (onBeforeRender, from the template
+  scale: nothing accumulates) to undo it; anchor = grip (1.4 cm from the filter) in a hand, lit tip while alone in the
+  lips (clip events SmokerLips 1/0, emitted by build.py wherever props cigarette is "pose"), blended over 0.25 s. At FOV
+  65 the anchors coincide; other FOVs: flame still meets the tip, cigarette eases <=1 cm along its axis as the hand takes it.
+  Clip scripts use the same model (preview.cig_local/cig_unlocal, choreo.cig_point); mouth() keeps the filter's drawn
+  place in the lips exactly (Joel's rule). Rebuilt clips: flicks/abort/lower identical, smoke library only right arm +
+  carrier (<=4 mm), light-ups re-solved (Zibbo yaw 90->80, left wrist dev -9->-15; shield cup cost 70.4->79.7, occlusion 0);
+  wrist comfort equal or better everywhere; continuity 0.08 cm unchanged. Thrown copy now keeps the true length too.
+  Debug log at the end of each smoke: "cigarette drawn A..B cm filter to tip" (should be 8.25..8.25).
+- Golden audit: 1 in 100 per cigarette (hash of pack id + cigarette number), independent, stable through the smoke,
+  re-lights and save/load (SPT SetInventory keeps item ids; insurance/trader buy-back = new id = new rolls). Fixed: the
+  inspect window's USE TIME showed +~180 s when the next cigarette was golden (golden time now only inside DoMedEffect:
+  SmokePatch.Starting); key slack = half the 0.001 margin; tooltip explains the odds. Tests drive IsGoldenCigarette.
+- Brands: per-brand paper (CigaretteArt.PaperFor: tone, fibre, gloss, one print in the never-burnt 7 mm, tipping-lip
+  shadow) and tobacco end (TobaccoFor), cached per brand, Generic/Malboro reuse the template's; filter marks were drawn
+  ~3x taller than wide (Mark du scale) - fixed. Single-cigarette items use the brand paper too.
+- Faces layout FRONT FIX (installed same night, client only): Joel's first variant (Northline) showed its BACK in the
+  icon. The game's front is -y (icon/inspect camera; the vanilla Apollo lid and Malboro base print read upright from it);
+  PackLayout.Frame now turns the net 180 deg about the long axis (same template, Joel's art unchanged; slots PlusX/MinusX
+  are now left/right of the front). PackArt.ArtRevision 2 forces new icons. Game starters + guide regenerated.
+In game to check: lips -> hand with Debug log on (drawn length line), flame at the tip for every tool, each brand's paper
+print and tobacco in bright/dim light, a golden pack's inspect USE TIME equals a normal pack's.
+
+### Variant files + single cigarettes (0.2.0): 18faa4e, installed 2026-11-26 night with the cigarette pass
+Installed (see the top). Its in-game checklist below still stands.
 Data side for variant authoring tools (Joel's private tooling lives outside this repo: don't name it in this public repo,
 and never ship any of it). Version bumped to 0.2.0 (tools refuse to install variant files into older Smoker).
 - Server: `variants/*.json` beside config.json, one variant per file (SmokerContext.LoadVariantFiles; bad files named in

@@ -274,7 +274,7 @@ def spans(times, gap=0.05):
 def cigarette_gaps(verts, cig, labels, radius=0.0039, length=0.0841):
     """Per label: the nearest glove vertex's gap to the cigarette's surface (negative: inside it)."""
     T, R, _ = cig
-    local = (verts - T) @ preview.q2m(R)
+    local = preview.cig_unlocal(R, (verts - T) @ preview.q2m(R))
     r = np.hypot(local[:, 0], local[:, 1])
     along = (local[:, 2] > -0.002) & (local[:, 2] < length)
     gap = np.where(along, r - radius, np.inf)

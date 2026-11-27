@@ -366,6 +366,11 @@ namespace Smoker.Client
             var before = _burn != null && SmokerPlugin.DebugLog.Value ? _burn.Describe() : null;
             _burn = CigaretteBurn.For(Cigarette, CigaretteTemplate);
             _burn?.Reset();
+            _squashed = FindSquashed();
+            _cigaretteScale = CigaretteTemplate != null ? CigaretteTemplate.localScale : Vector3.one;
+            _lips = _lipsTarget = 0f;
+            _drawnMin = float.MaxValue;
+            _drawnMax = 0f;
             _uses++;
             if (_burn != null && SmokerPlugin.DebugLog.Value)
             {
@@ -918,6 +923,13 @@ namespace Smoker.Client
 
         private void EndSmoke()
         {
+            if (SmokerPlugin.DebugLog.Value && _drawnMax > 0f)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: cigarette drawn {_drawnMin:0.00}..{_drawnMax:0.00} cm filter to tip over the smoke " +
+                                           $"(true {TrueLength.TipZ * 100f:0.00}); squash on {(_squashed != null ? _squashed.name : "nothing")}");
+                _drawnMax = 0f;
+            }
+
             _goldReflections.End();
             foreach (var part in new Component[] { Cigarette, Lighter, Exhale })
             {
@@ -971,12 +983,16 @@ namespace Smoker.Client
 
             // The props ride their pack-cover carriers, which the clips animate in the palms' frames. While
             // smoking both IK weights are 1 and the real palms sit on the IK markers (measured 0.0 cm, 0.0 deg),
-            // so no marker-to-palm correction is needed; the old one only undid the game's FOV squash on the
-            // offset (0.3-0.8 cm). The clips put the cigarette in the lips themselves.
-            if (Cigarette.localPosition != Vector3.zero || Cigarette.localRotation != Quaternion.identity)
+            // so no marker-to-palm correction is needed. The clips put the cigarette in the lips themselves; the
+            // game's FOV squash of the hands is undone on the cigarette (TrueLength), from the template's scale every
+            // frame, so nothing builds up from drag to drag.
+            _lips = Mathf.MoveTowards(_lips, _lipsTarget, Time.deltaTime / TrueLength.Blend);
+            TrueLength.Apply(Cigarette, _squashed != null ? _squashed : transform, _cigaretteScale, _lips);
+            if (SmokerPlugin.DebugLog.Value)
             {
-                Cigarette.localPosition = Vector3.zero;
-                Cigarette.localRotation = Quaternion.identity;
+                var cm = TrueLength.DrawnCm(Cigarette);
+                _drawnMin = Mathf.Min(_drawnMin, cm);
+                _drawnMax = Mathf.Max(_drawnMax, cm);
             }
 
             TrackVelocity();
@@ -990,6 +1006,32 @@ namespace Smoker.Client
 
         private CigaretteBurn _burn;
         private float _burnAt = -1f;
+
+        // the true-length correction (TrueLength): the squashed hands transform, the template's scale, and the anchor
+        // blend (0 the grip stays put, 1 the tip: the cigarette alone in the lips, from the clips' SmokerLips events)
+        private Transform _squashed;
+        private Vector3 _cigaretteScale = Vector3.one;
+        private float _lips, _lipsTarget;
+        private float _drawnMin = float.MaxValue, _drawnMax;
+
+        /// <summary>Clip event: the cigarette is left alone in the lips (1) or a hand has it again (0).</summary>
+        public void SmokerLips(int inLips) => _lipsTarget = inLips != 0 ? 1f : 0f;
+
+        /// <summary>The ancestor of the cigarette that carries the game's FOV squash (a non-uniform local scale): the
+        /// first-person hands prefab. Null when nothing is squashed (FOV 50).</summary>
+        private Transform FindSquashed()
+        {
+            for (var t = Cigarette != null ? Cigarette.parent : null; t != null; t = t.parent)
+            {
+                var s = t.localScale;
+                if (Mathf.Abs(s.x - s.y) > 1e-4f || Mathf.Abs(s.x - s.z) > 1e-4f)
+                {
+                    return t;
+                }
+            }
+
+            return null;
+        }
 
         private void Burn()
         {
