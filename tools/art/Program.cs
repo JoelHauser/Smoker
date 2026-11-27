@@ -81,6 +81,8 @@ internal static class Program
         foreach (Brand b in Enum.GetValues(typeof(Brand)))
         {
             Tex("filter_" + b.ToString().ToLowerInvariant(), CigaretteArt.FilterFor(b));
+            Tex("paper_" + b.ToString().ToLowerInvariant(), CigaretteArt.PaperFor(b));
+            Tex("tobacco_" + b.ToString().ToLowerInvariant(), CigaretteArt.TobaccoFor(b));
             Tex("filter_end_" + b.ToString().ToLowerInvariant(), CigaretteArt.FilterEndFor(b));
         }
 

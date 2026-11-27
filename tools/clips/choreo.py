@@ -19,6 +19,12 @@ import preview
 import rigfk
 
 SQ = preview.SQUASH
+CIG_ANCHOR = preview.CIG_ANCHOR
+
+
+def cig_point(pos, rot, p):
+    """Root-frame position of cigarette-local point p for a cigarette carrier at (pos, rot), drawn true length."""
+    return np.asarray(pos, float) + rigfk.qrot(rot, preview.cig_local(rot, p))
 
 
 def q_from_m(m):

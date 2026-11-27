@@ -59,7 +59,7 @@ class Scene:
     # --- metrics ------------------------------------------------------------------------------------
     def cigarette_contacts(self, verts, cig, length=CIG_LENGTH):
         T, R, _ = cig
-        local = (verts - T) @ preview.q2m(R)
+        local = preview.cig_unlocal(R, (verts - T) @ preview.q2m(R))
         r = np.hypot(local[:, 0], local[:, 1])
         along = (local[:, 2] > -0.002) & (local[:, 2] < length)
         gap = np.where(along, r - CIG_RADIUS, np.inf)
@@ -94,6 +94,8 @@ class Scene:
                 continue
             T, R, S = props["lighter" if owner == "flame" else owner]
             m = preview.trs(T, R, S)
+            if owner == "cigarette":
+                v = preview.cig_local(R, v)
             w = (m[:3, :3] @ v.T).T + m[:3, 3]
             if owner == "flame" and preview.FLAME_BASE is not None:
                 # the game keeps the flame upright (SmokeEvents): turn it about its root onto the body's up

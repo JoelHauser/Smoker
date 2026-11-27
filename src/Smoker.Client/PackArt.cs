@@ -89,6 +89,10 @@ namespace Smoker.Client
 
         /// <summary>The icon cache is keyed by the item's template, and saved to disk: the art file's size and date go into the
         /// key, so a changed PNG draws a new icon instead of the cached one.</summary>
+        /// <summary>Bumped when Smoker draws the same art files differently (2: the faces layout's front moved to the icon's
+        /// side, and single cigarettes got their brand's paper), so the game's icon cache makes new icons.</summary>
+        private const int ArtRevision = 2;
+
         private static void HashPostfix(Item item, ref int __result)
         {
             var v = item != null ? Backend.VariantOf(item.TemplateId.ToString()) : null;
@@ -111,7 +115,7 @@ namespace Smoker.Client
                 }
             }
 
-            __result ^= stamp * 31 + 7;
+            __result ^= (stamp * 31 + 7) ^ (ArtRevision * 486187739);
         }
 
         public static void Apply(GameObject model, VariantInfo variant)
@@ -252,10 +256,10 @@ namespace Smoker.Client
                 var brand = Enum.TryParse(v.Cigarette, true, out Brand b) ? b : Brand.Generic;
                 var band = ArtFiles.Hex(v.BandColor) is Color c ? new[] { c.r, c.g, c.b } : CigaretteArt.BandColour(brand);
                 var image = CigaretteItemArt.Atlas(
-                    ArtFiles.Pixels(v.PaperTexture) ?? CigaretteArt.Paper(),
+                    ArtFiles.Pixels(v.PaperTexture) ?? CigaretteArt.PaperFor(brand),
                     ArtFiles.Pixels(v.FilterTexture) ?? CigaretteArt.FilterFor(brand),
                     ArtFiles.Pixels(v.FilterEndTexture) ?? CigaretteArt.FilterEndFor(brand),
-                    band, CigaretteArt.Tobacco(), 0.08f);
+                    band, CigaretteArt.TobaccoFor(brand), 0.08f);
                 var texture = CigaretteLook.Tex("item_cigarette_" + key.GetHashCode().ToString("x8"), () => image);
                 CigaretteAtlases[key] = texture;
                 return texture;

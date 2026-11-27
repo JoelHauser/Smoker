@@ -24,7 +24,7 @@ namespace Smoker.Client
 
     internal enum BrandChoice { Auto, Generic, Apollo, Malboro, Wilston, Strike }
 
-    // the rare golden cigarette (1 in 100): Auto rolls, the others force it for testing without touching the roll
+    // the rare golden cigarette (1 in 100 per cigarette, Ignition.IsGolden): Auto rolls, the others force it for testing
     internal enum GoldenChoice { Auto, Normal, Golden }
 
     [BepInPlugin(Guid, "Smoker", Version)]
@@ -87,7 +87,9 @@ namespace Smoker.Client
                 "first lighter or matches from the mod's lighter list that you carry.");
             ForceGolden = Config.Bind("Debug", "Force golden cigarette", GoldenChoice.Auto,
                 "Testing: Golden makes every cigarette you light the rare golden one, Normal never (your own player only). " +
-                "Auto: a 1 in 100 chance per new cigarette.");
+                "Auto: each cigarette has its own independent 1 in 100 (1%) chance, fixed for that cigarette of that pack: " +
+                "re-lighting an interrupted one, reloading or another player looking can't reroll it. Not one in every " +
+                "100: a pack of 20 holds at least one about 18% of the time.");
             ForceBrand = Config.Bind("Debug", "Force cigarette brand", BrandChoice.Auto,
                 "Testing: always smoke this brand's cigarette (your own player only). Auto follows the pack.");
             Pace = Config.Bind("General", "Animation pace", 0.9f,

@@ -248,6 +248,22 @@ namespace Smoker.Tests
         }
 
         [Fact]
+        public void FrontIsTheIconsFace()
+        {
+            // the game's front (icon, inspect) is -y with the lid (-z) up; the sides fold onto it: the slot left of the
+            // front is the -x side, right of it the +x side; the top's bottom edge and the bottom's top edge meet the front
+            var front = PackLayout.Frame(PackLayout.Face.Front);
+            Assert.Equal(-1f, front.Normal.Y, 4);
+            Assert.Equal(-1f, front.Up.Z, 4);
+            Assert.Equal(1f, front.Right.X, 4);
+            Assert.Equal(1f, PackLayout.Frame(PackLayout.Face.Back).Normal.Y, 4);
+            Assert.Equal(-1f, PackLayout.Frame(PackLayout.Face.PlusX).Normal.X, 4);
+            Assert.Equal(1f, PackLayout.Frame(PackLayout.Face.MinusX).Normal.X, 4);
+            Assert.Equal(1f, PackLayout.Frame(PackLayout.Face.Top).Up.Y, 4);
+            Assert.Equal(-1f, PackLayout.Frame(PackLayout.Face.Bottom).Up.Y, 4);
+        }
+
+        [Fact]
         public void OnlyTheVanillaPackBoxIsReplaced()
         {
             Assert.True(PackLayout.IsPackBox(0.0606f, 0.0273f, 0.0948f));

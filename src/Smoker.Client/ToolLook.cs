@@ -41,11 +41,21 @@ namespace Smoker.Client
                         CigaretteLook.Clone(opaque, "filter_end_" + key, CigaretteLook.Tex("filter_end_" + key, () => CigaretteArt.FilterEndFor(brand)), Color.white, 0.14f),
                         CigaretteLook.Clone(opaque, "band_" + key, CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true),
                             new Color(band[0], band[1], band[2]), brand == Brand.Strike ? 0.12f : 0.45f, brand == Brand.Generic || brand == Brand.Malboro ? 0.6f : 0f),
+                        // the brand's paper and cut tobacco (the plain ones are the template's: no second copy)
+                        brand == Brand.Generic ? CigaretteLook.PaperMaterial
+                            : CigaretteLook.Clone(opaque, "paper_" + key, CigaretteLook.Tex("paper_" + key, () => CigaretteArt.PaperFor(brand)), Color.white,
+                                CigaretteArt.PaperGloss(brand)),
+                        brand == Brand.Generic || brand == Brand.Malboro ? CigaretteLook.TobaccoMaterial
+                            : CigaretteLook.Clone(opaque, "tobacco_" + key, CigaretteLook.Tex("tobacco_" + key, () => CigaretteArt.TobaccoFor(brand)), Color.white, 0.02f),
                     };
                     BrandMaterials[brand] = m;
                 }
 
-                Set(cigarette, "Paper", ArtMaterial("paper", variant?.PaperTexture, true, 0.14f, opaque) ?? CigaretteLook.PaperMaterial ?? opaque);
+                Set(cigarette, "Paper", ArtMaterial("paper", variant?.PaperTexture, true, 0.14f, opaque) ?? m[3] ?? CigaretteLook.PaperMaterial ?? opaque);
+                if (m[4] != null)
+                {
+                    Set(cigarette, "Tobacco", m[4]);
+                }
                 Set(cigarette, "Filter", ArtMaterial("filter", variant?.FilterTexture, true, 0.15f, opaque) ?? m[0]);
                 Set(cigarette, "FilterStain", ArtMaterial("filter_end", variant?.FilterEndTexture, false, 0.14f, opaque) ?? m[1]);
                 Set(cigarette, "Band", BandMaterial(variant?.BandColor, opaque) ?? m[2]);

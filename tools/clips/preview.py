@@ -302,6 +302,33 @@ def render(items, cam_pos, cam_axes, size=(1032, 432), label="", fov=None, squas
     return img
 
 
+# --- the cigarette's true length --------------------------------------------------------------------------------
+# The game squashes the hands prefab along its local Z (SQUASH), props included: a cigarette pointing into the view (in
+# the lips) was drawn ~20% shorter than one held across it, so it seemed to grow as the hand took it from the mouth.
+# The client (TrueLength.cs) undoes the squash on the cigarette every frame: a per-axis local scale, with the grip
+# point CIG_ANCHOR left where the squashed carrier puts it (so it never slides in the fingers). The clips are authored
+# with the same model: a cigarette-local point p on a carrier at root rotation R is at R @ cig_local(R, p).
+CIG_ANCHOR = 0.014      # filter end -> where the V grip holds it (fingers touch 0.4..2.36 cm); TrueLength.GripZ
+
+
+def cig_scale(rot):
+    """Per-axis local scale that makes the squashed cigarette its true size (TrueLength.Factors)."""
+    m = q2m(rot)
+    return np.array([1.0 / np.linalg.norm(SQUASH * m[:, i]) for i in range(3)])
+
+
+def cig_local(rot, p):
+    """Cigarette-local points (N x 3 or 3) -> carrier-local, with the true-length scale and the grip anchor."""
+    k = cig_scale(rot)
+    return np.asarray(p, float) * k + np.array([0.0, 0.0, CIG_ANCHOR * (1.0 - k[2])])
+
+
+def cig_unlocal(rot, q):
+    """The inverse of cig_local: carrier-local points -> cigarette-local (true units)."""
+    k = cig_scale(rot)
+    return (np.asarray(q, float) - np.array([0.0, 0.0, CIG_ANCHOR * (1.0 - k[2])])) / k
+
+
 def prop_items(pose, f, rest, parts, cig_override=None):
     items = []
     for owner, name, v, tri, color in parts:
@@ -311,6 +338,8 @@ def prop_items(pose, f, rest, parts, cig_override=None):
         else:
             T, R, S = pose.world(f, carrier)
         m = trs(T, R, S)
+        if owner == "cigarette":
+            v = cig_local(R, v)
         items.append(((m[:3, :3] @ v.T).T + m[:3, 3], tri, np.tile(color, (len(tri), 1)), owner, name))
     return items
 

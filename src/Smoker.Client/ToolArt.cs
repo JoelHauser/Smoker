@@ -108,6 +108,120 @@ namespace Smoker.Client
             return new[] { Lerp(Lerp(w, 0.8f, stain), t[0], ring), Lerp(Lerp(w * 0.97f, 0.66f, stain), t[1], ring), Lerp(Lerp(w * 0.92f, 0.45f, stain), t[2], ring) };
         });
 
+        // the paper's size, mm: 49 mm long (v from the tipping joint), 24.5 mm round (r 3.9 mm); the first 7.35 mm never
+        // burns (CigaretteBurn.MaxBurn 0.85), so brand print sits in it
+        private const float PaperRoundMm = 24.5f, PaperAlongMm = 49f;
+
+        /// <summary>The cigarette paper per brand (u round, v along from the tipping joint): each brand's own paper
+        /// tone and fibre and one small print in the part that never burns, in the pack's colours (marks, not anyone's
+        /// logo). All of them: a faint shadow under the tipping's lip at the joint. Generic: the plain paper (Paper).
+        /// Malboro bright white, a small red chevron; Apollo warm ivory, coarser and matte, the pack's blue globe over a
+        /// red bar; Wilston cool white and smooth, a navy double pinstripe all round and a dashed navy word; Strike
+        /// cream, a thin red ring all round by the joint.</summary>
+        public static Image PaperFor(Brand brand) => Make(256, 512, (u, v) =>
+        {
+            float baseL, warm, cool, fibreAmp, laidAmp;
+            switch (brand)
+            {
+                case Brand.Malboro: baseL = 0.962f; warm = 0.995f; cool = 0.975f; fibreAmp = 0.026f; laidAmp = 0.005f; break;
+                case Brand.Apollo: baseL = 0.935f; warm = 0.982f; cool = 0.925f; fibreAmp = 0.045f; laidAmp = 0.011f; break;
+                case Brand.Wilston: baseL = 0.965f; warm = 0.998f; cool = 0.992f; fibreAmp = 0.018f; laidAmp = 0.003f; break;
+                case Brand.Strike: baseL = 0.948f; warm = 0.986f; cool = 0.938f; fibreAmp = 0.032f; laidAmp = 0.007f; break;
+                default: baseL = 0.955f; warm = 0.993f; cool = 0.968f; fibreAmp = 0.03f; laidAmp = 0.006f; break;
+            }
+
+            var grain = Fbm(u, v, 64, 256, 2, 11) - 0.5f;
+            var fibre = Fbm(u, v, 96, 12, 2, 12) - 0.5f;
+            var laid = (float)Math.Cos(v * 2 * Math.PI * 60) * laidAmp;
+            var l = baseL + grain * 0.025f + fibre * fibreAmp + laid;
+            var seam = Step(0.0f, 0.004f, u) * (1f - Step(0.028f, 0.034f, u));
+            var glue = Math.Max(0f, 1f - Math.Abs(u - 0.031f) / 0.0035f);
+            l -= seam * 0.018f + glue * 0.04f;
+            var mmV = v * PaperAlongMm;
+            l *= 1f - 0.06f * (1f - Step(0f, 0.45f, mmV));          // the tipping's lip shades the paper just past it
+            var c = new[] { l, l * warm, l * cool };
+            if (brand != Brand.Generic)
+            {
+                PaperPrint(c, u, mmV, brand);
+            }
+
+            return c;
+        });
+
+        private static void Ink(float[] c, float k, float r, float g, float b)
+        {
+            k = Clamp01(k) * 0.92f;                                   // printed ink, not paint: a touch of paper through it
+            c[0] = Lerp(c[0], r, k);
+            c[1] = Lerp(c[1], g, k);
+            c[2] = Lerp(c[2], b, k);
+        }
+
+        /// <summary>A soft-edged stroke: 1 inside half-width w of distance d, 0 a pixel (0.1 mm) beyond it.</summary>
+        private static float Stroke(float d, float w) => 1f - Step(w, w + 0.1f, d);
+
+        private static void PaperPrint(float[] c, float u, float mmV, Brand brand)
+        {
+            // the print faces the same way as the tipping's mark (u 0.25); x round the cigarette, mm from there
+            var x = (u - 0.25f) * PaperRoundMm;
+            switch (brand)
+            {
+                case Brand.Malboro:
+                {
+                    // a small red roof (chevron), 3.2 mm wide, 0.35 mm strokes, 3.6 mm past the joint
+                    var y = mmV - 3.6f + Math.Abs(x) * 0.55f;
+                    Ink(c, Stroke(Math.Abs(y), 0.17f) * Stroke(Math.Abs(x), 1.6f), 0.70f, 0.10f, 0.10f);
+                    break;
+                }
+                case Brand.Apollo:
+                {
+                    // the pack's blue globe (a ring with a band across) over a short red bar
+                    var d = (float)Math.Sqrt(x * x + (mmV - 4.4f) * (mmV - 4.4f));
+                    Ink(c, Stroke(Math.Abs(d - 1.0f), 0.14f) + Stroke(Math.Abs(mmV - 4.4f), 0.09f) * Stroke(d, 1.0f), 0.15f, 0.26f, 0.56f);
+                    Ink(c, Stroke(Math.Abs(mmV - 2.5f), 0.16f) * Stroke(Math.Abs(x), 1.5f), 0.70f, 0.13f, 0.10f);
+                    break;
+                }
+                case Brand.Wilston:
+                {
+                    // a navy double pinstripe all round, and a dashed navy word on the mark's side
+                    Ink(c, Stroke(Math.Abs(mmV - 1.5f), 0.09f) + Stroke(Math.Abs(mmV - 2.1f), 0.09f), 0.12f, 0.16f, 0.36f);
+                    var dash = Step(0.25f, 0.45f, (float)Math.Abs(Math.Sin(x * 3.4f)));
+                    Ink(c, Stroke(Math.Abs(mmV - 4.2f), 0.3f) * Stroke(Math.Abs(x), 2.1f) * dash, 0.12f, 0.16f, 0.36f);
+                    break;
+                }
+                case Brand.Strike:
+                    // the band is paper white: a thin red ring marks the joint all round
+                    Ink(c, Stroke(Math.Abs(mmV - 1.6f), 0.12f), 0.72f, 0.12f, 0.12f);
+                    break;
+            }
+        }
+
+        /// <summary>The cut tobacco in the open end of an unlit cigarette, per brand: Apollo darker and coarser, Strike
+        /// a dark toasted red-brown (unfiltered), Wilston a light blend; Malboro and the fallback as Tobacco.</summary>
+        public static Image TobaccoFor(Brand brand) => Make(64, 64, (u, v) =>
+        {
+            float r = 0.46f, g = 0.30f, b = 0.15f, cut = 30f, fleckAt = 0.75f;
+            switch (brand)
+            {
+                case Brand.Apollo: r = 0.38f; g = 0.24f; b = 0.12f; cut = 20f; fleckAt = 0.68f; break;
+                case Brand.Strike: r = 0.42f; g = 0.24f; b = 0.12f; cut = 26f; break;
+                case Brand.Wilston: r = 0.53f; g = 0.37f; b = 0.20f; cut = 34f; fleckAt = 0.8f; break;
+            }
+
+            var strands = Fbm(u + Fbm(u, v, 5, 5, 2, 71, false) * 0.3f, v, cut, 6, 2, 72, false);
+            var fleck = Fbm(u, v, 40, 40, 1, 73, false);
+            var l = 0.75f + (strands - 0.5f) * 0.6f - Step(fleckAt, fleckAt + 0.1f, fleck) * 0.3f;
+            return new[] { r * l, g * l, b * l };
+        });
+
+        /// <summary>How smooth the brand's paper is (Standard smoothness): restrained, a cigarette is matte.</summary>
+        public static float PaperGloss(Brand brand) => brand switch
+        {
+            Brand.Apollo => 0.10f,
+            Brand.Wilston => 0.16f,
+            Brand.Strike => 0.12f,
+            _ => 0.14f,
+        };
+
         /// <summary>The band where the tipping meets the paper, as an RGB colour. Strike has no tipping: the band (which
         /// also closes the 1.2 mm between the mouth section and the paper) is paper white there.</summary>
         public static float[] BandColour(Brand brand)
@@ -194,7 +308,9 @@ namespace Smoker.Client
         private static void Mark(float[] c, float u, float v, Brand brand)
         {
             // one small mark on one side, 2-3 mm, so it reads as print without pretending to be a logo
-            var du = (u - 0.25f) * 3.5f;      // the circumference is ~24 mm, the filter 23 mm: roughly square pixels
+            // in v units (the filter's 23 mm), so marks keep their shape: u spans the 24.5 mm round (was x3.5, which drew
+            // every mark ~3x taller than wide)
+            var du = (u - 0.25f) * (PaperRoundMm / 23f);
             switch (brand)
             {
                 case Brand.Apollo:

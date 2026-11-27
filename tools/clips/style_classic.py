@@ -240,7 +240,11 @@ class Style:
         r = rx(dip)
         m = rig.to_root(r @ MOUTH)
         d = rig.dir_to_root(r @ nrm(direction_dipped))
-        return m - d * 0.006, rot_z(d, self.right)
+        rot = rot_z(d, self.right)
+        # the filter end exactly where it was drawn before the cigarette was drawn true length (its place in the lips
+        # is Joel's, unchanged): only the carrier moves, by the grip anchor's shift (preview.cig_local)
+        filter_end = m - d * 0.006
+        return filter_end - rigfk.qrot(rot, preview.cig_local(rot, (0.0, 0.0, 0.0))), rot
 
     def cost(self, side, h):
         """Wrist comfort + reach + keeping palm/forearm out of the face (camera at the origin)."""
@@ -388,7 +392,7 @@ class Classic(Style):
         # the light: the tip in the upper flame; the lighter's yaw/tilt/lean picked for an easy left wrist with the
         # thumb, cocked or on the wheel, off the eye's line of sight to the tip and the flame
         self.lip_light = self.mouth(DIP_LIGHT, LIP_DIR_LIGHT)
-        tip = self.lip_light[0] + rigfk.qrot(self.lip_light[1], np.array([0, 0, LIT]))
+        tip = choreo.cig_point(*self.lip_light, (0, 0, LIT))
         best = None
         # The flame burns upright whatever the lighter's tilt (SmokeEvents keeps it world-up), so the lighter
         # may lean toward the cigarette: that is what keeps the thumb on the wheel out of the line of sight.
@@ -533,7 +537,7 @@ class Classic(Style):
         rig = self.rig
         pp, pr = rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar)
         pos, rot = choreo.attach(rig, pp, pr, *CIG_GRIP)
-        return pos + rigfk.qrot(rot, np.array([0, 0, LIT]))
+        return choreo.cig_point(pos, rot, (0, 0, LIT))
 
     def r_at_mouth(self, dip, direction, curls=CIG_CURLS, spreads=CIG_SPREAD, back=0.0):
         pos, rot = self.mouth(dip, direction)
