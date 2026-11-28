@@ -1,28 +1,34 @@
-"""The golden cigarette's light-up (Joel, 2026-11-25; HANDOFF.md "Joel's golden prompt"): any light-up clip, paused
-just before the ignition, a reveal, a close look at the SPT stamp and a finger twirl inserted, then the same clip
-resumed where it stopped.
+"""The golden cigarette's light-up (brief point 7, re-authored 2026-11-28): any light-up clip, paused just before the
+ignition, the reveal inserted, then the same clip resumed where it stopped.
 
     0 .. GOLD_AT          the base clip as it is: the cigarette to the lips, the tool brought up
-    GOLD_AT .. + LENGTH   the interlude: the right hand stops on its way off the cigarette (hesitation), takes it back
-                          out of the lips, holds it low in the foreground (the gold side on to the eye), a wrist turn
-                          so the light runs along it, brings it up close to read the stamp (Joel: "bring it close to
-                          the screen to read it"), back down, one twirl between the index and middle fingers (the
-                          thumb steadying it half way), caught back in the V, a last look, back into the lips. The
-                          left hand lowers its tool out of the way and brings it back up
+    GOLD_AT .. + LENGTH   the interlude, ONE grip throughout (the fitted pinch, Tools.GRIPS_FITTED: thumb and index pads on
+                          the filter, fitted on the glove skin):
+                            notice   the right hand, just off the cigarette, stops short (hesitation)
+                            take     it comes back open, the lips holding the cigarette (it rolls about its own axis there to
+                                     the pinch's roll, a round shaft: nothing else moves), closes on the filter, draws it out
+                            present  held low in the foreground, side on, turned so the light runs along it, and back
+                            read     up close, the stamp square on to the eye in the lower middle of the screen
+                            toss     a flick of the wrist and fingers: one end-over-end flip in the screen's plane, filter up
+                                     first, on a real parabola (gravity at the default pace), caught in the same pinch a
+                                     centimetre lower; the hand follows through and gives with the catch
+                            return   back into the lips, the fingers open, the hand back to the base clip's pose there
+                          The left hand lowers its tool out of the way and brings it back up. Unlit throughout.
     after                 the base clip from GOLD_AT on, every key, event and tool timeline key LENGTH later
 
 GOLD_AT is the moment the right hand lets go of the cigarette at the lips (style.right_lips: r_release at 1.06 s). Every
-light-up passes it before its strike, flick or match pick, so nothing is burning and no match is out during the trick,
-and the interlude starts and ends on the base clip's own pose there: both seams are continuous by construction.
+light-up passes it before its strike or flick, so nothing burns during the reveal, and the interlude starts and ends on the
+base clip's own pose there (the cigarette in the lips at its own pose): both seams are continuous by construction.
 
-The held poses are searched (position, direction, roll) for: the cigarette seen side on and not behind the fingers,
-an easy right wrist, and the right hand clear of the left (each clip's own left hand, lowered). The stamp's place round
-the cigarette (CigaretteArt.GoldStampU) is the side that faces the eye in the read pose, and its letters run the way
-that reads left to right there: both reported ("stamp u", "text to tip") to copy into CigaretteArt.cs.
+Replaced (2026-11-27 audit .work/audit27/after6.txt): the old interlude slid the cigarette between the V and a frozen
+bone-built pinch on an interpolated path and passed it round four fingers on a scripted path: floating (fewer than two
+fingers touching) on 63 of 115 frames, fingers 3.6 mm inside it, a 58 deg wrist at its last look, the left index in the
+right palm at 2.1 s.
 
-The twirl: the cigarette pivots end over end about the point between the index and middle fingers' first phalanges,
-in the plane of the gap it sits in (the fingers' direction and its own axis), the V opening a little and the thumb
-coming in under it half way round. 360 degrees, so it ends exactly in the V grip, filter toward the mouth.
+The held poses are searched (position, direction, roll) for: the cigarette seen side on and not behind the fingers, an
+easy right wrist, the right hand clear of the left (each clip's own left hand, lowered). The stamp's place round the
+cigarette (CigaretteArt.GoldStampU) is the side that faces the eye in the read pose, and its letters run the way that
+reads left to right there: both reported ("stamp u", "text to tip") to copy into CigaretteArt.Gold.cs.
 """
 import math
 
@@ -30,46 +36,46 @@ import numpy as np
 
 import choreo
 import rigfk
-from style_classic import (CIG_CURLS, CIG_GRIP, CIG_OPEN, CIG_OPEN_SPREAD, CIG_SPREAD, CIG_THUMB_Y, DIP_LIGHT, LIP_DIR_LIGHT,
-                           Track, ease, key, nrm, rot_z, turned, with_)
+from style_classic import (CIG_OPEN, CIG_SPREAD, MOUTH, Track, ease, key, lerp_curls, nrm, rot_z, turned, with_)
 from timeline import Timeline
 
 GOLD_AT = 1.06
-# interlude times (seconds from GOLD_AT)
-HESITATE = 0.32          # the hand stops short on its way off the cigarette
-REGRAB_OPEN, REGRAB = 0.58, 0.72
-SHOW = 1.40              # held low in the foreground
-TURN_TO, TURN_BACK = 1.80, 2.10
-# up close to read the stamp, held 1.3 clip s (~0.95 s at the light-ups' 1.38x; Joel 2026-11-26: "hold it long enough
-# to read"; it was 0.75 clip s, ~0.5 s in game)
-READ_IN, READ_OUT = 2.55, 3.85
-_R = 0.55                        # what the longer read added: everything after it is that much later
-BACK = 3.70 + _R
-TWIRL0, TWIRL1 = 3.80 + _R, 5.60 + _R     # the fingerpass (Joel: "between all of the fingers", pen spinning)
-TILT = 0.22                      # from the V to lying across the fingers, and back, at each end of it
-CAUGHT = 5.85 + _R
-LOOK = 6.07 + _R
-NEAR_LIPS, LIPS, LET_GO = 6.45 + _R, 6.63 + _R, 6.77 + _R
-LENGTH = 6.95 + _R               # Ignition.GoldenExtraSeconds follows this
+PACE = 0.9                       # the F12 "Animation pace" default: game seconds = clip seconds / PACE
+G_CLIP = 9.81 / PACE ** 2        # gravity in clip time
+# interlude times (clip seconds from GOLD_AT)
+HESITATE = 0.32                  # the hand stops short on its way off the cigarette
+TAKE_OPEN, TAKE = 0.80, 0.96     # the open pinch at the filter, closed on it (0.62/0.80: 6.9 cm in one frame getting there)
+REGRAB = TAKE                    # (framing.py's name)
+OUT = 1.28                       # drawn out of the lips
+SHOW = 1.84                      # held low in the foreground
+TURN_TO, TURN_BACK = 2.22, 2.52
+READ_IN, READ_OUT = 2.92, 4.22   # 1.3 clip s up close (Joel 2026-11-26: "hold it long enough to read")
+WIND, RELEASE = 4.64, 4.80       # the toss: cocked low, flicked up and let go
+FLIGHT_GAME = 0.20               # seconds in the air in game: one flip, ~5 cm up
+FLIGHT = FLIGHT_GAME * PACE
+CATCH = RELEASE + FLIGHT
+SETTLE = CATCH + 0.24
+TWIRL0, TWIRL1 = WIND, SETTLE    # (framing.py's names: the flourish)
+BACK_VIA = 5.62                  # through the show's roll on the way back (straight from the catch: 492 deg/s at the wrist)
+NEAR_LIPS, LIPS = 5.98, 6.18
+LET_GO, AWAY = 6.32, 6.58
+LENGTH = 7.26                    # Ignition.GoldenExtraSeconds follows this
+CATCH_MOVE = np.array([0.0, -0.012, 0.0])      # caught this much lower than it left (camera frame)
+COM = 0.0386                     # the cigarette's middle from the carrier (m): it turns about this in the air
 # Framing (Joel 2026-11-26: "too low, I have to freelook down to see it"): the shown and read cigarette sit in the lower
-# middle of the screen looking straight ahead. Band of the cigarette's middle, as the view's vertical tangent over the
-# half-FOV tangent at FOV 65 (-1 bottom edge, 0 the horizon): -0.24..-0.36 is 0.62-0.68 of the screen from the top at
-# FOV 65, 0.66-0.75 at FOV 50, 0.60-0.65 at FOV 75 (vertical FOV: the same at any aspect). Before: show 0.76, read 0.82
-# (0.95 at FOV 50, the hand cut by the screen's bottom edge).
-# 2026-11-27: raising this band to -0.30..-0.18 did not lift the read (it stayed 0.63 of the screen down), moved the
-# stamp's side (stamp u 0.055 -> 0.028, CigaretteArt.GoldStampU) and folded the turn pose's wrist to -60: reverted; the
-# golden interlude is re-authored in the 2026-11-27 visual pass
+# middle of the screen looking straight ahead: the band of the cigarette's middle as the view's vertical tangent over the
+# half-FOV tangent at FOV 65 (-1 bottom edge, 0 the horizon); -0.36..-0.24 is 0.62-0.68 of the screen from the top.
 AIM_Y = (-0.36, -0.24)
 TAN65 = math.tan(math.radians(65.0) / 2)
-# the fingers for the pass: nearly straight, a little apart (gaps the cigarette can sit in), the thumb tucked
-SPIN_CURLS = {1: (40, 30, 10), 2: (10, 12, 6), 3: (10, 12, 6), 4: (12, 14, 8), 5: (14, 16, 8)}
-SPIN_SPREAD = {2: -10, 3: 0, 4: 8, 5: 16}
-HOP = 0.010                      # how far the cigarette rides up over the back of the finger it passes round (m)
-# lying across the fingers it rides on their backs (the hand is palm down to the eye): at the fingers' mid-thickness it
-# was hidden under them for the whole pass, first person 5.3-6.3 s
-ON_BACK = 0.012
-LEFT_DOWN = np.array([-0.03, -0.075, 0.0])     # the left hand and its tool, out of the way below and left
-STAMP_ALONG = (0.0282 + 0.0007, 0.0282 + 0.0073)    # the stamp's ends along the cigarette (m from the filter end)
+HIDDEN_W = 400.0                 # per share of the cigarette behind the fingers
+WRIST_W = 8.0                    # per degree of flex past 40 / deviation past 25
+# the left hand and its tool, out of the way below and left (-0.03, -0.075: the right palm met the left index on its way
+# from the lips to the show, 9.9 mm at 2.6 s)
+LEFT_DOWN = np.array([-0.07, -0.09, 0.0])
+EXIT = 0.2                       # the base clip's right hand this long after GOLD_AT: on its own (clear) way off the cigarette
+# the stamp's ends along the cigarette (m from the filter end): CigaretteArt.StampCentreMm 13 +- StampHalfAlongMm 3.3 past
+# the filter joint (2026-11-28: at 4 mm the fitted pinch's fingertips, 2.5-3.6 cm from the filter end, covered it)
+STAMP_ALONG = (0.0282 + 0.0097, 0.0282 + 0.0163)
 
 
 def _qaxis(axis, deg):
@@ -78,290 +84,353 @@ def _qaxis(axis, deg):
     return np.array([a[0] * math.sin(h), a[1] * math.sin(h), a[2] * math.sin(h), math.cos(h)])
 
 
+def _same_hemi(a, b):
+    return b if float(np.dot(a, b)) >= 0.0 else -b
+
+
 class Golden:
     def __init__(self, style):
         self.style = style
-        s = style
-        rig = s.rig
-        self.r_mouth, self.lips = s.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT)
-        self.r_open = s.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)[0]
-        # the twirl's pivot and axis in the palm's frame (fingers -X, palmar -Y): the point on the cigarette's axis
-        # nearest the middle of the index's and middle finger's first phalanges, in the V grip's curls
-        h = with_(s.relax, curls=dict(CIG_CURLS), spreads=dict(CIG_SPREAD), thumb_y=CIG_THUMB_Y)
-        pts = s.hand_points_cam("R", h)
-        pp, pr = rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar)
-        inv = choreo.qinv(pr)
-        to_palm = lambda p_cam: rigfk.qrot(inv, rig.to_root(p_cam) - pp)
-        gap = (to_palm(pts[1 + 8 + 2]) + to_palm(pts[1 + 16 + 2])) / 2        # index / middle, half way along phalanx 1
-        g_pos, g_rot = np.asarray(CIG_GRIP[0], float), np.asarray(CIG_GRIP[1], float)
-        axis = rigfk.qrot(g_rot, np.array([0.0, 0.0, 1.0]))
-        self.pivot = g_pos + axis * float(np.dot(gap - g_pos, axis))
-        self.spin_axis = nrm(np.cross(np.array([-1.0, 0.0, 0.0]), axis))
-        self.report = {"pivot from filter cm": round(float(np.dot(self.pivot - g_pos, axis)) * 100, 2)}
-        # the fingerpass: the gaps between index|middle, middle|ring, ring|little half way along the first phalanges,
-        # with the fingers as SPIN_* holds them
-        hs = with_(s.relax, curls=dict(SPIN_CURLS), spreads=dict(SPIN_SPREAD), thumb_y=0.0)
-        pts = s.hand_points_cam("R", hs)
-        pp, pr = rig.to_root(hs.pos), choreo.palm_rotation(rig, hs.fingers, hs.palmar)
-        inv = choreo.qinv(pr)
-        to_palm = lambda p_cam: rigfk.qrot(inv, rig.to_root(p_cam) - pp)
-        mids = {d: to_palm(pts[1 + 8 * (d - 1) + 2]) for d in (2, 3, 4, 5)}
-        self.gaps = [(mids[2] + mids[3]) / 2, (mids[3] + mids[4]) / 2, (mids[4] + mids[5]) / 2]
-        self.half_len = 0.0386                       # the cigarette held at its middle, like a pen
-        self.v_axis = axis
-        across = nrm(self.gaps[2] - self.gaps[0])
-        self.across = across if float(np.dot(across, axis)) >= 0.0 else -across
-        self.report["gaps cm apart"] = [round(float(np.linalg.norm(self.gaps[i + 1] - self.gaps[i])) * 100, 2) for i in (0, 1)]
+        grip, curls, ty = style.cig_grips()["pinch"]
+        spreads = {**CIG_SPREAD, **getattr(style, "GRIP_SPREADS", {}).get("pinch", {})}
+        self.pinch = (grip, curls, spreads, ty)
+        self.open_curls = lerp_curls(curls, CIG_OPEN, 0.7)
+        self.report = {"grip": "fitted pinch"}
         self._poses = {}
 
-    # --- poses -------------------------------------------------------------------------------------------
+    # --- helpers ----------------------------------------------------------------------------------------
     def _cig_points(self, pose, a, b, n=6):
-        """Camera-frame points along the cigarette's axis between a and b (m from the filter end)."""
+        """Camera-frame points along the cigarette's axis between a and b (m from the carrier)."""
         rig = self.style.rig
         return [rig.to_cam(pose[0] + rigfk.qrot(pose[1], np.array([0.0, 0.0, a + (b - a) * k / (n - 1)]))) for k in range(n)]
 
-    def _hold(self, at_list, dirs, l_pts, near_stamp=False, ref=None, grip=None, aim=None, side_on_max=0.35, side_on_w=120.0):
-        """The best (cost, hand, prop pose) over filter spots, directions and rolls: an easy wrist, the cigarette (or
-        its stamp) not behind the fingers and side on to the eye, clear of the left hand."""
+    def _attach(self, h):
+        rig = self.style.rig
+        g = self.pinch[0]
+        return choreo.attach(rig, rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar), *g)
+
+    def _open(self, h, k=1.0):
+        """h with the pinch opened (k 1: fully, the thumb off the filter)."""
+        ty = self.pinch[3]
+        return with_(h, curls=lerp_curls(self.pinch[1], self.open_curls, k) if k < 1 else dict(self.open_curls),
+                     thumb_y=ty * (1.0 - 0.4 * k))
+
+    def _avoid(self, l_pts):
         s = self.style
-        rig = s.rig
-        best = None
-        a, b = STAMP_ALONG if near_stamp else (0.03, 0.074)
 
         def avoid(h):
             pts = np.asarray(s.hand_points_cam("R", h))
             d = float(np.min(np.linalg.norm(pts[:, None, :] - l_pts[None, :, :], axis=2)))
             return 3000.0 * max(0.0, 0.07 - d)
+        return avoid
+
+    def _hold(self, at_list, dirs, l_pts, near_stamp=False, ref=None, aim=None, side_on_max=0.35, side_on_w=120.0):
+        """The best (cost, hand, prop pose, hidden) over spots, directions and rolls, in the pinch: an easy wrist, the
+        cigarette (or its stamp) not behind the fingers and side on to the eye, clear of the left hand."""
+        s = self.style
+        rig = s.rig
+        best = None
+        a, b = STAMP_ALONG if near_stamp else (0.03, 0.074)
+        g, curls, spreads, ty = self.pinch
+        clear = self._avoid(l_pts)
+
+        def hidden_of(h, pose):
+            pts = np.asarray(s.hand_points_cam("R", h))
+            cig = self._cig_points(pose, a, b)
+            return sum(s.occludes(pts, p, 1.5, 0.012) > 0.0 for p in cig) / len(cig)
+
+        def avoid(h):
+            # the roll round the cigarette is chosen with the view in mind: fingers in front of it cost here, not after
+            return clear(h) + HIDDEN_W * hidden_of(h, self._attach(h))
 
         for at in at_list:
             for d_ in dirs:
                 d_ = nrm(np.asarray(d_, float))
-                rot = rot_z(rig.dir_to_root(d_), s.right)
-                g, curls, spreads, ty = grip if grip is not None else (CIG_GRIP, CIG_CURLS, CIG_SPREAD, CIG_THUMB_Y)
+                dr = rig.dir_to_root(d_)
+                if np.linalg.norm(np.cross(dr, np.asarray(s.right, float))) < 1e-3:
+                    continue                 # along the roll reference: no roll defined (a NaN pose)
+                rot = rot_z(dr, s.right)
                 c, h, pose = s.held("R", rig.to_root(np.asarray(at, float)), rot, g, curls, spreads,
                                     thumb_y=ty, ref=ref, ref_weight=0.3, avoid=avoid)
-                pts = np.asarray(s.hand_points_cam("R", h))
+                h = with_(h, thumb_y=ty)
+                hidden = hidden_of(h, pose)
                 cig = self._cig_points(pose, a, b)
-                hidden = sum(s.occludes(pts, p, 1.5, 0.012) > 0.0 for p in cig) / len(cig)
                 mid = np.asarray(cig[len(cig) // 2])
                 side_on = abs(float(np.dot(nrm(mid), d_)))          # 0: across the view, 1: pointing at the eye
-                cost = c + 200.0 * hidden + side_on_w * max(0.0, side_on - side_on_max)
+                fl, dv, _ = s.wrist("R", h)
+                # a presenting hand stays easy (the shared comfort cost barely charges below 60 deg of flex)
+                cost = c + side_on_w * max(0.0, side_on - side_on_max) + WRIST_W * (max(0.0, abs(fl) - 40.0) + max(0.0, abs(dv) - 25.0))
                 if aim is not None:
-                    # the cigarette's middle (the stamp when reading) in the band of the screen it is presented in
                     ny = float(mid[1]) / (float(mid[2]) * TAN65)
                     cost += 600.0 * (max(0.0, aim[0] - ny) + max(0.0, ny - aim[1]))
                 if best is None or cost < best[0]:
                     best = (cost, h, pose, hidden)
         return best
 
-    def _spin_hand(self, l_pts):
-        """The hand for the fingerpass, presented: the back of the hand to the eye, the fingers across the view (to the
-        left), low in the middle. Held edge on, far right (searched for the V grip's comfort), the cigarette was end on
-        or hidden under the fingers through every pass (first person 4.9-7.1 s). Scored on the lying cigarette in view
-        at each gap, an easy wrist and the left hand clear. Returns (cost, V-grip hand, cigarette pose) like _hold."""
+    def _at_lips(self, lips, l_pts, ref):
+        """The pinch closed on the filter where the cigarette is in the lips (the base clip's pose there): its roll about
+        its own axis and the elbow searched for an easy wrist near ref's forearm roll, the hand's bone points 2.4 cm clear
+        of the lips (no knuckle at the mouth: the grip libraries' rule) and clear of the left hand. Returns (hand, the
+        cigarette's rotation in the lips for this hand)."""
         s = self.style
-        rig = s.rig
+        g, curls, spreads, ty = self.pinch
+        pos, rot = np.asarray(lips[0], float), np.asarray(lips[1], float)
+        axis = rigfk.qrot(rot, np.array([0.0, 0.0, 1.0]))
+        avoid = self._avoid(l_pts)
+        t_ref = s.wrist("R", ref)[2]
         best = None
-        for x, y in ((0.02, -0.07), (0.05, -0.08), (0.04, -0.06), (0.07, -0.07)):
-            for fa in (-20, 0, 20):                        # fingers: left, tilted up or down
-                for pa in (-25, 0, 25):                    # the back of the hand toward the eye, rocked about the fingers
-                    for hint in ((0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3)):
-                        f0 = nrm(np.array([-math.cos(math.radians(fa)), math.sin(math.radians(fa)), 0.15]))
-                        p0 = nrm(np.array([0.0, -0.25, 1.0]))                   # palm away from the eye
-                        p0 = nrm(p0 - f0 * float(np.dot(p0, f0)))
-                        p0 = nrm(rigfk.qrot(_qaxis(f0, pa), p0))
-                        h = choreo.Hand(np.array([x, y, 0.27]), f0, p0, nrm(np.array(hint)), dict(SPIN_CURLS),
-                                        dict(SPIN_SPREAD), 0.0)
-                        c = s.cost("R", h)
-                        pts = np.asarray(s.hand_points_cam("R", h))
-                        c += 3000.0 * max(0.0, 0.07 - float(np.min(np.linalg.norm(pts[:, None, :] - l_pts[None, :, :], axis=2))))
-                        pr = choreo.palm_rotation(rig, h.fingers, h.palmar)
-                        hidden = 0.0
-                        for u in (TWIRL0 + TILT, TWIRL0 + TILT + (TWIRL1 - TWIRL0 - 2 * TILT) * 0.375):
-                            pose = choreo.attach(rig, rig.to_root(h.pos), pr, *self.fingerpass(u))
-                            cig = self._cig_points(pose, 0.012, 0.065)
-                            hidden += sum(s.occludes(pts, q, 1.5, 0.01) > 0.0 for q in cig) / len(cig) / 2
-                        c += 300.0 * hidden
-                        if best is None or c < best[0]:
-                            best = (c, h, hidden)
-        c, h, hidden = best
-        v = with_(h, curls=dict(CIG_CURLS), spreads=dict(CIG_SPREAD), thumb_y=CIG_THUMB_Y)
-        pose = choreo.attach(rig, rig.to_root(v.pos), choreo.palm_rotation(rig, v.fingers, v.palmar), *CIG_GRIP)
-        self.report["spin hidden"] = round(hidden, 2)
-        self.report["spin wrist"] = [float(x) for x in s.wrist("R", h)]
-        return (c, v, pose, hidden)
+        for roll in range(0, 360, 10):
+            r = rigfk.qmul(rigfk.qaxis(axis, roll), rot)
+            palm = s.palm_from_prop(pos, r, g)
+            for hint in [(0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3), (0.3, -0.9, 0.3), (0.95, 0.0, -0.3)]:
+                h = with_(s.hand_from_palm("R", *palm, curls, spreads, ty, hint), thumb_y=ty)
+                c = s.cost("R", h) + 3.0 * max(0.0, abs(float(s.wrist("R", h)[2] - t_ref)) - 45.0)
+                if best is not None and c >= best[0]:
+                    continue
+                pts = np.asarray(s.hand_points_cam("R", h))
+                c += 4000.0 * max(0.0, 0.024 - float(np.min(np.linalg.norm(pts - MOUTH, axis=1)))) + avoid(h)
+                if best is None or c < best[0]:
+                    best = (c, h, r)
+        self.report["at lips roll cost"] = round(best[0], 1)
+        return best[1], best[2]
 
-    def poses(self, l_low):
-        """The show / turned / read / look hands for a clip whose left hand is l_low during the interlude."""
-        key_ = tuple(np.round(np.asarray(l_low.pos), 3))
+    # --- poses -------------------------------------------------------------------------------------------
+    def poses(self, l_low, r_let_go, lips):
+        """The take / show / turned / read / toss hands for a clip whose left hand is l_low during the interlude, whose
+        right hand leaves the lips at r_let_go and whose cigarette is in the lips at `lips` (pos, rot)."""
+        key_ = (tuple(np.round(np.asarray(l_low.pos), 3)), tuple(np.round(np.asarray(lips[0]), 4)))
         if key_ in self._poses:
             return self._poses[key_]
         s = self.style
+        rig = s.rig
         l_pts = np.asarray(s.hand_points_cam("L", l_low))
+        take, lip_rot = self._at_lips(lips, l_pts, r_let_go)
         dirs = []
-        for az in (-40, -20, 0, 20, 40):
-            for el in (-10, 10, 30):
+        for az in (-60, -40, -20, 0, 20, 40, 60):
+            for el in (-20, 0, 20, 40):
                 ra, re = math.radians(az), math.radians(el)
                 dirs.append((-math.cos(re) * math.cos(ra), math.sin(re), math.cos(re) * math.sin(ra)))
-        # shown, turned and read pinched at the filter between the thumb and index pads (held in the V the hand
-        # covered most of it: the pose read as pointing, a stub of cigarette past the fingers)
-        # the pinch this interlude was authored with (the bone-built one, frozen until the golden stage re-authors it)
-        pg, pc, pty = s.cig_grips_bone()["pinch"]
-        self.pinch = pg
-        pinch = (pg, pc, {}, pty)
-        # (held at palm height -0.10..-0.075 the cigarette was 0.76 of the screen down at FOV 65: raised into AIM_Y)
-        show = self._hold([(x, y, 0.26) for x in (0.03, 0.06, 0.09) for y in (-0.075, -0.06, -0.045)], dirs, l_pts, grip=pinch,
+        show = self._hold([(x, y, 0.26) for x in (0.03, 0.06, 0.09) for y in (-0.075, -0.06, -0.045)], dirs, l_pts, ref=take,
                           aim=AIM_Y)
         # turned: the same spot, the cigarette swung 25 deg about the view's vertical (the light runs along it)
-        show_dir = s.rig.dir_to_cam(rigfk.qrot(show[2][1], np.array([0.0, 0.0, 1.0])))
-        turned = self._hold([s.rig.to_cam(show[2][0]) + np.array([0.0, 0.006, -0.004])],
-                            [rigfk.qrot(_qaxis((0.0, 1.0, 0.0), 25.0), show_dir)], l_pts, ref=show[1], grip=pinch)
-        # read: up close, the stamp in AIM_Y and nearer square on to the eye (side on up to 0.2, was 0.35: 27 deg off)
+        show_dir = rig.dir_to_cam(rigfk.qrot(show[2][1], np.array([0.0, 0.0, 1.0])))
+        turned_ = self._hold([rig.to_cam(show[2][0]) + np.array([0.0, 0.006, -0.004])],
+                             [rigfk.qrot(_qaxis((0.0, 1.0, 0.0), 25.0), show_dir)], l_pts, ref=show[1])
+        # read: up close, the stamp in AIM_Y and nearer square on to the eye
         read = self._hold([(x, y, z) for x in (0.0, 0.025, 0.05) for y in (-0.04, -0.025, -0.01) for z in (0.175, 0.19)], dirs,
-                          l_pts, near_stamp=True, ref=show[1], grip=pinch, aim=AIM_Y, side_on_max=0.2, side_on_w=300.0)
-        # back in the V for the twirl, where it was shown
-        # (at the show's own direction the V needed the wrist rolled 166 deg: a rotation curve flipped sign between
-        # keys and the build refused it): searched near the show spot, every direction, the turn from the show costed
-        twirl = self._spin_hand(l_pts)
-        twirl_dir = s.rig.dir_to_cam(rigfk.qrot(twirl[2][1], np.array([0.0, 0.0, 1.0])))
-        look = self._hold([s.rig.to_cam(twirl[2][0]) + np.array([-0.004, 0.01, -0.01])], [twirl_dir], l_pts, ref=twirl[1])
-        out = {"show": show, "turned": turned, "read": read, "twirl": twirl, "look": look}
+                          l_pts, near_stamp=True, ref=show[1], aim=AIM_Y, side_on_max=0.2, side_on_w=300.0)
+        # the toss: across the view (it flips in the screen's plane), a little further out and low, so the flip stays on
+        # screen; near the read's roll (no spin of the hand round the cigarette between them)
+        across = [d for d in dirs if abs(d[2]) < 0.45]
+        toss = self._hold([(x, y, z) for x in (0.02, 0.05) for y in (-0.085, -0.07) for z in (0.25, 0.28)], across, l_pts,
+                          ref=read[1], side_on_max=0.15, side_on_w=300.0)
+        out = {"take": take, "lip_rot": lip_rot, "show": show, "turned": turned_, "read": read, "toss": toss}
+        self._flight_plan(out)
         # the stamp's place round the cigarette: the side facing the eye in the read pose; its letters toward the tip
         # if the tip is on the right there
-        rig = s.rig
         pos, rot = read[2]
         mid = pos + rigfk.qrot(rot, np.array([0.0, 0.0, sum(STAMP_ALONG) / 2]))
         eye_local = rigfk.qrot(choreo.qinv(rot), rig.to_root(np.zeros(3)) - mid)
         stamp_u = (math.atan2(eye_local[1], eye_local[0]) / (2 * math.pi)) % 1.0
         tip_right = float(rig.dir_to_cam(rigfk.qrot(rot, np.array([0.0, 0.0, 1.0])))[0]) > 0.0
-        self.report.update({k + " wrist": [float(x) for x in s.wrist("R", v[1])] for k, v in out.items()})
-        self.report.update({k + " hidden": round(v[3], 2) for k, v in out.items()})
+        self.report["take wrist"] = [float(x) for x in s.wrist("R", take)]
+        self.report.update({k + " wrist": [float(x) for x in s.wrist("R", out[k][1])] for k in ("show", "turned", "read", "toss")})
+        self.report.update({k + " hidden": round(out[k][3], 2) for k in ("show", "turned", "read", "toss")})
         self.report.update({"stamp u": round(stamp_u, 3), "text to tip": tip_right,
                             "read distance cm": round(float(np.linalg.norm(rig.to_cam(mid))) * 100, 1)})
-        # every clip's read pose (each clip's own lowered left hand): one GoldStampU serves them all, so they must agree
         self.report.setdefault("stamp u per left hand", []).append(round(stamp_u, 3))
         self._poses[key_] = out
         return out
 
-    # --- the twirl ---------------------------------------------------------------------------------------
-    def _arc(self, a, b):
-        """Shortest rotation (quaternion) taking direction a to b."""
-        a, b = nrm(a), nrm(b)
-        c = np.cross(a, b)
-        d = float(np.dot(a, b))
-        if np.linalg.norm(c) < 1e-6:
-            return np.array([0.0, 0.0, 0.0, 1.0]) if d > 0 else _qaxis(np.array([1.0, 0.0, 0.0]), 180.0)
-        return _qaxis(c, math.degrees(math.atan2(float(np.linalg.norm(c)), d)))
-
-    def fingerpass(self, u):
-        """The cigarette in the palm's frame during the fingerpass (TWIRL0..TWIRL1): out of the V into lying across the
-        fingers held at its middle in the index|middle gap (TILT), half a turn round the middle finger into the
-        middle|ring gap, half round the ring finger into ring|little, back the same way (four half turns: it ends as it
-        began), riding up over the back of each finger it passes, then back into the V (TILT)."""
-        g_pos, g_rot = np.asarray(CIG_GRIP[0], float), np.asarray(CIG_GRIP[1], float)
-        lie_q = rigfk.qmul(self._arc(self.v_axis, self.across), g_rot)
-
-        def pose(centre, q):
-            ax = rigfk.qrot(q, np.array([0.0, 0.0, 1.0]))
-            return centre - ax * self.half_len, q
-
-        t0, t1 = TWIRL0 + TILT, TWIRL1 - TILT
-        if u < t0 or u >= t1:
-            # tilting between the V (held 1.17 cm from the filter) and lying across at gap 1 (held at its middle)
-            w = ease((u - TWIRL0) / TILT if u < t0 else 1.0 - (u - t1) / TILT, "smooth")
-            v_centre = g_pos + self.v_axis * self.half_len
-            centre = v_centre * (1 - w) + (self.gaps[0] + np.array([0.0, ON_BACK, 0.0])) * w
-            q = choreo.slerp(g_rot, lie_q if float(np.dot(g_rot, lie_q)) >= 0 else -lie_q, w)
-            return pose(centre, q)
-        # four passes: round the middle finger, the ring finger, the ring finger back, the middle finger back
-        passes = [(0, 1, 1.0), (1, 2, 1.0), (2, 1, -1.0), (1, 0, -1.0)]
-        k = min(3, int((u - t0) / ((t1 - t0) / 4)))
-        f = ease(((u - t0) - k * (t1 - t0) / 4) / ((t1 - t0) / 4), "smooth")
-        a, b, sign = passes[k]
-        # the pose at the start of this pass: lying across at gap a, turned by the passes before (net 0 or 360)
-        turned = sum(180.0 * passes[i][2] for i in range(k))
-        y = np.array([0.0, 1.0, 0.0])                # the back of the hand (palmar is -y)
-        q_start = rigfk.qmul(_qaxis(y, turned), lie_q)
-        c = (self.gaps[a] + self.gaps[b]) / 2
-        r = _qaxis(y, 180.0 * sign * f)
-        centre = c + rigfk.qrot(r, self.gaps[a] - c) + y * (ON_BACK + HOP * math.sin(math.pi * f))
-        return pose(centre, rigfk.qmul(r, q_start))
-
-    def grip_at(self, u):
-        """The cigarette in the right palm's frame at interlude time u: the V grip at the lips, slid into the pinch on
-        the way to the show (the fingers change round it, nothing jumps), the pinch while shown, turned and read, back
-        into the V on the way down, turned `spin(u)` about the pivot through the twirl."""
-        def mix(a, b, w):
-            w = ease(min(1.0, max(0.0, w)), "smooth")
-            qa, qb = np.asarray(a[1], float), np.asarray(b[1], float)
-            if float(np.dot(qa, qb)) < 0.0:
-                qb = -qb
-            return (np.asarray(a[0], float) * (1 - w) + np.asarray(b[0], float) * w, choreo.slerp(qa, qb, w))
-
-        if REGRAB + 0.16 <= u < READ_OUT:
-            return mix(CIG_GRIP, self.pinch, (u - (REGRAB + 0.16)) / (SHOW - (REGRAB + 0.16)))
-        if READ_OUT <= u < BACK:
-            return mix(self.pinch, CIG_GRIP, (u - READ_OUT) / (BACK - READ_OUT))
-        if TWIRL0 <= u < TWIRL1:
-            return self.fingerpass(u)
-        return CIG_GRIP
-
-    def right_keys(self, r_let_go, poses):
-        """The right hand through the interlude, from and back to the base clip's hand at GOLD_AT."""
-        show, turned, read, twirl, look = (poses[k][1] for k in ("show", "turned", "read", "twirl", "look"))
-        # the fingers straightened and a little apart for the fingerpass, the hand lifted a touch and rocking with it
-        spin = with_(twirl, curls=dict(SPIN_CURLS), spreads=dict(SPIN_SPREAD), thumb_y=0.0, move=(0.0, 0.01, 0.0))
-        near = self.style.near_lips
-        return [key(0.0, r_let_go),
-                key(HESITATE, with_(r_let_go, move=(0.004, -0.004, -0.002)), "smooth"),
-                key(REGRAB_OPEN, self.r_open, "smooth"), key(REGRAB, self.r_mouth),
-                key(REGRAB + 0.16, near(self.r_mouth, 0.03), "pass"),
-                key(SHOW, show, "smooth"), key(TURN_TO, turned, "smooth"), key(TURN_BACK, show, "smooth"),
-                key(READ_IN, read, "smooth"), key(READ_OUT, with_(read, move=(0.0, 0.002, 0.003)), "smooth"),
-                key(BACK, twirl, "smooth"),
-                key(TWIRL0, twirl, "smooth"), key(TWIRL0 + TILT, spin, "smooth"),
-                *self.pass_keys(spin),
-                key(TWIRL1 - TILT, spin, "smooth"), key(TWIRL1, twirl, "smooth"),
-                key(CAUGHT, twirl, "smooth"), key(LOOK, look, "smooth"),
-                key(NEAR_LIPS, near(self.r_mouth), "pass"), key(LIPS, self.r_mouth), key(LIPS + 0.06, self.r_open),
-                key(LET_GO, r_let_go, "out"), key(LENGTH, r_let_go)]
-
-    def pass_keys(self, spin):
-        """The hand driving the fingerpass (Joel: a still hand with the cigarette sliding through it looked wrong): on
-        each half turn the finger it rolls over dips at the knuckle while its neighbours lift and the gap ahead opens,
-        the wrist rocks into the pass (forearm roll, a little flex) and settles back past centre, and the hand shifts
-        a little against the cigarette's travel so it stays in the middle of the view."""
+    # --- the toss ----------------------------------------------------------------------------------------
+    def _flight_plan(self, P):
+        """The hands for the toss and the cigarette's flight between RELEASE and CATCH: the centre of mass on a parabola,
+        one full turn (so it lands as it left) about the axis across the cigarette and the view, filter up first."""
         s = self.style
         rig = s.rig
-        t0, t1 = TWIRL0 + TILT, TWIRL1 - TILT
-        P = (t1 - t0) / 4
-        # the cigarette's travel across the hand (index side -> little side), in the camera's frame
-        pr = choreo.palm_rotation(rig, spin.fingers, spin.palmar)
-        travel = nrm(rig.dir_to_cam(rigfk.qrot(pr, self.gaps[2] - self.gaps[0])))
-        step = float(np.linalg.norm(self.gaps[1] - self.gaps[0]))
-        passes = [(3, 1.0, 0, 1), (4, 1.0, 1, 2), (4, -1.0, 2, 1), (3, -1.0, 1, 0)]   # finger, direction, gap from, to
-        keys = []
-        for k, (f, sign, ga, gb) in enumerate(passes):
-            at_mid = t0 + (k + 0.5) * P
-            at_end = t0 + (k + 1) * P
-            c = spin.curls[f]
-            curls = {f: (c[0] + 28, c[1] + 10, c[2] + 4)}
-            for n in (f - 1, f + 1):
-                cn = spin.curls[n]
-                curls[n] = (cn[0] - 8, cn[1] - 4, cn[2])
-            ahead = gb + 2                                       # the finger on the far side of the gap it goes to
-            spreads = {ahead: spin.spreads.get(ahead, 0.0) + 6.0 * sign} if ahead in (2, 3, 4, 5) else {}
-            shift = -travel * step * 0.35 * ((ga + gb) / 2.0 - 1.0)
-            mid = turned(with_(spin, curls=curls, spreads=spreads), flex=6.0, twist=14.0 * sign,
-                         move=tuple(shift + np.array([0.0, 0.004, 0.0])))
-            settle = turned(spin, twist=-4.0 * sign, move=tuple(-travel * step * 0.35 * (gb - 1.0)))
-            keys += [key(at_mid, mid, "smooth"), key(at_end, settle, "smooth")]
-        return keys[:-1]                                         # the last settle is the spin key at TWIRL1 - TILT
+        toss = P["toss"][1]
+        wind = turned(toss, flex=-12.0, move=(0.0, -0.035, 0.004))          # cocked low, tips back
+        rel = turned(toss, flex=8.0, move=(0.0, 0.025, 0.0))                 # flicked up: let go here
+        catch = with_(rel, move=tuple(CATCH_MOVE))
+        p0, q0 = self._attach(rel)
+        p1, q1 = self._attach(catch)
+        axis = rigfk.qrot(q0, np.array([0.0, 0.0, 1.0]))
+        c0 = np.asarray(p0) + axis * COM
+        c1 = np.asarray(p1) + axis * COM
+        up = nrm(rig.dir_to_root(np.array([0.0, 1.0, 0.0])))
+        view = nrm(c0 - rig.to_root(np.zeros(3)))
+        # turning about the line of sight (squared off the cigarette's axis): it stays side on, the flip drawn in the screen's
+        # plane (2026-11-28: about axis x view it swung end on to the eye half way round)
+        spin = nrm(view - axis * float(np.dot(view, axis)))
+        # the sense that lifts the filter end (the carrier side, -axis from the centre) first
+        filt = -axis * COM
+        if float(np.dot(rigfk.qrot(_qaxis(spin, 10.0), filt) - filt, up)) < 0.0:
+            spin = -spin
+        g = -up * G_CLIP
+        v0 = (c1 - c0 - 0.5 * g * FLIGHT ** 2) / FLIGHT
+        self.flight = {"c0": c0, "v0": v0, "g": g, "q0": np.asarray(q0, float), "spin": spin}
+        peak = float(np.dot(v0, up)) ** 2 / (2 * G_CLIP)
+        self.report["toss"] = {"peak cm": round(peak * 100, 1), "launch m/s (game)": round(float(np.linalg.norm(v0)) * PACE, 2),
+                               "turns/s (game)": round(1.0 / FLIGHT_GAME, 1)}
+        P["wind"], P["release"], P["catch"] = wind, rel, catch
+
+    def flight_pose(self, u):
+        """The cigarette's carrier pose (root frame) at interlude time u in the air."""
+        f = self.flight
+        tau = min(max(u - RELEASE, 0.0), FLIGHT)
+        c = f["c0"] + f["v0"] * tau + 0.5 * f["g"] * tau * tau
+        w = tau / FLIGHT
+        q = rigfk.qmul(_qaxis(f["spin"], 360.0 * w), f["q0"])
+        return c - rigfk.qrot(q, np.array([0.0, 0.0, COM])), q
+
+    # --- keys --------------------------------------------------------------------------------------------
+    def right_keys(self, r_let_go, r_exit, r_join, P):
+        """The right hand through the interlude, from and back to the base clip's hand at GOLD_AT. It leaves and comes back
+        along the base clip's own way off the cigarette (r_exit, EXIT s on), which the stage 3 contact check cleared: moved
+        straight down from the release, then back from the pinch, its middle finger went 3.6 mm through the cigarette."""
+        s = self.style
+        take, show, turned_, read = P["take"], P["show"][1], P["turned"][1], P["read"][1]
+        wind, rel, catch = P["wind"], P["release"], P["catch"]
+        take_open = self._open(take)
+        back = lambda h: with_(h, move=(0.010, -0.016, -0.008))          # off the lips, down and out (the handoff's)
+        out = s.near_lips(take, 0.03)
+        caught = with_(catch, move=(0.0, -0.012, 0.0))                       # gives with the catch
+        return [key(EXIT, r_exit),
+                key(HESITATE, r_exit, "smooth"),
+                key(TAKE_OPEN - 0.22, back(take_open), "smooth"),
+                key(TAKE_OPEN, take_open, "in"), key(TAKE, take), key(TAKE + 0.1, take),
+                key(OUT, out, "pass"),
+                key(SHOW, show, "smooth"), key(TURN_TO, turned_, "smooth"), key(TURN_BACK, show, "smooth"),
+                key(READ_IN, read, "smooth"), key(READ_OUT, with_(read, move=(0.0, 0.002, 0.003)), "smooth"),
+                key(WIND, wind, "smooth"), key(RELEASE, rel, "pass"),
+                # the fingers spring open as it leaves; the hand follows through up and comes back under it, open
+                key(RELEASE + 0.06, self._open(with_(rel, move=(0.0, 0.012, 0.0))), "smooth"),
+                key(CATCH - 0.04, self._open(with_(catch, move=(0.0, 0.004, 0.0)), 0.6), "smooth"),
+                key(CATCH, catch, "smooth"), key(CATCH + 0.12, caught, "smooth"),
+                key(SETTLE, with_(catch, move=(0.0, -0.006, 0.0)), "smooth"),
+                key(BACK_VIA, P["show"][1], "smooth"),
+                key(NEAR_LIPS, s.near_lips(take), "pass"), key(LIPS, take), key(LIPS + 0.06, take),
+                key(LET_GO, take_open, "away"), key(AWAY, back(take_open), "smooth"),
+                # there first, then the left hand brings its tool back up past it (both at once: no clear path)
+                key(LENGTH - 0.32, r_join, "smooth"), key(LENGTH, r_join)]
+
+    def cigarette_at(self, u, lips, lip_rot):
+        """Who holds the cigarette at interlude time u: the lips (pose) before TAKE and from LIPS on, rolling about its own
+        axis between the base clip's roll and the pinch's; the pinch from TAKE to RELEASE and from CATCH to LIPS; the air
+        between RELEASE and CATCH."""
+        pos, rot = np.asarray(lips[0], float), np.asarray(lips[1], float)
+        lr = _same_hemi(rot, np.asarray(lip_rot, float))
+        if u < TAKE:
+            w = ease(min(1.0, max(0.0, (u - 0.2) / (TAKE - 0.25))), "smooth")
+            return ("pose", pos, choreo.slerp(rot, lr, w))
+        if u >= LIPS:
+            w = ease(min(1.0, max(0.0, (u - (LET_GO + 0.08)) / (LENGTH - 0.12 - (LET_GO + 0.08)))), "smooth")
+            return ("pose", pos, choreo.slerp(lr, rot, w))
+        if RELEASE <= u < CATCH:
+            p, q = self.flight_pose(u)
+            return ("pose", p, q)
+        return ("hand", "R", self.pinch[0])
 
     def left_at(self, l0, u):
-        """The base clip's left hand at GOLD_AT, its tool lowered out of the way while the right hand is busy."""
-        w = ease(min(1.0, max(0.0, (u - 0.25) / 0.7)), "smooth") * (1.0 - ease(min(1.0, max(0.0, (u - (LENGTH - 0.8)) / 0.7)), "smooth"))
+        """The base clip's left hand at GOLD_AT, its tool lowered out of the way from the start (it is by the mouth when the
+        right hand comes back for the cigarette) and brought back up at the end."""
+        w = ease(min(1.0, max(0.0, (u - 0.05) / 0.5)), "smooth") * (1.0 - ease(min(1.0, max(0.0, (u - (LENGTH - 0.45)) / 0.44)), "smooth"))
         return with_(l0, move=tuple(LEFT_DOWN * w))
+
+
+# clearances on the bone points (the skin is ~1-1.5 cm off them): the right hand to the cigarette's axis when it isn't
+# holding it, and to the left hand and its tool
+CLEAR_CIG, CLEAR_LEFT = 0.021, 0.038     # (0.017, 0.032 left one thickest-glove frame of each, 3-7 mm)
+TOOL_PTS = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.03), (0.0, 0.0, 0.06), (0.012, 0.0, 0.03), (-0.012, 0.0, 0.03))
+
+
+def _seg_dist(pts, seg):
+    a, b = seg
+    ab = b - a
+    t = np.clip(((pts - a) @ ab) / float(ab @ ab), 0.0, 1.0)
+    return np.linalg.norm(pts - (a + t[:, None] * ab), axis=1)
+
+
+def _margin(style, track, obstacles, t0, t1, step=1.0 / 30.0):
+    """The worst clearance (m past the limits; negative: too close) of the right hand between t0 and t1, and when."""
+    worst, at = 1.0, None
+    u = t0 + step
+    while u < t1 - 1e-6:
+        R = np.asarray(style.hand_points_cam("R", track.at(u)))
+        left, seg = obstacles(u)
+        m = float(np.min(np.linalg.norm(R[:, None, :] - left[None, :, :], axis=2))) - CLEAR_LEFT
+        if seg is not None:
+            m = min(m, float(np.min(_seg_dist(R, seg))) - CLEAR_CIG)
+        if m < worst:
+            worst, at = m, u
+        u += step
+    return worst, at
+
+
+def _max_turn(style, track, t0, t1, step=1.0 / 30.0):
+    """The palm's fastest turn between t0 and t1 (deg/s)."""
+    rig = style.rig
+    worst, prev, u = 0.0, None, t0
+    while u <= t1 + 1e-6:
+        h = track.at(u)
+        q = choreo.palm_rotation(rig, h.fingers, h.palmar)
+        if prev is not None:
+            d = abs(float(np.dot(q, prev)))
+            worst = max(worst, 2.0 * math.degrees(math.acos(min(1.0, d))) / step)
+        prev, u = q, u + step
+    return worst
+
+
+TURN_OK = 400.0                  # deg/s: the light-up audit's wrist-flip line
+
+
+def clear_keys(style, keys, obstacles):
+    """Each move between two keys (0.15 s or longer) that brings the right hand too near the left hand, its tool or the
+    cigarette in the lips gets a via key: the hand where the move would have it then, shifted (camera frame, up to 6 cm)
+    to the clearest path (2026-11-28 contact check: the right palm met the left index and the lighter on the way down
+    from the lips and on the way to the base's resting pose; the fingers crossed the cigarette reaching for the filter)."""
+    keys = list(keys)
+    done = []
+    i = 0
+    offs = [np.array([x, y, z]) for x in (-0.09, -0.06, -0.03, 0.0, 0.03, 0.06, 0.09) for y in (-0.09, -0.06, -0.03, 0.0, 0.03, 0.06)
+            for z in (-0.04, 0.0, 0.04)]
+    while i < len(keys) - 1:
+        t0, t1 = keys[i][0], keys[i + 1][0]
+        if t1 - t0 >= 0.15:
+            worst, at = _margin(style, Track(keys, flow=True), obstacles, t0, t1)
+            if worst < 0.0:
+                mid = Track(keys, flow=True).at(at)
+                best = (worst, None)
+                for o in offs:
+                    if not o.any():
+                        continue
+                    trial = keys[:i + 1] + [key(at, with_(mid, move=tuple(o)), "pass")] + keys[i + 1:]
+                    tr = Track(trial, flow=True)
+                    # a via point that bunches the hand's turn into a wrist flip costs too (2026-11-28: 633 deg/s)
+                    m = (_margin(style, tr, obstacles, t0, t1)[0] - 0.05 * float(np.linalg.norm(o))
+                         - 0.0001 * max(0.0, _max_turn(style, tr, t0, t1) - TURN_OK))
+                    if m > best[0]:
+                        best = (m, o)
+                if best[1] is not None:
+                    keys.insert(i + 1, key(at, with_(mid, move=tuple(best[1])), "pass"))
+                    done.append((round(t0, 2), round(at, 2), [round(float(x) * 100) for x in best[1]], round(worst * 100, 1), round(best[0] * 100, 1)))
+                    i += 2
+                    continue
+        i += 1
+    return keys, done
+
+
+def join_time(frame, step=1.0 / 30.0):
+    """Seconds after GOLD_AT when the base clip's right hand has come to rest off the lips (palm under 1.5 cm/s), within
+    0.2..1.0 s; 0.6 if it never does."""
+    prev = frame(GOLD_AT + 0.2)[0]["R"].pos
+    t = 0.2 + step
+    while t <= 1.0:
+        cur = frame(GOLD_AT + t)[0]["R"].pos
+        if np.linalg.norm(cur - prev) / step < 0.015:
+            return t
+        prev, t = cur, t + step
+    return 0.6
 
 
 def shift_timeline(tl, at, by):
@@ -378,42 +447,77 @@ def golden_clip(style, gold, base, name=None, base_name=None):
     names, to carry the tool clips' timeline, moments, grips and lips window over (shifted) for the checks."""
     length, frame, events, blend_in, blend_out = base
     hands0, props0, flags0, dip0 = frame(GOLD_AT)
-    l_low = with_(hands0["L"], move=tuple(LEFT_DOWN))
-    poses = gold.poses(l_low)
-    right = Track(gold.right_keys(hands0["R"], poses))
     lips = props0["cigarette"]
     if lips[0] != "pose":
         raise ValueError(f"{base_name}: the cigarette isn't in the lips at {GOLD_AT} s")
+    l_low = with_(hands0["L"], move=tuple(LEFT_DOWN))
+    P = gold.poses(l_low, hands0["R"], (lips[1], lips[2]))
+    # where the base clip's right hand comes to rest after its own release: the interlude ends there and holds it while
+    # the base replays its first `join` s (rising off the lips), so nothing moves at the seam (ending on the release pose and
+    # leaving again: 438 deg/s and a 73 cm/s jump there)
+    join = join_time(frame)
+    r_join = frame(GOLD_AT + join)[0]["R"]
+    keys = gold.right_keys(hands0["R"], frame(GOLD_AT + EXIT)[0]["R"], r_join, P)
+    lighter0 = props0.get("lighter")
+
+    def obstacles(u):
+        """What the right hand must stay clear of at interlude time u: the left hand (as left_at moves it), the tool in
+        it, and the cigarette while the right hand isn't holding it (in the lips)."""
+        lh = gold.left_at(hands0["L"], u)
+        pts = list(style.hand_points_cam("L", lh))
+        if lighter0 is not None and lighter0[0] == "hand" and flags0.get("lighter"):
+            lp, lq = choreo.attach(style.rig, style.rig.to_root(lh.pos), choreo.palm_rotation(style.rig, lh.fingers, lh.palmar), *lighter0[2])
+            pts += [style.rig.to_cam(lp + rigfk.qrot(lq, np.array(o))) for o in TOOL_PTS]
+        cig = gold.cigarette_at(u, (lips[1], lips[2]), P["lip_rot"])
+        seg = None
+        # (not while the hand closes on it at the lips or lets go of it there: touching it is the point)
+        at_lips = TAKE_OPEN - 0.05 <= u <= OUT or NEAR_LIPS <= u <= LET_GO + 0.05
+        if cig[0] == "pose" and not (RELEASE <= u < CATCH) and not at_lips:
+            a = np.asarray(cig[1]); q = np.asarray(cig[2])
+            seg = (style.rig.to_cam(a), style.rig.to_cam(a + rigfk.qrot(q, np.array([0.0, 0.0, 0.084]))))
+        return np.asarray(pts), seg
+
+    keys, cleared = clear_keys(style, keys, obstacles)
+    gold.report.setdefault("cleared", []).append(cleared)
+    right = Track(keys, flow=True)
+    gold.report.setdefault("join s", []).append(round(join, 2))
     tl2 = None
     timelines = getattr(style, "timelines", {})
     tool = None
     for k in list(timelines):
         if base_name and k in (base_name, base_name.replace("smoker_start_", "")):
             tool = k
+    moments = [GOLD_AT + u for u in (HESITATE, TAKE, SHOW, TURN_TO, READ_IN, (READ_IN + READ_OUT) / 2, WIND, RELEASE,
+                                     RELEASE + FLIGHT / 2, CATCH, SETTLE, LIPS)]
     if tool is not None:
         tl2 = shift_timeline(timelines[tool], GOLD_AT, LENGTH)
         style.timelines[name] = tl2
         style.tool_grips[name] = style.tool_grips[tool]
-        style.moments[name] = ([t for t in style.moments.get(tool, []) if t <= GOLD_AT]
-                               + [GOLD_AT + u for u in (HESITATE, REGRAB, SHOW, TURN_TO, READ_IN, (READ_IN + READ_OUT) / 2,
-                                                        TWIRL0 + TILT, *[TWIRL0 + TILT + (k + 0.5) * (TWIRL1 - TWIRL0 - 2 * TILT) / 4 for k in range(4)],
-                                                        TWIRL1 - TILT, CAUGHT, LIPS)]
+        style.moments[name] = ([t for t in style.moments.get(tool, []) if t <= GOLD_AT] + moments
                                + [t + LENGTH for t in style.moments.get(tool, []) if t > GOLD_AT])
         if hasattr(style, "contact_times") and tool in style.contact_times:
             style.contact_times[name] = [t + LENGTH if t > GOLD_AT else t for t in style.contact_times[tool]]
     lw = getattr(style, "lips_window", {}).get(base_name)
     if lw is not None:
-        style.lips_window[name] = [(lw[0], GOLD_AT + REGRAB), (GOLD_AT + LIPS, lw[1] + LENGTH)]
+        style.lips_window[name] = [(lw[0], GOLD_AT + TAKE), (GOLD_AT + LIPS, lw[1] + LENGTH)]
+    # the toss in the air: the audits leave it out of the held phases (grip_audit.phases_for)
+    style.golden_air = (GOLD_AT + RELEASE, GOLD_AT + CATCH)
 
     def gframe(t):
         if t < GOLD_AT:
             return frame(t)
         if t >= GOLD_AT + LENGTH:
-            return frame(t - LENGTH)
+            out = frame(t - LENGTH)
+            if t < GOLD_AT + LENGTH + join:
+                hands = dict(out[0])
+                hands["R"] = r_join
+                return (hands,) + tuple(out[1:])
+            return out
         u = t - GOLD_AT
-        hands = {"R": right.at(u), "L": gold.left_at(hands0["L"], u)}
+        # the first EXIT s are the base clip's own release (it leaves the cigarette at once, cleared in stage 3)
+        hands = {"R": frame(t)[0]["R"] if u < EXIT else right.at(u), "L": gold.left_at(hands0["L"], u)}
         props = dict(props0)
-        props["cigarette"] = ("hand", "R", gold.grip_at(u)) if REGRAB <= u < LIPS else lips
+        props["cigarette"] = gold.cigarette_at(u, (lips[1], lips[2]), P["lip_rot"])
         return hands, props, dict(flags0), dip0
 
     ev = []

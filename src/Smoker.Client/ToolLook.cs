@@ -105,12 +105,15 @@ namespace Smoker.Client
         }
 
         private static Material[] _golden;
-        private static Mesh _stampMesh;
-        public const string StampName = "GoldStamp";
+        private static Material _goldenFrom;
+        private static bool _goldenGame;
 
         /// <summary>The rare golden cigarette's finish, put on after the brand (ApplyBrand sets the paper, filter and band
-        /// every smoke, so a golden one never leaves its paper on the next): metallic gold paper and filter, the game's
-        /// reflections give the highlights. Not golden: only the stamp needs hiding.</summary>
+        /// every smoke, so a golden one never leaves its paper on the next). The gold is the game's own: the Gold Zibbo's
+        /// material (EFT's p0/Reflective/Bumped Specular, its gold specular and reflection colour and its cubemap) with
+        /// Smoker's paper maps on it, the SPT stamp engraved in them (CigaretteArt.GoldPaper/GoldPaperNormal). Until
+        /// (or unless) the Gold Zibbo's model is loaded, the Standard fallback: metallic gold, the stamp only in the
+        /// albedo (this bundle's Standard has no normal-map variant).</summary>
         public static void ApplyGolden(Transform cigarette, bool golden, Material opaque)
         {
             if (cigarette == null || opaque == null)
@@ -120,59 +123,83 @@ namespace Smoker.Client
 
             try
             {
-                var paper = cigarette.Find("Paper")?.GetComponent<Renderer>();
-                var stamp = cigarette.Find(StampName);
                 if (!golden)
                 {
                     // ApplyBrand has already put this smoke's own paper, filter and band back on
-                    if (stamp != null && stamp.gameObject.activeSelf)
-                    {
-                        stamp.gameObject.SetActive(false);
-                    }
-
                     return;
                 }
 
-                if (_golden == null)
+                var game = GameMaterials.TryGetValue(Tool.GoldZibbo, out var zm) && zm != null && zm.Length > 0 && zm[0] != null
+                    && zm[0].HasProperty("_BumpMap") ? zm[0] : null;
+                // the Zibbo's materials die with the raid's bundles: build again from this raid's
+                if (_golden == null || _golden[0] == null || (game != null && game != _goldenFrom) || (game == null && _goldenGame))
                 {
-                    // the colour is in the textures (CigaretteArt.GoldPaper / GoldFilter): white tints, metal and gloss here
-                    _golden = new[]
-                    {
-                        CigaretteLook.Clone(opaque, "paper_gold", CigaretteLook.Tex("paper_gold", CigaretteArt.GoldPaper), Color.white, 0.82f, 0.95f),
-                        CigaretteLook.Clone(opaque, "filter_gold", CigaretteLook.Tex("filter_gold", CigaretteArt.GoldFilter), Color.white, 0.62f, 0.75f),
-                        CigaretteLook.Clone(opaque, "band_gold", CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true), new Color(0.10f, 0.08f, 0.05f), 0.6f, 0.3f),
-                        // the SPT stamp: enamel, not metal
-                        CigaretteLook.Clone(opaque, "stamp_gold", CigaretteLook.Tex("stamp_gold", CigaretteArt.GoldStamp), Color.white, 0.55f, 0f),
-                    };
+                    _golden = game != null ? GameGold(game, opaque) : StandardGold(opaque);
+                    _goldenFrom = game;
+                    _goldenGame = game != null;
+                    SmokerPlugin.Log.LogInfo($"Smoker: golden cigarette finish: {(_goldenGame ? $"the game's gold ({game.shader.name}, from the Gold Zibbo), the stamp engraved" : "Standard metallic fallback (the Gold Zibbo's model isn't loaded), the stamp in the colour only")}");
                 }
 
                 Set(cigarette, "Paper", _golden[0]);
                 Set(cigarette, "Filter", _golden[1]);
                 Set(cigarette, "Band", _golden[2]);
-                if (stamp == null && paper != null)
-                {
-                    // its own object, outside the paper: the burn-down scales the paper, which would squash the letters
-                    var go = new GameObject(StampName) { layer = paper.gameObject.layer };
-                    go.transform.SetParent(cigarette, false);
-                    _stampMesh = _stampMesh != null ? _stampMesh : CigaretteLook.ToMesh(CigaretteArt.StampMesh(CigaretteBurn.PaperStart), "stamp");
-                    go.AddComponent<MeshFilter>().sharedMesh = _stampMesh;
-                    var r = go.AddComponent<MeshRenderer>();
-                    r.sharedMaterial = _golden[3];
-                    r.shadowCastingMode = paper.shadowCastingMode;
-                    CigaretteLook.InWorldLight(r);
-                    stamp = go.transform;
-                }
-
-                if (stamp != null && !stamp.gameObject.activeSelf)
-                {
-                    stamp.gameObject.SetActive(true);
-                }
             }
             catch (Exception ex)
             {
                 SmokerPlugin.Log.LogWarning($"Smoker: keeping the ordinary cigarette look: {ex.Message}");
             }
         }
+
+        private static Material[] GameGold(Material zibbo, Material opaque)
+        {
+            Material Gold(string name, Texture2D main, Texture2D bump)
+            {
+                // the Zibbo's shader and every setting (_SpecColor, _ReflectColor, _Cube, _SpecVals...), Smoker's maps
+                var m = new Material(zibbo) { name = "smoker_" + name };
+                m.SetTexture("_MainTex", main);
+                m.SetTextureScale("_MainTex", Vector2.one);
+                m.SetTextureOffset("_MainTex", Vector2.zero);
+                m.SetTexture("_BumpMap", bump);
+                m.SetTextureScale("_BumpMap", Vector2.one);
+                m.SetTextureOffset("_BumpMap", Vector2.zero);
+                if (m.HasProperty("_Color"))
+                {
+                    m.SetColor("_Color", Color.white);
+                }
+
+                UnityEngine.Object.DontDestroyOnLoad(m);
+                return m;
+            }
+
+            var flat = CigaretteLook.Tex("flat_normal", () =>
+            {
+                var img = new CigaretteArt.Image(4, 4);
+                for (var y = 0; y < 4; y++)
+                {
+                    for (var x = 0; x < 4; x++)
+                    {
+                        img.Set(x, y, 1f, 0.5f, 0.5f, 0.5f);
+                    }
+                }
+
+                return img;
+            }, true, true);
+            return new[]
+            {
+                Gold("paper_gold_game", CigaretteLook.Tex("paper_gold_game", () => CigaretteArt.GoldPaper(true)),
+                    CigaretteLook.Tex("paper_gold_normal", CigaretteArt.GoldPaperNormal, false, true)),
+                Gold("filter_gold_game", CigaretteLook.Tex("filter_gold_game", () => CigaretteArt.GoldFilter(true)), flat),
+                CigaretteLook.Clone(opaque, "band_gold", CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true), new Color(0.10f, 0.08f, 0.05f), 0.6f, 0.3f),
+            };
+        }
+
+        private static Material[] StandardGold(Material opaque) => new[]
+        {
+            // the colour is in the textures: white tints, metal and gloss here
+            CigaretteLook.Clone(opaque, "paper_gold", CigaretteLook.Tex("paper_gold", () => CigaretteArt.GoldPaper(false)), Color.white, 0.82f, 0.95f),
+            CigaretteLook.Clone(opaque, "filter_gold", CigaretteLook.Tex("filter_gold", () => CigaretteArt.GoldFilter(false)), Color.white, 0.62f, 0.75f),
+            CigaretteLook.Clone(opaque, "band_gold", CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true), new Color(0.10f, 0.08f, 0.05f), 0.6f, 0.3f),
+        };
 
         private static void Set(Transform root, string part, Material m)
         {

@@ -36,8 +36,8 @@ namespace Smoker.Client
 
 
     /// <summary>The discarded cigarette: a world-space copy released on the clip's SmokerRelease frame. It leaves with
-    /// the tip's measured velocity and spin at that frame (plus, for a toss, the fingers' small push along the same
-    /// line), so the path continues the gesture; lands on terrain/high-poly collision and smoulders a while, smoking
+    /// the speed and spin measured over the frames the clip carried it in the air (each discard's own launch), so the
+    /// path continues the gesture exactly; lands on terrain/high-poly collision and smoulders a while, smoking
     /// from its tip, then goes out.</summary>
     internal sealed class ThrownCigarette : MonoBehaviour
     {
@@ -79,21 +79,12 @@ namespace Smoker.Client
             copy.SetActive(true);
 
             var thrown = copy.AddComponent<ThrownCigarette>();
-            var along = velocity.sqrMagnitude > 1e-4f ? velocity.normalized : Vector3.zero;
-            switch (kind)
-            {
-                case 1: // drop: the fingers just open; it falls with the hand's own drift
-                    thrown._velocity = velocity + Random.insideUnitSphere * 0.05f;
-                    thrown._spin = spinDegrees * 0.5f;
-                    break;
-                default: // toss / side toss: the fingers add to the snap along its own line, a little lift
-                    thrown._velocity = velocity * 1.5f + along * Random.Range(0.4f, 0.7f) + Vector3.up * Random.Range(0.2f, 0.4f);
-                    thrown._spin = spinDegrees * 1.3f;
-                    break;
-            }
-
-            thrown._velocity = Vector3.ClampMagnitude(thrown._velocity, 5f);
-            thrown._spin = Vector3.ClampMagnitude(thrown._spin + Random.insideUnitSphere * 120f, 1400f);
+            // the flight the clip animated: each discard carries the cigarette a few frames in the air on its own launch
+            // (the hand's speed plus that gesture's finger push and spin, tools/clips style_classic DISCARD_PUSH), and the
+            // copy goes on from the speed and spin measured over those frames. (Every toss used to get the same push: the
+            // measured speed x1.5 plus a random push, lift and spin.)
+            thrown._velocity = Vector3.ClampMagnitude(velocity, 8f);
+            thrown._spin = Vector3.ClampMagnitude(spinDegrees, 2000f);
             thrown._bornAt = Time.time;
             thrown._startY = held.position.y;
             var ember = copy.transform.Find("Ember");
@@ -421,6 +412,7 @@ namespace Smoker.Client
         private const float AshLength = CigaretteLook.AshMeshLength;
         private const float SmokeOffset = 0.0004f;
         private static readonly int MainTexSt = Shader.PropertyToID("_MainTex_ST");
+        private static readonly int BumpMapSt = Shader.PropertyToID("_BumpMap_ST");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
@@ -761,6 +753,8 @@ namespace Smoker.Client
             {
                 _paperRenderer.GetPropertyBlock(_block);
                 _block.SetVector(MainTexSt, new Vector4(1f, 1f - Burnt, 0f, 0f));
+                // the golden paper's engraving is in its normal map: the game's shader may tile that on its own
+                _block.SetVector(BumpMapSt, new Vector4(1f, 1f - Burnt, 0f, 0f));
                 _paperRenderer.SetPropertyBlock(_block);
             }
 

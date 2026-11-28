@@ -1421,8 +1421,9 @@ namespace Smoker.Client
             _cigaretteSpin = float.IsNaN(axis.x) || float.IsInfinity(axis.x) ? Vector3.zero : axis * (angle / dt);
         }
 
-        /// <summary>Clip event in the discard clips, on the frame the fingers open (the clip hides the held cigarette
-        /// there); kind: 0 flick, 1 drop, 2 side toss.</summary>
+        /// <summary>Clip event in the discard clips, a few frames after the fingers open: the clip has carried the
+        /// cigarette in the air on its own launch until here, and hides it now; the thrown copy goes on from the speed and
+        /// spin measured over those frames. kind: 0 flick, 1 drop, 2 side toss.</summary>
         public void SmokerRelease(int kind)
         {
             if (_released || Cigarette == null)

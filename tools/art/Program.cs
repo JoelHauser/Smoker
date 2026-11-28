@@ -22,9 +22,14 @@ internal static class Program
         }
 
         Tex("paper", CigaretteArt.Paper());
-        Tex("paper_gold", CigaretteArt.GoldPaper());
-        Tex("filter_gold", CigaretteArt.GoldFilter());
-        Tex("stamp_gold", CigaretteArt.GoldStamp());
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Tex("paper_gold_normal", CigaretteArt.GoldPaperNormal());
+        Console.WriteLine($"gold surface + normal map {sw.ElapsedMilliseconds} ms");
+        Tex("paper_gold", CigaretteArt.GoldPaper(false));
+        Tex("paper_gold_game", CigaretteArt.GoldPaper(true));
+        Console.WriteLine($"all gold paper maps {sw.ElapsedMilliseconds} ms");
+        Tex("filter_gold", CigaretteArt.GoldFilter(false));
+        Tex("filter_gold_game", CigaretteArt.GoldFilter(true));
         Tex("filter", CigaretteArt.Filter());
         Tex("filter_end", CigaretteArt.FilterEnd());
         Tex("scorch", CigaretteArt.Scorch());
