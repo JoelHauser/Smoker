@@ -190,6 +190,11 @@ def main():
                     "keep their curves from the current unity/Build/smoker.bundle")
     ap.add_argument("--audit", help="hand-cigarette contact over every held-cigarette clip on several gloves (grip_audit.py) "
                     "to this file")
+    ap.add_argument("--light-audit", help="thumbs, flow (speed jumps, stops, wrist flips), flame and shield cover of the light-ups "
+                    "(light_audit.py) to this file")
+    ap.add_argument("--lightups-only", action="store_true", help="with --check: build only the light-ups (and the smoking clip's "
+                    "first segment, the lower and the abort, which the continuity checks need): no grip libraries, discards or golden "
+                    "clips (a stage-3 check in minutes instead of ~15)")
     ap.add_argument("--art", required=True, help="tools/art output folder (tools.json: the ignition tools' geometry; OBJs for previews)")
     args = ap.parse_args()
     import stall
@@ -244,6 +249,12 @@ def main():
             "smoker_flick_c": ("smoker_flick", style.flick(2)),
             "smoker_lower": ("smoker_abort", style.lower()),
             "smoker_abort": ("smoker_abort", style.abort())}
+    if args.lightups_only:
+        if not args.check:
+            sys.exit("--lightups-only is for checks (--check): a written bundle needs every clip")
+        for n in ("smoker_smoke_pinch", "smoker_smoke_cupped", "smoker_flick", "smoker_flick_b", "smoker_flick_c"):
+            plan.pop(n, None)
+        args.no_gold = True
     import golden
     gold = golden.Golden(style)
     for g, b in GOLD.items():
@@ -314,6 +325,11 @@ def main():
     if args.audit:
         import grip_audit
         grip_audit.run(args.spt, BASE, rig, style, clip_chans, built, args.audit)
+    if args.light_audit:
+        import json
+        import light_audit
+        with open(os.path.join(args.art, "tools.json")) as fh:
+            light_audit.run(args.spt, BASE, rig, json.load(fh), clip_chans, built, args.light_audit)
     if args.contact or args.closeups:
         import tool_checks
         only = args.only.split(",") if args.only else list(CHECK_TOOLS)
