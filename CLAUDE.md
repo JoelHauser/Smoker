@@ -5,7 +5,7 @@ Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; pu
 
 ## Stage 3 (2026-11-27 night; READ THIS FIRST, pick up exactly here): lighter thumbs, shield, lighting flow
 
-WHERE WE LEFT OFF: stage 3 committed + pushed to Smoker main (the 2026-11-27 night commit) = installed build. Waiting on Joel's
+WHERE WE LEFT OFF: stage 3 committed + pushed to Smoker main (fc82990) = installed build. Waiting on Joel's
 in-game report (his checklist: each lighter via F12 Force tool + _b/_c variants; natural thumbs; Crickent wheel roll + lever
 held; Zibbo strike/flick/snap; SurvL thumb on the button; shield reads as a cup with flame + tip visible; one smooth motion
 into smoking). Stage 2's in-game report is also still outstanding. Then: fixes from both reports, then stage 4 (golden
