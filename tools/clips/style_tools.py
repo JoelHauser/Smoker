@@ -34,6 +34,7 @@ import contact
 import grasp
 import preview
 import rigfk
+import style_classic
 from choreo import Hand
 from style_classic import (CARRY_CURLS, CARRY_THUMB_Y, CIG_GRIP, CIG_OPEN, CIG_OPEN_SPREAD, DIP_LIGHT, LIGHTER_CURLS,
                            LIGHTER_GRIP, LIGHTER_THUMB_Y, LIP_DIR_LIGHT, RELAXED_R, Classic, Track, ease, key,
@@ -93,6 +94,8 @@ PUSH_INDEX = {1: (0, 20, 20), 2: (12, 16, 10), 3: (60, 80, 50), 4: (70, 86, 52),
 TRAY_THUMB = float(os.environ.get("TRAY_THUMB", "0.015"))     # how far the thumb pushes the tray out (m)
 PICK_CLEAR = float(os.environ.get("PICK_CLEAR", "0.025"))
 PICK_MESH = os.environ.get("PICK_MESH", "1") == "1"   # the pick also scores the gloves' real overlap (slower)
+ZIBBO_GRIP = os.environ.get("ZIBBO_GRIP", "1") == "1"   # stage 3 grip refit for a natural thumb (0: the 2026-11-27 grips)
+SURV_GRIP = os.environ.get("SURV_GRIP", "1") == "1"
 ZIBBO_RAISE = float(os.environ.get("ZIBBO_RAISE", "0.014"))
 
 PINCH_GAP = float(os.environ.get("PINCH_GAP", "0.0185"))   # thumb tip to index tip, pinching a match (m)
@@ -100,6 +103,8 @@ PINCH = {1: (0, 20, 20), 2: (26, 40, 26), 3: (64, 82, 50), 4: (74, 86, 52), 5: (
 PINCH_OPEN = {1: (-10, 10, 8), 2: (12, 20, 12), 3: (22, 34, 20), 4: (40, 50, 30), 5: (46, 50, 30)}
 # reaching in to pick from a box in the left palm: thumb, index and middle open, ring and little tucked as in the
 # pinch (open to PINCH_OPEN's 40-50 deg, the right little tip went 10-16 mm into the left palm, 1.36-1.72 s)
+# the Crickent's grip slid in the fist (palm frame, m) searched for a natural thumb on the wheel and the lever
+CK_GRIP_SHIFTS = [tuple(float(x) for x in g.split("/")) for g in os.environ.get("CK_GRIP_SHIFTS", "0/0/0;0.006/0/0;-0.006/0/0;0/0.006/0;0/-0.006/0;0/0/0.006;0/0/-0.006;0.006/0/-0.006;-0.006/0/0.006").split(";")]
 PICK_REACH = {**PINCH_OPEN, 4: PINCH[4], 5: PINCH[5]} if os.environ.get("PICK_TUCK", "1") == "1" else PINCH_OPEN
 
 
@@ -155,6 +160,8 @@ class Tools(Classic):
 
     def parts_root(self, tool, state, pose, merge=False):
         """The tool's parts (root frame) at a timeline state, the tool at `pose`: [(verts, tris)] (one, if merged)."""
+        if tool == "crickent":                       # the procedural lighter (no moving parts)
+            return [self.crickent_part(pose)]
         M = preview.q2m(pose[1])
         out = [(it["v"] @ M.T + pose[0], it["t"]) for it in self.gt.posed(tool, state)]
         if merge:
@@ -413,6 +420,153 @@ class Tools(Classic):
             pick.append(best[3])
         return best[1]
 
+    # --- the tool placed in the fist for a natural thumb (visual pass stage 3) -----------------------------------
+    NATURAL = [(a, b, c, float(ty)) for a, b, c, ty in itertools.product(range(-48, 49, 12), range(-10, 56, 8), range(0, 63, 8), range(-16, 49, 8))]
+
+    def natural_reach(self, h, pose, spots):
+        """How far (mm) the left thumb's bone line misses each contact spot (tool-frame point + outward normal; the bone runs
+        a pad's thickness, 12.5 mm, off the skin) with natural joints only, plus the bend it needs: [(miss mm, bend deg)]."""
+        aims = [self.tool_point(pose, np.asarray(p, float) + np.asarray(n, float) / np.linalg.norm(n) * 0.0125) for p, n in spots]
+        best = [(1e9, 0.0)] * len(aims)
+        for a, b, c, ty in self.NATURAL:
+            tip = self.thumb_tip("L", with_(h, curls={1: (a, b, c)}, thumb_y=ty))
+            bend = grasp.thumb_bend(b, c)
+            for k, aim in enumerate(aims):
+                d = float(np.linalg.norm(tip - aim)) * 1000
+                if d + 0.3 * bend < best[k][0] + 0.3 * best[k][1]:
+                    best[k] = (d, bend)
+        return best
+
+    def thumb_grip(self, h, grip, spots, label, shifts=None, rolls=(0.0,)):
+        """The grip (tool in the palm's frame) whose natural thumb reaches every spot best, the tool kept exactly where it is
+        (at h with `grip`) and the palm re-solved round it: returns (hand, grip). The hand-set grips needed 70-75 deg at both
+        outer thumb joints (the Zibbo and SurvL, every frame) or reached nothing (the Crickent's thumb struck the air)."""
+        pos, rot = self.tool_pose(h, grip)
+        shifts = shifts or [(x, y, z) for x in (-0.008, -0.004, 0.0, 0.004, 0.008) for y in (-0.006, 0.0, 0.006) for z in (-0.008, -0.004, 0.0, 0.004, 0.008)]
+        rows = []
+        for roll in rolls:
+            q = rigfk.qmul(grip[1], rigfk.qaxis((0.0, 0.0, 1.0), roll)) if roll else grip[1]
+            for d in shifts:
+                g = (np.asarray(grip[0], float) + np.asarray(d, float), q)
+                palm = self.palm_from_prop(pos, rot, g)
+                hh = self.hand_from_palm("L", *palm, dict(h.curls), dict(h.spreads), thumb_y=h.thumb_y, hint=h.hint)
+                reach = self.natural_reach(hh, (pos, rot), spots)
+                miss = max(r[0] for r in reach)
+                score = miss + 0.3 * sum(r[1] for r in reach) / len(reach) + 0.5 * self.cost("L", hh) + 0.05 * abs(roll)
+                rows.append((score, miss, d, roll, hh, g, reach))
+        rows.sort(key=lambda r: r[0])
+        score, miss, d, roll, hh, g, reach = rows[0]
+        base = next(r for r in rows if not any(r[2]) and r[3] == 0.0)
+        self.reports.setdefault("thumb grip", {})[label] = {
+            "shift mm": [round(x * 1000) for x in d], "roll": roll, "thumb miss mm (bend)": [(round(m, 1), round(b)) for m, b in reach],
+            "before": [(round(m, 1), round(b)) for m, b in base[6]], "wrist": [float(x) for x in self.wrist("L", hh)]}
+        grasp.say(f"    thumb grip {label}: {self.reports['thumb grip'][label]}")
+        return hh, g
+
+    # --- the Crickent (the classic light-ups: smoker_start, _b, _c) ------------------------------------------
+    # The held lighter is the client's procedural one (CigaretteArt.LighterBody/LighterWheel: the game Crickent's bounds),
+    # in the carrier's frame at the 0.75 hand scale, metres; its top is -z, the hood and nozzle on +x, the gas lever on -x
+    # and the spark wheel between them, just above the lever's inner end.
+    CK = 0.75 / 1000.0
+    CK_WHEEL = np.array([-1.1, 0.0, -51.3]) * CK
+    CK_WHEEL_R = 5.0 * CK
+    CK_LEVER = np.array([-7.4, 0.0, -47.6]) * CK          # the lever's top at its inner end, by the wheel: where a thumb rolled off the wheel holds it down
+
+    def crickent_part(self, pose):
+        """The procedural lighter as one mesh (root frame) at `pose`: body, hood, nozzle, wheel, lever."""
+        k = self.CK
+        boxes = [((-14.3, -7.35, -44.0), (14.3, 7.35, 56.4)), ((3.2, -6.9, -55.4), (14.0, 6.9, -43.5)),
+                 ((6.25, -1.25, -56.35), (8.75, 1.25, -55.0)), ((-14.0, -5.6, -47.6), (-5.8, 5.6, -43.5))]
+        V, T = [], []
+        for lo, hi in boxes:
+            lo, hi = np.array(lo) * k, np.array(hi) * k
+            base = len(V)
+            V += [np.array([(hi if i & 1 else lo)[0], (hi if i & 2 else lo)[1], (hi if i & 4 else lo)[2]]) for i in range(8)]
+            for a, b, c, d in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)):
+                T += [(base + a, base + b, base + c), (base + a, base + c, base + d)]
+        n, half = 20, 4.2 * k
+        base = len(V)
+        for y in (-half, half):
+            for i in range(n):
+                a = 2 * math.pi * i / n
+                V.append(self.CK_WHEEL + np.array([math.cos(a) * self.CK_WHEEL_R, y, math.sin(a) * self.CK_WHEEL_R]))
+        for i in range(n):
+            j = (i + 1) % n
+            T += [(base + i, base + j, base + n + j), (base + i, base + n + j, base + n + i)]
+        V = np.array(V)
+        M = preview.q2m(pose[1])
+        return V @ M.T + pose[0], np.array(T)
+
+    def ck_touch(self, h, spot, normal, label, press=0.0, clear=False, near=None):
+        pose = self.tool_pose(h, self.light_grip)
+        part = self.crickent_part(pose)
+        if isinstance(near, Hand):
+            near = tuple(near.curls[1]) + (near.thumb_y,)
+        hh, rep = grasp.touch(self.probe, self, "L", h, 1, self.tool_point(pose, spot), self.tool_dir(pose, normal), part,
+                              label=label, press=press, clear=clear, near=near)
+        self._ck_last = rep
+        return hh
+
+    def ck_wheel(self, phi):
+        """A point on the wheel's rim and its outward normal, phi deg from its top toward the nozzle (+x)."""
+        a = math.radians(phi)
+        n = np.array([math.sin(a), 0.0, -math.cos(a)])
+        return self.CK_WHEEL + n * self.CK_WHEEL_R, n
+
+    def light_thumbs(self, l_light):
+        """The Crickent struck as one: the thumb's pad rests on the wheel's far side (toward the nozzle), rolls back over
+        it toward the palm (the wheel turns under it: sparks) and lands on the gas lever, holding it down while the flame
+        burns, then lifts off. Every pose is fitted on the glove (grasp.touch, natural thumb bends). The hand-set thumbs
+        before (stage 3 audit, 2026-11-27): the cocked thumb hovered 3.6 cm over the lighter's top, struck down through
+        the air to a spot past the nozzle and held 74 deg at the tip joint; nothing touched the wheel or the lever."""
+        if self.probe is None:
+            return super().light_thumbs(l_light)
+        if hasattr(self, "_ck_thumbs"):
+            return self._ck_thumbs
+        lever_n = (0.0, 0.0, -1.0)
+        # the lever is ~1.2 cm past the wheel toward the palm and 1 cm lower: with the lighter where the hand-set grip held
+        # it, the natural thumb ended 6.5 mm short of it (turning the whole hand turns the lighter with it: no help). The
+        # lighter sits differently in the fist instead (thumb_grip), so one natural thumb rests on the wheel and holds the lever
+        c, n = self.ck_wheel(28.0)
+        spots = [(c, n), self.ck_wheel(-40.0), (self.CK_LEVER, lever_n)]
+        l_light, self.light_grip = self.thumb_grip(l_light, self.light_grip, spots, "crickent", rolls=(-20.0, 0.0, 20.0))
+        # the fingers re-closed round the lighter where it now sits (and the palm off it), on the glove
+        l_light, self.light_grip = self.seat("crickent", l_light, self.light_grip, {}, "crickent")
+        # the ring and little fingers: the seat's one curl pattern closed them to a full fist beside the lighter (PIP 124 deg,
+        # the little finger 18 mm off it); each joint searched on its own hooks them round its lower end, else they keep the
+        # hand-set curls
+        for d in (4, 5):
+            hooked = self.hook_finger("crickent", l_light, self.light_grip, f"crickent {('ring', 'little')[d - 4]}", digit=d)
+            l_light = hooked if hooked.curls[d] != l_light.curls[d] else with_(l_light, curls={d: LIGHTER_CURLS[d]})
+        ready_h = with_(l_light, move=(0.0, -0.008, -0.002))
+        ready = self.ck_touch(ready_h, c, n, "crickent rest on the wheel")
+        light = self.ck_touch(l_light, self.CK_LEVER, lever_n, "crickent lever held", press=0.0015, near=ready)
+        lift = self.ck_touch(with_(l_light, move=(0.0, 0.002, 0.001)), self.CK_LEVER, lever_n, None, press=0.0015, near=light)
+        hold = self.ck_touch(with_(l_light, move=(0.0, 0.001, 0.0)), self.CK_LEVER, lever_n, None, press=0.0015, near=light)
+        off = self.ck_touch(with_(l_light, move=(0.0, -0.006, -0.001)), self.CK_LEVER + np.array([0.0, 0.0, -0.006]), lever_n,
+                            "crickent lever let go", clear=True, near=light)
+        # the roll: 0.13 s from the rest on the wheel over its top to the lever (a quick, firm stroke), the hand rising
+        # the last 8 mm with it; the wheel turns on the click (FlameFx)
+        roll_t = frames(0.0, 0.13)
+        rolls = {}
+        for last in (True, False):
+            out = []
+            prev = ready
+            for k, t in enumerate(roll_t[:-1]):
+                u = k / (len(roll_t) - 1)
+                hh = style_classic.lerp_hand(ready_h, l_light, ease(u))
+                c, n = self.ck_wheel(28.0 - 118.0 * ease(u, "in"))
+                prev = ready if k == 0 else self.ck_touch(hh, c, n, f"crickent roll {28.0 - 118.0 * ease(u, 'in'):.0f}{'' if last else ' dud'}", press=0.0006, near=prev)
+                out.append((t - roll_t[-1], prev))
+            end = light if last else self.ck_touch(l_light, self.CK_LEVER, lever_n, "crickent dud on the lever", near=prev)
+            out.append((0.0, end, "in"))
+            rolls[last] = out
+        dud = [(0.07, off)]
+        self.contact_times["crickent"] = [t for t, *_ in rolls[True]]
+        self._ck_thumbs = {"ready": ready, "light": light, "lift": lift, "hold": hold, "off": off,
+                           "roll": lambda last: rolls[last], "dud": dud}
+        return self._ck_thumbs
+
     # --- the right hand's share of every light-up: cigarette to the lips and back --------------------------
     def right_lips(self, take, length, wait_keys, name=None):
         """Up from the entry pose, the cigarette left in the lips at 0.92 s, `wait_keys` (the right hand's job while the
@@ -422,9 +576,9 @@ class Tools(Classic):
         r_release = self.r_release_pose()
         r_take, _ = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)
         r_grab, _ = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT)
-        keys = [key(0.0, self.entry_r), key(0.40, with_(self.relax, move=(0.0, -0.06, -0.02)), "pass"),
+        keys = [key(0.0, self.entry_r), key(0.40, self.rise_pass(r_mouth), "pass"),
                 key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0)), key(0.86, r_mouth),
-                key(0.92, r_mouth), key(0.97, r_open), key(1.06, r_release, "out")]
+                key(0.92, r_mouth), key(0.97, r_open), key(1.05, r_release, "away")]
         keys += wait_keys
         keys += [key(take - 0.12, r_take, "smooth", (0.035, -0.025, 0.0)), key(take, r_grab), key(take + 0.10, r_grab),
                  key(take + 0.32, self.near_lips(r_grab, 0.03), "pass"),
@@ -445,9 +599,21 @@ class Tools(Classic):
         # first a short quick step right, clear of the lighter coming up (all the way aside by 1.13 s flew 17.9 cm in a
         # frame; aside by 1.26 s left the hands 10 mm into each other at 1.1 s), then on round to the side
         r_rel = self.r_release_pose()
-        return [key(1.12, with_(r_rel, move=(0.045, 0.012, 0.0)), "linear"), key(1.30, with_(a, move=(0.08, 0.05, 0.0)), "smooth"),
-                key(1.52, a, "smooth"),
-                key(take - 0.5, with_(a, move=(0.0, 0.004, 0.0))), key(take - 0.3, with_(a, move=(0.05, 0.07, 0.0)), "pass", (0.03, 0.0, 0.0))]
+        r_take = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)[0]
+        # stage 3: the turns spread over the moves (the step aside turned the whole hand in 0.18 s, 567 deg/s, and the way
+        # back to the take ~480 deg/s): the key between carries part of the turn
+        def turned(h, toward, u):
+            f, pl = style_classic.turn_part(h, toward, u)
+            return with_(h, fingers=f, palmar=pl)
+        # sideways first, staying nearer the face than the left fingers (with the stage-3 grips they wrap round the lighter's
+        # right side at ~16-18 cm deep: stepping right-and-back went through them, 10 mm, at 1.06-1.13 s), then down and back
+        step = with_(r_rel, move=(0.08, 0.02, -0.035))
+        wide = with_(step, move=(0.07, -0.025, 0.0))          # further right before dropping back past the left fingers
+        return [key(1.14, turned(step, a, 0.25), "linear"), key(1.26, turned(wide, a, 0.5), "pass"),
+                key(1.40, turned(with_(a, move=(0.08, 0.05, 0.0)), r_rel, 0.2), "smooth"),
+                key(1.58, a, "smooth"),
+                key(take - 0.5, with_(a, move=(0.0, 0.004, 0.0))),
+                key(take - 0.3, turned(with_(a, move=(0.05, 0.07, 0.0)), r_take, 0.55), "pass", (0.03, 0.0, 0.0))]
 
     def r_aside(self):
         """The right hand out of the way while the left hand works: low and to the right (pass 2's wait sat under the
@@ -492,6 +658,22 @@ class Tools(Classic):
             l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]}", digit=d)
         pose = self.tool_pose(l_light, grip)
         side = self._thumb_side(pose, l_light)
+        # stage 3: the case placed in the fist for a natural thumb on its jobs (resting on the case's side, under the lid's
+        # free end, on the wheel's top and at the end of its roll), then seated and hooked again. With the hand-set grip
+        # the natural thumb missed the case side by 5 cm and the lid by 17 mm (it had held 70-75 deg at both joints)
+        W0, r0 = np.asarray(G["ZibboWheel"], float), float(G["ZibboWheelRadius"])
+        hx0, hy0 = float(G["ZibboHalfX"]), float(G["ZibboHalfY"])
+        wheel_at = lambda phi: (W0 + np.array([math.sin(math.radians(phi)), 0.0, -math.cos(math.radians(phi))]) * r0,
+                                np.array([math.sin(math.radians(phi)), 0.0, -math.cos(math.radians(phi))]))
+        spots = [((-0.006, side * hy0, 0.010), (0, side, 0)), ((-hx0 + 0.006, side * hy0, -0.011), (0.0, side, 0.0)),
+                 wheel_at(12.0), wheel_at(-95.0)]
+        if ZIBBO_GRIP:
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", rolls=(-20.0, 0.0, 20.0))
+            l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo regripped")
+            for d in (4, 5):
+                l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]} regripped", digit=d)
+            pose = self.tool_pose(l_light, grip)
+            side = self._thumb_side(pose, l_light)
         about = lambda p, th: H + ry(th) @ (np.asarray(p, float) - H)
 
         # timing
@@ -512,7 +694,8 @@ class Tools(Classic):
         # flicked and struck 3.5 cm left of the tip, where the eye sees past the cigarette in the lips (struck right
         # under the tip, the cigarette covered the thumb on the wheel), then raised to the tip
         ready = lambda h: with_(h, move=(-0.035, -0.022, -0.004))
-        away = lambda h: with_(h, move=(-0.006, -0.032, -0.006))
+        # the snap shut starts lower and further left (from 3.2 cm under the tip the thumb met the cigarette, 3.4 mm, at 4.0 s)
+        away = lambda h: with_(h, move=(-0.014, -0.042, -0.008))
 
         lid = {}
         wheel = {}
@@ -644,9 +827,17 @@ class Tools(Classic):
         self.reports.setdefault("surv grip", {})["raised"] = dz
         l_light, grip = self.seat("surv", l_light, grip, {}, "surv")
         pose = self.tool_pose(l_light, grip)
+        if SURV_GRIP:
+            # stage 3: the body placed in the fist for a natural thumb on the lever, the cap's free rim and the rest
+            # below the lever (the hand-set grip held 60-75 deg at both outer thumb joints every frame)
+            spots = [(lever, (-1.0, 0.0, 0.0)), (lever + np.array([0.0, 0.0, 0.010]), (-1.0, 0.0, 0.0)),
+                     ((-cap_r, 0.0, -0.0105), (-1.0, 0.0, 0.0))]
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "surv", rolls=(-20.0, 0.0, 20.0))
+            l_light, grip = self.seat("surv", l_light, grip, {}, "surv regripped")
+            pose = self.tool_pose(l_light, grip)
         about = lambda p, th: H + ry(th) @ (np.asarray(p, float) - H)
         ready = lambda h: with_(h, move=(-0.035, -0.022, -0.004))      # beside the cigarette, in view (as the Zibbo)
-        away = lambda h: with_(h, move=(-0.006, -0.032, -0.006))
+        away = lambda h: with_(h, move=(-0.014, -0.042, -0.008))      # (as the Zibbo's: clear of the cigarette)
 
         T_flip0, T_flip1, T_flung = 1.10, 1.20, 1.33
         T_lever, F = 1.50, 1.60
@@ -1443,7 +1634,7 @@ class Tools(Classic):
 
     # --- the clip every light-up shares ------------------------------------------------------------------
     def _light_clip(self, name, rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, tool_pose, lighter_grip=LIGHTER_GRIP):
-        right, left = Track(rkeys), Track(lkeys)
+        right, left = Track(rkeys, flow=True), Track(lkeys, flow=True)
         self.tracks = getattr(self, "tracks", {})
         self.tracks[name] = (right, left)
         bad = []
@@ -1459,7 +1650,7 @@ class Tools(Classic):
         self.tool_grips[name] = lighter_grip
 
         def frame(t):
-            hands = {"R": right.at(t), "L": left.at(t)}
+            hands = {"R": right.at(t), "L": with_(left.at(t), move=style_classic.life(t, length))}
             props = {"cigarette": ("hand", "R", CIG_GRIP) if (t < 0.92 or t >= take) else ("pose",) + lips,
                      "lighter": ("hand", "L", lighter_grip)}
             if tl.grip is not None:

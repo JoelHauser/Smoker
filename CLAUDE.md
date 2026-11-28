@@ -3,7 +3,47 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## Current state (2026-11-27 evening; READ THIS FIRST, pick up exactly here)
+## Stage 3 (2026-11-27 night; READ THIS FIRST, pick up exactly here): lighter thumbs, shield, lighting flow
+
+WHERE WE LEFT OFF: stage 3 committed + pushed to Smoker main (the 2026-11-27 night commit) = installed build. Waiting on Joel's
+in-game report (his checklist: each lighter via F12 Force tool + _b/_c variants; natural thumbs; Crickent wheel roll + lever
+held; Zibbo strike/flick/snap; SurvL thumb on the button; shield reads as a cup with flame + tip visible; one smooth motion
+into smoking). Stage 2's in-game report is also still outstanding. Then: fixes from both reports, then stage 4 (golden
+material + re-authored golden animation; its interlude has a right wrist past comfort at 6.1 s), stage 5 (discards; the
+flick's right wrist is past comfort 0.93-1.27 s), stage 6 (private tool, not this repo), stage 7 (regression + test build).
+Temporary worktree H:/SPTMods/_smoker_stage3_before (before renders): remove with Joel's OK.
+
+Bundle INSTALLED 2026-11-27 ~23:30 in H:/SPT4.1.X (hash-verified; DLL unchanged = 4dc2da6's); rollback
+.work/stage3/smoker.bundle.stage2. Built with --skip-matches (final log .work/stage3/final.log, audit final.txt). Not seen in game.
+Faster checks now: `--check --lightups-only`; grasp fits judge candidates on FIT_THREADS (default 8) threads (1.8x, same results).
+Known: two one-frame right-hand grazes of the cigarette 0.2-0.3 mm past the 3 mm limit (1.1 s release, 4.5 s take). Joel's in-game report on stage
+2 never came in; he asked to start stage 3 anyway.
+- New tool: tools/clips/light_audit.py (`author.py --light-audit FILE`, or standalone on any bundle): thumb joint bends,
+  speed jumps / dead stops / wrist flips (on screen only), flame-tip, wind cover by each glove, camera turn. Before numbers:
+  .work/stage3/before.txt (the 4dc2da6 bundle); latest after: .work/stage3/after5.txt. Before previews .work/stage3/before_prev
+  (rendered from a HEAD worktree H:/SPTMods/_smoker_stage3_before: remove with git worktree remove when done).
+- Thumbs: grasp.touch has natural limits for the thumb (THUMB_EASY 35/45, THUMB_HARD 55/62, THUMB_BEND_COST, NEAR_COST for
+  swept frames; cache keys touch v8/v9). Tools.thumb_grip moves the tool in the fist (palm re-solved, tool kept where it
+  was) for natural reach (natural_reach: bone-level grid), then seat + hook again. Crickent: real mechanism now
+  (Tools.light_thumbs: pad rests on the wheel, rolls over it, holds the gas lever; crickent_part = the client's procedural
+  lighter; Classic.light_thumbs is the old hand-set fallback; Classic.light_grip carries the refit grip into the clip).
+  Zibbo/SurvL: ZIBBO_GRIP / SURV_GRIP env (default on). Result: 0 thumb frames > 60 deg anywhere (was 146/141/55).
+  Open: Zibbo/SurvL resting thumb can't reach the case side naturally (lifts relaxed beside it); SurvL button pad ~11 mm
+  off the lever centre (pressing, skin -1.1 mm): judge in close-ups / game.
+- Flow: Track(keys, flow=True) for light-ups only (smoking library untouched): out/linear ease in, sin^2 arcs, Catmull-Rom
+  pass keys, constant-rate orientation (slerp_hand/turn_part), kind "away" for letting go (keeps the immediate exit).
+  rise_pass() and r_wait_keys carry part of the big turns. style_classic.life(): ~1 mm left-hand drift (ends exact).
+  Result: speed jumps 153 -> <=66 cm/s, wrist flips 756 -> <=343 deg/s, no dead stops, end -> smoke f0 exact.
+- Shield (fit_shield): wind-cover term (SHIELD_COVER_W), deeper cup option SHIELD_CUP, wider search. Cover right 34 -> 61%,
+  both 62 -> 87%; right glove 1.2-1.5 cm from the flame, 0.2 cm from the cigarette, touching the left glove (check renders).
+- Runtime: nothing in the client fights the light-ups (LookWithClip adds no turn, flame body-up matches authoring).
+- Contact check (after4) found at 1.10 s left index in right palm (4-10 mm), right middle in the cigarette (3-4 mm), Zibbo
+  left thumb on the cigarette at 4.0 s (3.4 mm): fixes in the after5 run (step aside 6.2 cm, "away" release, snap starts
+  lower: away = (-0.014, -0.042, -0.008)). NEXT: read after5 (contact + audit), close-ups, full build (`--skip-matches`),
+  install when EFT is closed (DLL unchanged by stage 3 so far: bundle only), Joel's in-game checklist.
+- Wrist-comfort lines in the build log for smoker_flick (0.93-1.27 s) and the golden interlude (6.1 s) are stages 5 / 4.
+
+## Current state (2026-11-27 evening; stage 2 handoff)
 
 Committed + pushed to Smoker main as the 2026-11-27 commit ("Visual pass stage 2: ..."). INSTALLED in H:/SPT4.1.X at
 16:08 (client + bundle hash-verified; server = the 11:30 build, unchanged since), 74 tests pass, NOT run in game yet.

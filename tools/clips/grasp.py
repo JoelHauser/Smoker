@@ -24,6 +24,20 @@ from style_classic import with_
 
 DIGITS = {1: "thumb", 2: "index", 3: "middle", 4: "ring", 5: "little"}
 CACHE = None          # a folder: fits are kept there by their inputs, so a rerun only fits what changed
+# The thumb's natural range (visual pass stage 3, Joel 2026-11-27: "~90 deg thumb bends look wrong"). The touch grid ran
+# both outer joints to 70-75 deg (its top) to put the pad on spots the hand placement didn't bring in reach: every Zibbo and
+# SurvL frame held a hooked thumb. Now a joint past its easy bend costs THUMB_BEND_COST m per degree (10 deg ~ 3 mm of pad
+# error), and the grid stops at the hard limits: a spot out of natural reach shows as pad error (the hand or the tool has
+# to move), never as a forced joint. j2 = the thumb's MCP (curls[1][1]), j3 its IP (curls[1][2]).
+THUMB_EASY = (35.0, 45.0)
+THUMB_HARD = (55, 62)
+THUMB_BEND_COST = float(os.environ.get("THUMB_BEND_COST", "0.0003"))
+NEAR_COST = float(os.environ.get("NEAR_COST", "0.00004"))   # continuity with the previous swept frame, m per degree
+
+
+def thumb_bend(b, c):
+    """Degrees past the thumb's easy bends (MCP b, IP c; hyperextension past -10 counts too)."""
+    return max(0.0, b - THUMB_EASY[0]) + max(0.0, c - THUMB_EASY[1]) + max(0.0, -10.0 - c) + max(0.0, -10.0 - b)
 
 
 def _key(*parts):
@@ -54,6 +68,30 @@ def _cached(key, make):
     with open(path, "wb") as fh:
         pickle.dump(out, fh)
     return out
+
+
+FIT_THREADS = int(os.environ.get("FIT_THREADS", str(max(1, min(8, (os.cpu_count() or 2) - 2)))))   # threads share memory: a few hundred KB each
+_POOL = None
+
+
+def _pool():
+    global _POOL
+    if _POOL is None and FIT_THREADS > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        _POOL = ThreadPoolExecutor(max_workers=FIT_THREADS)
+    return _POOL
+
+
+def _best_of(judge, cands):
+    """judge(a, b, c, ty) over the candidates, the lowest cost (first wins ties, as a sequential loop), as
+    (cost, hand, skins, d, (a, b, c, ty))."""
+    pool = _pool()
+    results = list(pool.map(lambda c: judge(*c), cands)) if pool is not None and len(cands) > 1 else [judge(*c) for c in cands]
+    best = None
+    for c, r in zip(cands, results):
+        if best is None or r[0] < best[0]:
+            best = r + (tuple(c),)
+    return best
 
 
 def say(msg):
@@ -158,7 +196,7 @@ def _close(probe, side, h, parts, digits, press, other, steps):
     return with_(h, curls=curls), best
 
 
-def touch(probe, style, side, h, digit, target, normal, part, other=None, label=None, press=0.0, keep=30, clear=False):
+def touch(probe, style, side, h, digit, target, normal, part, other=None, label=None, press=0.0, keep=30, clear=False, near=None):
     """The thumb's pad onto `target` (camera frame) on a part with outward `normal`, judged on the skinned glove meshes:
     every thumb pose of the bone grid is ranked by its last bone's tip against the point a pad's thickness off the
     target, the best `keep` are skinned (every FIT mesh), and the one whose skin comes nearest the target without any
@@ -166,23 +204,28 @@ def touch(probe, style, side, h, digit, target, normal, part, other=None, label=
     Aiming a bone tip alone (pass 2, and this module's first try) left the skin 4-6 mm inside a lid or 3-14 mm off a
     lever: the skin ends ~7 mm short of the bone's end, and the thumb's middle segment is often what meets the part."""
     names = [hm.name for hm in probe.hands]
-    key = _key("touch v7" if clear else "touch v6", probe.ref, probe.SQUASH, side, h, digit, np.asarray(target, float), np.asarray(normal, float), part[0], press, keep, names, clear)
-    hh, rep = _cached(key, lambda: _touch(probe, style, side, h, digit, target, normal, part, other, press, keep, clear))
+    key = _key(("touch v9" if clear else "touch v8") if digit == 1 else ("touch v7" if clear else "touch v6"), THUMB_BEND_COST if digit == 1 else 0, probe.ref, probe.SQUASH, side, h, digit, np.asarray(target, float), np.asarray(normal, float), part[0], press, keep, names, clear, near if near is not None else 0, NEAR_COST if near is not None else 0)
+    hh, rep = _cached(key, lambda: _touch(probe, style, side, h, digit, target, normal, part, other, press, keep, clear, near))
     if label:
         style.reports.setdefault("touch", {})[label] = rep
     say(f"    fit {label or 'contact'}: {rep}")
     return hh, rep
 
 
-def _touch(probe, style, side, h, digit, target, normal, part, other, press, keep, clear=False):
+def _touch(probe, style, side, h, digit, target, normal, part, other, press, keep, clear=False, near=None):
     t = np.asarray(target, float)
     n = np.asarray(normal, float) / np.linalg.norm(normal)
     aim = t + n * 0.0125
     tr = probe.rig.to_root(t)
     grid = []
-    for a, b, c, ty in itertools.product(range(-48, 49, 8), range(-10, 71, 10), range(0, 71, 10), range(-16, 49, 8)):
+    thumb = digit == 1
+    b_top, c_top = (THUMB_HARD[0], THUMB_HARD[1]) if thumb else (70, 70)
+    for a, b, c, ty in itertools.product(range(-48, 49, 8), range(-10, b_top + 1, 5 if thumb else 10), range(0, c_top + 1, 6 if thumb else 10), range(-16, 49, 8)):
         hh = with_(h, curls={1: (a, b, c)}, thumb_y=float(ty))
-        grid.append((float(np.linalg.norm(style.thumb_tip(side, hh) - aim)), a, b, c, ty))
+        g = float(np.linalg.norm(style.thumb_tip(side, hh) - aim)) + (THUMB_BEND_COST * thumb_bend(b, c) if thumb else 0.0)
+        if near is not None:
+            g += NEAR_COST * (abs(a - near[0]) + abs(b - near[1]) + abs(c - near[2]) + abs(ty - near[3]))
+        grid.append((g, a, b, c, ty))
     grid.sort()
 
     def judge(a, b, c, ty):
@@ -215,6 +258,13 @@ def _touch(probe, style, side, h, digit, target, normal, part, other, press, kee
             cost = 20.0 * (over + max(0.0, -s_ref)) + abs(s_ref - 0.0008) + 0.1 * d
         else:
             cost = d + 6.0 * (over + max(0.0, -s_ref - press)) + (0.5 * max(0.0, s_ref - 0.0012) if press == 0.0 else 0.0)
+        if near is not None:
+            # continuity with the previous frame's thumb (a sweep keyed every frame): 0.15 mm per degree
+            cost += NEAR_COST * (abs(a - near[0]) + abs(b - near[1]) + abs(c - near[2]) + abs(ty - near[3]))
+        if thumb:
+            if b > THUMB_HARD[0] or c > THUMB_HARD[1]:
+                cost += 1.0
+            cost += THUMB_BEND_COST * thumb_bend(b, c)
         return cost, hh, (s_ref, s), d
 
     best = None
@@ -223,16 +273,17 @@ def _touch(probe, style, side, h, digit, target, normal, part, other, press, kee
         # a resting thumb may also just lift off: when every pose near the spot crosses the tool (a box in a fist), a
         # thumb held clear of it beats one through it
         cands += [(-40, 0, 0, 45), (-30, 10, 10, 40), (-20, 10, 20, 35), (-40, 10, 10, 30), (-10, 0, 10, 45)]
-    for a, b, c, ty in cands:
-        r = judge(a, b, c, ty)
-        if best is None or r[0] < best[0]:
-            best = r + ((a, b, c, ty),)
+    # the candidates are independent: judged on several cores (the skinning is numpy, which runs outside the GIL); the
+    # first-best tie order is kept, so the result is identical to judging them one by one
+    best = _best_of(judge, cands)
     a, b, c, ty = best[4]
-    for da, db, dc, dt in itertools.product((-4, 0, 4), (-5, 0, 5), (-5, 0, 5), (-4, 0, 4)):
-        if da == db == dc == dt == 0:
-            continue
-        r = judge(a + da, b + db, c + dc, ty + dt)
-        if r[0] < best[0]:
-            best = r + ((a + da, b + db, c + dc, ty + dt),)
-    _, hh, (s_ref, s), d, _ = best
-    return hh, {"skin to part mm": round(s_ref * 1000, 1), "thickest mm": round(s * 1000, 1), "pad skin to target mm": round(d * 1000, 1)}
+    fine = [(a + da, b + db, c + dc, ty + dt) for da, db, dc, dt in itertools.product((-4, 0, 4), (-5, 0, 5), (-5, 0, 5), (-4, 0, 4))
+            if not (da == db == dc == dt == 0)]
+    r = _best_of(judge, fine)
+    if r[0] < best[0]:
+        best = r
+    _, hh, (s_ref, s), d, (a, b, c, ty) = best
+    rep = {"skin to part mm": round(s_ref * 1000, 1), "thickest mm": round(s * 1000, 1), "pad skin to target mm": round(d * 1000, 1)}
+    if thumb:
+        rep["thumb"] = (a, b, c, ty)
+    return hh, rep
