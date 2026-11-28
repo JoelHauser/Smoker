@@ -3,7 +3,77 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## Stage 3 (2026-11-27 night; READ THIS FIRST, pick up exactly here): lighter thumbs, shield, lighting flow
+## Stage 4b + 5 (2026-11-28 afternoon; READ THIS FIRST): golden animation re-authored, discards reworked
+
+Joel said to carry on through the phases while he was away. All UNCOMMITTED. Builds go to .work/stage4 (logs, audits,
+close-ups); bundle backup of the installed stage 3 build: .work/stage4/smoker.bundle.stage3.
+- Golden (tools/clips/golden.py rewritten, brief point 7): ONE grip all interlude, the fitted pinch (Tools.GRIPS_FITTED).
+  notice (the base's own release, then a pause on its exit path) / take (lips hold it, roll only, pinch closes) / show,
+  turn, read / toss: one end-over-end flip in the screen plane (spin about the line of sight), real parabola at pace 0.9
+  (G_CLIP = 9.81/PACE^2), 4.3 cm peak, caught 1.2 cm lower in the same pinch / back to the lips / ends on the base's
+  resting pose (join_time) and holds it while the base replays its rise. LENGTH 7.26 (Ignition.GoldenExtraSeconds).
+  clear_keys(): a via key per move that would bring the right hand within CLEAR_* of the left hand, its tool or the
+  cigarette in the lips (time-dependent obstacles). Results (lab, real contact checker, 3 gloves, Zibbo + SurvL):
+  (every 3rd frame only; the Crickent goldens were never contact-checked; the thickest glove presses over 1.5 mm on all
+  held frames; the toss in the air is in no grip phase) held phases 0 float frames (was 63/115), press <= 1.9 mm; no hand-hand / hand-tool frames; the only flags left are the
+  base clips' own known one-frame grazes (1.1 s release, ~11.7 s take). No wrist flips (358 deg/s max), wrists in limits.
+- Stamp moved: CigaretteArt.StampCentreMm 4 -> 13 (the pinch's fingertips reach 3.6 cm from the filter end and covered
+  it); GoldStampU 0.055 -> 0.07 (the read poses' stamp side: 0.076 for four light-ups, 0.048 for one).
+- Discards (style_classic.flick + Props.ThrownCigarette, brief point 8): each discard has its own launch
+  (DISCARD_PUSH: finger push in camera m/s + spin), the clip carries the cigarette DISCARD_FLY (3 frames) in the air on
+  it and SmokerRelease fires then; the client's thrown copy continues from the measured speed/spin with NO multiplier
+  or randomness (was x1.5 + random push/lift/spin for every toss). Launches: flick 2.9 m/s ahead level 1100 deg/s; drop
+  falls; side 2.3 m/s right 650 deg/s. Wrist past comfort fixed (toss dev -12/-14; side cock no supination). After the
+  flight the hidden cigarette stays parked (snapping back to the hand flipped a rotation curve, |q| 0.77).
+- Lab: scratchpad glab/gold_lab.py, a command-file server holding the style (5 min setup); not durable.
+- BUILT + INSTALLED 2026-11-28 ~15:45 (build5.log; bundle 0eb23bf3, DLL f82c7473, hash-verified in H:/SPT4.1.X; the
+  pair in .work/stage4/installed-before is NOT pre-session: its DLL is the stage 4a build; rebuild 6e6b14b for that). clear_keys also costs turn rate (TURN_OK 400): the first planner
+  pass made 633 deg/s wrist turns in the Crickent golden; now <= 386 everywhere. Stage 6 (private tool) done in its own
+  repo; stage 7: both test suites pass (77 / 38), test release zip = 3 runtime files only (tools/release/pack.py). 77 tests pass. Not seen in game. Joel's in-game checks: Force golden (take, read, toss and catch, back to lips) on each lighter; each discard
+  (Force discard variant) -- the thrown cigarette must leave exactly as the hand shows. Then stage 6 is the private tool
+  (not this repo) and stage 7 regression + test build.
+
+OPEN (visual pass is not finished):
+- Unseen in game: 4a, 4b, 5. Stage 2 and 3 in-game reports never came in.
+- The p0 gold is unproven: its alpha/reflection and normal UVs are assumed (golden_render.py encodes the same assumption).
+- Stage 5: "roll into flick position" not built; discard clips not contact-checked after the rework; armed discards unchecked.
+- Stage 7: only unit tests, the pack listing and the checks above. Not done: continuity review, consecutive cigarettes and
+  brands, interruptions, short/long durations, other F12 paces (tosses assume 0.9), third person/Fika, before/after set.
+- Not re-run: light-up framing with the new golden (framing1.txt predates most of it).
+
+## Stage 4a (2026-11-28 morning): golden material
+
+WHERE WE LEFT OFF: the golden MATERIAL half of stage 4 (brief point 6) is done, UNCOMMITTED, and its DLL is INSTALLED in
+H:/SPT4.1.X (2026-11-28 09:15; the build installs by default; no backup was taken: the previous DLL is a HEAD build,
+stage 3 never changed the client). Bundle unchanged (= stage 3's). 77 tests pass. NOT seen in game. NEXT: the golden
+ANIMATION re-author (brief point 7; golden.py + style; its interlude has a right wrist past comfort at 6.1 s), then
+stages 5-7. Joel's in-game check for 4a: F12 Force golden, read the stamp, look at it in daylight, indoors and in a dark
+room by the lighter's flame; the log line "golden cigarette finish: the game's gold (...)" must name p0, not the fallback.
+- Last night's raid (23:14-23:22, after the stage 3 install) played every lighter (8 Zibbo, 3 SurvL, 5 Crickent) and armed
+  smoking end to end; no errors. Its "hand jumped" lines: frame-0 ~47 cm (off screen, known), flick_b/Zibbo/lower (off
+  screen); the two ON SCREEN ones (smoke_cupped at normalized 0.25, start_surv at 0.52) fall where the authored hand is
+  dead still (scratchpad palmspeed check), cause UNKNOWN. Not shown to be the camera: the cupped jump ends
+  moving toward that clip's authored rest, so a runtime segment jump/blend is the likelier suspect. Investigate. Note: the jump line's clip time
+  is NORMALIZED (state.normalizedTime), not seconds. Joel gave no verbal report.
+- What changed: the stamp is ENGRAVED in the paper's own maps (CigaretteArt.Gold.cs: GoldSurface height/recess/rim/tone
+  at 1024x2048, ~41 texels/mm; letters cut 0.035 mm with sloped walls, a graver-line frame, the two rings V-cut; brushed
+  grain). The floating decal (GoldStamp object, StampMesh, slate-blue GoldStamp texture) is gone. Why it could go: the burn
+  CROPS the paper's texture (_MainTex_ST), it never squashed it; the burn now crops _BumpMap_ST too.
+- The gold is the GAME's: ToolLook.GameGold clones the Gold Zibbo's material (p0/Reflective/Bumped Specular: _SpecColor
+  (1, 0.79, 0.43), _ReflectColor, _Cube; DEFERRED pass, so scene probes and GoldReflections apply) with Smoker's maps:
+  paper albedo like the Zibbo's body (0.46, 0.37, 0.05), alpha = gloss (field ~0.42 as the Zibbo's 0.39, cut floors
+  ~0.10, worn rims brighter); normal map DXT5nm (R 1, Y in G and B, X in A) as EFT's lighters_n2; Texture2D linear.
+  Fallback until the Zibbo loads: Standard metallic, stamp in the albedo only, because this bundle's Standard was built
+  with NO _NORMALMAP/_METALLICGLOSSMAP variants (checked in the bundle: keyword maps are dead). Rebuilt per raid
+  (the Zibbo's material dies with the raid bundles). Maps prewarmed on a worker thread in PreloadTools (~0.1 s in .NET).
+- The flame already has a real point light (FlameFx): the dark-room look is real lighting, no faked emission.
+- Renders: tools/art/golden_render.py (rewritten: p0-like gold, alpha scales reflection strength, normal map, lights
+  daylight / dark_lighter / indoor, views incl. fp_scale = the stamp at 22 cm at the game's pixel density). At fp_scale
+  the dark cut letters read in daylight and indoors; approximate, the game's probes decide.
+- Brand/filter: filter is the cork print in antique gold on the same shader (flat normal, gloss ~0.22); band dark;
+  ash/ember/scorch unchanged (normal). Size, contacts and burn untouched.
+
+## Stage 3 (2026-11-27 night): lighter thumbs, shield, lighting flow
 
 WHERE WE LEFT OFF: stage 3 committed + pushed to Smoker main (fc82990) = installed build. Waiting on Joel's
 in-game report (his checklist: each lighter via F12 Force tool + _b/_c variants; natural thumbs; Crickent wheel roll + lever

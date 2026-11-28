@@ -698,6 +698,8 @@ namespace Smoker.Client
         /// specular maps), shared, never modified. Until (or unless) this finishes the tools are the procedural models.</summary>
         public static async void PreloadTools()
         {
+            // the golden cigarette's maps (a worker thread, once a session): ready before one is ever smoked
+            CigaretteArt.PrewarmGold();
             // the bundles load into the Raid pools, which the game unloads after the raid: their materials are destroyed
             // then (Unity-null). Forget those, or every tool stayed procedural for the rest of the session (GameReady saw
             // the dead material and fell back; this method saw the key and never reloaded)

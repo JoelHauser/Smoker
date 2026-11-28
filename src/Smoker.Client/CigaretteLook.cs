@@ -19,7 +19,7 @@ namespace Smoker.Client
         private static Material _smoke, _flame, _spark;
         private static readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>();
 
-        internal static Texture2D Tex(string name, Func<CigaretteArt.Image> make, bool wrapV = false)
+        internal static Texture2D Tex(string name, Func<CigaretteArt.Image> make, bool wrapV = false, bool linear = false)
         {
             if (Textures.TryGetValue(name, out var t) && t != null)
             {
@@ -27,7 +27,7 @@ namespace Smoker.Client
             }
 
             var img = make();
-            t = new Texture2D(img.Width, img.Height, TextureFormat.RGBA32, true, false)
+            t = new Texture2D(img.Width, img.Height, TextureFormat.RGBA32, true, linear)
             {
                 name = "smoker_" + name,
                 wrapModeU = TextureWrapMode.Repeat,

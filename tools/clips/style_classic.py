@@ -1197,6 +1197,18 @@ class Classic(Style):
         speed = np.linalg.norm(np.diff(tips, axis=0), axis=1)
         return float(ts[int(np.argmax(speed)) + 1])
 
+    # Each discard's own launch (brief point 8, 2026-11-28: the client used to give every toss the same push, its measured
+    # speed x1.5 plus a random push and lift): what the fingers add as they let go, in game m/s in the camera's frame (x right,
+    # y up, z ahead), and the spin, game deg/s, end over end about the axis across the cigarette and the push. The clip
+    # carries the cigarette DISCARD_FLY s in the air on that launch (the hand's own speed at the release plus this push,
+    # gravity at the default pace); the client's thrown copy then goes on from the speed and spin it measures over those
+    # frames, so the flight is the one the animation shows.
+    DISCARD_PUSH = {0: ((0.0, 1.5, 1.9), 1100.0),       # finger flick: against the snap's downswing (1.3 m/s), out ahead
+                    1: ((0.0, 0.0, 0.0), 90.0),         # drop: the fingers just open
+                    2: ((1.1, 0.35, 0.5), 650.0)}       # side flick: out to the right
+    DISCARD_FLY = 3.0 / 30.0
+    PACE = 0.9                                          # F12 Animation pace default (game s = clip s / PACE)
+
     def flick(self, kind=0):
         length = 2.6
         relax = self.relax
@@ -1206,8 +1218,9 @@ class Classic(Style):
             # snap forward and down together; the index and middle fingers open as the snap peaks
             # wrist extension to cock, flexion through the snap, the forearm driving forward and down with it
             cock = turned(relax, flex=-32, move=(-0.004, 0.022, -0.022))
-            snap = turned(relax, flex=38, twist=-10, move=(0.025, -0.03, 0.045))
-            follow = turned(relax, flex=55, twist=-14, move=(0.035, -0.075, 0.05))
+            # (dev -12 through the snap and follow-through: they reached 46 deg of deviation, past comfort, 0.93-1.27 s)
+            snap = turned(relax, flex=38, dev=-12, twist=-10, move=(0.025, -0.03, 0.045))
+            follow = turned(relax, flex=48, dev=-14, twist=-14, move=(0.035, -0.075, 0.05))
             keys = [key(0.0, relax), key(0.22, relax), key(0.62, cock, "smooth", (0.0, 0.008, 0.0)),
                     key(0.84, snap, "in"), key(1.08, follow, "out"), key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
             right = Track(keys)
@@ -1223,7 +1236,8 @@ class Classic(Style):
             # backhand: the wrist cocks in toward the chest, then sweeps out to the right with the forearm
             # the wrist cocks in (deviation and a little supination), then sweeps out with the forearm
             # (2026-11-27: the whole sweep 2 cm higher, the release in view)
-            cock = turned(relax, dev=22, twist=8, move=(-0.025, 0.025, -0.01))
+            # (no supination at the cock: with it the forearm reached 100 deg of twist at 0.67 s)
+            cock = turned(relax, dev=22, move=(-0.025, 0.025, -0.01))
             sweep = turned(relax, dev=-24, twist=-30, move=(0.07, 0.005, 0.02))
             follow = turned(relax, dev=-28, twist=-38, flex=15, move=(0.095, -0.025, 0.025))
             keys = [key(0.0, relax), key(0.25, relax), key(0.68, cock, "smooth"), key(0.92, sweep, "in", (0.0, 0.012, 0.008)),
@@ -1232,6 +1246,41 @@ class Classic(Style):
             release = self.release_at(right, 0.68, 1.15)
         left = Track([key(1.0, self.rest_l), key(down, self.entry_l, "smooth"), key(length, self.entry_l)])
         opening = release - 1.0 / 30.0             # the fingers start to part one frame before the cigarette leaves
+        rig = self.rig
+        PIV = 0.042                                 # the point the client measures the thrown cigarette's speed at
+
+        def held_pose(t):
+            h = right.at(t)
+            return choreo.attach(rig, rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar), *CIG_GRIP)
+
+        p0, q0 = held_pose(release)
+        pm, _ = held_pose(release - 1.0 / 30.0)
+        ax0 = rigfk.qrot(q0, np.array([0.0, 0.0, 1.0]))
+        c0 = np.asarray(p0) + ax0 * PIV
+        v_hand = (c0 - (np.asarray(pm) + rigfk.qrot(held_pose(release - 1.0 / 30.0)[1], np.array([0.0, 0.0, PIV])))) * 30.0
+        push_cam, spin_game = self.DISCARD_PUSH[kind]
+        pc = np.asarray(push_cam, float)
+        push = rig.dir_to_root(pc / np.linalg.norm(pc)) * float(np.linalg.norm(pc)) / self.PACE if pc.any() else np.zeros(3)
+        v0 = v_hand + push
+        g = -nrm(rig.dir_to_root(np.array([0.0, 1.0, 0.0]))) * 9.81 / self.PACE ** 2
+        across = np.cross(ax0, push) if np.linalg.norm(push) > 1e-6 else np.cross(ax0, rig.dir_to_root(np.array([1.0, 0.0, 0.0])))
+        if np.linalg.norm(across) < 1e-6:               # lying along the view's x: turn it about the vertical
+            across = np.cross(ax0, rig.dir_to_root(np.array([0.0, 1.0, 0.0])))
+        spin_axis = nrm(across)
+        spin = spin_game / self.PACE
+        fly_end = release + self.DISCARD_FLY
+
+        def flying(t):
+            tau = t - release
+            q = rigfk.qmul(rigfk.qaxis(spin_axis, spin * tau), q0)
+            c = c0 + v0 * tau + 0.5 * g * tau * tau
+            return c - rigfk.qrot(q, np.array([0.0, 0.0, PIV])), q
+
+        self.discard_launch = getattr(self, "discard_launch", {})
+        self.discard_launch[kind] = {"hand m/s (game)": round(float(np.linalg.norm(v_hand)) * self.PACE, 2),
+                                     "launch m/s (game)": round(float(np.linalg.norm(v0)) * self.PACE, 2),
+                                     "launch dir cam": [round(float(x), 2) for x in rig.dir_to_cam(v0 / max(float(np.linalg.norm(v0)), 1e-9))],
+                                     "spin deg/s (game)": spin_game}
 
         def frame(t):
             h = right.at(t)
@@ -1239,10 +1288,14 @@ class Classic(Style):
             h = with_(h, curls=lerp_curls(CIG_CURLS, CIG_OPEN, u))
             h.spreads = {k: CIG_SPREAD.get(k, 0) + (CIG_OPEN_SPREAD.get(k, 0) - CIG_SPREAD.get(k, 0)) * u for k in CIG_OPEN_SPREAD}
             l_ = self.breathe_l(t, (0.0, 1.0)) if t < 1.0 else left.at(t)
-            return ({"R": h, "L": l_}, {"cigarette": ("hand", "R", CIG_GRIP)},
-                    {"cigarette": t < release, "lighter": False, "flame": False, "ember": True}, 0.0)
+            # let go at `release`, then in the air on its own launch until the client's thrown copy takes over at fly_end
+            # (hidden after fly_end it stays where the flight left it: snapped back to the fingers, a 150 deg turn in one
+            # frame, its rotation curve passed |q| 0.77 between keys)
+            cig = ("pose",) + tuple(flying(min(t, fly_end + 2.0 / 30.0))) if t >= release else ("hand", "R", CIG_GRIP)
+            return ({"R": h, "L": l_}, {"cigarette": cig},
+                    {"cigarette": t < fly_end, "lighter": False, "flame": False, "ember": True}, 0.0)
 
-        events = [(release, "SmokerRelease", "", kind)]
+        events = [(fly_end, "SmokerRelease", "", kind)]
         self.releases = getattr(self, "releases", {})
         self.releases[kind] = release
         return length, frame, events, None, None

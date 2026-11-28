@@ -143,6 +143,10 @@ def phases_for(style, name, length):
         kind = {"smoker_flick": 0, "smoker_flick_b": 1, "smoker_flick_c": 2}[name]
         rel = style.releases.get(kind, 1.0)
         return [("prepare", 0.0, rel - 0.25), ("release", rel - 0.25, rel + 0.02)]
+    # the golden light-ups: held in the pinch until the toss, in the air (not a held phase), caught to the end
+    air = getattr(style, "golden_air", None)
+    if name.endswith("_goldencig") and air is not None:
+        return [("to the lips", 0.0, 0.92), ("taken back", 0.92, air[0]), ("caught", air[1], length)]
     # light-ups: the cigarette in the right hand before the lips, and after the hand takes it back
     return [("to the lips", 0.0, 0.92), ("taken back", 0.92, length)]
 

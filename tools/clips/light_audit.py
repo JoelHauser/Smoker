@@ -223,7 +223,7 @@ class LightAudit:
 def run(spt, bundle, rig, G, chans, built, path, only=None):
     audit = LightAudit(spt, bundle, rig, G)
     lines = [__doc__.strip().splitlines()[0], ""]
-    for name in only or CLIPS:
+    for name in only or CLIPS + [c + "_goldencig" for c in CLIPS]:
         if name not in built:
             continue
         values = built[name][0]
