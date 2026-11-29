@@ -105,7 +105,7 @@ namespace Smoker.Client
         private static readonly Vector3 Mouth = new Vector3(0f, -0.058f, 0.084f);   // SmokeEvents.DefaultMouth
 
         // the left corner of the mouth (head frame): x right, y up, z ahead
-        // 30 mm: measured against 191 weapons' own meshes (.work/lab/clearance.py, docs/armed-smoking.md): at 18 mm, 21 of
+        // 30 mm: measured against the own meshes of 191 weapon containers, about 150 firearms (.work/lab/clearance.py, docs/armed-smoking.md): at 18 mm, 21 of
         // them came within 2 mm while aiming, at 30 mm 3 do
         private static readonly Vector3 CornerOffset = new Vector3(-0.030f, 0f, -0.004f);
         private static readonly Vector3 CornerDir = new Vector3(-0.55f, -0.10f, 0.83f);
