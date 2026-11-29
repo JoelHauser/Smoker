@@ -3,7 +3,60 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## Stage 4b + 5 (2026-11-28 afternoon; READ THIS FIRST): golden animation re-authored, discards reworked
+## PICK UP HERE (written 2026-11-28 night, after the grip pass was installed)
+
+Where we left off: the grip pass is built, committed, pushed and INSTALLED in H:/SPT4.1.X (md5 DLL 986c799b, bundle 3c1fdbeb; they go
+in together). NOTHING in it has been seen in game. Waiting on Joel's raid. Rollback pair: .work/gripass/*.before (= fd9cdbc).
+Briefs (outside this repo): H:/SPTMods/_briefs/smoker-2026-11-28-grip-pass.md (current, verbatim), smoker-2026-11-27-visual-pass.md.
+Pinch reference frame: .work/gripass/pinch_reference.png. Commit/push/install only when Joel asks.
+
+NEXT, in order:
+1. Read Joel's report and the raid's BepInEx/LogOutput.log (copy it out at once: the next launch overwrites it). Look for "jumped"
+   lines ("the view turned against the hands" settles the old hand-snap question), "the bundle has no ... holding it in the V",
+   exceptions, "armed:" lines, "cigarette drawn 8.25..8.25".
+2. Armed smoking, the least trusted part: no weapon meshes offline, so clearance at the hip, while aiming (wide optics: likeliest
+   clip), on the reach and the return is UNMEASURED; the left-hand poses per grip are unseen; one toss only (brief wants compact
+   versions of the discards); the brief's list of unsupported weapon combinations isn't written.
+3. Leftovers of the checks (.work/gripass/fc2.txt, build2.log, light2.txt): hands 3.5 mm on one frame (V shield, thickest glove);
+   one-frame cigarette grazes <= 3.9 mm; V press 3.8 mm in the first 0.33 s (old); thinnest glove's pinch pads > 1.5 mm off in
+   parts (reads as floating); wrists past comfort in 27 clip reports (mostly cupped startups and flicks); Zibbo/SurvL lid-close
+   left-hand flip 560 / 477 deg/s (in fd9cdbc too).
+4. Never checked: frame contact in the smoking loops (frame_check covers only light-ups and discards), framing (author.py
+   --framing) of the new poses, paces 0.6 / 1.5, short/long durations, interruptions, consecutive cigarettes and brands, Fika /
+   third person (other players get one fixed hold), thrown golden, the engraved stamp at u 0.813 in game, p0's alpha/normal
+   assumptions beyond "the material loads" (logged once in game).
+5. Puffs have no draw audio: the mod ships no such sound and needs one from Joel.
+6. Then the older lists: visual pass stage 7 (brief point 12), test release build + one in-game checklist. Stage 6 is DEFERRED by
+   Joel ("don't worry about it right now"); it isn't in this repo.
+
+What the grip pass is (code):
+- One grip per cigarette: SessionGrip.cs (by pack:number; F12 Force grip wins and isn't remembered). Clips per grip, suffix _pinch /
+  _cupped, V plain: light-ups, goldens, discards, lower. style_classic using / hold / grip_rest / grip_mouth / lips_track /
+  canon_roll + rolled / later. GRIPS_FITTED pinch = the reference frame (fit: .work/lab/ok_fit.py). Matches: V only, debug only;
+  their kept clips lack the V's canonical roll.
+- canon_roll: in the lips the cigarette lies the same way round whatever the grip (the golden pinch's), so nothing turns it to
+  show the stamp. One shared read pose: after changing the pinch or golden poses copy golden's "stamp u" to GoldStampU; LENGTH
+  (8.22 clip s) to Ignition.GoldenExtraSeconds.
+- Cupped startups come level to the lips and the lips raise it (lips_track). Pinch/cupped: lighter hand 0.3 s later (LIGHT_DELAY).
+- Crickent light-ups had the hands 21-29 mm into each other (never checked before): shield.py (skin-fitted cup on the final left
+  hand), the tool waits for _b/_c, seated carry fingers.
+- Puffs: 2-3 draws, LightingCoolTau, exhales between, thicker tip smoke. Discards: flick / roll (was drop) / side, per grip.
+- Thrown and armed copies used lossyScale (up to 25% too big): TrueLength.DrawnScale / DrawnRotation. The thrown copy no longer
+  hangs a frame, turns about its middle, and a cancel during the clip's flight frames throws it (FinishFlight).
+- Armed: cigarette in the left corner of the mouth (CornerOffset / CornerDir), hand path bowed (Bow), session grip fingers, kept in
+  the lips until the left hand is free (only death drops it).
+
+Tools and lessons:
+- tools/clips/frame_check.py: every frame, three gloves, straight from a bundle (39 clips x 3 in ~9 min at 16 jobs): run it after
+  every build; .work/lab/sum.py summarises. .work/lab/look.py renders FP + sides. tool_checks only knows Zibbo/SurvL.
+- Full build ~25 min (left-hand fits memoised per run: style_tools._once). Lab: .work/lab/gold_lab.py (~7 min setup; write cmd.py,
+  read out.txt), reload.py swaps edited style code in without a restart, build_fc.py gives fcheck().
+- Hand snap of 2026-11-27: the palm kept its distance from the eye (1 mm SurvL, 9 mm cupped) while the clip held it still: the view
+  turning against the hands, most likely. The log saved as .work/lab/raid-2026-11-27 is really the 2026-11-28 ~15:00 session.
+- The client build INSTALLS by default: -p:DeployToSpt=false.
+- Everything below this section is history.
+
+## Stage 4b + 5 (2026-11-28 afternoon;): golden animation re-authored, discards reworked
 
 Joel said to carry on through the phases while he was away. All UNCOMMITTED. Builds go to .work/stage4 (logs, audits,
 close-ups); bundle backup of the installed stage 3 build: .work/stage4/smoker.bundle.stage3.

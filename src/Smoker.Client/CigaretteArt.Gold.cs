@@ -9,7 +9,7 @@ namespace Smoker.Client
 
         /// <summary>Where round the cigarette the SPT stamp sits (0..1 of a turn from its local +x toward +y): the side
         /// that faces the eye when the PMC brings it up to read it (tools/clips/golden.py reports it as "stamp u").</summary>
-        public static float GoldStampU = 0.07f;
+        public static float GoldStampU = 0.813f;
 
         /// <summary>The stamp's letters run toward the tip (true) or toward the filter (false): left to right as the
         /// PMC holds it up to read (golden.py reports which).</summary>

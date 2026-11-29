@@ -253,6 +253,11 @@ def turned(h, flex=0.0, dev=0.0, twist=0.0, move=(0.0, 0.0, 0.0)):
     return with_(h, fingers=nrm(f), palmar=nrm(p), move=move)
 
 
+def z_angle_of(q):
+    """Degrees a rotation about z turns by."""
+    return math.degrees(2.0 * math.atan2(float(q[2]), float(q[3])))
+
+
 def window(u):
     """0 at both ends with zero slope, 1 in the middle: fades a periodic drift out at segment boundaries."""
     u = min(max(u, 0.0), 1.0)
@@ -489,6 +494,7 @@ DIP_LIGHT = 0.0
 # in the lips is unchanged (mouth() keeps it), every light-up's lighter, shield and golden seam re-solve from it
 LIP_DIR_LIGHT = (0.12, 0.34, 1.0)
 LIP_DIR_DRAG = (0.30, -0.12, 0.95)     # taken to the lips from the right hand
+GRIP_LIP_DIR = {"pinch": (0.17, -0.04, 1.0), "cupped": (0.20, -0.12, 1.0)}     # the drags of the pinch and cupped grips
 LIP_DIR_SIDE = (0.48, -0.06, 0.87)     # the side drag: more across the mouth, from further right
 
 
@@ -682,7 +688,167 @@ class Classic(Style):
         pos, rot = choreo.attach(rig, pp, pr, *CIG_GRIP)
         return choreo.cig_point(pos, rot, (0, 0, LIT))
 
+    # --- one grip per cigarette (Joel, 2026-11-28): the grip in force while a clip is built ---------------------------
+    # A session's clips (light-up, smoking library, discard, lowering) all hold the cigarette the same way. `using(g)` sets
+    # it; what the clip code asks for (the hold, its curls, the open hand, the rest, the hand at the lips) follows.
+    held_grip = "v"
+
+    def using(self, g):
+        """Build the next clip in grip g ("v", "pinch", "cupped"). The relaxed pose is that grip's rest."""
+        if not hasattr(self, "_v_relax"):
+            self._v_relax, self._v_wait = self.relax, self.r_wait
+        self.held_grip = g
+        self.relax = self._v_relax if g == "v" else self.grip_rest(g)
+        # the cigarette is in this grip from the first frame of a light-up and to the last of a discard
+        if not hasattr(self, "_v_entry"):
+            self._v_entry = self.entry_r
+        _, curls, spreads, ty = self.hold()
+        self.entry_r = self._v_entry if g == "v" else with_(self._v_entry, curls=curls, spreads=spreads, thumb_y=ty)
+        return self
+
+    def hold(self):
+        """(grip, curls, spreads, thumb_y) in force."""
+        if self.held_grip == "v":
+            return CIG_GRIP, CIG_CURLS, CIG_SPREAD, CIG_THUMB_Y
+        grip, curls, ty = self.cig_grips()[self.held_grip]
+        return grip, curls, {**CIG_SPREAD, **getattr(self, "GRIP_SPREADS", {}).get(self.held_grip, {})}, ty
+
+    def hold_open(self):
+        """(curls, spreads, thumb_y) of the hand opened off the cigarette."""
+        if self.held_grip == "v":
+            return CIG_OPEN, CIG_OPEN_SPREAD, 0.0
+        _, curls, spreads, ty = self.hold()
+        opened = lerp_curls(curls, CIG_OPEN, 0.7)
+        if self.held_grip == "pinch":
+            # only the thumb and index let go: the curled fingers opening swept through the shaft beside them (3.8 mm)
+            opened = {**opened, 3: curls[3], 4: curls[4], 5: curls[5]}
+        return opened, spreads, ty * 0.6
+
+    def grip_rest(self, g):
+        was, self.held_grip = self.held_grip, g
+        _, curls, spreads, ty = self.hold()
+        self.held_grip = was
+        if g == "pinch":
+            # the reference's hand, resting: level from the right, fingers left and a little away, palm down
+            if not hasattr(self, "_pinch_rest"):
+                best = None
+                for yaw in range(-50, 31, 10):
+                    for pitch in range(-30, 31, 10):
+                        for roll in range(-40, 41, 10):
+                            f = rodrigues(rodrigues(np.array([-1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0]), yaw), np.array([0.0, 0.0, 1.0]), pitch)
+                            p_ = rodrigues(np.array([0.0, -1.0, 0.0]), f, roll)
+                            h = Hand((0.10, -0.135, 0.30), nrm(f), nrm(p_ - f * float(np.dot(p_, f))), (0.75, -0.65, 0.05), curls, spreads, ty)
+                            fl, dv, tw = self.wrist("R", h)
+                            c = (float(self.cost("R", h)) + max(0.0, abs(fl) - 40) + 2 * max(0.0, abs(dv) - 25) + max(0.0, abs(tw) - 80)
+                                 + 0.15 * (abs(yaw + 15) + abs(pitch) + abs(roll)))
+                            if best is None or c < best[0]:
+                                best = (c, h)
+                self._pinch_rest = best[1]
+            return with_(self._pinch_rest, curls=curls, thumb_y=ty, spreads=spreads)
+        return with_(turned(self._v_relax, flex=-8.0 if g == "pinch" else 10.0), curls=curls, thumb_y=ty, spreads=spreads,
+                     move=(0.0, 0.01, -0.01) if g == "pinch" else (0.0, -0.02, 0.0))
+
+    def grip_mouth(self, dip, direction, back=0.0):
+        """(closed hand, open hand, cigarette pose) with the filter at the lips in the pinch or cupped grip, the shaft along
+        `direction`: the roll round it and the elbow searched for an easy wrist, the hand's bone points 2.4 cm clear of the
+        lips and off the middle of the view."""
+        grip, curls, spreads, ty = self.hold()
+        oc, os_, oy = self.hold_open()
+        k = (self.held_grip, round(dip, 2), tuple(round(float(x), 3) for x in direction))
+        cache = self.__dict__.setdefault("_grip_mouths", {})
+        pos, rot = self.mouth(dip, direction)
+        if k not in cache:
+            axis = rigfk.qrot(rot, np.array([0.0, 0.0, 1.0]))
+            views = [nrm(np.array(v)) * 0.6 for v in ((0.0, 0.0, 1.0), (-0.15, -0.12, 1.0), (0.15, -0.12, 1.0))]
+            t_rest = float(self.wrist("R", self.relax)[2])
+            best = None
+            for roll in range(0, 360, 5):
+                r = rigfk.qmul(rigfk.qaxis(axis, roll), rot)
+                palm = self.palm_from_prop(pos, r, grip)
+                for hint in [(0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3), (0.3, -0.9, 0.3), (0.95, 0.0, -0.3)]:
+                    h = with_(self.hand_from_palm("R", *palm, curls, spreads, ty, hint), thumb_y=ty)
+                    pts = self.hand_points_cam("R", h)
+                    fl_, dv_, tw_ = self.wrist("R", h)
+                    c = (self.cost("R", h) + 2 * max(0.0, abs(fl_) - 50) + 2 * max(0.0, abs(dv_) - 30) + 2 * max(0.0, abs(tw_) - 80) + 4000.0 * max(0.0, 0.024 - float(np.min(np.linalg.norm(np.asarray(pts) - MOUTH, axis=1))))
+                         + (40.0 * sum(self.occludes(pts, v, 12.0, 0.0) for v in views) if self.held_grip != "pinch" else
+                            45.0 * (2.0 - float(np.dot(nrm(h.fingers), nrm((-0.95, 0.1, 0.25)))) - float(np.dot(nrm(h.palmar), nrm((0.0, -1.0, 0.1))))))
+                         + 3.0 * max(0.0, abs(float(self.wrist("R", h)[2] - t_rest)) - 45.0))
+                    if best is None or c < best[0]:
+                        best = (c, r, hint)
+            cache[k] = best
+        _, r, hint = cache[k]
+        p_ = pos + rigfk.qrot(r, np.array([0.0, 0.0, back]))
+        palm = self.palm_from_prop(p_, r, grip)
+        return (with_(self.hand_from_palm("R", *palm, curls, spreads, ty, hint), thumb_y=ty),
+                with_(self.hand_from_palm("R", *palm, oc, os_, oy, hint), thumb_y=oy), (pos, r))
+
+    # The lighter hand comes up this much later for a grip whose open fingers would meet it under the mouth (the pinch's ring
+    # and little fingers met the left thumb, 13 mm at 0.9-1.07 s): s, the whole light-up after the release with it.
+    LIGHT_DELAY = {"v": 0.0, "pinch": 0.30, "cupped": 0.30}
+    RELEASED = 1.06                                  # the right hand is off the cigarette from here (golden.GOLD_AT)
+
+    def later(self, keys, after=None):
+        """Track keys moved LIGHT_DELAY later: all of them past the first (the left hand), or those past `after`."""
+        d = self.LIGHT_DELAY[self.held_grip]
+        return [(k[0] + d,) + tuple(k[1:]) if (k[0] > after if after is not None else k[0] > 0.0) else k for k in keys]
+
+    # A cupped hand can't hold the cigarette at the light-up's raised angle without lying across the view (or 160 deg of
+    # forearm twist): it brings it to the lips as for a drag, and the lips raise it as the hand leaves, lower it again before
+    # the hand is back. A turn about the filter's end, which stays where it is.
+    def placed_dir(self):
+        return GRIP_LIP_DIR["cupped"] if self.held_grip == "cupped" else LIP_DIR_LIGHT
+
+    def lips_track(self, take):
+        """t -> the cigarette's pose while the lips alone hold it."""
+        _, (pos, rot) = self.r_at_mouth(DIP_LIGHT, self.placed_dir())
+        if self.held_grip != "cupped":
+            return lambda t: ("pose", pos, rot)
+        rig = self.rig
+        axis = rigfk.qrot(rot, np.array([0.0, 0.0, 1.0]))
+        want = rig.dir_to_root(nrm(LIP_DIR_LIGHT))
+        ax = np.cross(axis, want)
+        ang = math.degrees(math.atan2(float(np.linalg.norm(ax)), float(np.dot(axis, want))))
+        end = pos + rigfk.qrot(rot, preview.cig_local(rot, (0.0, 0.0, 0.0)))
+
+        def at(t):
+            u = ease((t - 0.98) / 0.35) * (1.0 - ease((t - (take - 0.42)) / 0.3))
+            q = rigfk.qmul(rigfk.qaxis(ax, ang * u), rot)
+            return ("pose", end - rigfk.qrot(q, preview.cig_local(q, (0.0, 0.0, 0.0))), q)
+        return at
+
+    def canon_roll(self):
+        """The roll (deg, about the shaft) given to the held cigarette in each grip so that in the lips, at the light-up, it
+        always lies the same way round: the pinch's. A round shaft: no grip changes; the golden stamp is then where the
+        golden pinch shows it whichever grip lit it, and nothing has to turn it there (grip pass, point 8)."""
+        if not hasattr(self, "_canon"):
+            was = self.held_grip
+            rots = {}
+            for g in ("pinch", "v", "cupped"):
+                self.using(g)
+                rots[g] = self.lips_track(9.0)(2.0)[2]
+            self.using(was)
+            self._canon = {g: z_angle_of(rigfk.qmul(choreo.qinv(r), rots["pinch"])) for g, r in rots.items()}
+        return self._canon
+
+    def rolled(self, clip, g):
+        """The clip with its cigarette rolled by canon_roll (every hold and every pose of it alike)."""
+        q = rigfk.qaxis((0.0, 0.0, 1.0), self.canon_roll()[g])
+        length, frame, events, bi, bo = clip
+
+        def rframe(t):
+            hands, props, flags, dip = frame(t)
+            c = props.get("cigarette")
+            if c is not None:
+                props = dict(props)
+                props["cigarette"] = (("hand", c[1], (c[2][0], rigfk.qmul(np.asarray(c[2][1], float), q))) if c[0] == "hand"
+                                      else ("pose", c[1], rigfk.qmul(np.asarray(c[2], float), q)))
+            return hands, props, flags, dip
+        return length, rframe, events, bi, bo
+
     def r_at_mouth(self, dip, direction, curls=CIG_CURLS, spreads=CIG_SPREAD, back=0.0):
+        if self.held_grip != "v":
+            closed, open_, pose = self.grip_mouth(dip, direction, back)
+            return (open_ if curls is CIG_OPEN else closed), pose
         pos, rot = self.mouth(dip, direction)
         if back:
             pos = pos + rigfk.qrot(rot, np.array([0, 0, back]))
@@ -724,10 +890,37 @@ class Classic(Style):
                 "off": lighter(with_(l_light, move=(0.0, -0.006, -0.001)), THUMB_OFF, THUMB_OFF_Y),
                 "roll": lambda last: [(-0.07, wind), (0.0, l_light, "in")], "dud": []}
 
+    def way_down(self, take, r_grab):
+        """From the lips to the rest: a hold on the way in the pinch and cupped grips (halfway), none in the V."""
+        if self.held_grip == "v":
+            return []
+        return [key(take + 0.56, self.halfway(self.near_lips(r_grab, 0.03), self.relax, 0.5), "pass")]
+
+    def halfway(self, h_a, h_b, u):
+        """A comfortable hand on the way between two holds of the grip in force: the cigarette's pose blended between theirs,
+        the hand's roll round it re-solved (blending the two hands took the cupped forearm to 160 deg of twist)."""
+        grip, curls, spreads, ty = self.hold()
+        at = lambda h: choreo.attach(self.rig, self.rig.to_root(h.pos), choreo.palm_rotation(self.rig, h.fingers, h.palmar), *grip)
+        (pa, qa), (pb, qb) = at(h_a), at(h_b)
+        pos = np.asarray(pa) + (np.asarray(pb) - np.asarray(pa)) * u
+        best = None
+        for qq in (qb, -np.asarray(qb)):
+            q = choreo.slerp(qa, qq, u)
+            c, h, _ = self.held("R", pos, q, grip, curls, spreads, thumb_y=ty, ref=h_b, ref_weight=0.5)
+            if best is None or c < best[0]:
+                best = (c, with_(h, thumb_y=ty))
+        return best[1]
+
+    def clear_right(self, variant, right, left, take, light_end):
+        """The right hand's track kept clear of the left hand and the lighter (style_tools.Tools, on the glove)."""
+        return right
+
     def rise_pass(self, r_mouth):
         """The low point the right hand passes bringing the cigarette up (0.40 s), already half-turned toward its hold at the
         lips: the palm rolls 131 deg from the rest to the lips, and left all to the last 0.32 s it peaked at 710 deg/s."""
         low = with_(self.relax, move=(0.0, -0.06, -0.02))
+        if self.held_grip != "v":
+            return self.halfway(low, self.near_lips(r_mouth), 0.45)
         f, p = turn_part(low, self.near_lips(r_mouth), 0.5)
         return with_(low, fingers=f, palmar=p)
 
@@ -740,13 +933,18 @@ class Classic(Style):
         v = self.LIGHTS[variant]
         length, F, E, ember = v["length"], v["flame_on"], v["light_end"], v["ember"]
         strikes = v["strikes"]
+        cig_grip = self.hold()[0]
+        # the lighter's grip first: Tools re-solves the left hand for a natural thumb and then fits the shield to that hand (the
+        # shield used to be fitted before it and kept: 22-28 mm of the left index in the right palm, 2026-11-28 frame check)
+        th = self.light_thumbs(self.l_light)
         # the cigarette left in the lips keeps the roll the hand put it there with (the plain mouth pose differed by
         # ~160 deg about its axis: a one-frame spin at the hand-over)
-        r_mouth, lips = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT)
-        r_release =with_(self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)[0], move=(0.012, -0.018, -0.006))
-        r_take, _ = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)
-        r_grab, _ = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT)
-        take = E + (0.48 if variant == "shield" else 0.40)
+        r_mouth, lips = self.r_at_mouth(DIP_LIGHT, self.placed_dir())
+        r_release =with_(self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0], move=(0.012, -0.018, -0.006))
+        r_take, _ = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)
+        r_grab, _ = self.r_at_mouth(DIP_LIGHT, self.placed_dir())
+        # (the pinch and cupped hands come back after the lighter hand has gone: the pinch thumb met the left index, 13 mm)
+        take = E + (0.56 if variant == "shield" else 0.40 if self.held_grip == "v" else 0.58)
         # alone in the lips from the hand-over to the take (contact checks and the grip audit skip those frames for the hand)
         if not hasattr(self, "lips_window"):
             self.lips_window = {}
@@ -757,45 +955,67 @@ class Classic(Style):
         keys = [key(0.0, self.entry_r), key(0.40, self.rise_pass(r_mouth), "pass"),
                 key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0)), key(0.86, r_mouth),
                 key(0.92, r_mouth), key(1.00, r_release, "away")]
-        if variant == "shield":
+        if variant != "shield" and getattr(self, "probe", None) is not None:
+            # the tool light-ups' way off the cigarette and round the left hand (the straight way down and back went through
+            # it: 27 mm at 1.27 s and again before the take)
+            keys = keys[:-1] + [key(0.97, r_take), key(1.05, self.r_release_pose(), "away")] + self.r_wait_keys(take)
+        elif variant == "shield":
             # one curved move out and down from the lips to beside the flame, arriving a little open before the
             # strike; the cup closes as the wheel turns, holds round the flame (a small settle as the tip catches),
             # and opens again as the flame goes out, before the hand goes back for the cigarette
             s0 = strikes[0]
-            keys += [key(s0 - 0.22, self.shield_open, "smooth", (0.03, -0.03, 0.0)),
-                     key(s0 + 0.05, self.shield, "out"),
-                     key(ember, with_(self.shield, move=(0.001, 0.002, 0.0))),
-                     key(E - 0.04, with_(self.shield, move=(0.002, 0.001, 0.0))),
-                     key(E + 0.14, self.shield_open, "smooth")]
+            out = (0.0, 0.0, 0.0)
+            if getattr(self, "probe", None) is not None:
+                # off the cigarette to the right and back, nearer the face than the left fingers as they come up with the
+                # lighter, then round to the flame's side from the right (straight there: 20 mm of them in the palm, 1.1 s);
+                # the cup eases 3 mm out with the left hand's small lift
+                rel = self.r_release_pose()
+                keys = keys[:-1] + [key(0.97, r_take), key(1.05, rel, "away")]
+                step = with_(rel, move=(0.08, 0.02, -0.035))
+                f_, p_ = turn_part(step, self.shield_open, 0.35)
+                keys += [key(1.14, with_(step, fingers=f_, palmar=p_), "linear")]
+                out = (0.003, 0.0, 0.0)
+            keys += [key(s0 - 0.08 if len(keys) and keys[-1][0] > 1.1 else s0 - 0.22, with_(self.shield_open, move=(0.02, -0.006, 0.0) if out[0] else (0.0, 0.0, 0.0)), "smooth",
+                         (0.02, 0.0, 0.0) if out[0] else (0.03, -0.03, 0.0)),
+                     key(s0 + 0.07, self.shield, "out"),
+                     key(ember, with_(self.shield, move=np.array([0.001, 0.002, 0.0]) + out)),
+                     key(E - 0.04, with_(self.shield, move=np.array([0.002, 0.001, 0.0]) + out)),
+                     key(E + 0.14, with_(self.shield_open, move=(0.012, -0.006, 0.0)), "smooth")]
         else:
             keys += [key(1.45, self.r_wait, "smooth", (0.03, -0.01, 0.0)), key(E - 0.1, with_(self.r_wait, move=(0.0, 0.004, 0.0)))]
         keys += [key(take - 0.12, r_take, "smooth", (0.035, -0.025, 0.0)), key(take, r_grab), key(take + 0.10, r_grab),
                  key(take + 0.32, self.near_lips(r_grab, 0.03), "pass"),
+                 *self.way_down(take, r_grab),
                  key(take + 0.80, self.relax, "smooth", (0.03, -0.03, 0.0)), key(length, self.relax)]
-        right = Track(keys, flow=True)
+        right = Track(self.later(keys, self.RELEASED), flow=True)
 
         # left: carry the lighter up in a loose fist, settle it under the tip with the thumb cocked over the wheel,
         # draw the thumb back and strike (twice for twostrike: a spark, re-cock, strike), hold the lever down while
         # the flame sits on the tip (a small lift as the tip catches), let go, lower it out of view, open to rest
-        l_light = self.l_light
         lighter = lambda h, curls, thumb_y: with_(h, curls=curls, thumb_y=thumb_y)
-        th = self.light_thumbs(l_light)
         l_ready, l_light, l_lift, l_hold, l_off = th["ready"], th["light"], th["lift"], th["hold"], th["off"]
-        thumb_of = lambda h: ({1: h.curls[1]}, h.thumb_y)
-        l_low = self.comfortable("L", l_light.pos + np.array([-0.07, -0.14, -0.03]), CARRY_CURLS)
-        l_low.thumb_y = CARRY_THUMB_Y
-        l_away = self.comfortable("L", l_light.pos + np.array([-0.045, -0.085, -0.01]), {**LIGHTER_CURLS, 1: l_off.curls[1]})
+        # the fingers stay as they close on the lighter (and the thumb on the wheel or clear of it) all the way: the hand-set
+        # carry curls put the fingers 5 mm and the thumb's tip 11 mm into it
+        fist = {d: l_light.curls[d] for d in (2, 3, 4, 5)}
+        carry, carry_y = {**fist, 1: l_ready.curls[1]}, l_ready.thumb_y
+        letgo = {**fist, 1: l_off.curls[1]}
+        if getattr(self, "probe", None) is None:
+            carry, carry_y = CARRY_CURLS, CARRY_THUMB_Y
+        l_low = self.comfortable("L", l_light.pos + np.array([-0.07, -0.14, -0.03]), carry)
+        l_low.thumb_y = carry_y
+        l_away = self.comfortable("L", l_light.pos + np.array([-0.045, -0.085, -0.01]), letgo)
         l_away.thumb_y = l_off.thumb_y
-        l_stow = self.comfortable("L", self.rest_l.pos + np.array([0.01, 0.02, 0.03]), CARRY_CURLS)
-        l_stow.thumb_y = CARRY_THUMB_Y
+        l_stow = self.comfortable("L", self.rest_l.pos + np.array([0.01, 0.02, 0.03]), letgo)
+        l_stow.thumb_y = l_off.thumb_y
         stowed = E + 0.85                                         # lighter well below the frame: hide it
         if variant == "shield":
-            near = lighter(with_(l_light, move=np.array([-0.012, -0.045, -0.012])), {**LIGHTER_CURLS, 1: l_ready.curls[1]}, l_ready.thumb_y)
-            approach = [key(1.08, near, "smooth", (-0.015, 0.01, 0.0))]
+            near = lighter(with_(l_light, move=np.array([-0.012, -0.045, -0.012])), {**fist, 1: l_ready.curls[1]}, l_ready.thumb_y)
+            # up beside the tip only once the right hand has stepped out of the way (1.08: its thumb in the right ring finger)
+            approach = [key(1.12, with_(near, move=(-0.026, -0.012, 0.0)), "pass")]
         else:
-            near = lighter(with_(l_light, move=np.array([-0.03, -0.035, 0.0])), {**LIGHTER_CURLS, 1: l_ready.curls[1]}, l_ready.thumb_y)
+            near = lighter(with_(l_light, move=np.array([-0.03, -0.035, 0.0])), {**fist, 1: l_ready.curls[1]}, l_ready.thumb_y)
             approach = [key(1.02, near, "smooth", (-0.02, -0.01, 0.01))]
-        entry_l = with_(self.entry_l, curls=CARRY_CURLS, thumb_y=CARRY_THUMB_Y)
+        entry_l = with_(self.entry_l, curls=carry, thumb_y=carry_y)
         lkeys = [key(0.0, entry_l), key(0.62, with_(l_low, move=(0.0, 0.004, 0.0)))] + approach
         strike = lambda s0, last: [key(s0 + dt, h, *k) for dt, h, *k in th["roll"](last)]
         lkeys += [key(strikes[0] - 0.18, l_ready, "out")] + strike(strikes[0], len(strikes) == 1)
@@ -805,16 +1025,22 @@ class Classic(Style):
                   key(E, l_off, "out"), key(E + 0.35, l_away, "smooth", (-0.01, 0.0, 0.0)),
                   key(stowed, l_stow, "smooth", (-0.02, 0.0, 0.0)),
                   key(stowed + 0.45, self.rest_l), key(length, self.rest_l)]
-        left = Track(lkeys, flow=True)
+        left = Track(self.later(lkeys), flow=True)
+        late = self.LIGHT_DELAY[self.held_grip]
+        F, E, ember, take, stowed, length = F + late, E + late, ember + late, take + late, stowed + late, length + late
+        strikes = [s_ + late for s_ in strikes]
+        self.lips_window[{"shield": "smoker_start", "twostrike": "smoker_start_b", "open": "smoker_start_c"}[variant]] = (0.92, take)
+        lips_at = self.lips_track(take)
+        right = self.clear_right(variant, right, left, take, E)
 
         def frame(t):
             dip = DIP_LIGHT
             hands = {"R": right.at(t), "L": with_(left.at(t), move=life(t, length))}
             props = {}
             if t < 0.92 or t >= take:
-                props["cigarette"] = ("hand", "R", CIG_GRIP)
+                props["cigarette"] = ("hand", "R", cig_grip)
             else:
-                props["cigarette"] = ("pose",) + lips
+                props["cigarette"] = lips_at(t)
             props["lighter"] = ("hand", "L", self.light_grip)
             flags = {"cigarette": True, "lighter": t < stowed, "flame": F <= t < E, "ember": t >= ember}
             return hands, props, flags, dip
@@ -983,14 +1209,14 @@ class Classic(Style):
 
     def grip_library(self, g):
         """A whole smoke held another way (Joel, 2026-11-24: the V the whole time felt static; a grip that went back to the
-        V after every drag looked wrong): grip_in, played first, regrips from the V the light-up hands over in, slowly; every
-        drag and idle starts and ends on this grip's relaxed pose; grip_out, played just before the discard, regrips back to
-        the V the discards start from. SmokeEvents plays them (segment kinds g and o)."""
-        relax = self.relax
+        V after every drag looked wrong): every
+        drag and idle starts and ends on this grip's relaxed pose. (Until 2026-11-28 the clip opened with a regrip from the V and
+        closed with one back to it; each session now has its own light-ups and discards in this grip.)"""
+        self.using(g)
+        relax = self._v_relax
         grip, curls, ty = self.cig_grips()[g]
         gsp = {**CIG_SPREAD, **getattr(self, "GRIP_SPREADS", {}).get(g, {})}     # the spreads the grip was fitted with
-        rest_g = with_(turned(relax, flex=-8.0 if g == "pinch" else 10.0), curls=curls, thumb_y=ty, spreads=gsp,
-                       move=(0.0, 0.01, -0.01) if g == "pinch" else (0.0, -0.02, 0.0))
+        rest_g = self.relax
         high_g = with_(rest_g, move=(0.03, 0.035, -0.04))
         low_g = with_(turned(rest_g, flex=10.0), move=(0.02, -0.06, -0.015))
 
@@ -1008,42 +1234,11 @@ class Classic(Style):
             pts = self.hand_points_cam("R", h)
             return sum(self.occludes(pts, v, cone, 0.0) for v in views)
 
-        def at_mouth(ref, back=0.0):
-            """The filter at the lips: the lip direction and the hand's roll round the cigarette searched for an easy wrist
-            that keeps the hand out of the middle of the view (the pinch first came up knuckles-first over the whole
-            screen; searching the lip direction alone left it at half the frame) and the forearm roll near ref's."""
-            best = None
-            t_ref = self.wrist("R", ref)[2]
-            for dx in np.linspace(-0.9, 0.9, 13):        # wide (mouth_probe.py: the narrow window had no comfortable pose)
-                for dy in np.linspace(-1.0, 0.5, 11):
-                    d = nrm(np.asarray(LIP_DIR_DRAG, float) + np.array([dx, dy, 0.0]))
-                    pos, rot = self.mouth(0.0, d)
-                    if back:
-                        pos = pos + rigfk.qrot(rot, np.array([0, 0, back]))
-                    axis = rigfk.qrot(rot, np.array([0, 0, 1.0]))
-                    for roll in range(0, 360, 15):
-                        r = rigfk.qmul(rigfk.qaxis(axis, roll), rot)
-                        palm = self.palm_from_prop(pos, r, grip)
-                        for hint in [(0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3), (0.3, -0.9, 0.3), (0.95, 0.0, -0.3)]:
-                            h = self.hand_from_palm("R", *palm, curls, gsp, ty, hint)
-                            c = self.cost("R", h) + 3.0 * max(0.0, abs(float(self.wrist("R", h)[2] - t_ref)) - 45.0)
-                            if best is not None and c >= best[0]:
-                                continue
-                            # 2026-11-27 (mouth_probe.py): the hand's bone points 2.4 cm clear of the lips (the glove ~1-1.5 cm
-                            # off them: no knuckle at the mouth), and the lip direction within 25 deg of the V drag's, so the
-                            # V hand of the lips handoff can meet the same cigarette naturally (a 21 deg/frame snap otherwise)
-                            pts_ = np.asarray(self.hand_points_cam("R", h))
-                            dmin = float(np.min(np.linalg.norm(pts_ - MOUTH, axis=1)))
-                            ang = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(d, nrm(LIP_DIR_DRAG)))))))
-                            c += 4000.0 * max(0.0, 0.024 - dmin) + max(0.0, ang - 25.0)
-                            if best is not None and c >= best[0]:
-                                continue
-                            c += 40.0 * covers(h)
-                            if best is None or c < best[0]:
-                                best = (c, with_(h, thumb_y=ty), d, pos, r)
-            return best
+        # a fixed, natural lip direction: out from the mouth, level or a little below (the pinch's was searched freely and
+        # drooped ~28 deg: "almost straight down" in game, Joel 2026-11-28); the roll is grip_mouth's
+        mouth, _, (mpos, mrot) = self.grip_mouth(0.0, GRIP_LIP_DIR[g])
+        lip_d = np.asarray(GRIP_LIP_DIR[g], float)
 
-        _, mouth, lip_d, mpos, mrot = at_mouth(rest_g)
         # the inhale: the same hold drawn in a few mm (re-solving its roll turned the hand back across the view)
         def drawn_in(back):
             palm = self.palm_from_prop(mpos + rigfk.qrot(mrot, np.array([0, 0, back])), mrot, grip)
@@ -1054,7 +1249,7 @@ class Classic(Style):
                                "lip dir": [round(float(x), 2) for x in lip_d],
                                "mouth covers the view (deg)": round(covers(mouth), 1)}
         print(f"  grip {g}: {self.grip_report[g]}", flush=True)
-        keys, events, table = [key(0.0, relax)], [], []
+        keys, events, table = [key(0.0, rest_g)], [], []
 
         wp_cache = {}
 
@@ -1078,34 +1273,7 @@ class Classic(Style):
             return out + [key(at + up + 0.42 * (lips - up), waypoint(rest, mouth, 0.45), "pass"),
                           key(at + leave + 0.62 * (down - leave), waypoint(mouth, rest, 0.55), "pass")]
 
-        # The regrip happens AT THE LIPS (2026-11-27: the old one loosened the fingers and slid the cigarette on its own
-        # interpolated path between the two grips: floating on 50-80% of its frames, the index 3+ mm inside it). The hand
-        # brings it up in one grip and leaves it in the lips (the lips hold it: the clip's "pose", SmokerLips), opens and
-        # comes away, closes on it in the other grip, and takes it. The cigarette only ever moves held by the fingers or
-        # the lips; in the lips it may roll about its own axis to the new hand's roll (a round shaft: shape unchanged).
-        v_mouth, (v_pos, v_rot) = self.r_at_mouth(0.0, tuple(float(x) for x in lip_d))
-        v_open = self.r_at_mouth(0.0, tuple(float(x) for x in lip_d), CIG_OPEN, CIG_OPEN_SPREAD)[0]
-        open_curls = lerp_curls(curls, CIG_OPEN, 0.7)
-        g_palm = self.palm_from_prop(mpos, mrot, grip)
-        g_open = with_(self.hand_from_palm("R", *g_palm, open_curls, gsp, ty * 0.6, mouth.hint), thumb_y=ty * 0.6)
-        back = lambda h: with_(h, move=(0.010, -0.016, -0.008))       # come away from the lips, down and out
-
-        # between letting go and coming back the hand drops a few cm to a relaxed, open hand: the turn from one grip's roll to
-        # the other's (up to ~150 deg between V and cupped) is spread over 0.7 s through a neutral pose, not swung at the lips
-        # in 0.3 s (2026-11-27: 22 deg/frame, the forearm to 133 deg of twist)
-        neutral = with_(relax, curls=CIG_OPEN, spreads=CIG_OPEN_SPREAD, move=(0.0, 0.03, -0.03))
-
-        def handoff(a, h_from, open_from, h_to, open_to, rest_to, rest_from):
-            """rest_from -> to the lips holding it (h_from) -> let go (open_from, away) -> a relaxed open hand -> the other
-            hand shape comes in open (open_to) -> closes (h_to) -> away -> rest_to. HELD_UNTIL/TAKEN_AT bound the lips' hold."""
-            return [key(a + 0.55, self.near_lips(h_from), "pass", (0.03, 0.025, -0.01)), key(a + 0.72, h_from),
-                    key(a + 0.84, h_from), key(a + 1.0, back(open_from), "out"), key(a + 1.35, neutral, "pass"),
-                    key(a + 1.7, back(open_to), "smooth"), key(a + 1.9, open_to, "in"), key(a + 2.06, h_to), key(a + 2.24, h_to),
-                    key(a + 2.46, with_(h_to, move=(0.006, -0.018, -0.008)), "pass"), key(a + HANDOFF, rest_to, "smooth", (0.035, -0.018, 0.0))]
-        HELD_UNTIL, TAKEN_AT, HANDOFF = 0.86, 2.04, 3.2      # seconds into a handoff: the lips have it in between
-        handoffs = {}
         cycles = [
-            ("grip_in", HANDOFF, lambda a: handoff(a, v_mouth, v_open, mouth, g_open, rest_g, relax)),
             ("classic", 4.4, lambda a: drag(a, 0.45, 1.25, 2.25, 3.05, 2.65) + [key(a + 3.7, with_(rest_g, move=(0.0, 0.003, 0.0))), key(a + 4.4, rest_g)]),
             ("long", 6.0, lambda a: [key(a + 0.8, high_g)] + drag(a, 1.2, 2.05, 3.45, 4.3, 3.85, rest=high_g, inhale_=[(2.45, inhale), (3.05, deep)])
              + [key(a + 5.1, high_g), key(a + 6.0, rest_g, "smooth", (0.01, -0.01, 0.0))]),
@@ -1124,22 +1292,14 @@ class Classic(Style):
                                     key(a + 2.8, with_(turned(rest_g, flex=-12, dev=-6), move=(0.052, 0.007, -0.01))),
                                     key(a + 3.9, rest_g, "smooth", (0.005, -0.008, 0.0)), key(a + 4.2, rest_g)]),
             ("hold", 3.0, lambda a: [key(a + 3.0, rest_g)]),
-            ("grip_out", HANDOFF, lambda a: handoff(a, mouth, g_open, v_mouth, v_open, relax, rest_g)),
         ]
         t0 = 0.0
         for name, length_, build_keys in cycles:
-            start_pose = relax if name == "grip_in" else rest_g
-            keys += [key(t0, start_pose)] + build_keys(t0)
+            keys += [key(t0, rest_g)] + build_keys(t0)
             table.append((name, t0, t0 + length_))
-            if name == "grip_in":
-                handoffs[name] = (t0, "v", g)
-                events.append((t0 + 2.75, "SmokerExhale"))
-            elif name == "grip_out":
-                handoffs[name] = (t0, g, "v")
-                events.append((t0 + 2.75, "SmokerExhale"))
             t0 += length_
         pad = (t0 + 0.5) / 0.9 - t0
-        keys += [key(t0, relax), key(t0 + pad, relax)]
+        keys += [key(t0, rest_g), key(t0 + pad, rest_g)]
         table.append(("pad", t0, t0 + pad))
         t0 += pad
         right = Track(keys)
@@ -1149,29 +1309,6 @@ class Classic(Style):
                 events.append((b - 1.0 / 30.0, "SmokerSegment", spec, i))
         self.grip_segments = getattr(self, "grip_segments", {})
         self.grip_segments[g] = table
-        gtab = {"v": CIG_GRIP, g: grip}
-        lips_rot = {"v": v_rot, g: mrot}       # the cigarette's roll in the lips as each hand holds it there
-        self.lips_window = getattr(self, "lips_window", {})
-        self.lips_window[f"smoker_smoke_{g}"] = [(a + HELD_UNTIL, a + TAKEN_AT) for a, _, _ in handoffs.values()]
-
-        def owner(t):
-            """Who holds the cigarette at clip time t: ("hand", grip) or ("lips", (pos, rot))."""
-            for a, g_from, g_to in handoffs.values():
-                if a <= t < a + HELD_UNTIL:
-                    return "hand", gtab[g_from]
-                if a + HELD_UNTIL <= t < a + TAKEN_AT:
-                    u = ease((t - a - HELD_UNTIL) / (TAKEN_AT - HELD_UNTIL))
-                    return "lips", (mpos, choreo.slerp(lips_rot[g_from], lips_rot[g_to], u))
-                if a + TAKEN_AT <= t < a + HANDOFF:
-                    return "hand", gtab[g_to]
-            # between the handoffs the library's own grip; before grip_in and after grip_out (the pad) the V
-            gi, go = handoffs.get("grip_in"), handoffs.get("grip_out")
-            return "hand", gtab[g] if gi and go and gi[0] + HANDOFF <= t < go[0] else gtab["v"]
-
-        def cig_prop(t):
-            kind, val = owner(t)
-            return ("hand", "R", val) if kind == "hand" else ("pose",) + tuple(val)
-
         def span(t):
             for n, a, b in table:
                 if a <= t <= b:
@@ -1179,7 +1316,7 @@ class Classic(Style):
             return table[-1][1], table[-1][2]
 
         def frame(t):
-            return ({"R": right.at(t), "L": self.breathe_l(t, span(t))}, {"cigarette": cig_prop(t)},
+            return ({"R": right.at(t), "L": self.breathe_l(t, span(t))}, {"cigarette": ("hand", "R", grip)},
                     {"cigarette": True, "lighter": False, "flame": False, "ember": True}, 0.0)
 
         return t0, frame, events, None, None
@@ -1188,7 +1325,7 @@ class Classic(Style):
     # 2 side toss (a backhand out to the right). All start on the relaxed pose and end on the entry pose, where the
     # game's ABORT 2 (smoker_abort) holds the hands until the weapon comes back. SmokerRelease carries the kind;
     # the thrown cigarette takes the tip's real velocity at that frame, so trajectory and gesture agree.
-    DISCARDS = ("flick", "drop", "side")
+    DISCARDS = ("flick", "roll", "side")
 
     def release_at(self, track, t0, t1):
         """Clip time (on the 30 fps grid) at which the cigarette tip moves fastest between t0 and t1."""
@@ -1204,65 +1341,83 @@ class Classic(Style):
     # gravity at the default pace); the client's thrown copy then goes on from the speed and spin it measures over those
     # frames, so the flight is the one the animation shows.
     DISCARD_PUSH = {0: ((0.0, 1.5, 1.9), 1100.0),       # finger flick: against the snap's downswing (1.3 m/s), out ahead
-                    1: ((0.0, 0.0, 0.0), 90.0),         # drop: the fingers just open
-                    2: ((1.1, 0.35, 0.5), 650.0)}       # side flick: out to the right
+                    1: ((-0.2, 1.7, 1.3), 1500.0),      # roll and flick: up and over, fast
+                    2: ((1.1, 0.35, 0.5), 650.0)}        # outward: to the right
+    # the pinch and cupped shafts lie along the palm: sent out a little up and ahead of it (it crossed the palm, 3.5 mm)
+    DISCARD_PUSH_G = {("pinch", 2): ((1.1, 0.6, 1.3), 650.0), ("cupped", 2): ((1.2, 0.2, 1.2), 650.0)}       # side flick: out to the right
     DISCARD_FLY = 3.0 / 30.0
     PACE = 0.9                                          # F12 Animation pace default (game s = clip s / PACE)
 
     def flick(self, kind=0):
         length = 2.6
         relax = self.relax
-        down = 1.95                                  # out of view on the entry pose by here
+        cig_grip, cig_curls, cig_spread, cig_ty = self.hold()
+        open_curls, open_spread, open_ty = self.hold_open()
+        down = 2.1                                  # out of view on the entry pose by here
         if kind == 0:
-            # the toss: the hand lifts a little and the wrist cocks back (cigarette up), then the forearm and wrist
-            # snap forward and down together; the index and middle fingers open as the snap peaks
-            # wrist extension to cock, flexion through the snap, the forearm driving forward and down with it
-            cock = turned(relax, flex=-32, move=(-0.004, 0.022, -0.022))
-            # (dev -12 through the snap and follow-through: they reached 46 deg of deviation, past comfort, 0.93-1.27 s)
-            snap = turned(relax, flex=38, dev=-12, twist=-10, move=(0.025, -0.03, 0.045))
-            follow = turned(relax, flex=48, dev=-14, twist=-14, move=(0.035, -0.075, 0.05))
-            keys = [key(0.0, relax), key(0.22, relax), key(0.62, cock, "smooth", (0.0, 0.008, 0.0)),
-                    key(0.84, snap, "in"), key(1.08, follow, "out"), key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
+            # crisp: a short cock of the wrist, held a beat, one snap forward and down, the wrist breaking through after it
+            # (the pinch rests with 46 deg of flexion already and the cupped hand with 20 of deviation: smaller turns there)
+            k, dv = {"v": (0.95, -8.0), "pinch": (0.36, 5.0), "cupped": (0.85, 18.0)}[self.held_grip]
+            cock = turned(relax, flex=-34 * max(k, 0.85), move=(-0.004, 0.026, -0.024))
+            snap = turned(relax, flex=38 * k, dev=dv, twist=-10 * k, move=(0.02, -0.024, 0.05))
+            follow = turned(relax, flex=52 * k, dev=dv, twist=-16 * k, move=(0.03, -0.085, 0.065))
+            ease_off = with_(follow, move=(0.004, 0.012, -0.012))
+            keys = [key(0.0, relax), key(0.18, relax), key(0.54, cock, "out", (0.0, 0.008, 0.0)), key(0.70, with_(cock, move=(0.0, 0.002, -0.002))),
+                    key(0.88, snap, "in"), key(1.08, follow, "out"), key(1.26, ease_off), key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
             right = Track(keys)
-            release = self.release_at(right, 0.62, 1.08)
+            release = self.release_at(right, 0.70, 1.08)
         elif kind == 1:
-            # the let-go raised into view (2026-11-27: it was 7 cm under the rest, below the frame at FOV 65)
-            low = turned(relax, flex=28, dev=-12, move=(0.03, -0.04, 0.01))
-            keys = [key(0.0, relax), key(0.3, relax), key(0.86, low, "smooth", (0.01, 0.0, 0.0)),
-                    key(1.2, with_(low, move=(0.0, -0.01, 0.0))), key(down, self.entry_r, "in"), key(length, self.entry_r)]
+            # roll and flick: raised in front, the thumb rolls it once round in the fingers (a round shaft turning about its own
+            # axis: the contact never changes), a beat, then a small upward flip of the wrist sends it spinning over in an arc
+            k, dv = {"v": (1.0, -4.0), "pinch": (0.45, 2.0), "cupped": (0.8, 4.0)}[self.held_grip]
+            up = turned(relax, flex=14 * k, twist=-12 * k, move=(-0.02, 0.02, 0.0))
+            low = turned(up, flex=10 * k, move=(0.004, -0.022, 0.006))
+            flip = turned(up, flex=-18 * k, dev=dv, move=(0.0, 0.03, 0.02))
+            follow = turned(up, flex=-26 * k, dev=dv, move=(0.004, 0.05, 0.026))
+            keys = [key(0.0, relax), key(0.15, relax), key(0.45, up, "smooth", (0.0, 0.006, 0.0)), key(0.86, with_(up, move=(0.0, 0.002, 0.0))),
+                    key(1.0, low, "smooth"), key(1.14, flip, "in"), key(1.30, follow, "out"), key(1.42, with_(follow, move=(0.004, -0.01, 0.0))),
+                    key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
             right = Track(keys)
-            release = 0.9
+            release = self.release_at(right, 1.0, 1.28)
         else:
-            # backhand: the wrist cocks in toward the chest, then sweeps out to the right with the forearm
-            # the wrist cocks in (deviation and a little supination), then sweeps out with the forearm
-            # (2026-11-27: the whole sweep 2 cm higher, the release in view)
-            # (no supination at the cock: with it the forearm reached 100 deg of twist at 0.67 s)
-            cock = turned(relax, dev=22, move=(-0.025, 0.025, -0.01))
-            sweep = turned(relax, dev=-24, twist=-30, move=(0.07, 0.005, 0.02))
-            follow = turned(relax, dev=-28, twist=-38, flex=15, move=(0.095, -0.025, 0.025))
-            keys = [key(0.0, relax), key(0.25, relax), key(0.68, cock, "smooth"), key(0.92, sweep, "in", (0.0, 0.012, 0.008)),
-                    key(1.15, follow, "out"), key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
+            # outward: the hand draws in across the chest, waits there a beat, then sweeps out to the right with the forearm, the
+            # hand left open and wide for a moment
+            # (2026-11-27: the whole sweep 2 cm higher, the release in view; no supination at the cock)
+            k = {"v": 1.0, "pinch": 0.55, "cupped": 0.5}[self.held_grip]
+            cock = turned(relax, dev=22 * k, move=(-0.045, 0.028, -0.014))
+            sweep = turned(relax, dev=-24 * k, twist=-30, move=(0.07, 0.008, 0.024))
+            follow = turned(relax, dev=-28 * k, twist=-38, flex=15 * k, move=(0.115, -0.015, 0.03))
+            keys = [key(0.0, relax), key(0.16, relax), key(0.60, cock, "smooth"), key(0.76, with_(cock, move=(-0.004, 0.002, 0.0))),
+                    key(0.98, sweep, "in", (0.0, 0.014, 0.01)), key(1.20, follow, "out"), key(1.40, with_(follow, move=(0.0, -0.006, 0.0))),
+                    key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
             right = Track(keys)
-            release = self.release_at(right, 0.68, 1.15)
+            release = self.release_at(right, 0.76, 1.20)
         left = Track([key(1.0, self.rest_l), key(down, self.entry_l, "smooth"), key(length, self.entry_l)])
+        self_grip = self.held_grip
         opening = release - 1.0 / 30.0             # the fingers start to part one frame before the cigarette leaves
         rig = self.rig
         PIV = 0.042                                 # the point the client measures the thrown cigarette's speed at
 
         def held_pose(t):
             h = right.at(t)
-            return choreo.attach(rig, rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar), *CIG_GRIP)
+            return choreo.attach(rig, rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar), *cig_grip)
 
+        if kind == 1:
+            # rolled 360 deg while the hand waits: back as it was by the release
+            spin_of = lambda t: 360.0 * ease((t - 0.45) / 0.41)
+        else:
+            spin_of = lambda t: 0.0
         p0, q0 = held_pose(release)
         pm, _ = held_pose(release - 1.0 / 30.0)
         ax0 = rigfk.qrot(q0, np.array([0.0, 0.0, 1.0]))
         c0 = np.asarray(p0) + ax0 * PIV
         v_hand = (c0 - (np.asarray(pm) + rigfk.qrot(held_pose(release - 1.0 / 30.0)[1], np.array([0.0, 0.0, PIV])))) * 30.0
-        push_cam, spin_game = self.DISCARD_PUSH[kind]
+        push_cam, spin_game = self.DISCARD_PUSH_G.get((self.held_grip, kind), self.DISCARD_PUSH[kind])
         pc = np.asarray(push_cam, float)
-        push = rig.dir_to_root(pc / np.linalg.norm(pc)) * float(np.linalg.norm(pc)) / self.PACE if pc.any() else np.zeros(3)
+        # a camera-frame velocity as drawn: through the squash (dir_to_root normalises, so the sizes came out approximate)
+        push = rig.cam_axes @ pc / choreo.SQ / self.PACE
         v0 = v_hand + push
-        g = -nrm(rig.dir_to_root(np.array([0.0, 1.0, 0.0]))) * 9.81 / self.PACE ** 2
+        g = rig.cam_axes @ np.array([0.0, -9.81, 0.0]) / choreo.SQ / self.PACE ** 2
         across = np.cross(ax0, push) if np.linalg.norm(push) > 1e-6 else np.cross(ax0, rig.dir_to_root(np.array([1.0, 0.0, 0.0])))
         if np.linalg.norm(across) < 1e-6:               # lying along the view's x: turn it about the vertical
             across = np.cross(ax0, rig.dir_to_root(np.array([0.0, 1.0, 0.0])))
@@ -1284,14 +1439,18 @@ class Classic(Style):
 
         def frame(t):
             h = right.at(t)
-            u = ease((t - opening) / 0.12, "out") if t > opening else 0.0
-            h = with_(h, curls=lerp_curls(CIG_CURLS, CIG_OPEN, u))
-            h.spreads = {k: CIG_SPREAD.get(k, 0) + (CIG_OPEN_SPREAD.get(k, 0) - CIG_SPREAD.get(k, 0)) * u for k in CIG_OPEN_SPREAD}
+            u = ease((t - opening) / 0.08, "out") if t > opening else 0.0
+            h = with_(h, curls=lerp_curls(cig_curls, open_curls, u), thumb_y=cig_ty + (open_ty - cig_ty) * u)
+            h.spreads = {k: cig_spread.get(k, 0) + (open_spread.get(k, 0) - cig_spread.get(k, 0)) * u for k in set(cig_spread) | set(open_spread)}
             l_ = self.breathe_l(t, (0.0, 1.0)) if t < 1.0 else left.at(t)
             # let go at `release`, then in the air on its own launch until the client's thrown copy takes over at fly_end
             # (hidden after fly_end it stays where the flight left it: snapped back to the fingers, a 150 deg turn in one
             # frame, its rotation curve passed |q| 0.77 between keys)
-            cig = ("pose",) + tuple(flying(min(t, fly_end + 2.0 / 30.0))) if t >= release else ("hand", "R", CIG_GRIP)
+            cig = ("pose",) + tuple(flying(min(t, fly_end + 2.0 / 30.0))) if t >= release else (
+                "hand", "R", (cig_grip[0], rigfk.qmul(np.asarray(cig_grip[1], float), rigfk.qaxis((0.0, 0.0, 1.0), spin_of(t)))))
+            if 0.45 < t < 0.86 and kind == 1 and self_grip == "v":
+                # the thumb works it round: a small rub along the shaft
+                h = with_(h, curls={1: tuple(x + 5.0 * math.sin(math.pi * (t - 0.45) / 0.41) ** 2 * w for x, w in zip(h.curls[1], (0.0, 1.0, -1.0)))})
             return ({"R": h, "L": l_}, {"cigarette": cig},
                     {"cigarette": t < fly_end, "lighter": False, "flame": False, "ember": True}, 0.0)
 
@@ -1306,11 +1465,12 @@ class Classic(Style):
     # with nothing in the hands.
     def lower(self):
         length = 0.6
+        cig_grip = self.hold()[0]
         right = Track([key(0.0, self.relax), key(0.5, self.entry_r, "in"), key(length, self.entry_r)])
         left = Track([key(0.0, self.rest_l), key(0.5, self.entry_l, "in"), key(length, self.entry_l)])
 
         def frame(t):
-            return ({"R": right.at(t), "L": left.at(t)}, {"cigarette": ("hand", "R", CIG_GRIP), "lighter": ("hand", "L", LIGHTER_GRIP)},
+            return ({"R": right.at(t), "L": left.at(t)}, {"cigarette": ("hand", "R", cig_grip), "lighter": ("hand", "L", LIGHTER_GRIP)},
                     {"cigarette": True, "lighter": True, "flame": False, "ember": True}, 0.0)
 
         return length, frame, [], None, None

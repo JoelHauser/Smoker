@@ -36,6 +36,7 @@ import numpy as np
 
 import choreo
 import rigfk
+import style_classic
 from style_classic import (CIG_OPEN, CIG_SPREAD, MOUTH, Track, ease, key, lerp_curls, nrm, rot_z, turned, with_)
 from timeline import Timeline
 
@@ -44,22 +45,22 @@ PACE = 0.9                       # the F12 "Animation pace" default: game second
 G_CLIP = 9.81 / PACE ** 2        # gravity in clip time
 # interlude times (clip seconds from GOLD_AT)
 HESITATE = 0.32                  # the hand stops short on its way off the cigarette
-TAKE_OPEN, TAKE = 0.80, 0.96     # the open pinch at the filter, closed on it (0.62/0.80: 6.9 cm in one frame getting there)
+TAKE_OPEN, TAKE = 1.14, 1.30     # the open pinch at the filter, closed on it (0.62/0.80: 6.9 cm in one frame getting there)
 REGRAB = TAKE                    # (framing.py's name)
-OUT = 1.28                       # drawn out of the lips
-SHOW = 1.84                      # held low in the foreground
-TURN_TO, TURN_BACK = 2.22, 2.52
-READ_IN, READ_OUT = 2.92, 4.22   # 1.3 clip s up close (Joel 2026-11-26: "hold it long enough to read")
-WIND, RELEASE = 4.64, 4.80       # the toss: cocked low, flicked up and let go
+OUT = 1.64                       # drawn out of the lips
+SHOW = 2.24                      # held low in the foreground
+TURN_TO, TURN_BACK = 2.62, 2.92
+READ_IN, READ_OUT = 3.36, 4.66   # 1.3 clip s up close (Joel 2026-11-26: "hold it long enough to read")
+WIND, RELEASE = 5.10, 5.26       # the toss: cocked low, flicked up and let go
 FLIGHT_GAME = 0.20               # seconds in the air in game: one flip, ~5 cm up
 FLIGHT = FLIGHT_GAME * PACE
 CATCH = RELEASE + FLIGHT
 SETTLE = CATCH + 0.24
 TWIRL0, TWIRL1 = WIND, SETTLE    # (framing.py's names: the flourish)
-BACK_VIA = 5.62                  # through the show's roll on the way back (straight from the catch: 492 deg/s at the wrist)
-NEAR_LIPS, LIPS = 5.98, 6.18
-LET_GO, AWAY = 6.32, 6.58
-LENGTH = 7.26                    # Ignition.GoldenExtraSeconds follows this
+BACK_VIA = 6.12                  # through the show's roll on the way back (straight from the catch: 492 deg/s at the wrist)
+NEAR_LIPS, LIPS = 6.72, 6.96
+LET_GO, AWAY = 7.10, 7.40
+LENGTH = 8.22                    # Ignition.GoldenExtraSeconds follows this
 CATCH_MOVE = np.array([0.0, -0.012, 0.0])      # caught this much lower than it left (camera frame)
 COM = 0.0386                     # the cigarette's middle from the carrier (m): it turns about this in the air
 # Framing (Joel 2026-11-26: "too low, I have to freelook down to see it"): the shown and read cigarette sit in the lower
@@ -71,7 +72,7 @@ HIDDEN_W = 400.0                 # per share of the cigarette behind the fingers
 WRIST_W = 8.0                    # per degree of flex past 40 / deviation past 25
 # the left hand and its tool, out of the way below and left (-0.03, -0.075: the right palm met the left index on its way
 # from the lips to the show, 9.9 mm at 2.6 s)
-LEFT_DOWN = np.array([-0.07, -0.09, 0.0])
+LEFT_DOWN = np.array([-0.15, -0.17, -0.03])     # (the shared read pose met the V light-ups' left hand, 24 mm)
 EXIT = 0.2                       # the base clip's right hand this long after GOLD_AT: on its own (clear) way off the cigarette
 # the stamp's ends along the cigarette (m from the filter end): CigaretteArt.StampCentreMm 13 +- StampHalfAlongMm 3.3 past
 # the filter joint (2026-11-28: at 4 mm the fitted pinch's fingertips, 2.5-3.6 cm from the filter end, covered it)
@@ -198,13 +199,20 @@ class Golden:
     def poses(self, l_low, r_let_go, lips):
         """The take / show / turned / read / toss hands for a clip whose left hand is l_low during the interlude, whose
         right hand leaves the lips at r_let_go and whose cigarette is in the lips at `lips` (pos, rot)."""
-        key_ = (tuple(np.round(np.asarray(l_low.pos), 3)), tuple(np.round(np.asarray(lips[0]), 4)))
+        # one set of poses for every light-up: the stamp sits on one side of the cigarette (GoldStampU), so there is one read
+        # pose; each light-up's own left hand is cleared by clear_keys
+        key_ = "all"
         if key_ in self._poses:
             return self._poses[key_]
         s = self.style
         rig = s.rig
         l_pts = np.asarray(s.hand_points_cam("L", l_low))
-        take, lip_rot = self._at_lips(lips, l_pts, r_let_go)
+        # the pinch on the filter as the pinch startup puts it there. Whatever grip lit it, the cigarette already lies the
+        # same way round in the lips (Style.canon_roll), so nothing turns it to show the stamp (Joel, 2026-11-28)
+        was = s.held_grip
+        s.using("pinch")
+        take, _, (_, lip_rot) = s.grip_mouth(0.0, style_classic.LIP_DIR_LIGHT)
+        s.using(was)
         dirs = []
         for az in (-60, -40, -20, 0, 20, 40, 60):
             for el in (-20, 0, 20, 40):
@@ -266,7 +274,8 @@ class Golden:
         filt = -axis * COM
         if float(np.dot(rigfk.qrot(_qaxis(spin, 10.0), filt) - filt, up)) < 0.0:
             spin = -spin
-        g = -up * G_CLIP
+        # drawn gravity (a camera-frame vector through the squash, not a direction scaled in the root)
+        g = rig.cam_axes @ np.array([0.0, -G_CLIP, 0.0]) / choreo.SQ
         v0 = (c1 - c0 - 0.5 * g * FLIGHT ** 2) / FLIGHT
         self.flight = {"c0": c0, "v0": v0, "g": g, "q0": np.asarray(q0, float), "spin": spin}
         peak = float(np.dot(v0, up)) ** 2 / (2 * G_CLIP)
@@ -297,22 +306,22 @@ class Golden:
         caught = with_(catch, move=(0.0, -0.012, 0.0))                       # gives with the catch
         return [key(EXIT, r_exit),
                 key(HESITATE, r_exit, "smooth"),
-                key(TAKE_OPEN - 0.22, back(take_open), "smooth"),
+                key(TAKE_OPEN - 0.24, back(take_open), "smooth"),
                 key(TAKE_OPEN, take_open, "in"), key(TAKE, take), key(TAKE + 0.1, take),
                 key(OUT, out, "pass"),
                 key(SHOW, show, "smooth"), key(TURN_TO, turned_, "smooth"), key(TURN_BACK, show, "smooth"),
                 key(READ_IN, read, "smooth"), key(READ_OUT, with_(read, move=(0.0, 0.002, 0.003)), "smooth"),
                 key(WIND, wind, "smooth"), key(RELEASE, rel, "pass"),
                 # the fingers spring open as it leaves; the hand follows through up and comes back under it, open
-                key(RELEASE + 0.06, self._open(with_(rel, move=(0.0, 0.012, 0.0))), "smooth"),
-                key(CATCH - 0.04, self._open(with_(catch, move=(0.0, 0.004, 0.0)), 0.6), "smooth"),
+                key(RELEASE + 0.034, self._open(with_(rel, move=(0.0, -0.004, 0.0))), "out"),
+                key(CATCH - 0.034, self._open(with_(catch, move=(0.0, -0.004, 0.0))), "smooth"),
                 key(CATCH, catch, "smooth"), key(CATCH + 0.12, caught, "smooth"),
                 key(SETTLE, with_(catch, move=(0.0, -0.006, 0.0)), "smooth"),
                 key(BACK_VIA, P["show"][1], "smooth"),
                 key(NEAR_LIPS, s.near_lips(take), "pass"), key(LIPS, take), key(LIPS + 0.06, take),
                 key(LET_GO, take_open, "away"), key(AWAY, back(take_open), "smooth"),
                 # there first, then the left hand brings its tool back up past it (both at once: no clear path)
-                key(LENGTH - 0.32, r_join, "smooth"), key(LENGTH, r_join)]
+                key(LENGTH - 0.24, r_join, "smooth"), key(LENGTH, r_join)]
 
     def cigarette_at(self, u, lips, lip_rot):
         """Who holds the cigarette at interlude time u: the lips (pose) before TAKE and from LIPS on, rolling about its own
@@ -321,11 +330,9 @@ class Golden:
         pos, rot = np.asarray(lips[0], float), np.asarray(lips[1], float)
         lr = _same_hemi(rot, np.asarray(lip_rot, float))
         if u < TAKE:
-            w = ease(min(1.0, max(0.0, (u - 0.2) / (TAKE - 0.25))), "smooth")
-            return ("pose", pos, choreo.slerp(rot, lr, w))
+            return ("pose", pos, rot)
         if u >= LIPS:
-            w = ease(min(1.0, max(0.0, (u - (LET_GO + 0.08)) / (LENGTH - 0.12 - (LET_GO + 0.08)))), "smooth")
-            return ("pose", pos, choreo.slerp(lr, rot, w))
+            return ("pose", pos, rot)
         if RELEASE <= u < CATCH:
             p, q = self.flight_pose(u)
             return ("pose", p, q)
@@ -334,7 +341,7 @@ class Golden:
     def left_at(self, l0, u):
         """The base clip's left hand at GOLD_AT, its tool lowered out of the way from the start (it is by the mouth when the
         right hand comes back for the cigarette) and brought back up at the end."""
-        w = ease(min(1.0, max(0.0, (u - 0.05) / 0.5)), "smooth") * (1.0 - ease(min(1.0, max(0.0, (u - (LENGTH - 0.45)) / 0.44)), "smooth"))
+        w = ease(min(1.0, max(0.0, (u - 0.05) / 0.5)), "smooth") * (1.0 - ease(min(1.0, max(0.0, (u - (LENGTH - 0.75)) / 0.72)), "smooth"))
         return with_(l0, move=tuple(LEFT_DOWN * w))
 
 
@@ -447,7 +454,10 @@ def golden_clip(style, gold, base, name=None, base_name=None):
     names, to carry the tool clips' timeline, moments, grips and lips window over (shifted) for the checks."""
     length, frame, events, blend_in, blend_out = base
     hands0, props0, flags0, dip0 = frame(GOLD_AT)
-    lips = props0["cigarette"]
+    # (a cupped startup's lips are still raising it here: the pose they raise it to, the one every light-up has at the flame)
+    lips = ("pose",) + tuple(style.lips_track(99.0)(2.0)[1:]) if style.held_grip == "cupped" else props0["cigarette"]
+    if style.held_grip == "cupped":
+        lips = ("pose", lips[1], rigfk.qmul(np.asarray(lips[2], float), rigfk.qaxis((0.0, 0.0, 1.0), style.canon_roll()["cupped"])))
     if lips[0] != "pose":
         raise ValueError(f"{base_name}: the cigarette isn't in the lips at {GOLD_AT} s")
     l_low = with_(hands0["L"], move=tuple(LEFT_DOWN))
@@ -485,7 +495,7 @@ def golden_clip(style, gold, base, name=None, base_name=None):
     timelines = getattr(style, "timelines", {})
     tool = None
     for k in list(timelines):
-        if base_name and k in (base_name, base_name.replace("smoker_start_", "")):
+        if base_name and k in (base_name, base_name.replace("smoker_start_", ""), base_name.split("_")[2] if base_name.count("_") > 1 else ""):
             tool = k
     moments = [GOLD_AT + u for u in (HESITATE, TAKE, SHOW, TURN_TO, READ_IN, (READ_IN + READ_OUT) / 2, WIND, RELEASE,
                                      RELEASE + FLIGHT / 2, CATCH, SETTLE, LIPS)]
@@ -503,6 +513,8 @@ def golden_clip(style, gold, base, name=None, base_name=None):
     # the toss in the air: the audits leave it out of the held phases (grip_audit.phases_for)
     style.golden_air = (GOLD_AT + RELEASE, GOLD_AT + CATCH)
 
+    style_grip = style.held_grip
+
     def gframe(t):
         if t < GOLD_AT:
             return frame(t)
@@ -511,13 +523,19 @@ def golden_clip(style, gold, base, name=None, base_name=None):
             if t < GOLD_AT + LENGTH + join:
                 hands = dict(out[0])
                 hands["R"] = r_join
-                return (hands,) + tuple(out[1:])
+                out = (hands,) + tuple(out[1:])
+            if style_grip == "cupped" and t - LENGTH < 1.6 and out[1]["cigarette"][0] == "pose":
+                props = dict(out[1])
+                props["cigarette"] = lips
+                out = (out[0], props) + tuple(out[2:])
             return out
         u = t - GOLD_AT
         # the first EXIT s are the base clip's own release (it leaves the cigarette at once, cleared in stage 3)
         hands = {"R": frame(t)[0]["R"] if u < EXIT else right.at(u), "L": gold.left_at(hands0["L"], u)}
         props = dict(props0)
         props["cigarette"] = gold.cigarette_at(u, (lips[1], lips[2]), P["lip_rot"])
+        if u < 0.4 and style_grip == "cupped":
+            props["cigarette"] = frame(t)[1]["cigarette"]
         return hands, props, dict(flags0), dip0
 
     ev = []

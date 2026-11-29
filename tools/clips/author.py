@@ -39,9 +39,19 @@ TOOL_STARTS = {"smoker_start_zibbo": "zibbo", "smoker_start_surv": "surv", "smok
 # the golden cigarette's light-ups (golden.py): every light-up again with the reveal and twirl inserted
 LIGHT_STARTS = ["smoker_start", "smoker_start_b", "smoker_start_c"] + list(TOOL_STARTS)
 GOLD = {n + "_goldencig": n for n in LIGHT_STARTS}
+# each session holds the cigarette in one grip (Joel, 2026-11-28): the clips once per grip, the V's under the plain names
+GRIPS = {"v": "", "pinch": "_pinch", "cupped": "_cupped"}
+GRIP_STARTS = [n for n in LIGHT_STARTS if n not in ("smoker_start_match", "smoker_start_hunt")]      # (matches: the V only)
 VARIANTS = {**{g: "smoker_start" for g in GOLD}, "smoker_start_b": "smoker_start", "smoker_start_c": "smoker_start",
             **{n: "smoker_start" for n in TOOL_STARTS}, "smoker_flick_b": "smoker_flick", "smoker_flick_c": "smoker_flick",
             "smoker_lower": "smoker_abort", "smoker_smoke_pinch": "smoker_smoke_1", "smoker_smoke_cupped": "smoker_smoke_1"}
+for _g in ("_pinch", "_cupped"):
+    for _n in GRIP_STARTS:
+        VARIANTS[_n + _g] = VARIANTS[_n + _g + "_goldencig"] = "smoker_start"
+        GOLD[_n + _g + "_goldencig"] = _n + _g
+    for _n in ("smoker_flick", "smoker_flick_b", "smoker_flick_c"):
+        VARIANTS[_n + _g] = "smoker_flick"
+    VARIANTS["smoker_lower" + _g] = "smoker_abort"
 
 
 # the match light-ups: held back from release (Ignition.Supported, F12 "Experimental: matches"); --skip-matches keeps the
@@ -131,15 +141,13 @@ def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
         clip = f"smoker_smoke_{g}"
         if clip not in built:
             continue
-        pairs.append((f"{g}: f0 -> smoke f0 (the V)", snap(clip, 0), smoke0))
-        grip_rest = None
+        grip_rest = snap(clip, 0)
+        pairs += [(f"{n} end -> {clip} f0", snap(n, -1), grip_rest) for n in built
+                  if n.startswith("smoker_start") and (n.endswith("_" + g) or n.endswith(f"_{g}_goldencig"))]
+        pairs += [(f"{clip} f0 -> {n}_{g} f0", grip_rest, snap(f"{n}_{g}", 0)) for n in ("smoker_flick", "smoker_flick_b", "smoker_flick_c", "smoker_lower")
+                  if f"{n}_{g}" in built]
         for name, a_, b_ in table:
-            if name == "grip_in":
-                grip_rest = snap(clip, int(round(b_ * rate)) - 1)
-            elif name == "grip_out":
-                pairs += [(f"{g}: grip_out start", snap(clip, int(round(a_ * rate))), grip_rest),
-                          (f"{g}: grip_out end -> discard f0", snap(clip, int(round(b_ * rate)) - 1), snap("smoker_flick", 0))]
-            elif name != "pad" and grip_rest is not None:
+            if name != "pad" and grip_rest is not None:
                 pairs += [(f"{g}: segment {name} start", snap(clip, int(round(a_ * rate))), grip_rest),
                           (f"{g}: segment {name} jump-off", snap(clip, int(round(b_ * rate)) - 1), grip_rest)]
     worst, flipped = 0.0, 0
@@ -153,10 +161,10 @@ def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
     print(f"   continuity worst {worst:.2f} cm; opposite-sign curves at boundaries {flipped}")
 
 
-def tool_plan(style, args):
+def tool_plan(style, args, matches=True):
     """The tool light-ups to build: all of them, or (checking only) just the ones asked for."""
     want = {n[:-10] if n.endswith("_goldencig") else n for n in args.only.split(",")} if (args.only and args.check) else set(TOOL_STARTS)
-    if getattr(args, "skip_matches", False):
+    if getattr(args, "skip_matches", False) or not matches:
         want -= set(MATCH_CLIPS)
     makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": style.start_surv,
               "smoker_start_match": style.start_match, "smoker_start_hunt": lambda: style.start_match(hunt=True)}
@@ -237,29 +245,33 @@ def main():
           f"(flex, deviation, twist) {np.round(style.l_light_wrist, 0)}")
 
     # clip name -> (the base clip it is built on: bindings, blend-in/out source; the clip)
-    plan = {"smoker_start": ("smoker_start", style.start("shield")),
-            "smoker_start_b": ("smoker_start", style.start("twostrike")),
-            "smoker_start_c": ("smoker_start", style.start("open")),
-            **tool_plan(style, args),
-            "smoker_smoke_1": ("smoker_smoke_1", style.smoke_library()),
-            "smoker_smoke_pinch": ("smoker_smoke_1", style.grip_library("pinch")),
-            "smoker_smoke_cupped": ("smoker_smoke_1", style.grip_library("cupped")),
-            "smoker_flick": ("smoker_flick", style.flick(0)),
-            "smoker_flick_b": ("smoker_flick", style.flick(1)),
-            "smoker_flick_c": ("smoker_flick", style.flick(2)),
-            "smoker_lower": ("smoker_abort", style.lower()),
-            "smoker_abort": ("smoker_abort", style.abort())}
+    import golden
+    gold = golden.Golden(style)
+    plan = {"smoker_abort": ("smoker_abort", style.abort())}
+    for grip, suf in GRIPS.items():
+        print(f"grip {grip}", flush=True)
+        style.using(grip)
+        starts = {"smoker_start": ("smoker_start", style.start("shield")), "smoker_start_b": ("smoker_start", style.start("twostrike")),
+                  "smoker_start_c": ("smoker_start", style.start("open")), **tool_plan(style, args, grip == "v")}
+        for n, (base, clip) in starts.items():
+            clip = style.rolled(clip, grip)
+            plan[n + suf] = (base, clip)
+            if suf and n + suf not in style.lips_window and n in style.lips_window:
+                style.lips_window[n + suf] = style.lips_window[n]
+            if not args.lightups_only and n + suf + "_goldencig" in GOLD:
+                print(f"  golden {n + suf}", flush=True)
+                plan[n + suf + "_goldencig"] = ("smoker_start", golden.golden_clip(style, gold, clip, n + suf + "_goldencig", n + suf))
+        lib = style.smoke_library() if grip == "v" else style.grip_library(grip)
+        style.using(grip)
+        plan["smoker_smoke_1" if grip == "v" else "smoker_smoke" + suf] = ("smoker_smoke_1", style.rolled(lib, grip))
+        for n, k in (("smoker_flick", 0), ("smoker_flick_b", 1), ("smoker_flick_c", 2)):
+            plan[n + suf] = ("smoker_flick", style.rolled(style.flick(k), grip))
+        plan["smoker_lower" + suf] = ("smoker_abort", style.rolled(style.lower(), grip))
+    style.using("v")
     if args.lightups_only:
         if not args.check:
             sys.exit("--lightups-only is for checks (--check): a written bundle needs every clip")
-        for n in ("smoker_smoke_pinch", "smoker_smoke_cupped", "smoker_flick", "smoker_flick_b", "smoker_flick_c"):
-            plan.pop(n, None)
-        args.no_gold = True
-    import golden
-    gold = golden.Golden(style)
-    for g, b in GOLD.items():
-        if b in plan and not getattr(args, "no_gold", False):
-            plan[g] = ("smoker_start", golden.golden_clip(style, gold, plan[b][1], g, b))
+        plan = {n: c for n, c in plan.items() if not n.startswith("smoker_flick") and n not in ("smoker_smoke_pinch", "smoker_smoke_cupped")}
     print(f"golden: {gold.report}")
     if args.framing:
         import framing

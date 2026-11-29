@@ -78,6 +78,16 @@ namespace Smoker.Client
             cigarette.localPosition = new Vector3(0f, 0f, baseScale.z * Offset(k.z, authoredKz, lips));
         }
 
+        /// <summary>The size a transform is really drawn at, per axis of its own. Transform.lossyScale can't say it under a
+        /// parent squashed along another axis: it gave back the local scale (z 1.25: the stretch that undoes the squash), so
+        /// the thrown and the armed copies, which leave the squashed hands, came out up to a quarter too big.</summary>
+        public static Vector3 DrawnScale(Transform t) => new Vector3(t.TransformVector(Vector3.right).magnitude,
+            t.TransformVector(Vector3.up).magnitude, t.TransformVector(Vector3.forward).magnitude);
+
+        /// <summary>The way it is drawn pointing (the squash turns it, Transform.rotation doesn't show that).</summary>
+        public static Quaternion DrawnRotation(Transform t) =>
+            Quaternion.LookRotation(t.TransformVector(Vector3.forward), t.TransformVector(Vector3.up));
+
         /// <summary>Debug: the cigarette's drawn length (filter end to lit end, cm).</summary>
         public static float DrawnCm(Transform cigarette) =>
             Vector3.Distance(cigarette.TransformPoint(Vector3.zero), cigarette.TransformPoint(new Vector3(0f, 0f, TipZ))) * 100f;

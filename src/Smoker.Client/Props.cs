@@ -47,7 +47,10 @@ namespace Smoker.Client
         private static readonly Queue<ThrownCigarette> Alive = new Queue<ThrownCigarette>();
         private static int _mask = -1;
 
-        private Vector3 _velocity;
+        /// <summary>The point a flying cigarette turns about (m from the filter end): style_classic.flick's PIV.</summary>
+        internal const float FlightPivot = 0.042f;
+
+        private Vector3 _velocity;        // of that point
         private Vector3 _spin;            // world angular velocity, deg/s
         private float _bornAt;
         private float _landedAt = -1f;
@@ -58,7 +61,10 @@ namespace Smoker.Client
         private CigaretteSmoke _smoke;
         private bool _out;
 
-        public static void Throw(Transform held, Vector3 velocity, Vector3 spinDegrees, int kind, Vector3 tipLocal, Material smoke)
+        /// <summary>lead: seconds between the pose `held` still has and the frame about to be drawn. A clip event runs before
+        /// its frame's pose is written and this copy's first Update comes a frame later, so without it the cigarette hung
+        /// still in the air for one frame at the handoff.</summary>
+        public static void Throw(Transform held, Vector3 velocity, Vector3 spinDegrees, int kind, Vector3 tipLocal, Material smoke, float lead = 0f)
         {
             if (held == null)
             {
@@ -70,10 +76,10 @@ namespace Smoker.Client
                 _mask = LayerMask.GetMask("Terrain", "HighPolyCollider");
             }
 
-            var copy = Instantiate(held.gameObject, held.position, held.rotation);
+            var copy = Instantiate(held.gameObject, held.position, TrueLength.DrawnRotation(held));
             copy.name = "SmokerThrownCigarette";
-            // same apparent size as the held one: it was under the game's FOV squash of the first-person hands
-            copy.transform.localScale = held.lossyScale;
+            // the size the held one is drawn at (it was under the game's FOV squash of the first-person hands)
+            copy.transform.localScale = TrueLength.DrawnScale(held);
             // the char, ash and coal exactly as they left the hand (property blocks don't come with Instantiate)
             CigaretteBurn.CopyLook(held, copy.transform);
             copy.SetActive(true);
@@ -85,6 +91,17 @@ namespace Smoker.Client
             // measured speed x1.5 plus a random push, lift and spin.)
             thrown._velocity = Vector3.ClampMagnitude(velocity, 8f);
             thrown._spin = Vector3.ClampMagnitude(spinDegrees, 2000f);
+            lead = Mathf.Clamp(lead, 0f, 0.05f);
+            if (lead > 0f)
+            {
+                var pivot = copy.transform.TransformPoint(new Vector3(0f, 0f, FlightPivot));
+                var turn = Quaternion.AngleAxis(thrown._spin.magnitude * lead, thrown._spin.normalized);
+                var arm = copy.transform.position - pivot;
+                copy.transform.SetPositionAndRotation(pivot + thrown._velocity * lead + Physics.gravity * (0.5f * lead * lead) + turn * arm,
+                    turn * copy.transform.rotation);
+                thrown._velocity += Physics.gravity * lead;
+            }
+
             thrown._bornAt = Time.time;
             thrown._startY = held.position.y;
             var ember = copy.transform.Find("Ember");
@@ -155,7 +172,9 @@ namespace Smoker.Client
 
             _velocity += Physics.gravity * dt;
             _velocity *= 1f - 0.25f * dt;
-            var from = transform.position;
+            // it flies and turns about the point its speed was measured at (its middle): turned about the filter's end, the
+            // middle swung round that at the spin's rate, off the path the clip had shown
+            var from = transform.TransformPoint(new Vector3(0f, 0f, FlightPivot));
             var step = _velocity * dt;
             if (Physics.Raycast(from, step.normalized, out var hit, step.magnitude + 0.01f, _mask, QueryTriggerInteraction.Ignore))
             {
@@ -163,11 +182,9 @@ namespace Smoker.Client
                 return;
             }
 
-            transform.position = from + step;
-            if (_spin.sqrMagnitude > 1e-4f)
-            {
-                transform.rotation = Quaternion.AngleAxis(_spin.magnitude * dt, _spin.normalized) * transform.rotation;
-            }
+            var offset = transform.position - from;
+            var spun = _spin.sqrMagnitude > 1e-4f ? Quaternion.AngleAxis(_spin.magnitude * dt, _spin.normalized) : Quaternion.identity;
+            transform.SetPositionAndRotation(from + step + spun * offset, spun * transform.rotation);
 
             _spin *= 1f - 0.6f * dt;
             if (now - _bornAt > 10f || transform.position.y < _startY - 50f)
@@ -606,7 +623,7 @@ namespace Smoker.Client
         /// <summary>Burns what is left over the smoking time that is left: each frame takes the share of the remaining
         /// paper that this frame is of the remaining (drag-weighted) time, so the cigarette reaches the butt as the smoke
         /// ends whatever its length, never early, and frame rate only changes the step size. Drags burn faster.</summary>
-        public void Update(float dt, bool lit, bool drawing, float secondsLeft, Vector3 handVelocity)
+        public void Update(float dt, bool lit, bool drawing, float secondsLeft, Vector3 handVelocity, bool lighting = false)
         {
             _everLit |= lit;
             if (lit && secondsLeft > 0f && dt > 0f)
@@ -617,7 +634,7 @@ namespace Smoker.Client
             }
 
             // a drag flares the coal (air pulled through it) and it cools off slowly: EmberResponse's two smooth stages
-            _coal.Step(lit && drawing, dt);
+            _coal.Step(lit && drawing, dt, lighting ? EmberResponse.LightingCoolTau : EmberResponse.CoolTau);
             if (lit && dt > 0f)
             {
                 // left alone the burn runs ahead on one side; a drag pulls the whole coal round and evens it out
