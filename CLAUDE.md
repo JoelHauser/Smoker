@@ -3,7 +3,24 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (written 2026-11-28 night, after the grip pass was installed)
+## PICK UP HERE (2026-11-28 night, after the raid on the grip pass)
+
+Built pair: .work/nextpass/ready (DLL 18bc7451, bundle 825ea9d7; they go together). NOT installed (the install still has the grip
+pass, 986c799b / 3c1fdbeb) and unseen in game. Raid log: .work/lab/raid-2026-11-28-night. Joel's own report hasn't come in yet.
+From that log: the hand "jumps" on screen with 0.0 cm of hand motion are the view turning (settled); the 46-49 cm ones are off
+screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
+- Armed left hand (ArmedGrip.cs + tests): the old mirror flipped the cigarette's shaft, so the left hand held it back to front
+  (pinch palm 8.7 cm BEHIND the eye). Now the right hand's mirror image, swung with the shaft to the corner of the mouth.
+- Armed burn: budgeted over the cut-short use, it was 25-41% burnt at the handoff. Now over ArmedSeconds() until the handoff.
+- Light-up whips: golden.clear_keys now costs hand speed (SPEED_OK / SPEED_COST). Pinch/cupped 398 -> 215 cm/s at most.
+- Loop contact (frame_check, now run on the loops too): "across" hand crossing 13.8 -> 0; V rub and cupped roll thumb poses picked
+  by a contact sweep (3.7/3.8 -> <= 2.4); smoker_lower holds the lighter in the fitted grip (5.5 -> 2.8).
+- Checks of this build: .work/nextpass/fc.txt, light.txt, framing.txt (138 clip x glove pairs). The thinnest glove's pinch "float"
+  is 1.7-2.0 mm against a 1.5 mm line: no thumb move of 225 tried is better on all three gloves.
+
+NEXT: armed clearance at the hip / aiming (unmeasured offline), Joel's report; then the list in the section below (2-6).
+
+## EARLIER: grip pass (written 2026-11-28 night, after the grip pass was installed)
 
 Where we left off: the grip pass is built, committed, pushed and INSTALLED in H:/SPT4.1.X (md5 DLL 986c799b, bundle 3c1fdbeb; they go
 in together). NOTHING in it has been seen in game. Waiting on Joel's raid. Rollback pair: .work/gripass/*.before (= fd9cdbc).

@@ -17,7 +17,7 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
   stationary weapon, or when `FirearmsAnimator.IsIdling()` is false (reload, malfunction, check, switch...).
   `ArmedSmoke.CanGesture` uses the same rules, plus aiming, trigger, inventory, lean, left stance, door IK, animated
   interactions, movement states other than Idle/Run, a destroyed left arm, and the left IK weight below 0.95.
-- **Fingers.** The game writes the finger bones every frame, so a `VisualPass` postfix lays our V over them (the
+- **Fingers.** The game writes the finger bones every frame, so a `VisualPass` postfix lays the session's grip over them (the
   bind and swing table from Mercy's `Fingers.cs`: child along -X, flexion about +Z).
 - **Ending the use naturally.** `MedEffect.AddWorkTime(t, reset: true)` while Started sets the work time to "now +
   t". The use then completes without `_interrupted`, so `Residue` applies the effects once (buzz, relief and
@@ -35,16 +35,17 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
 2. `SmokeDurationPatch`: an armed use only needs to outlast the light-up (6.5 clip s at the pace, plus 1.5 s).
 3. The normal light-up plays (any supported lighter, golden included). At `SmokerHandoff` (0.1 s after the flame
    goes out, cigarette alone in the lips) `ArmedSmoke.Start` copies the dressed cigarette and carries its burn over
-   (`CigaretteBurn.MoveTo`: same ash, coal, char and canoe). The hands-prefab cigarette's renderers are hidden, the
+   (`CigaretteBurn.MoveTo`: same ash, coal, char and canoe). Until the handoff the burn is budgeted over the armed
+   cigarette's whole time, not the cut-short use. The hands-prefab cigarette's renderers are hidden, the
    hands lower (ABORT 0), and the use ends in about 1 s. If the use isn't Started yet, or anything is missing, the
    smoke goes on the normal way.
 4. While it burns (the F12 smoke duration × the variant's durationScale, from the handoff): tip smoke, coal, burn
    to 0.85, and a drag every 7-14 s, only when `CanGesture` holds (deferred otherwise, never forced). A drag means:
-   reach (0.55 s, the V closing over the last 45%), draw (ember flares), then back home (0.6 s, exhale from the
+   reach (0.55 s, the session's grip closing over the last 45%), draw (ember flares), then back home (0.6 s, exhale from the
    mouth). In 35% of drags the cigarette is taken out for the exhale and put back, and it eases back to its exact
    lips pose.
 5. Burnt down: the discard waits for a safe moment. The ember dies 4 s after the end (no burning on). If there's no
-   safe moment for 60 s, it falls from the lips. The discard is reach, pinch, toss (thrown with the hand's measured
+   safe moment it stays in the lips until there is one. The discard is reach, pinch, toss (thrown with the hand's measured
    velocity, the existing `ThrownCigarette`), then the hand back to the weapon. It happens once, and the session
    ends when the hand is home.
 6. Interruptions: any gate failure (or a stance change) mid-gesture sends the hand back to the live grip in 0.15 s.
@@ -53,8 +54,8 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
 
 ## Not done / not known (prototype)
 
-- Nothing has been seen in game: elbow path, the left palm pose at the lips (the mirrored V, rolled for a low-left
-  wrist, from a heuristic, not fitted on the glove mesh), finger shape, whether the IK reaches the lips from every
+- Nothing has been seen in game: elbow path, the left palm pose at the lips (`ArmedGrip`: the mirror image of the
+  right hand that put it there, swung to the corner of the mouth; not fitted on the left glove mesh), finger shape, whether the IK reaches the lips from every
   weapon pose.
 - Other players (Fika) don't see the armed cigarette or the gestures. The third-person body isn't involved.
 - The golden cigarette keeps its look but not its live reflection probe after the handoff.

@@ -1111,7 +1111,9 @@ class Classic(Style):
         slack = with_(relax, move=(0.02, -0.045, -0.015), fingers=nrm(relax.fingers + np.array([0.08, -0.35, 0.05])),
                       curls={4: (56, 64, 38), 5: (62, 62, 38)})
         # adjust: the thumb slides along the filter and back, ring and little fingers resettle, a small wrist roll
-        rub = with_(relax, curls={1: (14, 34, 24)}, thumb_y=-6.0)
+        # (thumb moves picked by contact on three gloves, .work/lab/cmd4.py: the old pose was the far side of the shaft,
+        # reached through it: 3.7 mm)
+        rub = with_(relax, curls={1: tuple(x + d for x, d in zip(CIG_CURLS[1], (-5, -7, 0)))}, thumb_y=CIG_THUMB_Y - 3.0)
         resettle = with_(relax, curls={4: (42, 52, 30), 5: (50, 52, 30)}, palmar=nrm(relax.palmar + np.array([0.0, -0.08, 0.06])))
         # glance: a smaller, quicker look at the ash than inspect: the wrist turns the tip a little toward the eye
         glance = self.cig_pose((-0.004, 0.012, -0.02), (-0.3, 0.85, -0.12))
@@ -1158,7 +1160,7 @@ class Classic(Style):
             # across: the forearm drops across the body for a while, a drag from there, back to the usual hold
             ("across", 6.6, lambda a: [key(a + 0.2, relax), key(a + 1.1, across, "smooth", (-0.01, -0.012, 0.0)),
                                        key(a + 2.3, with_(across, move=(0.0, -0.003, 0.002)))]
-             + drag(a, 2.4, 3.3, 4.05, 4.9, 4.6, rest=across, arc_up=(0.0, 0.035, -0.01), arc_down=(-0.01, -0.02, 0.0))
+             + drag(a, 2.4, 3.3, 4.05, 4.9, 4.6, rest=across, arc_up=(0.0, 0.035, -0.01), arc_down=(0.02, 0.03, 0.0))
              + [key(a + 5.9, relax, "smooth", (0.0, -0.01, 0.0)), key(a + 6.6, relax)]),
             ("tap", 2.6, lambda a: [key(a + 0.5, with_(relax, move=(0.002, 0.004, 0.0)))] + tap(a + 0.9)
              + [key(a + 1.9, with_(relax, move=(-0.002, 0.002, 0.0))), key(a + 2.6, relax)]),
@@ -1273,6 +1275,13 @@ class Classic(Style):
             return out + [key(at + up + 0.42 * (lips - up), waypoint(rest, mouth, 0.45), "pass"),
                           key(at + leave + 0.62 * (down - leave), waypoint(mouth, rest, 0.55), "pass")]
 
+        # (curl offsets of the thumb and its thumb_y offset, by contact on three gloves: .work/lab/cmd4.py)
+        GRIP_ROCK = {"cupped": (((0, 8, -6), -4.0), ((-3, -4, 6), 4.0))}
+        if g in GRIP_ROCK:
+            rock = [with_(rest_g, curls={1: tuple(x + d for x, d in zip(curls[1], o))}, thumb_y=ty + y) for o, y in GRIP_ROCK[g]]
+        else:
+            rock = [turned(rest_g, twist=5.0), turned(rest_g, twist=-3.0)]
+
         cycles = [
             ("classic", 4.4, lambda a: drag(a, 0.45, 1.25, 2.25, 3.05, 2.65) + [key(a + 3.7, with_(rest_g, move=(0.0, 0.003, 0.0))), key(a + 4.4, rest_g)]),
             ("long", 6.0, lambda a: [key(a + 0.8, high_g)] + drag(a, 1.2, 2.05, 3.45, 4.3, 3.85, rest=high_g, inhale_=[(2.45, inhale), (3.05, deep)])
@@ -1282,9 +1291,10 @@ class Classic(Style):
              + [key(a + 4.6, with_(rest_g, move=(0.0, 0.004, 0.0))), key(a + 5.6, with_(rest_g, move=(0.0, 0.002, 0.0))), key(a + 6.4, rest_g)]),
             ("low", 6.2, lambda a: [key(a + 0.9, low_g, "smooth", (0.01, -0.01, 0.0)), key(a + 2.0, with_(low_g, move=(0.0, -0.004, 0.002))), key(a + 2.7, low_g)]
              + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=low_g, arc_up=(0.04, 0.02, -0.01)) + [key(a + 5.7, rest_g, "smooth"), key(a + 6.2, rest_g)]),
-            # roll: the thumb works the cigarette round in the fingers and back
-            ("roll", 2.8, lambda a: [key(a + 0.3, rest_g), key(a + 0.9, with_(rest_g, thumb_y=ty - 10.0, curls={1: tuple(x + 8 for x in curls[1])})),
-                                     key(a + 1.5, with_(rest_g, thumb_y=ty + 4.0)), key(a + 2.1, rest_g), key(a + 2.8, rest_g)]),
+            # roll: the thumb works at the cigarette, between two poses that both hold it (GRIP_ROCK); the pinch has none (of
+            # 225 tried every one loosened it or dug in): its wrist rolls a little instead
+            ("roll", 2.8, lambda a: [key(a + 0.3, rest_g), key(a + 0.9, rock[0]), key(a + 1.5, rock[1]), key(a + 2.1, rest_g),
+                                     key(a + 2.8, rest_g)]),
             ("rest", 3.8, lambda a: [key(a + 0.2, rest_g), key(a + 1.2, low_g), key(a + 2.3, with_(low_g, move=(0.0, -0.003, 0.002))),
                                      key(a + 3.4, rest_g), key(a + 3.8, rest_g)]),
             ("still", 3.0, lambda a: [key(a + 1.5, with_(rest_g, move=(0.0, 0.002, 0.0))), key(a + 3.0, rest_g)]),
@@ -1466,11 +1476,19 @@ class Classic(Style):
     def lower(self):
         length = 0.6
         cig_grip = self.hold()[0]
-        right = Track([key(0.0, self.relax), key(0.5, self.entry_r, "in"), key(length, self.entry_r)])
-        left = Track([key(0.0, self.rest_l), key(0.5, self.entry_l, "in"), key(length, self.entry_l)])
+        # the lighter and the fingers on it as the light-ups have them; the right hand keeps the cigarette's grip all the way
+        th = self.light_thumbs(self.l_light)
+        hold = {"curls": {**{d: th["light"].curls[d] for d in (2, 3, 4, 5)}, 1: th["ready"].curls[1]}, "thumb_y": th["ready"].thumb_y}
+        rest_l, entry_l = with_(self.rest_l, **hold), with_(self.entry_l, **hold)
+        for h in (rest_l, entry_l):
+            h.spreads = dict(th["light"].spreads)
+        low_r = with_(self.entry_r, curls=dict(self.relax.curls), thumb_y=self.relax.thumb_y)
+        low_r.spreads = dict(self.relax.spreads)
+        right = Track([key(0.0, self.relax), key(0.5, low_r, "in"), key(length, low_r)])
+        left = Track([key(0.0, rest_l), key(0.5, entry_l, "in"), key(length, entry_l)])
 
         def frame(t):
-            return ({"R": right.at(t), "L": left.at(t)}, {"cigarette": ("hand", "R", cig_grip), "lighter": ("hand", "L", LIGHTER_GRIP)},
+            return ({"R": right.at(t), "L": left.at(t)}, {"cigarette": ("hand", "R", cig_grip), "lighter": ("hand", "L", self.light_grip)},
                     {"cigarette": True, "lighter": True, "flame": False, "ember": True}, 0.0)
 
         return length, frame, [], None, None
