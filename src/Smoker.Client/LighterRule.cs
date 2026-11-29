@@ -54,7 +54,8 @@ namespace Smoker.Client
             }
 
             // experimental armed smoking: one cigarette at a time (one is still in the lips)
-            if (ArmedSmoke.Current != null && ArmedSmoke.Current.Owns(__instance))
+            var canLight = !(Backend.VariantOf(foodDrink.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter) || HasLighter(__instance);
+            if (ArmedSmoke.Current != null && ArmedSmoke.Current.Owns(__instance) && !(canLight && ArmedSmoke.Current.MakeWay()))
             {
                 NotificationManager.DisplayMessageNotification("Finish the cigarette in your mouth first.", ENotificationDurationType.Default,
                     ENotificationIconType.Alert);
@@ -62,7 +63,7 @@ namespace Smoker.Client
                 return false;
             }
 
-            if (!(Backend.VariantOf(foodDrink.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter) || HasLighter(__instance))
+            if (canLight)
             {
                 ArmedSmoke.Plan(__instance, foodDrink);     // the hands still hold the weapon here
                 return true;

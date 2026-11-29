@@ -19,6 +19,12 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
   pair above was built: the DLL in ready/ is rebuilt with each client change (check its md5), the bundle is the same.
 - The Zibbo/SurvL lid-close "flip" (560 / 477 deg/s) is the flick Joel asked for: not a defect.
 - Unsupported weapon states are listed in docs/armed-smoking.md.
+- Bug review (same night), fixed: a burnt butt that could never be tossed (destroyed arm, knife out) blocked smoking (MakeWay: it
+  falls for a new one); ArmedSmoke.EndAll was never called (now at raid end); with Smoke duration 0 armed smoking ignored the
+  pack's own time. DLL ready/ = ccb00626. Read for it: ArmedSmoke, SmokeEvents (parts), LighterRule, SmokePatch, Backend,
+  Addiction (parts), CigaretteVisuals (parts). NOT read: Props, ToolLook, ToolArt, SmokeSim, FlameFx, ObservedSmoke, the server.
+- .work tidied: old, unreferenced items are in .work/_archive/2026-11-28 (MANIFEST.txt lists them; move back to restore). Left
+  alone: the worktrees _smoker_golden and _smoker_smoke, which hold uncommitted files.
 - Checks of this build: .work/nextpass/fc.txt, light.txt, framing.txt (138 clip x glove pairs). The thinnest glove's pinch "float"
   is 1.7-2.0 mm against a 1.5 mm line: no thumb move of 225 tried is better on all three gloves.
 
