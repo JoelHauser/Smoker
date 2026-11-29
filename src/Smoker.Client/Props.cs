@@ -202,6 +202,11 @@ namespace Smoker.Client
                 along = Vector3.ProjectOnPlane(_velocity, hit.normal);
             }
 
+            if (along.sqrMagnitude < 1e-6f)
+            {
+                along = Vector3.ProjectOnPlane(transform.right, hit.normal);      // upright and straight down: any way it falls
+            }
+
             // the cigarette's long axis is its local +Z; lay it on the surface, paper radius (3.9 mm) above it
             transform.SetPositionAndRotation(hit.point + hit.normal * 0.004f, Quaternion.LookRotation(along.normalized, hit.normal));
             _smoke?.Break();

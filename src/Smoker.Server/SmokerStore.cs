@@ -34,6 +34,19 @@ public sealed class SmokerStore(SmokerContext context)
                     ? JsonSerializer.Deserialize<SmokerState>(File.ReadAllText(path), SmokerJson.Read) ?? new SmokerState()
                     : new SmokerState();
             }
+            catch (JsonException)
+            {
+                // the next save would overwrite it: keep the unreadable file beside it
+                try
+                {
+                    File.Copy(path, path + ".bad", overwrite: true);
+                }
+                catch (IOException)
+                {
+                }
+
+                return new SmokerState();
+            }
             catch (Exception)
             {
                 return new SmokerState();
