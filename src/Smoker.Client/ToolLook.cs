@@ -439,6 +439,15 @@ namespace Smoker.Client
             catch (Exception ex)
             {
                 SmokerPlugin.Log.LogWarning($"Smoker: could not build the {tool} model, lighting with the disposable lighter: {ex.Message}");
+                // not the half-built model beside it
+                foreach (Transform child in lighter)
+                {
+                    if (child.name.StartsWith("Tool_") || child.name.StartsWith("ToolG_"))
+                    {
+                        child.gameObject.SetActive(false);
+                    }
+                }
+
                 if (model != null) model.gameObject.SetActive(true);
                 if (flame != null) flame.localPosition = disposableFlame;
                 return null;
@@ -653,7 +662,11 @@ namespace Smoker.Client
             spent = Mathf.Clamp01(spent);
             block.Clear();
             block.SetColor("_Color", Color.Lerp(Color.white, new Color(0.18f, 0.16f, 0.15f), spent));
-            r.SetPropertyBlock(block, 1);
+            if (r.sharedMaterials.Length > 1)
+            {
+                r.SetPropertyBlock(block, 1);
+            }
+
             block.Clear();
             block.SetColor("_Color", Color.Lerp(Color.white, new Color(0.62f, 0.55f, 0.5f), spent * 0.6f));
             r.SetPropertyBlock(block, 0);

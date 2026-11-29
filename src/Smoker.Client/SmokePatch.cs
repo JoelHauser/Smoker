@@ -115,7 +115,7 @@ namespace Smoker.Client
             // starts (SmokePatch.Starting): the inspect window's USE TIME reads this too and would show which is golden.
             if (ReferenceEquals(SmokePatch.Starting, food) && Ignition.IsGolden(food, true))
             {
-                __result += Ignition.GoldenExtraSeconds * n;
+                __result += Ignition.GoldenExtraSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f) * n;
             }
         }
     }
