@@ -647,6 +647,29 @@ class Tools(Classic):
         r_open = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0]
         return with_(r_open, move=tuple(-nrm(r_open.palmar) * 0.02 + np.array([0.006, -0.012, -0.004])))
 
+    def back_via(self, r_take, aside):
+        """The point the pinch and cupped hands pass on the way back to the cigarette: beside the lips, turned as they will
+        take it. Where that bends the wrist past comfort (the cupped one was 83 deg and 71 deg sideways there), the nearest
+        place and turn, part of the way back toward the aside pose, that doesn't."""
+        base = with_(r_take, move=(0.075, -0.05, 0.0))
+
+        def past(h, lims=(62.0, 28.0, 85.0)):
+            return sum(max(0.0, abs(float(x)) - lim) for x, lim in zip(self.wrist("R", h), lims))
+        if past(base, (75.0, 40.0, 100.0)) == 0.0:
+            return base
+        best = None
+        for u in (0.0, 0.2, 0.4, 0.6):
+            f, p = style_classic.turn_part(r_take, aside, u) if u else (r_take.fingers, r_take.palmar)
+            for dx in (0.02, 0.04, 0.06, 0.075):
+                for dy in (-0.10, -0.075, -0.05, -0.025, 0.0):
+                    for dz in (-0.02, 0.0, 0.03):
+                        h = with_(r_take, move=(dx, dy, dz), fingers=f, palmar=p)
+                        c = past(h) + 150.0 * float(np.linalg.norm(np.array([dx - 0.075, dy + 0.05, dz]))) + 12.0 * u
+                        if best is None or c < best[0]:
+                            best = (c, h, (u, dx, dy, dz))
+        self.reports.setdefault("back via", {})[self.held_grip] = (round(best[0], 1), best[2], [round(float(x)) for x in self.wrist("R", best[1])])
+        return best[1]
+
     def r_wait_keys(self, take):
         """The right hand's wait while the left works, going round the left hand on the right both ways."""
         a = self.r_aside()
@@ -668,7 +691,7 @@ class Tools(Classic):
             # back to the filter already turned as it will take it (blending the turn there: 126 deg of forearm twist)
             return [key(1.14, turned(step, a, 0.25), "linear"), key(1.30, turned(wide, a, 0.5), "pass"), key(1.62, a, "smooth"),
                     key(take - 0.62, with_(a, move=(0.0, 0.004, 0.0))),
-                    key(take - 0.30, with_(r_take, move=(0.075, -0.05, 0.0)), "pass")]
+                    key(take - 0.30, self.back_via(r_take, a), "pass")]
         return [key(1.14, turned(step, a, 0.25), "linear"), key(1.26, turned(wide, a, 0.5), "pass"),
                 key(1.40, turned(with_(a, move=(0.08, 0.05, 0.0)), r_rel, 0.2), "smooth"),
                 key(1.58, a, "smooth"),

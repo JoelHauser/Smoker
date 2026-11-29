@@ -398,6 +398,20 @@ def _max_speed(track, t0, t1):
     return float(np.linalg.norm(np.diff(P, axis=0), axis=1).max() * 60.0) if len(P) > 1 else 0.0
 
 
+# m of clearance per degree of the worst wrist past comfort (the limits the build reports): unscored, the cupped hand came back
+# to the cigarette bent 83 deg and 71 deg sideways
+WRIST_COST = 0.0008
+WRIST_OK = (72.0, 38.0, 95.0)
+
+
+def _wrist_past(style, track, t0, t1):
+    worst = 0.0
+    for t in np.arange(t0, t1 + 1e-6, 1.0 / 20.0):
+        w = style.wrist("R", track.at(float(t)))
+        worst = max(worst, sum(max(0.0, abs(float(x)) - lim) for x, lim in zip(w, WRIST_OK)))
+    return worst
+
+
 TURN_OK = 400.0                  # deg/s: the light-up audit's wrist-flip line
 
 
@@ -426,7 +440,8 @@ def clear_keys(style, keys, obstacles):
                     # a via point that bunches the hand's turn into a wrist flip costs too (2026-11-28: 633 deg/s)
                     m = (_margin(style, tr, obstacles, t0, t1)[0] - 0.05 * float(np.linalg.norm(o))
                          - 0.0001 * max(0.0, _max_turn(style, tr, t0, t1) - TURN_OK)
-                         - SPEED_COST * max(0.0, _max_speed(tr, t0, t1) - SPEED_OK))
+                         - SPEED_COST * max(0.0, _max_speed(tr, t0, t1) - SPEED_OK)
+                         - WRIST_COST * _wrist_past(style, tr, t0, t1))
                     if m > best[0]:
                         best = (m, o)
                 if best[1] is not None:
