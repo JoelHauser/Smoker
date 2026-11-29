@@ -82,6 +82,15 @@ namespace Smoker.Client
             copy.transform.localScale = TrueLength.DrawnScale(held);
             // the char, ash and coal exactly as they left the hand (property blocks don't come with Instantiate)
             CigaretteBurn.CopyLook(held, copy.transform);
+            // out in the world it casts a shadow like any dropped thing (in the hand it doesn't); the coal and its glow don't
+            foreach (var r in copy.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.name == "Paper" || r.name == "Filter")
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                }
+            }
+
             copy.SetActive(true);
 
             var thrown = copy.AddComponent<ThrownCigarette>();
