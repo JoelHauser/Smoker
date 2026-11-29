@@ -46,8 +46,16 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
 - Durations simulated (.work/lab/durations.py): every smoke of 20 s or more has its drags and discard at every pace, longest still
   hold 4.9 s. Settings of 12 s or less leave little or no room for a drag: Joel's call whether to floor them.
 
-NEXT: Joel's raid report (nothing above has been seen in game); attachments' clearance; other players (Fika); a draw sound
-from Joel; then the list in the section below.
+IN-GAME CHECKLIST (install the three files in .work/nextpass/ready together, restart the server; nothing above has been seen):
+1. Armed smoking in each grip (F12 Force grip): the left hand comes from the left, holds the filter, lit end out; three discards;
+   the cigarette at the left corner of the mouth; the light-up leaves it hardly burnt; AUGs and M60E4 while aiming.
+2. Cigarette shader: indoors, sun, night with a flashlight, night vision, thermal; the band, the ash join, the golden one.
+3. Pinch and cupped light-ups on each lighter: no whip, natural wrist as the hand comes back; every light-up ends on a puff out.
+4. A thrown butt's shadow; "across" and "adjust" idles; a cancelled smoke; golden on a slow pace (0.6).
+5. Knife out with a burnt butt in the lips: lighting another drops it. Log: "cigarettes in the game's shader", exceptions.
+
+NEXT: Joel's report on that list. Joel's decisions: a draw sound (none shipped); whether to floor smokes of 12 s or less. Not
+possible offline: attachments' clearance beyond the base meshes, other players (Fika), how it all looks.
 
 ## EARLIER: grip pass (written 2026-11-28 night, after the grip pass was installed)
 
