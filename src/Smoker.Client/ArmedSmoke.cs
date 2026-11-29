@@ -127,9 +127,7 @@ namespace Smoker.Client
         private Vector3 _lipsFromPos;
         private Quaternion _lipsFromRot;
 
-        private Vector3 _vGripPos = new Vector3(-0.1375f, -0.0219f, 0.0206f);  // cigarette in the LEFT palm (mirrored V)
-        private Quaternion _vGripRot = new Quaternion(0.38235f, 0.64527f, -0.38301f, 0.53921f);
-        private Vector3 _lipsPalmPos;                          // head-local left palm at the lips (roll chosen once)
+        private Vector3 _lipsPalmPos;                          // head-local left palm at the lips (ArmedGrip)
         private Quaternion _lipsPalmRot;
 
         private float _startedAt, _endsAt, _lastFrame;
@@ -156,7 +154,7 @@ namespace Smoker.Client
         /// <summary>SmokeEvents at SmokerHandoff (armed smoke): take the cigarette over. False when anything is missing:
         /// the smoke then goes on the normal way.</summary>
         public static bool Start(Player player, Transform held, CigaretteBurn burn, Transform head, Material particles,
-            Vector3 rightGripPos, Quaternion rightGripRot, bool haveRightGrip, float seconds, int grip)
+            Vector3 rightGripPos, Quaternion rightGripRot, Quaternion cigInHead, float seconds, int grip)
         {
             if (Current != null || player == null || held == null || burn == null || head == null || player.PlayerBones == null ||
                 player.PlayerBones.LeftPalm == null)
@@ -208,14 +206,8 @@ namespace Smoker.Client
             s._lipsFromRot = s._lipsRot;
             s._lipsEase = 0f;
             s._grip = Mathf.Clamp(grip, 0, SessionGrip.Count - 1);
-            if (haveRightGrip)
-            {
-                // the V the right hand held it in at the lips, mirrored for the left hand (palm frames mirror in local z)
-                s._vGripPos = new Vector3(rightGripPos.x, rightGripPos.y, -rightGripPos.z);
-                s._vGripRot = new Quaternion(-rightGripRot.x, -rightGripRot.y, rightGripRot.z, rightGripRot.w);
-            }
-
-            s.ChooseLipsPalm();
+            ArmedGrip.PalmAtLips(rightGripPos, rightGripRot, cigInHead, s._homePos, CornerDir.normalized,
+                out s._lipsPalmPos, out s._lipsPalmRot);
             var now = Time.time;
             s._startedAt = now;
             s._lastFrame = now;
@@ -225,46 +217,9 @@ namespace Smoker.Client
             Current = s;
             _planned = null;
             s.Note($"took the cigarette over: {s._burn?.Describe() ?? "no burn"}; burns {seconds:0.0}s; left palm at the lips " +
-                   $"{Cm(s._lipsPalmPos)} (head frame, roll {s._lipsRollDeg} deg), V from the right hand {(haveRightGrip ? "measured" : "default")}");
+                   $"{Cm(s._lipsPalmPos)} (head frame, grip {s._grip})");
             return true;
         }
-
-        /// <summary>The left palm's pose at the lips: the mirrored V on the cigarette where it sits, rolled about the
-        /// cigarette to put the wrist low and to the left of the mouth (a forearm coming up from the chest), never
-        /// in front of the eye.</summary>
-        private void ChooseLipsPalm()
-        {
-            var cigRot = _homeRot;
-            var grip = cigRot * Vector3.forward;                    // cigarette axis (head frame)
-            var at = _homePos + cigRot * new Vector3(0f, 0f, TrueLength.GripZ);
-            var palmRel = Quaternion.Inverse(_vGripRot);
-            // where the wrist should come from: up from the chest (V, cupped), level from the left (the pinch)
-            var want = _grip == 1 ? new Vector3(-0.15f, -0.08f, 0.09f) : new Vector3(-0.10f, -0.17f, 0.07f);
-            var best = float.MaxValue;
-            for (var a = 0; a < 360; a += 15)
-            {
-                var roll = Quaternion.AngleAxis(a, grip);
-                var cig = roll * cigRot;
-                var palmRot = cig * palmRel;
-                var cigPos = roll * (_homePos - at) + at;
-                var palmPos = cigPos - palmRot * _vGripPos;
-                var cost = (palmPos - want).sqrMagnitude;
-                if (palmPos.z > 0.12f && Mathf.Abs(palmPos.x) < 0.07f && palmPos.y > -0.08f)
-                {
-                    cost += 1f;                                      // in front of the eye
-                }
-
-                if (cost < best)
-                {
-                    best = cost;
-                    _lipsPalmPos = palmPos;
-                    _lipsPalmRot = palmRot;
-                    _lipsRollDeg = a;
-                }
-            }
-        }
-
-        private int _lipsRollDeg;
 
         // --- the gate ---------------------------------------------------------------------------------------------
         /// <summary>Whether the left hand may leave the weapon now, and if not why (logged when a puff is deferred).</summary>
