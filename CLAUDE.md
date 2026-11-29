@@ -5,6 +5,13 @@ Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; pu
 
 ## PICK UP HERE (2026-11-28 night, after the raid on the grip pass)
 
+WHERE WE LEFT OFF (2026-11-29, about 6:06 AM, final push before the PC's shutdown timer): everything is committed and pushed, no
+build is running, 100 tests pass. NEXT STEP: Joel installs the three files in .work/nextpass/ready (client DLL, server DLL, bundle,
+together; server restart) or asks for it, runs the IN-GAME CHECKLIST below and reports. Nothing since the grip pass has been seen
+in game. Hourly commit and push was for that night only: commit/push/install only when Joel asks.
+Open: small contact flags (hands 3.5 mm one frame, cigarette grazes <= 3.9 mm, pinch <= 2 mm loose on the thinnest glove); the
+cigarette shader is tuned by numbers only; art code (CigaretteArt, ToolArt) only skimmed; no in-game profile.
+
 Built pair: .work/nextpass/ready (client DLL ceb9cb36, server DLL a2622020, bundle 4bed4aad; they go together). NOT installed (the install still has the grip
 pass, 986c799b / 3c1fdbeb) and unseen in game. Raid log: .work/lab/raid-2026-11-28-night. Joel's own report hasn't come in yet.
 From that log: the hand "jumps" on screen with 0.0 cm of hand motion are the view turning (settled); the 46-49 cm ones are off
