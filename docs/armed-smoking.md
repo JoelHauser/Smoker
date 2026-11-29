@@ -67,8 +67,11 @@ speed, what the wrist's turn adds at the cigarette, and the fingers' push.
 - Clearance, estimated from the game's files for 191 weapon containers, about 150 of them firearms (each container's base mesh in its rest pose, the rig's camera at
   the hip and at the weapon's aim point; no attachments, sway, recoil or procedural offsets): at the hip the cigarette is
   88 mm or more from every weapon. Aiming, 3 come within 2 mm (AUG A1, AUG A3, one M60E4: up to 0.6 mm in), all beside the
-  filter. Not measured: 14 containers with no usable mesh (RPDN, M3, AUG A3 black and others), stocks, cheek pads, optics and
-  any other attachment, and the left hand's way to the weapon.
+  filter. Stocks (.work/lab/stocks.py: 1966 pairs the item database allows, 86 weapons, 188 stocks, at their anchors; 433 more
+  had no readable mesh): at the hip 93 mm or more; aiming, 5 pairs come within 2 mm and 4 of them touch or clip, by up to
+  2.8 mm: the MPX/MCX brace on the MCX and the MPX, the early MPX/MCX stock on the MCX, the wood stock on the SV-98. Not
+  measured: 14 containers with no usable mesh (RPDN, M3, AUG A3 black and others), optics and other attachments, folded
+  stocks, and the left hand's way to the weapon.
 
 ## Not done / not known (prototype)
 
