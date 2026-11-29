@@ -160,6 +160,7 @@ namespace Smoker.Client
 
         private void EndRaid()
         {
+            ArmedSmoke.EndAll();
             if (_health != null)
             {
                 _health.EffectResidualEvent -= OnEffectResidual;

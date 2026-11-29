@@ -5,6 +5,7 @@ using Comfort.Common;
 using EFT;
 using EFT.Animations;
 using EFT.HealthSystem;
+using EFT.InventoryLogic;
 using HarmonyLib;
 using UnityEngine;
 
@@ -1059,14 +1060,13 @@ namespace Smoker.Client
         /// <summary>How long an armed cigarette burns from the handoff.</summary>
         private float ArmedSeconds()
         {
-            var seconds = SmokerPlugin.SmokeSeconds != null && SmokerPlugin.SmokeSeconds.Value > 0f ? SmokerPlugin.SmokeSeconds.Value : 30f;
-            var scale = Controller != null && Controller.Item != null ? Backend.VariantOf(Controller.Item.TemplateId.ToString())?.DurationScale : null;
-            if (scale is float k && k > 0f)
-            {
-                seconds *= k;
-            }
-
-            return seconds;
+            // the length this cigarette would have had (UseTime covers the F12 setting, the pack's own time when that is 0 and
+            // the variant's burn rate; SmokeDurationPatch shortens it only while the use starts)
+            var food = Controller != null ? Controller.Item as FoodDrink : null;
+            var n = food?.FoodDrinkComponent != null ? food.FoodDrinkComponent.MaxResource : 0f;
+            var effects = food?.HealthEffectsComponent;
+            var seconds = effects != null && n > 0f ? effects.UseTime / n : 0f;
+            return seconds > 0f ? seconds : 30f;
         }
 
         /// <summary>Clip event in every light-up, 0.1 s after the flame goes out while the cigarette is alone in the lips

@@ -651,6 +651,21 @@ namespace Smoker.Client
             DestroyCigarette();
         }
 
+        /// <summary>A burnt-out butt still in the lips (the left hand never came free: a destroyed arm, a knife out) makes way
+        /// for a new cigarette: it falls. False while it still burns or a hand has it.</summary>
+        public bool MakeWay()
+        {
+            if (!_discardDue || _phase != ArmedPhase.None)
+            {
+                return false;
+            }
+
+            Note("burnt out and never tossed: it falls for a new one");
+            Drop();
+            End();
+            return true;
+        }
+
         private void DestroyCigarette()
         {
             if (_cig != null)
