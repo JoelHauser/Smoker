@@ -251,12 +251,12 @@ namespace Smoker.Client
                 Destroy(copiedFx.gameObject);
             }
 
-            var src = held.Find("Match")?.GetComponent<Renderer>();
-            var dst = copy.transform.Find("Match")?.GetComponent<Renderer>();
+            var src = (held.Find("MatchG") ?? held.Find("Match"))?.GetComponent<Renderer>();
+            var dst = (copy.transform.Find("MatchG") ?? copy.transform.Find("Match"))?.GetComponent<Renderer>();
             if (src != null && dst != null)
             {
                 var block = new MaterialPropertyBlock();
-                for (var i = 0; i < 2; i++)
+                for (var i = 0; i < Mathf.Min(src.sharedMaterials.Length, dst.sharedMaterials.Length); i++)
                 {
                     src.GetPropertyBlock(block, i);
                     dst.SetPropertyBlock(block, i);

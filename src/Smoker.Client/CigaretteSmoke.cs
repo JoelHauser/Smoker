@@ -61,7 +61,7 @@ namespace Smoker.Client
         {
             if (_root != null)
             {
-                _driver.Plume.Break();
+                _driver.Plume?.Break();
             }
         }
 
@@ -96,6 +96,11 @@ namespace Smoker.Client
 
         public void Feed(Vector3 tip, Vector3 velocity, float dt, float strength)
         {
+            if (Plume == null)
+            {
+                return;         // stopped after a failure
+            }
+
             if (strength <= 0f)
             {
                 Plume.Break();

@@ -168,9 +168,9 @@ namespace Smoker.Client
         }
 
         /// <summary>Real seconds the golden light-up's reveal and toss add (tools/clips/golden.py LENGTH, 8.22 clip s, at
-        /// the slowest pace the F12 setting allows, plus a margin): the game's use time is lengthened by this much so the
+        /// the animation pace, plus a margin; it assumed 0.85 as the slowest while F12 allows 0.6): the game's use time is lengthened by this much so the
         /// smoking after the light-up is as long as a normal cigarette's.</summary>
-        public const float GoldenExtraSeconds = 8.22f / 0.85f + 0.3f;
+        public static float GoldenExtraSeconds(float pace) => 8.22f / Math.Max(pace, 0.6f) + 0.3f;
 
         public static string LightClip(Tool tool) => tool switch
         {

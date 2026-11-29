@@ -128,13 +128,13 @@ public sealed class SmokerDatabase(
                 continue;
             }
 
-            AddLoot(v, v.ItemId, v.Loot ?? new VariantLoot());
-            AddTrade(v, v.ItemId, v.Trade, "offer");
+            Try(v, "loot", () => AddLoot(v, v.ItemId, v.Loot ?? new VariantLoot()));
+            Try(v, "trader offer", () => AddTrade(v, v.ItemId, v.Trade, "offer"));
 
             if (v.Dev is { TestOffer: true } dev)
             {
                 var test = new VariantTrade { Trader = dev.Trader, Price = 1, Currency = "RUB", LoyaltyLevel = 1, Stock = 0 };
-                AddTrade(v, v.ItemId, test, "devoffer");
+                Try(v, "test offer", () => AddTrade(v, v.ItemId, test, "devoffer"));
 
                 logger.Warning($"[Smoker] TEST OFFER on: '{v.Id}' is sold for 1 rouble at {dev.Trader} (variant dev.testOffer). Turn it off for a release.");
             }
@@ -143,6 +143,19 @@ public sealed class SmokerDatabase(
         var news = used.Count(v => !string.IsNullOrEmpty(v.CloneFrom));
         logger.Success($"[Smoker] {used.Count} cigarette pack type(s) are now smokable ({news} new brand(s)).");
         return Task.CompletedTask;
+    }
+
+    /// <summary>One variant's loot or offer failing must not stop the others (or the server's start).</summary>
+    private void Try(VariantConfig v, string what, Action add)
+    {
+        try
+        {
+            add();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Smoker] Variant '{v.Id}': its {what} could not be added: {ex.Message}");
+        }
     }
 
     private bool Exists(string id) => MongoId.IsValidMongoId(id) && templates.Items.ContainsKey(new MongoId(id));
