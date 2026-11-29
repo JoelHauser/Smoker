@@ -50,12 +50,12 @@ namespace Smoker.Tests
         [Fact]
         public void TheDetourStartsAndEndsOnTheWay()
         {
-            Near(ArmedGrip.Detour(0f, Quaternion.identity, Vector3.up), Vector3.zero);
-            Near(ArmedGrip.Detour(1f, Quaternion.identity, Vector3.up), Vector3.zero);
+            Near(ArmedGrip.Detour(0, 0f, Quaternion.identity, Vector3.up), Vector3.zero);
+            Near(ArmedGrip.Detour(0, 1f, Quaternion.identity, Vector3.up), Vector3.zero);
             Assert.Equal(0f, ArmedGrip.Turn(0f));
             Assert.Equal(1f, ArmedGrip.Turn(1f));
             // off the weapon first: it has lifted before it is a tenth of the way
-            Assert.True(ArmedGrip.Detour(0.08f, Quaternion.identity, Vector3.up).y > 0.02f);
+            Assert.True(ArmedGrip.Detour(0, 0.08f, Quaternion.identity, Vector3.up).y > 0.02f);
         }
 
         [Fact]

@@ -66,6 +66,10 @@ public sealed class VariantItemStats
 
     /// <summary>Whether players may list it on the flea market. Empty: the base pack's (true).</summary>
     public bool? CanSellOnFlea { get; set; }
+
+    /// <summary>The colour behind the item in the inventory: <see cref="Variants.BackgroundColors"/> (violet is the streamer
+    /// items'). Empty: the base pack's (blue).</summary>
+    public string? BackgroundColor { get; set; }
 }
 
 public sealed class VariantDev
@@ -239,6 +243,9 @@ public sealed class ResolvedVariant
 public static class Variants
 {
     public static readonly string[] CigaretteLooks = ["Generic", "Apollo", "Malboro", "Wilston", "Strike"];
+
+    /// <summary>The game's own item backgrounds (TaxonomyColor). Any other word would stop the client reading the item.</summary>
+    public static readonly string[] BackgroundColors = ["default", "blue", "green", "yellow", "orange", "red", "violet", "grey", "black"];
 
     public static readonly string[] PackLayouts = ["atlas", "faces"];
 
@@ -605,6 +612,11 @@ public static class Variants
         if (s.Width is < 1 or > 3 || s.Height is < 1 or > 3)
         {
             errors.Add($"{at}.width and {at}.height must be 1-3 cells");
+        }
+
+        if (!string.IsNullOrEmpty(s.BackgroundColor) && !BackgroundColors.Contains(s.BackgroundColor))
+        {
+            errors.Add($"{at}.backgroundColor '{s.BackgroundColor}' is not one of {string.Join(", ", BackgroundColors)}");
         }
 
         foreach (var (field, value) in new[] { ("handbookPrice", s.HandbookPrice), ("fleaPrice", s.FleaPrice) })
