@@ -160,7 +160,12 @@ namespace Smoker.Client
 
         private void EndRaid()
         {
-            ArmedSmoke.EndAll();
+            // (not when only the addiction was switched off: the cigarette in the lips burns on)
+            if (!Singleton<GameWorld>.Instantiated || !ReferenceEquals(Singleton<GameWorld>.Instance, _world))
+            {
+                ArmedSmoke.EndAll();
+            }
+
             if (_health != null)
             {
                 _health.EffectResidualEvent -= OnEffectResidual;
