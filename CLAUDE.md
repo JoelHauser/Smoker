@@ -5,7 +5,7 @@ Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; pu
 
 ## PICK UP HERE (2026-11-28 night, after the raid on the grip pass)
 
-Built pair: .work/nextpass/ready (client DLL f3d618ff, server DLL 53e43c3e, bundle 825ea9d7; they go together). NOT installed (the install still has the grip
+Built pair: .work/nextpass/ready (client DLL a1fc34fe, server DLL 53e43c3e, bundle 825ea9d7; they go together). NOT installed (the install still has the grip
 pass, 986c799b / 3c1fdbeb) and unseen in game. Raid log: .work/lab/raid-2026-11-28-night. Joel's own report hasn't come in yet.
 From that log: the hand "jumps" on screen with 0.0 cm of hand motion are the view turning (settled); the 46-49 cm ones are off
 screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
@@ -21,7 +21,7 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
 - Unsupported weapon states are listed in docs/armed-smoking.md.
 - Bug review (same night), fixed: a burnt butt that could never be tossed (destroyed arm, knife out) blocked smoking (MakeWay: it
   falls for a new one); ArmedSmoke.EndAll was never called (now at raid end); with Smoke duration 0 armed smoking ignored the
-  pack's own time. ready/ = client DLL f3d618ff, server DLL 53e43c3e (corrupt save kept as .bad). Read for it: ArmedSmoke, SmokeEvents (parts), LighterRule, SmokePatch, Backend,
+  pack's own time. ready/ = client DLL a1fc34fe, server DLL 53e43c3e (corrupt save kept as .bad). Read for it: ArmedSmoke, SmokeEvents (parts), LighterRule, SmokePatch, Backend,
   Addiction (parts), CigaretteVisuals (parts). Also read: Props, ObservedSmoke, Ignition, ToolLook, FlameFx,
   CigaretteSmoke, ExhaleFx, SmokeSim (first half), the whole server. NOT read: ToolArt, CigaretteArt, PackArt, the rest of SmokeEvents.
   Second round fixed: a failed smoke sim threw every frame in its owners; golden extra time assumed pace 0.85 (F12 allows 0.6);
@@ -37,7 +37,14 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
 - Checks of this build: .work/nextpass/fc.txt, light.txt, framing.txt (138 clip x glove pairs). The thinnest glove's pinch "float"
   is 1.7-2.0 mm against a 1.5 mm line: no thumb move of 225 tried is better on all three gloves.
 
-NEXT: armed clearance at the hip / aiming (unmeasured offline), Joel's report; then the list in the section below (2-6).
+- Lighting puffs (PuffFit.cs): fitted to the time each light-up leaves (the last puff was cut off in 4 of 15 at pace 0.9 and in
+  every armed one). _speed starts at the pace (the first armed smoke's hands were cut off 0.24 s early).
+- Armed clearance is measured now (clearance.py, clearscan.py in .work/lab; docs/armed-smoking.md): corner offset 18 -> 30 mm.
+- Durations simulated (.work/lab/durations.py): every smoke of 20 s or more has its drags and discard at every pace, longest still
+  hold 4.9 s. Settings of 12 s or less leave little or no room for a drag: Joel's call whether to floor them.
+
+NEXT: Joel's raid report (nothing above has been seen in game); attachments' clearance; other players (Fika); a draw sound
+from Joel; then the list in the section below.
 
 ## EARLIER: grip pass (written 2026-11-28 night, after the grip pass was installed)
 
