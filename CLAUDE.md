@@ -3,7 +3,28 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-11-29, correction pass, after its install)
+## PICK UP HERE (2026-11-29 afternoon, polish pass)
+
+Built, 117 tests pass, committed + pushed, INSTALLED 2026-11-29 (hash-checked; rollback H:/SPTMods/_backups/smoker-a741159-installed-2026-11-29), nothing in it seen in game. The set (goes in together): .work/pass4/ready, md5
+client 83d6f11e, bundle a5f4d083, server c5583eab (server: item.backgroundColor, new). Installed before: a741159
+(98abc920 / 4eb22487). Raid log behind this pass: .work/lab/raid-2026-11-29-b. Commit/push/install only when Joel asks.
+- Armed puffs need no hand: ArmedPuffs.cs (tests). Gestures apart: drag / drag out / inspection (ArmedGrip.Way.cs LookAt, LookTurn).
+  F12 Debug "Force armed gesture". Interrupted with it in the hand: put back (Rescue) or dropped (NeedsHandNow).
+- Black spots, CONFIRMED by geometry, cure unseen: the left glove went through the cigarette to its axis on every reach and return
+  (.work/pass4/armed_touch.py). Now ReachAt/HomeAt: stand off, open, on, close. Still a hypothesis: screen-space shadows.
+  Debug log at each transfer: material, layer, scale, burn, mm/deg off.
+- Shield: the old fit scored blocked directions and a fist in front of the tip won. shield.py v3: palm on the right facing left, the
+  tip and flame inside the hollow (Joel rejected a palm square on beyond the tip: "still in front"). light_audit never
+  audited the _pinch/_cupped light-ups: pass --only.
+- Golden: GOLD_AT 0.93, the interlude has its own releases; a pass key's turn no longer stops in one frame (Track.turn_slope); the
+  cupped lips raise about the lips (3.3 mm jump gone). LENGTH 8.88 = Ignition.GoldenExtraSeconds. Stamp unchanged.
+- Checks: .work/pass4/cmp_b.txt, goldcmp.py, light_grips2.txt. Left: V shield hands 3.3 mm on one frame (1.27 s); golden grazes <= 3.8 mm
+  (was 3.7); every armed sweep is of the weapons' base meshes at the hip.
+In-game checklist: armed for 60 s hands off (puffs); Force armed gesture = Inspect in each grip, then aim / fire / reload in the middle;
+close look at the paper at each touch (normal, custom, golden); Force lighting variant = Shield with the Crickent in each grip; Force
+golden on each lighter. Build note: a full build was ~35 min; tools/clips planner touches the stall watchdog.
+
+## EARLIER: PICK UP HERE (2026-11-29, correction pass, after its install)
 
 WHERE WE LEFT OFF: the pass below is committed, pushed and INSTALLED in H:/SPT4.1.X (md5 client 98abc920, bundle 4eb22487, they go
 together; server a2622020 unchanged). NOTHING in it has been seen in game: waiting on Joel's raid. No build is running. 111 tests pass.

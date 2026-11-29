@@ -41,6 +41,7 @@ namespace Smoker.Client
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<float> SmokeSeconds;
         internal static ConfigEntry<LightVariant> ForceLight;
+        internal static ConfigEntry<ArmedGesture> ForceArmedGesture;
         internal static ConfigEntry<SmokeCycle> ForceCycle;
         internal static ConfigEntry<GripChoice> ForceGrip;
         internal static ConfigEntry<PuffChoice> ForcePuffs;
@@ -70,6 +71,8 @@ namespace Smoker.Client
                 "camera moves by Head Bobbing). The light-up is framed for a level view either way.");
             DebugLog = Config.Bind("Debug", "Animation diagnostics", false,
                 "Log hand, prop, IK and view-squash measurements during each smoke (for tuning the animation; off for normal play).");
+            ForceArmedGesture = Config.Bind("Debug", "Force armed gesture", ArmedGesture.Auto,
+                "Testing, with armed smoking: what the left hand takes the cigarette for (Discard counts as Auto). Puffs with both hands on the weapon go on by themselves.");
             ForceLight = Config.Bind("Debug", "Force lighting variant", LightVariant.Auto,
                 "Testing: always light up this way (Shield: the right hand cups the flame; TwoStrike: a dud spark first; " +
                 "Open: one strike, no shield). Auto picks one at random, not the same twice in a row.");

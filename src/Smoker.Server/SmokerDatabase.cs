@@ -280,6 +280,11 @@ public sealed class SmokerDatabase(
         {
             p.CanSellOnRagfair = flea;
         }
+
+        if (!string.IsNullOrEmpty(stats.BackgroundColor))
+        {
+            p.BackgroundColor = stats.BackgroundColor;
+        }
     }
 
     private bool ConvertPack(VariantConfig v, string itemId, int n, PackConfig packs)

@@ -592,7 +592,7 @@ class Tools(Classic):
         # the shield round the hand that finally holds the lighter (shield.py), on the glove
         import shield
         self.shield, self.shield_report = shield.fit(self, light)
-        self.shield_open = with_(self.shield, curls=style_classic.SHIELD_OPEN, move=(0.012, -0.004, -0.004))
+        self.shield_open = with_(self.shield, curls=style_classic.lerp_curls(self.shield.curls, style_classic.SHIELD_OPEN, 0.8), move=(0.014, -0.006, 0.002))
         return self._ck_thumbs
 
     # --- the right hand's share of every light-up: cigarette to the lips and back --------------------------
@@ -617,8 +617,8 @@ class Tools(Classic):
 
     def clear_right(self, variant, right, left, take, light_end):
         """The pinch's and cupped grip's right hand kept clear of the left hand and the lighter while it is off the cigarette
-        (golden.clear_keys: a via point for each move that comes too near); the V's way was cleared by hand."""
-        if self.held_grip == "v" or self.probe is None:
+        (golden.clear_keys: a via point for each move that comes too near); the V's way was cleared by hand, all but its shield's."""
+        if self.probe is None or (self.held_grip == "v" and variant != "shield"):
             return right
         return self.cleared(right, left, self.light_grip, take)
 

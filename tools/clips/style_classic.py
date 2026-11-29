@@ -128,6 +128,12 @@ def turn_part(h0, h1, u):
     return nrm(rodrigues(h0.fingers, ax, math.degrees(a * u))), nrm(rodrigues(h0.palmar, ax, math.degrees(a * u)))
 
 
+def _angle(h0, h1):
+    """deg between two hands' orientations."""
+    c = (np.trace(_frame(h1) @ _frame(h0).T) - 1) / 2
+    return math.degrees(math.acos(max(-1.0, min(1.0, float(c)))))
+
+
 def slerp_hand(h0, h1, u):
     """lerp_hand, the hand's orientation turned at a constant rate (turn_part)."""
     out = lerp_hand(h0, h1, u)
@@ -198,6 +204,20 @@ class Track:
                 speed = d / (k[i + 1][0] - k[i - 1][0])
             self.slopes.append(speed)
 
+    def turn_slope(self, i, end):
+        """The turn's slope (shares of the move's turn per move) at the start / end of move i (key i to i + 1)."""
+        j = i + end
+        if not 0 < j < len(self.keys) - 1 or self.keys[j][2] != "pass":
+            return 0.0
+        turns = self.__dict__.setdefault("_turns", {})
+
+        def rate(m):
+            if m not in turns:
+                turns[m] = _angle(self.keys[m][1], self.keys[m + 1][1])
+            return turns[m] / max(1e-4, self.keys[m + 1][0] - self.keys[m][0])
+        mine = rate(i)
+        return min(1.0, min(rate(j - 1), rate(j)) / mine) if mine > 1e-6 else 0.0
+
     def at(self, t):
         k = self.keys
         if t <= k[0][0]:
@@ -212,8 +232,9 @@ class Track:
                     e = uu if (m0.any() or m1.any()) else ease(uu, kind if kind in ("in", "away") else "smooth")
                     # the turn and the fingers keep moving through a "pass" key too (eased to a stop there, the hand's
                     # turn ran 1.5x faster either side: 756 deg/s bringing the cigarette up, 2026-11-27 audit)
-                    o0 = 1.0 if self.keys[i][2] == "pass" and i > 0 else 0.0
-                    o1 = 1.0 if kind == "pass" and i + 2 < len(k) else 0.0
+                    # (at the rate of the slower side: a turn finished at the key stopped in one frame there, 8.6 deg a
+                    # frame to 0 just short of the lips, the cigarette's middle 10 mm to 1 mm with it, 2026-11-29)
+                    o0, o1 = self.turn_slope(i, 0), self.turn_slope(i, 1)
                     eo = e if kind in ("in", "away") else hermite(uu, o0, o1)
                     out = slerp_hand(h0, h1, eo)
                     if m0.any() or m1.any():
@@ -825,12 +846,15 @@ class Classic(Style):
         want = rig.dir_to_root(nrm(LIP_DIR_LIGHT))
         ax = np.cross(axis, want)
         ang = math.degrees(math.atan2(float(np.linalg.norm(ax)), float(np.dot(axis, want))))
-        end = pos + rigfk.qrot(rot, preview.cig_local(rot, (0.0, 0.0, 0.0)))
+        # it turns about the lips: raised, its filter lies exactly where every other grip's does (turned about the filter's end it
+        # was 3.3 mm off, and the golden pinch that takes it there jumped by that: 2026-11-29)
+        end = lambda p, q: p + rigfk.qrot(q, preview.cig_local(q, (0.0, 0.0, 0.0)))
+        low, high = end(pos, rot), end(*self.mouth(DIP_LIGHT, LIP_DIR_LIGHT))
 
         def at(t):
             u = ease((t - 0.98) / 0.35) * (1.0 - ease((t - (take - 0.42)) / 0.3))
             q = rigfk.qmul(rigfk.qaxis(ax, ang * u), rot)
-            return ("pose", end - rigfk.qrot(q, preview.cig_local(q, (0.0, 0.0, 0.0))), q)
+            return ("pose", low + (high - low) * u - rigfk.qrot(q, preview.cig_local(q, (0.0, 0.0, 0.0))), q)
         return at
 
     def canon_roll(self):
@@ -900,7 +924,7 @@ class Classic(Style):
     #   open      - one strike, no shield (still air): the right hand rests low, a shorter light
     LIGHTS = {
         # flame 0.6 s longer, the ember 0.3 s later (Joel, 2026-11-24: let the player see the flame)
-        "shield": dict(strikes=(1.42,), flame_on=1.42, light_end=3.32, ember=2.15, length=5.0),
+        "shield": dict(strikes=(1.42,), flame_on=1.42, light_end=3.32, ember=2.15, length=5.2),
         # (2026-11-29: the strikes were 0.36 s apart, the thumb back on the wheel 0.16 s after the dud: read as one)
         "twostrike": dict(strikes=(1.40, 2.30), flame_on=2.30, light_end=4.16, ember=3.04, length=5.84),
         "open": dict(strikes=(1.36,), flame_on=1.36, light_end=3.02, ember=2.04, length=4.7),
@@ -991,7 +1015,7 @@ class Classic(Style):
         r_take, _ = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)
         r_grab, _ = self.r_at_mouth(DIP_LIGHT, self.placed_dir())
         # (the pinch and cupped hands come back after the lighter hand has gone: the pinch thumb met the left index, 13 mm)
-        take = E + (0.56 if variant == "shield" else 0.40 if self.held_grip == "v" else 0.58)
+        take = E + ((0.66 if self.held_grip == "v" else 0.94) if variant == "shield" else 0.40 if self.held_grip == "v" else 0.58)
         # alone in the lips from the hand-over to the take (contact checks and the grip audit skip those frames for the hand)
         if not hasattr(self, "lips_window"):
             self.lips_window = {}
@@ -1025,14 +1049,18 @@ class Classic(Style):
                 else:
                     keys += [key(1.10, self.withdrawn(rel, self.shield_open), "pass")]
                 out = (0.003, 0.0, 0.0)
-            if out[0] and self.held_grip != "v":
-                keys += [key(s0 - 0.17, with_(self.shield_open, move=(0.05, 0.0, -0.01)), "pass")]      # (the thumb past the tip: 3.3 mm)
-            keys += [key(s0 - 0.08 if len(keys) and keys[-1][0] > 1.1 else s0 - 0.22, with_(self.shield_open, move=(0.02, -0.006, 0.0) if out[0] else (0.0, 0.0, 0.0)), "smooth",
-                         (0.02, 0.0, 0.0) if out[0] else (0.03, -0.03, 0.0)),
-                     key(s0 + 0.07, self.shield, "out"),
+            # in from the right, open, the fingers closing to the cup as the thumb goes to the wheel: there before the
+            # strike (it arrived 0.07 s after the flame, and stopped dead 2 cm short first)
+            wide = with_(self.shield_open, move=(0.050, -0.018, 0.004))
+            keys += [key(s0 - 0.17, wide, "pass"), key(s0 + 0.02, self.shield)] if self.held_grip != "v" else [
+                key(s0 - 0.04, with_(self.shield_open, move=(0.024, -0.008, 0.002)), "pass"), key(s0 + 0.10, self.shield)]
+            keys += [
                      key(ember, with_(self.shield, move=np.array([0.001, 0.002, 0.0]) + out)),
-                     key(E - 0.04, with_(self.shield, move=np.array([0.002, 0.001, 0.0]) + out)),
-                     key(E + 0.14, with_(self.shield_open, move=(0.012, -0.006, 0.0)), "smooth")]
+                     key(E + 0.02, with_(self.shield, move=np.array([0.002, 0.001, 0.0]) + out)),
+                     key(E + 0.20, with_(self.shield_open, move=(0.034, -0.014, 0.002)), "pass")]
+            if self.held_grip != "v" and getattr(self, "probe", None) is not None:
+                # beside the lips, turned as it will take it (left to the last 0.1 s: 59 mm in a frame)
+                keys += [key(take - 0.46, self.back_via(r_take, self.shield_open), "pass")]
         else:
             keys += [key(1.45, self.r_wait, "smooth", (0.03, -0.01, 0.0)), key(E - 0.1, with_(self.r_wait, move=(0.0, 0.004, 0.0)))]
         keys += [key(take - 0.12, r_take, "smooth", (0.035, -0.025, 0.0)), key(take, r_grab), key(take + 0.10, r_grab),
