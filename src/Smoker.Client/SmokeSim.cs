@@ -142,14 +142,19 @@ namespace Smoker.Client
 
         public V3 At(V3 p, float t)
         {
-            var u = V3.Zero;
+            // (the hottest loop of the mod: every particle, every mode, every frame; plain locals)
+            float x = p.X, y = p.Y, z = p.Z, ux = 0f, uy = 0f, uz = 0f;
             for (var m = 0; m < _k.Length; m++)
             {
-                var c = (float)Math.Cos(V3.Dot(_k[m], p) - _omega[m] * t + _phase[m]);
-                u = u + _a[m] * c;
+                ref var k = ref _k[m];
+                ref var a = ref _a[m];
+                var c = MathF.Cos(k.X * x + k.Y * y + k.Z * z - _omega[m] * t + _phase[m]);
+                ux += a.X * c;
+                uy += a.Y * c;
+                uz += a.Z * c;
             }
 
-            return u;
+            return new V3(ux, uy, uz);
         }
     }
 

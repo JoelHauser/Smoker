@@ -46,11 +46,16 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
 - Durations simulated (.work/lab/durations.py): every smoke of 20 s or more has its drags and discard at every pace, longest still
   hold 4.9 s. Settings of 12 s or less leave little or no room for a drag: Joel's call whether to floor them.
 
+- Performance (2026-11-29 morning): thrown butts past 15 m make no smoke (six of them each ran a full plume for 25 s); idle plumes
+  skip; the use's time left, the ember, the timeline's clip and other players' flames are looked up once, not per frame; the icon
+  key looks at the art files every 5 s at most; ordinal string checks. Turbulence loop ~7% faster on .NET 10 (.work/perf/Bench,
+  same checksums); not profiled in game. Falling ash (and the held-back match) dropped at the drawn size, ash keeps its tone.
+
 IN-GAME CHECKLIST (install the three files in .work/nextpass/ready together, restart the server; nothing above has been seen):
 1. Armed smoking in each grip (F12 Force grip): the left hand comes from the left, holds the filter, lit end out; three discards;
-   the cigarette at the left corner of the mouth; the light-up leaves it hardly burnt; AUGs and M60E4 while aiming.
-2. Cigarette shader: indoors, sun, night with a flashlight, night vision, thermal; the band, the ash join, the golden one.
+   the cigarette at the left corner of the mouth; the light-up leaves it hardly burnt; AUGs and M60E4 while aiming;
    Tightest stocks while aiming: MPX/MCX brace and early stock on the MCX/MPX, SV-98 wood (docs/armed-smoking.md).
+2. Cigarette shader: indoors, sun, night with a flashlight, night vision, thermal; the band, the ash join, the golden one.
 3. Pinch and cupped light-ups on each lighter: no whip, natural wrist as the hand comes back; every light-up ends on a puff out.
 4. A thrown butt's shadow; "across" and "adjust" idles; a cancelled smoke; golden on a slow pace (0.6).
 5. Knife out with a burnt butt in the lips: lighting another drops it. Log: "cigarettes in the game's shader", exceptions.

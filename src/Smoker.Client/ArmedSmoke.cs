@@ -301,7 +301,7 @@ namespace Smoker.Client
                 }
                 else if (mc.CurrentState == null || (mc.CurrentState.Name != EPlayerState.Idle && mc.CurrentState.Name != EPlayerState.Run))
                 {
-                    why = $"moving as {mc.CurrentState?.Name}";
+                    why = MovingAs(mc.CurrentState?.Name);
                 }
                 else if (mc.PlayerAnimator != null && mc.PlayerAnimator.AnimatedInteractions != null &&
                          mc.PlayerAnimator.AnimatedInteractions.IsInteractionPlaying)
@@ -315,6 +315,24 @@ namespace Smoker.Client
             }
 
             return why == null;
+        }
+
+        private static readonly Dictionary<EPlayerState, string> Moving = new Dictionary<EPlayerState, string>();
+
+        /// <summary>(asked every frame while sprinting, jumping...: one string per state, not per frame)</summary>
+        private static string MovingAs(EPlayerState? state)
+        {
+            if (state == null)
+            {
+                return "moving some way";
+            }
+
+            if (!Moving.TryGetValue(state.Value, out var text))
+            {
+                Moving[state.Value] = text = $"moving as {state.Value}";
+            }
+
+            return text;
         }
 
         // --- per frame --------------------------------------------------------------------------------------------

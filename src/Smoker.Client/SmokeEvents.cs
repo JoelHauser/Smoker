@@ -112,6 +112,7 @@ namespace Smoker.Client
         private Vector3 _matchVelocity;
         private ToolTimeline _timeline;
         private string _timelineClip;
+        private AnimationClip _timelineOf;
         private readonly MaterialPropertyBlock _matchBlock = new MaterialPropertyBlock();
 
         public void SmokerLighterClick()
@@ -252,6 +253,9 @@ namespace Smoker.Client
             ShowArmedHidden();
             _handedOff = false;
             _handoffPassed = false;
+            _armedSeconds = -1f;
+            _leftFrame = -1;
+            _emberPart = null;
             _rightGripKnown = false;
             _trackAt[0] = _trackAt[1] = _trackAt[2] = -1f;
             _cigaretteVelocity = Vector3.zero;
@@ -334,6 +338,7 @@ namespace Smoker.Client
             // matches: the match the right hand takes (hidden until the timeline shows it), its flame and light
             _timeline = null;
             _timelineClip = null;
+            _timelineOf = null;
             _matchDropped = false;
             _matchLit = false;
             _flameLogged = false;
@@ -874,7 +879,22 @@ namespace Smoker.Client
             return weighted;
         }
 
+        private int _leftFrame = -1;
+        private float _leftValue;
+
+        /// <summary>Seconds of the use left, looked up once a frame (it walks the health effects).</summary>
         private float SecondsLeft()
+        {
+            if (_leftFrame != Time.frameCount)
+            {
+                _leftFrame = Time.frameCount;
+                _leftValue = ReadSecondsLeft();
+            }
+
+            return _leftValue;
+        }
+
+        private float ReadSecondsLeft()
         {
             var health = Owner != null ? Owner.ActiveHealthController : null;
             var item = Controller != null ? Controller.Item : null;
@@ -1053,6 +1073,8 @@ namespace Smoker.Client
 
         // --- experimental armed smoking (ArmedSmoke) ----------------------------------------------------------------
         private bool _handedOff, _handoffPassed, _rightGripKnown;
+        private float _armedSeconds = -1f;
+        private Transform _emberPart;
         private Quaternion _cigInHead = Quaternion.identity;
         private Vector3 _rightGripPos;
         private Quaternion _rightGripRot = Quaternion.identity;
@@ -1060,7 +1082,9 @@ namespace Smoker.Client
         private const float LowerClip = 0.6f;        // smoker_lower's length (clip s)
 
         /// <summary>How long an armed cigarette burns from the handoff.</summary>
-        private float ArmedSeconds()
+        private float ArmedSeconds() => _armedSeconds > 0f ? _armedSeconds : _armedSeconds = ReadArmedSeconds();
+
+        private float ReadArmedSeconds()
         {
             // the length this cigarette would have had (UseTime covers the F12 setting, the pack's own time when that is 0 and
             // the variant's burn rate; SmokeDurationPatch shortens it only while the use starts)
@@ -1197,7 +1221,12 @@ namespace Smoker.Client
             var now = Time.time;
             var dt = _burnAt >= 0f ? Mathf.Clamp(now - _burnAt, 0f, 0.1f) : 0f;
             _burnAt = now;
-            var ember = Cigarette.Find("Ember");
+            if (_emberPart == null)
+            {
+                _emberPart = Cigarette.Find("Ember");
+            }
+
+            var ember = _emberPart;
             var lit = ember != null && ember.gameObject.activeInHierarchy;
             var atLips = Head != null && Vector3.Distance(Cigarette.position, Head.TransformPoint(DefaultMouth)) < 0.05f;
             var drawing = LightingPuffs(now, lit, atLips);
@@ -1693,8 +1722,9 @@ namespace Smoker.Client
                 return;
             }
 
-            if (_timelineClip != clip.name)
+            if (!ReferenceEquals(_timelineOf, clip))     // (clip.name makes a new string every call)
             {
+                _timelineOf = clip;
                 _timeline = ToolTimeline.For(clip);
                 _timelineClip = clip.name;
             }

@@ -92,6 +92,7 @@ namespace Smoker.Client
         private readonly SmokeLight _light = new SmokeLight();
         private ParticleSystem.Particle[] _out;
         private int _steppedFrame = -1;
+        private bool _drawn;
         private float _tint = 1f, _alpha = 1f;
 
         public void Feed(Vector3 tip, Vector3 velocity, float dt, float strength)
@@ -124,6 +125,11 @@ namespace Smoker.Client
             }
 
             _steppedFrame = Time.frameCount;
+            if (Plume.Count == 0 && !_drawn)
+            {
+                return;             // nothing out and nothing left on screen
+            }
+
             try
             {
                 Plume.Step(Time.deltaTime);
@@ -134,6 +140,7 @@ namespace Smoker.Client
                 }
 
                 SmokeDraw.Upload(Draw, Plume, ref _out, SmokeDraw.TipAlbedo * _tint, _alpha, null);
+                _drawn = Plume.Count > 0;
             }
             catch (System.Exception ex)
             {
