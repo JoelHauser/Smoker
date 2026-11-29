@@ -703,7 +703,8 @@ class Classic(Style):
         if not hasattr(self, "_v_entry"):
             self._v_entry = self.entry_r
         _, curls, spreads, ty = self.hold()
-        self.entry_r = self._v_entry if g == "v" else with_(self._v_entry, curls=curls, spreads=spreads, thumb_y=ty)
+        # (the V too: the base's own fingers pressed 3.8 mm into the refitted grip's cigarette for the first third of a second)
+        self.entry_r = with_(self._v_entry, curls=curls, spreads=spreads, thumb_y=ty)
         return self
 
     def hold(self):
