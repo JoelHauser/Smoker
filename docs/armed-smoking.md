@@ -52,6 +52,21 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
    A cigarette out of the lips at that moment is dropped, never floated back. Death drops it. The raid ending or
    the player vanishing cleans everything up (copy, smoke, exhale, IK and finger override).
 
+## Discards
+
+Three, matching the ordinary ones (`ArmedToss`: flick, roll, side), never the same one twice running; F12 "Force discard
+variant" picks one. The hand goes left or ahead of the lips, never toward the weapon. The cigarette leaves with the palm's
+speed, what the wrist's turn adds at the cigarette, and the fingers' push.
+
+## Weapon states
+
+- Smokes the ordinary way (checked in `SupportedWeapon` as the smoke starts): no firearm in the hands, mounted, a stationary
+  weapon, left shoulder.
+- Cigarette stays in the lips, gestures wait (`CanGesture`): weapon busy, trigger held, aiming, inventory, door, sprinting,
+  leaning, mounted, left shoulder, any state but standing or moving normally, an interaction, a destroyed left arm.
+- Not handled: the cigarette in the corner of the mouth isn't tested against the weapon's mesh. Stocks and receivers close to
+  the face, and wide or tall optics while aiming, may still clip it. Which weapons do is unknown until seen in game.
+
 ## Not done / not known (prototype)
 
 - Nothing has been seen in game: elbow path, the left palm pose at the lips (`ArmedGrip`: the mirror image of the

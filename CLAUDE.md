@@ -15,6 +15,10 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
 - Light-up whips: golden.clear_keys now costs hand speed (SPEED_OK / SPEED_COST). Pinch/cupped 398 -> 215 cm/s at most.
 - Loop contact (frame_check, now run on the loops too): "across" hand crossing 13.8 -> 0; V rub and cupped roll thumb poses picked
   by a contact sweep (3.7/3.8 -> <= 2.4); smoker_lower holds the lighter in the fitted grip (5.5 -> 2.8).
+- Armed discards (ArmedToss.cs + tests): flick / roll / side, launch from the palm, wrist and fingers together. Added after the
+  pair above was built: the DLL in ready/ is rebuilt with each client change (check its md5), the bundle is the same.
+- The Zibbo/SurvL lid-close "flip" (560 / 477 deg/s) is the flick Joel asked for: not a defect.
+- Unsupported weapon states are listed in docs/armed-smoking.md.
 - Checks of this build: .work/nextpass/fc.txt, light.txt, framing.txt (138 clip x glove pairs). The thinnest glove's pinch "float"
   is 1.7-2.0 mm against a 1.5 mm line: no thumb move of 225 tried is better on all three gloves.
 

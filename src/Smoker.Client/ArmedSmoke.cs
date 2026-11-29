@@ -145,9 +145,29 @@ namespace Smoker.Client
         private float _exhaleAt = -1f;
         private float _poseLevel;
         private Vector3 _lastCigPos;
-        private Vector3 _cigVelocity, _headVelocity, _tossVelocity, _lastHeadPos;
+        private Vector3 _cigVelocity, _headVelocity, _lastHeadPos;
         private bool _headKnown;
-        private const float TossSpin = 700f;         // deg/s: the wrist's own ~220 at the release and the fingers' flick
+        private int _toss;                           // which discard (ArmedToss.All)
+        private static int _lastToss = -1;
+
+        /// <summary>The F12 forced variant, or any but the last one.</summary>
+        private static int PickToss()
+        {
+            var n = ArmedToss.All.Length;
+            var forced = (int)SmokerPlugin.ForceDiscard.Value - 1;
+            if (forced >= 0 && forced < n)
+            {
+                return forced;
+            }
+
+            var pick = UnityEngine.Random.Range(0, _lastToss < 0 ? n : n - 1);
+            if (_lastToss >= 0 && pick >= _lastToss)
+            {
+                pick++;
+            }
+
+            return _lastToss = pick;
+        }
 
         public bool Owns(Player p) => p != null && ReferenceEquals(p, _player);
 
@@ -380,10 +400,15 @@ namespace Smoker.Client
         private void Begin(bool discard)
         {
             _isDiscard = discard;
+            if (discard)
+            {
+                _toss = PickToss();
+            }
+
             _withExhaleTrip = !discard && UnityEngine.Random.value < 0.35f;
             _poseLevel = _player.MovementContext != null ? _player.MovementContext.PoseLevel : 0f;
             SetPhase(ArmedPhase.Reach, 0.55f);
-            Note(discard ? "discard: the left hand comes up for it" : _withExhaleTrip ? "drag, out of the lips for the exhale" : "drag at the lips");
+            Note(discard ? $"discard ({ArmedToss.All[_toss].Name}): the left hand comes up for it" : _withExhaleTrip ? "drag, out of the lips for the exhale" : "drag at the lips");
         }
 
         private void SetPhase(ArmedPhase phase, float length)
@@ -421,9 +446,6 @@ namespace Smoker.Client
             var lipsPalm = (head.TransformPoint(_lipsPalmPos), head.rotation * _lipsPalmRot);
             // the cigarette out for the exhale: lower, to the left and forward of the mouth, the wrist as it was
             var away = (head.TransformPoint(_lipsPalmPos + new Vector3(-0.045f, -0.075f, 0.07f)), head.rotation * _lipsPalmRot);
-            // the toss: out to the lower left and forward, the wrist flicking forward
-            var toss = (head.TransformPoint(_lipsPalmPos + new Vector3(-0.11f, -0.07f, 0.17f)),
-                head.rotation * (Quaternion.AngleAxis(-35f, Vector3.right) * _lipsPalmRot));
             pos = lipsPalm.Item1;
             rot = lipsPalm.Item2;
             var u = U;
@@ -453,7 +475,7 @@ namespace Smoker.Client
                     {
                         if (_isDiscard)
                         {
-                            SetPhase(ArmedPhase.Toss, 0.32f);
+                            SetPhase(ArmedPhase.Toss, ArmedToss.All[_toss].Seconds);
                         }
                         else if (_withExhaleTrip)
                         {
@@ -505,10 +527,9 @@ namespace Smoker.Client
                 case ArmedPhase.Toss:
                     _w = 1f;
                     _fingers = 1f;
-                    var k = u * u;                                   // accelerating into the release
-                    pos = Vector3.Lerp(lipsPalm.Item1, toss.Item1, k);
-                    rot = Quaternion.Slerp(lipsPalm.Item2, toss.Item2, k);
-                    _tossVelocity = (toss.Item1 - lipsPalm.Item1) * (2f / _phaseLength);
+                    ArmedToss.All[_toss].At(u, out var offset, out var turn);
+                    pos = head.TransformPoint(_lipsPalmPos + offset);
+                    rot = head.rotation * (turn * _lipsPalmRot);
                     if (u >= 1f)
                     {
                         Release();
@@ -522,10 +543,9 @@ namespace Smoker.Client
                     if (_discarded)
                     {
                         // the hand follows through from the speed it let go at (it stopped dead at the release)
-                        const float through = 0.045f;
-                        pos = toss.Item1 + (toss.Item1 - lipsPalm.Item1).normalized *
-                            (through * (1f - Mathf.Exp(-u * _phaseLength * _tossVelocity.magnitude / through)));
-                        rot = toss.Item2;
+                        ArmedToss.All[_toss].After(u * _phaseLength, 0.045f, out var run, out var last);
+                        pos = head.TransformPoint(_lipsPalmPos + run);
+                        rot = head.rotation * (last * _lipsPalmRot);
                     }
 
                     if (u >= 1f)
@@ -600,15 +620,15 @@ namespace Smoker.Client
             _inHand = false;
             _discarded = true;
             Note($"released: {_burn?.Describe() ?? "?"}; moving {_cigVelocity.magnitude:0.00} m/s");
-            // the toss's own speed at its end (the pose runs u^2: twice its length over its time), the body's on top, and what
-            // the fingers add; the spin is the wrist's turn plus the fingers' flick. (The half-smoothed 1.1 m/s with no spin
-            // was all that was left once the thrown copy stopped adding a push of its own, 2026-11-28.)
+            // what the gesture shows at its end (palm, wrist, fingers: ArmedToss), the body's motion on top
             var velocity = _cigVelocity;
             var spin = Vector3.zero;
             if (_head != null)
             {
-                velocity = _headVelocity + _tossVelocity + _head.TransformDirection(new Vector3(-0.35f, 0.55f, 1.1f));
-                spin = _head.TransformDirection(Vector3.right) * -TossSpin;
+                var toss = ArmedToss.All[_toss];
+                var arm = _palm != null ? _head.InverseTransformDirection(_cig.position - _palm.position) : Vector3.zero;
+                velocity = _headVelocity + _head.TransformDirection(toss.LaunchVelocity(arm));
+                spin = _head.TransformDirection(toss.LaunchSpin);
             }
 
             ThrownCigarette.Throw(_cig, velocity, spin, 0, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
