@@ -50,6 +50,8 @@ namespace Smoker.Client
             _state = 0;
             _exhaled = false;
             _matchDropped = false;
+            _toolFlame = ToolProp != null ? ToolProp.Find("Flame") : null;
+            _matchFlame = Match != null ? Match.Find("Flame") : null;
             if (Ember != null)
             {
                 Ember.SetActive(false);
@@ -127,7 +129,7 @@ namespace Smoker.Client
                 ToolProp.gameObject.SetActive(shown);
             }
 
-            var toolFlame = ToolProp != null ? ToolProp.Find("Flame") : null;
+            var toolFlame = _toolFlame;
             if (toolFlame != null)
             {
                 toolFlame.gameObject.SetActive(shown && flame && !matches);
@@ -143,7 +145,7 @@ namespace Smoker.Client
                     Match.gameObject.SetActive(m);
                 }
 
-                var mf = Match.Find("Flame");
+                var mf = _matchFlame;
                 if (mf != null)
                 {
                     mf.gameObject.SetActive(m && flame);
@@ -275,18 +277,22 @@ namespace Smoker.Client
                                        $"(hands {state:0.00}, pose {Owner.Pose}): relative to the chest {string.Join(", ", parts)}");
         }
 
+        private Transform _toolFlame, _matchFlame;
+
+        private static void Upright(Transform holder, Transform flame, FlameFx fx)
+        {
+            if (holder != null && flame != null && flame.gameObject.activeInHierarchy)
+            {
+                flame.rotation = Quaternion.LookRotation(Vector3.up, holder.forward);
+            }
+
+            fx?.Tick(Vector3.up);
+        }
+
         private void UprightFlames()
         {
-            foreach (var (holder, fx) in new[] { (ToolProp, _toolFx), (Match, _matchFx) })
-            {
-                var flame = holder != null ? holder.Find("Flame") : null;
-                if (flame != null && flame.gameObject.activeInHierarchy)
-                {
-                    flame.rotation = Quaternion.LookRotation(Vector3.up, holder.forward);
-                }
-
-                fx?.Tick(Vector3.up);
-            }
+            Upright(ToolProp, _toolFlame, _toolFx);
+            Upright(Match, _matchFlame, _matchFx);
         }
 
         private void FollowMouth()

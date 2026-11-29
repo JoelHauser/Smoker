@@ -101,6 +101,23 @@ namespace Smoker.Client
                 return;
             }
 
+            __result ^= Stamp(v);
+        }
+
+        private static readonly Dictionary<string, (int At, int Stamp)> Stamps = new Dictionary<string, (int, int)>();
+
+        /// <summary>The art's part of the icon key. The files are looked at on disk at most every 5 s per variant.</summary>
+        private static int Stamp(VariantInfo v)
+        {
+            var now = Environment.TickCount;
+            lock (Stamps)
+            {
+                if (Stamps.TryGetValue(v.ItemId, out var known) && unchecked(now - known.At) < 5000)
+                {
+                    return known.Stamp;
+                }
+            }
+
             var stamp = ((v.PackTint ?? "") + "|" + (v.PackLayout ?? "") + "|" + (v.PackGloss?.ToString("0.###") ?? "")).GetHashCode();
             var files = new[] { v.PackTexture, v.PackNormal };
             foreach (var file in files)
@@ -113,7 +130,13 @@ namespace Smoker.Client
                 }
             }
 
-            __result ^= (stamp * 31 + 7) ^ (ArtRevision * 486187739);
+            stamp = (stamp * 31 + 7) ^ (ArtRevision * 486187739);
+            lock (Stamps)
+            {
+                Stamps[v.ItemId] = (now, stamp);
+            }
+
+            return stamp;
         }
 
         public static void Apply(GameObject model, VariantInfo variant)

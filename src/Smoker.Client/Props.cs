@@ -132,6 +132,13 @@ namespace Smoker.Client
 
         private void OnDestroy() => _smoke?.Retire(3.5f);
 
+        /// <summary>Within sight of a butt's thin strand: up to six of them smoulder 25 s, each a full plume.</summary>
+        private bool NearCamera()
+        {
+            var cam = Camera.main;
+            return cam == null || (cam.transform.position - transform.position).sqrMagnitude < 15f * 15f;
+        }
+
         private void Update()
         {
             if (!Singleton<GameWorld>.Instantiated)
@@ -143,7 +150,11 @@ namespace Smoker.Client
             var now = Time.time;
             var dt = Mathf.Min(Time.deltaTime, 0.05f);
             var lit = !_out && _ember != null && _ember.activeInHierarchy;
-            if (_smoke != null && lit)
+            if (_smoke != null && lit && !NearCamera())
+            {
+                _smoke.Break();         // too far off to see the strand: what is out fades, no more is made
+            }
+            else if (_smoke != null && lit)
             {
                 var tip = transform.TransformPoint(_tip);
                 // smouldering on the ground: a thinner strand than in the hand, thinning further as it dies down
@@ -250,7 +261,7 @@ namespace Smoker.Client
 
             var copy = Instantiate(held.gameObject, held.position, held.rotation);
             copy.name = "SmokerDroppedMatch";
-            copy.transform.localScale = held.lossyScale;
+            copy.transform.localScale = TrueLength.DrawnScale(held);
             // the held flame's holder came along with its shared, still-animated mesh: this match gets its own
             var copiedFx = copy.transform.Find("SmokerFlameFx");
             if (copiedFx != null)
@@ -389,13 +400,16 @@ namespace Smoker.Client
                 _mask = LayerMask.GetMask("Terrain", "HighPolyCollider");
             }
 
-            var copy = Instantiate(ash.gameObject, ash.position, ash.rotation);
+            var copy = Instantiate(ash.gameObject, ash.position, TrueLength.DrawnRotation(ash));
             copy.name = "SmokerAshFlake";
-            copy.transform.localScale = ash.lossyScale;
+            // the size it is drawn at under the squashed hands (lossyScale: up to a quarter too big)
+            copy.transform.localScale = TrueLength.DrawnScale(ash);
             var r = copy.GetComponent<Renderer>();
             if (r != null)
             {
+                // its own tone and stretch of the map, gone cold
                 var block = new MaterialPropertyBlock();
+                ash.GetComponent<Renderer>()?.GetPropertyBlock(block);
                 block.SetColor("_EmissionColor", Color.black);
                 r.SetPropertyBlock(block);
             }

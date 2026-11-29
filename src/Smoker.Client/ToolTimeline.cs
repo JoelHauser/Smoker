@@ -166,7 +166,8 @@ namespace Smoker.Client
                 return fallback;
             }
 
-            if (channel.EndsWith(".vis") || channel.EndsWith(".lit") || channel.EndsWith(".on"))
+            if (channel.EndsWith(".vis", System.StringComparison.Ordinal) || channel.EndsWith(".lit", System.StringComparison.Ordinal) ||
+                channel.EndsWith(".on", System.StringComparison.Ordinal))
             {
                 var v = fallback;
                 foreach (var (kt, kv) in keys)
