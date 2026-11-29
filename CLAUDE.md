@@ -50,12 +50,14 @@ IN-GAME CHECKLIST (install the three files in .work/nextpass/ready together, res
 1. Armed smoking in each grip (F12 Force grip): the left hand comes from the left, holds the filter, lit end out; three discards;
    the cigarette at the left corner of the mouth; the light-up leaves it hardly burnt; AUGs and M60E4 while aiming.
 2. Cigarette shader: indoors, sun, night with a flashlight, night vision, thermal; the band, the ash join, the golden one.
+   Tightest stocks while aiming: MPX/MCX brace and early stock on the MCX/MPX, SV-98 wood (docs/armed-smoking.md).
 3. Pinch and cupped light-ups on each lighter: no whip, natural wrist as the hand comes back; every light-up ends on a puff out.
 4. A thrown butt's shadow; "across" and "adjust" idles; a cancelled smoke; golden on a slow pace (0.6).
 5. Knife out with a burnt butt in the lips: lighting another drops it. Log: "cigarettes in the game's shader", exceptions.
 
 NEXT: Joel's report on that list. Joel's decisions: a draw sound (none shipped); whether to floor smokes of 12 s or less. Not
-possible offline: attachments' clearance beyond the base meshes, other players (Fika), how it all looks.
+possible offline: optics and other attachments' clearance, other players (Fika), how it all looks. Not run since: SessionGrip
+across real weapon switches, interruptions in game.
 
 ## EARLIER: grip pass (written 2026-11-28 night, after the grip pass was installed)
 
