@@ -246,6 +246,8 @@ namespace Smoker.Client
 
             _wasInHands = false;
             _released = false;
+            // until the smoking clip measures it (it kept its initial 1.4: the first armed smoke's hands were cut off 0.24 s early)
+            _speed = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
             _inAir = false;
             ShowArmedHidden();
             _handedOff = false;
@@ -1275,7 +1277,7 @@ namespace Smoker.Client
                     }
 
                     _lastPuffs = pick;
-                    _puffs = PuffPatterns[pick];
+                    _puffs = PuffFit.Fit(PuffPatterns[pick], PuffWindow());
                     _puffAt = now;
                     _puffPhase = PuffPhase.Drawing;
                     if (SmokerPlugin.DebugLog.Value)
@@ -1297,6 +1299,39 @@ namespace Smoker.Client
                 default:
                     return atLips;
             }
+        }
+
+        /// <summary>Real seconds until the light-up takes the cigarette from the lips (armed: hands it over), from the clip's own
+        /// events; plenty when the clip can't be read.</summary>
+        private float PuffWindow()
+        {
+            const float plenty = 10f;
+            if (_animator == null)
+            {
+                return plenty;
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
+            var clip = ClipInfo.Count > 0 ? ClipInfo[0].clip : null;
+            var speed = Mathf.Abs(state.speed * state.speedMultiplier * _animator.speed);
+            if (state.fullPathHash != LightState || clip == null || speed < 0.05f)
+            {
+                return plenty;
+            }
+
+            var t = Mathf.Clamp01(state.normalizedTime) * clip.length;
+            var end = float.MaxValue;
+            foreach (var e in clip.events)
+            {
+                var ends = e.functionName == nameof(SmokerLips) && e.intParameter == 0 || Armed && e.functionName == nameof(SmokerHandoff);
+                if (ends && e.time > t)
+                {
+                    end = Mathf.Min(end, e.time);
+                }
+            }
+
+            return end < float.MaxValue ? (end - t) / speed : plenty;
         }
 
         private bool PuffDraw(float now, bool atLips)

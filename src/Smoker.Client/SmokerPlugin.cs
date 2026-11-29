@@ -78,8 +78,8 @@ namespace Smoker.Client
                 "Testing: hold every cigarette this way (V: between index and middle; Pinch: thumb and index; Cupped: the lit end " +
                 "turned into the hand). Auto picks one per cigarette, not the same twice in a row.");
             ForcePuffs = Config.Bind("Debug", "Force lighting puffs", PuffChoice.Auto,
-                "Testing: the draws taken while the cigarette catches (TwoShort; ShortThenLonger; DrawPauseDraw: a draw, a pause, " +
-                "another). Auto picks one per cigarette, not the same twice in a row. Off: no lighting draws.");
+                "Testing: the draws taken while the cigarette catches (TwoShort; ShortThenLonger; DrawPauseDraw: three quick ones; " +
+                "fewer where the light-up leaves less time). Auto picks one per cigarette, not the same twice in a row. Off: no lighting draws.");
             ForceCycle = Config.Bind("Debug", "Force smoking cycle", SmokeCycle.Auto,
                 "Testing: always play this drag or idle (when it fits in the time left). Drags: Classic, Long (elbow propped), " +
                 "Double, Low (arm hanging), Quick (short puff), Side (side-on from the right), Deep (long pull, breath held), " +
