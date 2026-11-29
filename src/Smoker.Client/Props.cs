@@ -76,10 +76,9 @@ namespace Smoker.Client
                 _mask = LayerMask.GetMask("Terrain", "HighPolyCollider");
             }
 
-            var copy = Instantiate(held.gameObject, held.position, TrueLength.DrawnRotation(held));
+            var copy = Instantiate(held.gameObject, TrueLength.DrawnPosition(held), TrueLength.DrawnRotation(held));
             copy.name = "SmokerThrownCigarette";
-            // the size the held one is drawn at (it was under the game's FOV squash of the first-person hands)
-            copy.transform.localScale = TrueLength.DrawnScale(held);
+            copy.transform.localScale = TrueLength.CigaretteScale;
             // the char, ash and coal exactly as they left the hand (property blocks don't come with Instantiate)
             CigaretteBurn.CopyLook(held, copy.transform);
             // out in the world it casts a shadow like any dropped thing (in the hand it doesn't); the coal and its glow don't
@@ -261,7 +260,7 @@ namespace Smoker.Client
 
             var copy = Instantiate(held.gameObject, held.position, held.rotation);
             copy.name = "SmokerDroppedMatch";
-            copy.transform.localScale = TrueLength.DrawnScale(held);
+            copy.transform.localScale = held.lossyScale;      // (the match: no correction of its own to undo)
             // the held flame's holder came along with its shared, still-animated mesh: this match gets its own
             var copiedFx = copy.transform.Find("SmokerFlameFx");
             if (copiedFx != null)
@@ -400,10 +399,13 @@ namespace Smoker.Client
                 _mask = LayerMask.GetMask("Terrain", "HighPolyCollider");
             }
 
-            var copy = Instantiate(ash.gameObject, ash.position, TrueLength.DrawnRotation(ash));
+            var cig = ash.parent;
+            var turned = cig != null ? TrueLength.DrawnRotation(cig) : Quaternion.identity;
+            var at = cig != null ? TrueLength.DrawnPosition(cig) + turned * Vector3.Scale(TrueLength.CigaretteScale, ash.localPosition) : ash.position;
+            var copy = Instantiate(ash.gameObject, at, cig != null ? turned * ash.localRotation : TrueLength.Live(ash));
             copy.name = "SmokerAshFlake";
-            // the size it is drawn at under the squashed hands (lossyScale: up to a quarter too big)
-            copy.transform.localScale = TrueLength.DrawnScale(ash);
+            // its own size and place, the hands' squash out of it
+            copy.transform.localScale = Vector3.Scale(TrueLength.CigaretteScale, ash.localScale);
             var r = copy.GetComponent<Renderer>();
             if (r != null)
             {
@@ -481,10 +483,6 @@ namespace Smoker.Client
         // refit they hold it up to 3.4 cm from the filter end (the paper starts at 2.82 cm): 0.64 of the paper (was 0.85
         // with the fingers at 2.36 cm) leaves a 4.6 cm butt.
         public const float MaxBurn = 0.64f;
-        // burns this much faster while drawing on it (Joel, 2026-11-25: a puff should visibly eat the cigarette; at 3 the
-        // burn was spread so evenly a drag barely showed). The total over the smoke is unchanged: it is budgeted
-        private const float DragWeight = 9f;
-        private const float DrawShare = 0.2f;    // share of the time spent drawing, assumed for what is left
 
         private readonly Transform _cigarette, _paper, _scorch, _ash, _ember, _smokePoint, _tobacco, _template;
         private readonly Vector3 _paperScale, _ashScale;
@@ -496,6 +494,7 @@ namespace Smoker.Client
         private EmberResponse _coal;
         private float _ashFrom;
         private bool _everLit;
+        private float _litTime;                  // seconds burning so far
 
         public float Burnt { get; private set; }
 
@@ -572,6 +571,7 @@ namespace Smoker.Client
             b._coal = _coal;
             b._ashFrom = _ashFrom;
             b._everLit = _everLit;
+            b._litTime = _litTime;
             b.Burnt = Burnt;
             b.TipZ = TipZ;
             b.TipLocal = TipLocal;
@@ -584,6 +584,8 @@ namespace Smoker.Client
         public void Reset()
         {
             _cigarette.localScale = _rootScale;
+            TrueLength.CigaretteScale = _rootScale;
+            _litTime = 0f;
             foreach (var (part, position, rotation, scale, active) in _baseline)
             {
                 part.localPosition = position;
@@ -648,17 +650,15 @@ namespace Smoker.Client
             $"(prefab {_paperScale.z:F3}), ash {(_ash != null ? _ash.localScale.z : -1f):F3} (prefab {_ashScale.z:F3}), " +
             $"ember {(_ember != null && _ember.gameObject.activeSelf ? "on" : "off")}, burnt {Burnt:F2}";
 
-        /// <summary>Burns what is left over the smoking time that is left: each frame takes the share of the remaining
-        /// paper that this frame is of the remaining (drag-weighted) time, so the cigarette reaches the butt as the smoke
-        /// ends whatever its length, never early, and frame rate only changes the step size. Drags burn faster.</summary>
+        /// <summary>Burns down with the smoke (BurnPace): the length left depends on the share of the smoke that has passed, not
+        /// on its duration; drags run a little ahead.</summary>
         public void Update(float dt, bool lit, bool drawing, float secondsLeft, Vector3 handVelocity, bool lighting = false)
         {
             _everLit |= lit;
             if (lit && secondsLeft > 0f && dt > 0f)
             {
-                var weight = drawing ? DragWeight : 1f;
-                var expected = Mathf.Max(secondsLeft * (1f + (DragWeight - 1f) * DrawShare), dt * weight);
-                Burnt = Mathf.Min(MaxBurn, Burnt + (MaxBurn - Burnt) * weight * dt / expected);
+                _litTime += dt;
+                Burnt = BurnPace.Next(Burnt, MaxBurn, dt, drawing, _litTime, secondsLeft);
             }
 
             // a drag flares the coal (air pulled through it) and it cools off slowly: EmberResponse's two smooth stages

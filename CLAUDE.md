@@ -3,17 +3,58 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-11-28 night, after the raid on the grip pass)
+## PICK UP HERE (2026-11-29, correction pass, after its install)
+
+WHERE WE LEFT OFF: the pass below is committed, pushed and INSTALLED in H:/SPT4.1.X (md5 client 98abc920, bundle 4eb22487, they go
+together; server a2622020 unchanged). NOTHING in it has been seen in game: waiting on Joel's raid. No build is running. 111 tests pass.
+Rollback: H:/SPTMods/_backups/smoker-9936769-installed-2026-11-29 (client + bundle together). Copy of the set: .work/pass3/ready.
+Brief: H:/SPTMods/_briefs/smoker-2026-11-29-correction-pass.md. Raid log behind it: .work/lab/raid-2026-11-29. Commit/push/install only
+when Joel asks.
+
+NEXT, in order:
+1. Joel's report, and the raid's BepInEx/LogOutput.log copied out at once (the next launch overwrites it). Look for: exceptions; "armed:
+   took the cigarette over" (size must read 1.000, was 1.25; its place "from the camera" should be near (0, -6, 8) cm); "gesture
+   interrupted"; "jumped" lines; "cigarette drawn 8.25..8.25".
+2. Checklist for the raid: armed in each grip (leave / hold / put back / return, aim or fire mid-drag); pinch and cupped light-ups (elbow,
+   withdrawal); double flick on Disposable, Zibbo, SurvL (F12 TwoStrike; cancel between the strikes); 14 s vs 60 s length, armed copy and
+   butt size; shader option gone and the look in sun / indoors / night; several in a row with everything on Auto.
+3. Least trusted: the armed hand (frame-order model is from decompiled code and arithmetic tests only: elbow, camera-bone frame and the
+   squash axis Player.HandsRotation are unproven live) and the cupped startup (see Known left).
+4. Open for Joel: a draw sound (none shipped); whether to floor smokes of 12 s or less. Then: pinch on the thinnest glove, grazes, the
+   V's 90 deg elbow somewhere in smoker_smoke_1 (never measured before, unchanged), art code review (only skimmed), an in-game profile,
+   Fika (others see no armed smoking), visual pass stage 7 (test release build).
+
+Checks of the installed bundle (scripts in .work, not in git): .work/pass3/cmp_b.txt (every frame, 53 clips x 3 gloves, against the
+overnight build), light_b.txt, kink.py, flick.py. No hand overlap over 3 mm; double flicks: flame only from the second click in all nine
+clips. Build a (9c1affcb) was rejected: Zibbo pinch 8 mm, golden kink 282 cm/s. Right wrist past comfort in 5 clips (12 before).
+
+Confirmed causes and fixes:
+- FRAME ORDER (decompiled): animator events, Update and the arm IK see UNSQUASHED hands; FirstPersonStrategy.ApplyFovAdjustments squashes
+  them after the IK in LateUpdate and it is taken off at the end of the frame; onBeforeRender sees the squash. Never measure drawn size
+  or place in an event: TrueLength.Remember (before render) keeps it. This made armed/thrown copies 1.25 long and the armed palm 16 mm off.
+- Duration: burn is by share of the smoke (BurnPace, band 3%), not time left weighted by draws.
+- Pinch elbow 125 deg out: grip_mouth pulled the hand level from the right (the old reference frame); now elbow_out is scored.
+- Pinch/cupped hand flying: the V's step stretched by LIGHT_DELAY, then planner vias. Now Style.withdrawn; the planner scores the view
+  and jerk and keeps vias 0.1 s off keys; a withdrawal key lying in the left hand is moved (style_tools.cleared).
+- Double flick: DUD_GAP 0.9 s; new smoker_start_zibbo_b / _surv_b x 3 grips (no golden ones; never for smokes under 14 s in Auto).
+- F12 "Game shader on cigarettes" removed (its entry is taken out of the cfg at start).
+- Armed: grips fitted on the left glove (left_opt.py -> gen_grip.py -> ArmedGrip.Fits.cs), path swept on 154 firearms. docs/armed-smoking.md.
+Known left: cupped reaches the right screen edge (0.96-1.00) and its wrist is 70/13/81 at the lips; grazes to 3.8 mm (68 pairs over 3 mm, 66
+of fewer before); cupped press 2.4 mm on the thickest glove; thinnest glove's pinch <= 2 mm loose.
+Lab cautions: the lab re-fits the metal lighters on every reload (4+ min); stopping a background wrapper leaves author.py running.
+
+## EARLIER: PICK UP HERE (2026-11-28 night, after the raid on the grip pass)
 
 WHERE WE LEFT OFF (2026-11-29, about 6:06 AM, final push before the PC's shutdown timer): everything is committed and pushed, no
-build is running, 100 tests pass. NEXT STEP: Joel installs the three files in .work/nextpass/ready (client DLL, server DLL, bundle,
-together; server restart) or asks for it, runs the IN-GAME CHECKLIST below and reports. Nothing since the grip pass has been seen
+build is running, 100 tests pass. INSTALLED 2026-11-29 09:17, hashes checked; rollback of all three: H:/SPTMods/_backups/smoker-a5807d1-installed-2026-11-29.
+NEXT STEP: Joel (files installed: .work/nextpass/ready, client DLL, server DLL, bundle,
+together; server restart) runs the IN-GAME CHECKLIST below and reports. Nothing since the grip pass has been seen
 in game. Hourly commit and push was for that night only: commit/push/install only when Joel asks.
 Open: small contact flags (hands 3.5 mm one frame, cigarette grazes <= 3.9 mm, pinch <= 2 mm loose on the thinnest glove); the
 cigarette shader is tuned by numbers only; art code (CigaretteArt, ToolArt) only skimmed; no in-game profile.
 
-Built pair: .work/nextpass/ready (client DLL ceb9cb36, server DLL a2622020, bundle 4bed4aad; they go together). NOT installed (the install still has the grip
-pass, 986c799b / 3c1fdbeb) and unseen in game. Raid log: .work/lab/raid-2026-11-28-night. Joel's own report hasn't come in yet.
+Built pair: .work/nextpass/ready (client DLL ceb9cb36, server DLL a2622020, bundle 4bed4aad; they go together). INSTALLED 2026-11-29 (before it: the grip
+pass, 986c799b / 3c1fdbeb); unseen in game. Raid log: .work/lab/raid-2026-11-28-night. Joel's own report hasn't come in yet.
 From that log: the hand "jumps" on screen with 0.0 cm of hand motion are the view turning (settled); the 46-49 cm ones are off
 screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
 - Armed left hand (ArmedGrip.cs + tests): the old mirror flipped the cigarette's shaft, so the left hand held it back to front

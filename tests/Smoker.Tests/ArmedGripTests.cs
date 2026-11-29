@@ -6,7 +6,8 @@ namespace Smoker.Tests
 {
     public class ArmedGripTests
     {
-        private static readonly Vector3 Grip = new Vector3(-0.14f, -0.078f, -0.055f);
+        private static readonly Vector3 Dir = new Vector3(-0.55f, -0.10f, 0.83f) * (1f / (float)System.Math.Sqrt(0.55 * 0.55 + 0.01 + 0.83 * 0.83));
+        private static readonly Vector3 Grip = new Vector3(-0.043f, -0.061f, 0.103f);
 
         private static Quaternion Q(float x, float y, float z, float w)
         {
@@ -14,50 +15,59 @@ namespace Smoker.Tests
             return new Quaternion(x / n, y / n, z / n, w / n);
         }
 
-        private static void Near(Vector3 a, Vector3 b) =>
-            Assert.True((a - b).sqrMagnitude < 1e-8f, $"({a.x}, {a.y}, {a.z}) is not ({b.x}, {b.y}, {b.z})");
+        private static void Near(Vector3 a, Vector3 b, float eps = 1e-4f) =>
+            Assert.True((a - b).magnitude < eps, $"({a.x}, {a.y}, {a.z}) is not ({b.x}, {b.y}, {b.z})");
 
         [Theory]
-        [InlineData(0.3f, 0.5f, -0.2f, 0.7f)]
-        [InlineData(-0.6f, 0.1f, 0.4f, 0.2f)]
-        public void TheShaftMirrorsInsteadOfTurningRound(float x, float y, float z, float w)
+        [InlineData(0, 0.79f)]
+        [InlineData(1, 0.79f)]
+        [InlineData(2, 0.79f)]
+        [InlineData(0, 0.65f)]
+        [InlineData(1, 0.65f)]
+        [InlineData(2, 1f)]
+        public void TheDrawnHandHoldsTheCigaretteWhereTheLipsDo(int g, float k)
         {
-            var r = Q(x, y, z, w);
-            ArmedGrip.Mirror(new Vector3(1f, 2f, 3f), r, out var p, out var l);
-            Near(p, new Vector3(1f, 2f, -3f));
-            var s = r * Vector3.forward;
-            Near(l * Vector3.forward, new Vector3(s.x, s.y, -s.z));
-        }
-
-        [Theory]
-        [InlineData(0.3f, 0.5f, -0.2f, 0.7f)]
-        [InlineData(-0.6f, 0.1f, 0.4f, 0.2f)]
-        public void TheLeftHandIsTheRightOnesMirrorImage(float x, float y, float z, float w)
-        {
-            var grip = Q(x, y, z, w);
-            var cig = Q(0.1f, -0.3f, 0.05f, 0.9f);
-            var shaft = cig * Vector3.forward;
-            // the cigarette stays where the mirror puts it: no swing left
-            ArmedGrip.PalmAtLips(Grip, grip, cig, Vector3.zero, new Vector3(-shaft.x, shaft.y, shaft.z), out var pos, out var rot);
-            var right = cig * ArmedGrip.Conj(grip);
-            var o = right * (Grip * -1f);
-            Near(pos, new Vector3(-o.x, o.y, o.z));
-            var fingers = right * Vector3.left;
-            var palmar = right * Vector3.down;
-            Near(rot * Vector3.left, new Vector3(-fingers.x, fingers.y, fingers.z));
-            Near(rot * Vector3.down, new Vector3(-palmar.x, palmar.y, palmar.z));
+            // the IK's palm, squashed as the game then draws it, has the grip point and the shaft exactly on the cigarette's,
+            // whichever way the player looks
+            foreach (var head in new[] { Quaternion.identity, Q(0.1f, 0.6f, -0.2f, 0.7f) })
+            {
+                var axis = head * (new Vector3(0.05f, -0.12f, 1f) * (1f / (float)System.Math.Sqrt(0.0025 + 0.0144 + 1)));
+                ArmedGrip.PalmFor(g, head * Grip, head * Dir, head, axis, k, out var pos, out var rot);
+                Near(ArmedGrip.Squash(pos + rot * ArmedGrip.GripPoint(g), axis, k), head * Grip);
+                var shaft = ArmedGrip.Squash(rot * ArmedGrip.ShaftIn(g), axis, k);
+                Near(shaft * (1f / shaft.magnitude), head * Dir, 2e-3f);
+            }
         }
 
         [Fact]
-        public void ThePalmFollowsTheCigaretteToTheCorner()
+        public void SquashAndUnsquashUndoEachOther()
         {
-            var grip = Q(0.3f, 0.5f, -0.2f, 0.7f);
-            var dir = new Vector3(-0.55f, -0.10f, 0.83f) * (1f / (float)System.Math.Sqrt(0.55 * 0.55 + 0.01 + 0.83 * 0.83));
-            var home = new Vector3(-0.02f, -0.06f, 0.08f);
-            ArmedGrip.PalmAtLips(Grip, grip, Q(0.1f, 0.05f, 0f, 1f), home, dir, out var pos, out var rot);
-            ArmedGrip.Mirror(Grip, grip, out var lp, out var lr);
-            Near(pos + rot * lp, home);                    // the mirrored grip holds it exactly at home
-            Near(rot * (lr * Vector3.forward), dir);       // and pointing out of the corner, not back into the mouth
+            var axis = new Vector3(0f, 0.6f, 0.8f);
+            var v = new Vector3(0.1f, -0.2f, 0.3f);
+            Near(ArmedGrip.Unsquash(ArmedGrip.Squash(v, axis, 0.79f), axis, 0.79f), v);
+        }
+
+        [Fact]
+        public void TheDetourStartsAndEndsOnTheWay()
+        {
+            Near(ArmedGrip.Detour(0f, Quaternion.identity, Vector3.up), Vector3.zero);
+            Near(ArmedGrip.Detour(1f, Quaternion.identity, Vector3.up), Vector3.zero);
+            Assert.Equal(0f, ArmedGrip.Turn(0f));
+            Assert.Equal(1f, ArmedGrip.Turn(1f));
+            // off the weapon first: it has lifted before it is a tenth of the way
+            Assert.True(ArmedGrip.Detour(0.08f, Quaternion.identity, Vector3.up).y > 0.02f);
+        }
+
+        [Fact]
+        public void EveryFingerRotationIsARotation()
+        {
+            for (var g = 0; g < 3; g++)
+            for (var d = 0; d < 5; d++)
+            for (var j = 0; j < 3; j++)
+            {
+                var q = ArmedGrip.Fingers[g, d, j];
+                Assert.InRange(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 0.999f, 1.001f);
+            }
         }
     }
 }

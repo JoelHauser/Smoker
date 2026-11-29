@@ -605,7 +605,7 @@ class Tools(Classic):
         r_take, _ = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)
         r_grab, _ = self.r_at_mouth(DIP_LIGHT, self.placed_dir())
         keys = [key(0.0, self.entry_r), key(0.40, self.rise_pass(r_mouth), "pass"),
-                key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0)), key(0.86, r_mouth),
+                key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0) if self.held_grip == "v" else (0.01, 0.0, 0.0)), key(0.86, r_mouth),
                 key(0.92, r_mouth), key(0.97, r_open), key(1.05, r_release, "away")]
         keys += wait_keys
         keys += [key(take - 0.12, r_take, "smooth", (0.035, -0.025, 0.0)), key(take, r_grab), key(take + 0.10, r_grab),
@@ -638,6 +638,34 @@ class Tools(Classic):
         keys = list(right.keys)
         n0 = sum(1 for k in keys if k[0] < 0.92)
         n1 = sum(1 for k in keys if k[0] <= take + 0.11)
+        # a key that itself lies in the left hand (the planner only moves the way between keys: the pinch's withdrawal met the
+        # Zibbo's left index, 8 mm, 2026-11-29): moved, as little as it takes
+        for i in range(n0, n1):
+            t = keys[i][0]
+            if not 1.1 < t < take - 0.15:
+                continue
+            h = keys[i][1]
+
+            def room(hh):
+                P = np.asarray(self.hand_points_cam("R", hh))
+                left_pts, seg = obstacles(t)
+                m = float(np.min(np.linalg.norm(P[:, None, :] - left_pts[None, :, :], axis=2))) - golden.CLEAR_LEFT
+                return m if seg is None else min(m, float(np.min(golden._seg_dist(P, seg))) - golden.CLEAR_CIG)
+            if t > 1.5 or room(h) >= 0.0:           # (later: the shield, beside the flame on purpose)
+                continue
+            best = None
+            for dx in (0.0, 0.015, 0.03, 0.045, 0.06):
+                for dy in (0.0, -0.02, -0.04, -0.06, -0.08):
+                    for dz in (-0.04, -0.02, 0.0, 0.02):
+                        hh = with_(h, move=(dx, dy, dz))
+                        fl, dv, tw = (abs(float(x)) for x in self.wrist("R", hh))
+                        c = (60.0 * max(0.0, -room(hh)) * 10.0 + float(np.linalg.norm((dx, dy, dz))) * 20.0
+                             + 0.1 * (max(0.0, fl - 72) + max(0.0, dv - 38) + max(0.0, tw - 95))
+                             + 20.0 * max(0.0, float(hh.pos[0]) - max(0.16, 0.75 * float(hh.pos[2]))))
+                        if best is None or c < best[0]:
+                            best = (c, hh, (dx, dy, dz))
+            self.reports.setdefault("moved keys", []).append((self.held_grip, round(t, 2), best[2], round(room(h) * 1000, 1), round(room(best[1]) * 1000, 1)))
+            keys[i] = keys[i][:1] + (best[1],) + tuple(keys[i][2:])
         mid, done = golden.clear_keys(self, keys[n0:n1], obstacles)
         self.reports.setdefault("cleared right", []).append((self.held_grip, done))
         return style_classic.Track(keys[:n0] + mid + keys[n1:], flow=True)
@@ -689,7 +717,7 @@ class Tools(Classic):
         wide = with_(step, move=(0.07, -0.025, 0.0))          # further right before dropping back past the left fingers
         if self.held_grip != "v":
             # back to the filter already turned as it will take it (blending the turn there: 126 deg of forearm twist)
-            return [key(1.14, turned(step, a, 0.25), "linear"), key(1.30, turned(wide, a, 0.5), "pass"), key(1.62, a, "smooth"),
+            return [key(1.10, self.withdrawn(r_rel, a), "pass"), key(1.42, a, "smooth"),
                     key(take - 0.62, with_(a, move=(0.0, 0.004, 0.0))),
                     key(take - 0.30, self.back_via(r_take, a), "pass")]
         return [key(1.14, turned(step, a, 0.25), "linear"), key(1.26, turned(wide, a, 0.5), "pass"),
@@ -724,7 +752,7 @@ class Tools(Classic):
         return with_(self.entry_l, curls=dict(h.curls), thumb_y=h.thumb_y)
 
     # --- the Zibbo ---------------------------------------------------------------------------------------
-    def start_zibbo(self):
+    def start_zibbo(self, double=False):
         G = self.G
         H = np.asarray(G["ZibboHinge"], float)
         OPEN = max(float(G["ZibboLidOpen"]), -125.0)       # flung open about as far as a real one's cam holds it
@@ -761,16 +789,17 @@ class Tools(Classic):
 
         # timing
         T_flick0, T_flick1, T_flung = 1.10, 1.20, 1.30
-        T_wind, T_roll0, T_roll1 = 1.40, 1.467, 1.60
+        D = 0.90 if double else 0.0           # the second flick of the wheel, this long after the first
+        T_wind, T_roll0, T_roll1 = 1.40 + D, 1.467 + D, 1.60 + D
         # the flame shown longer (Joel: let the player see it): held lit beside the cigarette SHOW s before it is
         # raised (0.3 s rise, was 0.14), and TIP s longer at the tip before the ember catches
         SHOW, TIP = 0.45, 0.30
-        T_tip = 1.86 + SHOW
+        T_tip = 1.86 + SHOW + D
         T_show = T_tip - 0.30
-        ember = 2.35 + SHOW + TIP
-        T_away = 2.80 + SHOW + TIP
+        ember = 2.35 + SHOW + TIP + D
+        T_away = 2.80 + SHOW + TIP + D
         # the close is a flick (Joel: flick it shut): 0.4 s, was a 0.2 s snap that read as a soft swing
-        T_close0, E = 3.067 + SHOW + TIP, 3.467 + SHOW + TIP
+        T_close0, E = 3.067 + SHOW + TIP + D, 3.467 + SHOW + TIP + D
         take = E + 0.42
         length = take + 1.25
         stowed = E + 0.62
@@ -837,6 +866,16 @@ class Tools(Classic):
             thumb.append((t, h, same))
             wheel[t] = ROLL * (12.0 - phi)
         wheel[T_roll1 + 0.10] = ROLL * (12.0 - phis[-1]) + 25.0     # it spins on a little after the thumb leaves it
+        if double:
+            # the first flick, the same stroke D earlier: sparks, no flame; the thumb lifts to its rest, the hand sinks a
+            # little and the thumb goes back to the wheel
+            stroke = [(t, h) for t, h, _ in thumb if T_wind - 1e-6 <= t <= T_roll1 + 1e-6]
+            first = [(t - D, v) for t, v in sorted(wheel.items())]
+            spun = first[-1][1]
+            wheel = {**dict(first), **{t: v + spun for t, v in wheel.items()}, T_roll0 - 1.0 / 30.0: spun}
+            low = lambda h: with_(h, move=(-0.004, -0.012, -0.003))
+            thumb += [(t - D, h, same) for t, h in stroke]
+            thumb += [(T_roll1 - D + 0.16, rest_r, same), (T_roll1 - D + 0.36, low(rest_r), same), (T_wind - 0.16, rest_r, same)]
         F = roll[len(roll) // 2 + 1]                          # sparks reach the wick as the roll passes the top
         thumb.append((T_roll1 + 0.12, rest_r, same))
         # the flame as the eye sees it (Joel, in game: the thumb on the wheel covered the flame): how far each lit pose's
@@ -868,7 +907,7 @@ class Tools(Classic):
         T_slam = T_close0 + (E - T_close0) * U_SHUT
         E_off = next(t for t in sorted(lid) if t > T_close0 and lid[t] > -14.0)    # the lid over the chimney: out
 
-        rkeys, lips = self.right_lips(take, length, self.r_wait_keys(take), "zibbo")
+        rkeys, lips = self.right_lips(take, length, self.r_wait_keys(take), "zibbo_b" if double else "zibbo")
         rest_a = thumb[-len(close)][1]                       # the rest fitted lowered (the snap's first frame, 0 deg)
         lkeys = [key(0.0, self.entry_holding(rest_r)), key(0.62, self.l_up(rest_r), "pass"), key(1.0, rest_r), key(T_flick0 - 0.04, thumb[0][1])]
         for t, h, mover in thumb:
@@ -880,17 +919,18 @@ class Tools(Classic):
         lkeys += [key(E + 0.14, with_(rest_a, move=(-0.06, -0.09, -0.02)), "out")] + self.left_stow(E + 0.14, stowed, length, hold=rest_a)
         tl = Timeline()
         tl.keys("Lid", "ry", [(T_flick0 - FRAME, 0.0)] + sorted(lid.items()))
-        tl.keys("Wheel", "ry", [(T_roll0 - FRAME, 0.0)] + sorted(wheel.items()))
-        events = [(T_flick0 + 0.03, "SmokerToolSound", "", 0), (roll[1], "SmokerLighterClick"), (T_slam, "SmokerToolSound", "", 1),
+        tl.keys("Wheel", "ry", [(T_roll0 - D - FRAME, 0.0)] + sorted(wheel.items()))
+        events = [(roll[1] - D, "SmokerLighterClick")] if double else []
+        events += [(T_flick0 + 0.03, "SmokerToolSound", "", 0), (roll[1], "SmokerLighterClick"), (T_slam, "SmokerToolSound", "", 1),
                   (take + 0.6, "SmokerExhale")]
         self.contact_times["zibbo"] = [t for t, _, _ in thumb]
         self.moments["zibbo"] = [1.0, flick[0], flick[-1], T_flick1 + FRAME, T_flung, T_wind, roll[1], roll[3], roll[-1], T_roll1 + 0.12, T_tip,
                                  ember + 0.2, close[0], close[2], close[4], E, E + 0.2, take]
         self.reports["zibbo"] = {"left wrist at the light": [float(x) for x in self.wrist("L", l_light)], "flame on/off": (round(F, 3), round(E_off, 3))}
-        return self._light_clip("zibbo", rkeys, lkeys, lips, take, length, stowed, F, E_off, ember, events, tl, pose, lighter_grip=grip)
+        return self._light_clip("zibbo_b" if double else "zibbo", rkeys, lkeys, lips, take, length, stowed, F, E_off, ember, events, tl, pose, lighter_grip=grip)
 
     # --- the SurvL ---------------------------------------------------------------------------------------
-    def start_surv(self):
+    def start_surv(self, double=False):
         G = self.G
         H = np.asarray(G["SurvCapHinge"], float)
         jet = np.asarray(G["SurvJet"], float)
@@ -923,14 +963,15 @@ class Tools(Classic):
         away = lambda h: with_(h, move=(-0.014, -0.042, -0.008))      # (as the Zibbo's: clear of the cigarette)
 
         T_flip0, T_flip1, T_flung = 1.10, 1.20, 1.33
-        T_lever, F = 1.50, 1.60
+        D = 0.90 if double else 0.0           # the second press, this long after the first
+        T_lever, F = 1.50 + D, 1.60 + D
         # the flame shown longer (as the Zibbo): held lit by the cigarette SHOW s, TIP s longer at the tip
         SHOW, TIP = 0.45, 0.30
-        T_tip = 1.95 + SHOW
+        T_tip = 1.95 + SHOW + D
         T_show = T_tip - 0.30
-        ember = 2.45 + SHOW + TIP
-        E = 2.95 + SHOW + TIP        # the lever let go: the jet is out
-        T_close0, T_shut = 3.10 + SHOW + TIP, 3.30 + SHOW + TIP
+        ember = 2.45 + SHOW + TIP + D
+        E = 2.95 + SHOW + TIP + D    # the lever let go: the jet is out
+        T_close0, T_shut = 3.10 + SHOW + TIP + D, 3.30 + SHOW + TIP + D
         take = T_shut + 0.42
         length = take + 1.25
         stowed = T_shut + 0.62
@@ -970,6 +1011,11 @@ class Tools(Classic):
         thumb.append((T_flip1 + FRAME, with_(thumb[-1][1], move=tuple(up * 0.008)), same))
         thumb.append((T_flip1 + 0.14, rest_r, same))
         thumb += [(T_lever - 0.02, on_lever_r, same), (F - 0.02, pressed_r, same)]
+        if double:
+            # pressed once (a spark, no jet), let up, off it, the hand sinking a little; then pressed again
+            low = lambda h: with_(h, move=(-0.004, -0.012, -0.003))
+            thumb += [(T_lever - D - 0.02, on_lever_r, same), (F - D - 0.02, pressed_r, same), (F - D + 0.10, pressed_r, same),
+                      (F - D + 0.20, on_lever_r, same), (F - D + 0.34, rest_r, same), (F - D + 0.50, low(rest_r), same), (T_lever - 0.16, rest_r, same)]
         # closing: a snap of the wrist about the cap hinge's axis swings the cap shut (it lags as the body turns away
         # under it); the thumb rests by the lever. (Thumbing the open cap back went 5 mm into it: it hangs past the
         # hinge, out of the left thumb's reach.)
@@ -983,7 +1029,7 @@ class Tools(Classic):
             cap[t] = OPEN * (1.0 - ease(min(1.0, u * 1.35), "in"))
         cap[T_shut] = 0.0
 
-        rkeys, lips = self.right_lips(take, length, self.r_wait_keys(take), "surv")
+        rkeys, lips = self.right_lips(take, length, self.r_wait_keys(take), "surv_b" if double else "surv")
         rest_a = thumb[-len(close)][1]
         lkeys = [key(0.0, self.entry_holding(rest_r)), key(0.62, self.l_up(rest_r), "pass"), key(1.0, rest_r), key(T_flip0 - 0.04, thumb[0][1])]
         for t, h, mover in thumb:
@@ -994,13 +1040,14 @@ class Tools(Classic):
         lkeys += [key(T_shut + 0.14, with_(rest_a, move=(-0.06, -0.09, -0.02)), "out")] + self.left_stow(T_shut + 0.14, stowed, length, hold=rest_a)
         tl = Timeline()
         tl.keys("Cap", "ry", [(T_flip0 - FRAME, 0.0)] + sorted(cap.items()))
-        events = [(T_flip0 + 0.05, "SmokerToolSound", "", 2), (F, "SmokerLighterClick"), (T_shut, "SmokerToolSound", "", 3),
+        events = [(F - D, "SmokerLighterClick")] if double else []
+        events += [(T_flip0 + 0.05, "SmokerToolSound", "", 2), (F, "SmokerLighterClick"), (T_shut, "SmokerToolSound", "", 3),
                   (take + 0.6, "SmokerExhale")]
         self.contact_times["surv"] = [t for t, _, _ in thumb]
         self.moments["surv"] = [1.0, flip[0], flip[-1], T_flip1 + FRAME, T_flung, T_lever, F, T_tip, ember + 0.2, E, close[0], close[2],
                                 close[4], T_shut, T_shut + 0.25, take]
         self.reports["surv"] = {"left wrist at the light": [float(x) for x in self.wrist("L", l_light)]}
-        return self._light_clip("surv", rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, pose, lighter_grip=grip)
+        return self._light_clip("surv_b" if double else "surv", rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, pose, lighter_grip=grip)
 
     # --- matches -----------------------------------------------------------------------------------------
     def hunt_pop(self):

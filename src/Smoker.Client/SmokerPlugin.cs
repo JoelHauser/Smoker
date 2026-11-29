@@ -54,7 +54,6 @@ namespace Smoker.Client
         internal static ConfigEntry<BrandChoice> ForceBrand;
         internal static ConfigEntry<GoldenChoice> ForceGolden;
         internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
-        internal static ConfigEntry<bool> GameShader;
 
         private void Awake()
         {
@@ -121,9 +120,9 @@ namespace Smoker.Client
                 new ConfigDescription("How light the smoke is drawn, on top of what the scene's light gives it (1 = as made).",
                     new AcceptableValueRange<float>(0.5f, 1.5f)));
 
-            GameShader = Config.Bind("Visuals", "Game shader on cigarettes", true,
-                "Draw cigarettes with the game's own material shader, so they take its lighting like the hands and gear around " +
-                "them. Off: the plain shader they had before. Takes effect on the next cigarette.");
+            // the cigarette's shader is automatic (GameFinish): the old on/off setting is ignored and taken out of the file
+            Config.Remove(Config.Bind("Visuals", "Game shader on cigarettes", true).Definition);
+            Config.Save();
 
             Backend.LoadConfig();
 

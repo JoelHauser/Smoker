@@ -47,7 +47,7 @@ namespace Smoker.Client
                 }
 
                 var donor = Donor();
-                if (donor == null || _failed || SmokerPlugin.GameShader == null || !SmokerPlugin.GameShader.Value)
+                if (donor == null || _failed)
                 {
                     return;
                 }

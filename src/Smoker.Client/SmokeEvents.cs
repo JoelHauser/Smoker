@@ -256,7 +256,6 @@ namespace Smoker.Client
             _armedSeconds = -1f;
             _leftFrame = -1;
             _emberPart = null;
-            _rightGripKnown = false;
             _trackAt[0] = _trackAt[1] = _trackAt[2] = -1f;
             _cigaretteVelocity = Vector3.zero;
             _cigaretteSpin = Vector3.zero;
@@ -1030,6 +1029,7 @@ namespace Smoker.Client
                 _drawnMax = Mathf.Max(_drawnMax, cm);
             }
 
+            TrueLength.Remember(Cigarette, Head);
             TrackVelocity();
             Burn();
             Smoke();
@@ -1060,24 +1060,12 @@ namespace Smoker.Client
             }
 
             _lipsTarget = inLips != 0 ? 1f : 0f;
-            if (inLips != 0 && Armed && !_rightGripKnown && RightHand != null && Cigarette != null && Head != null)
-            {
-                // the frame the right hand leaves it in the lips it still holds it: that grip, mirrored, is the
-                // one the left hand takes it in later (ArmedSmoke)
-                _rightGripPos = RightHand.InverseTransformPoint(Cigarette.position);
-                _rightGripRot = Quaternion.Inverse(RightHand.rotation) * Cigarette.rotation;
-                _cigInHead = Quaternion.Inverse(Head.rotation) * Cigarette.rotation;
-                _rightGripKnown = true;
-            }
         }
 
         // --- experimental armed smoking (ArmedSmoke) ----------------------------------------------------------------
-        private bool _handedOff, _handoffPassed, _rightGripKnown;
+        private bool _handedOff, _handoffPassed;
         private float _armedSeconds = -1f;
         private Transform _emberPart;
-        private Quaternion _cigInHead = Quaternion.identity;
-        private Vector3 _rightGripPos;
-        private Quaternion _rightGripRot = Quaternion.identity;
         private readonly List<Renderer> _hiddenForArmed = new List<Renderer>();
         private const float LowerClip = 0.6f;        // smoker_lower's length (clip s)
 
@@ -1113,14 +1101,8 @@ namespace Smoker.Client
                 return;
             }
 
-            if (!_rightGripKnown)
-            {
-                SmokerPlugin.Log.LogInfo("Smoker: armed: the right hand's grip wasn't seen: smoking normally");
-                return;
-            }
-
             var seconds = ArmedSeconds();
-            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, _rightGripPos, _rightGripRot, _cigInHead, seconds, Grip))
+            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, seconds, Grip))
             {
                 return;
             }
@@ -1516,7 +1498,7 @@ namespace Smoker.Client
             }
 
             _trackPos[0] = Cigarette.TransformPoint(new Vector3(0f, 0f, ThrownCigarette.FlightPivot));
-            _trackRot[0] = TrueLength.DrawnRotation(Cigarette);
+            _trackRot[0] = TrueLength.Live(Cigarette);
             _trackAt[0] = now;
             var k = _trackAt[2] >= 0f ? 2 : _trackAt[1] >= 0f ? 1 : 0;
             if (k == 0 || now - _trackAt[k] > 0.2f)
