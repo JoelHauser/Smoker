@@ -169,7 +169,7 @@ namespace Smoker.Client
                     Clone(opaque, "filter_end", Tex("filter_end", CigaretteArt.FilterEnd), Color.white, 0.16f));
                 SetPart(root, "Band", ToMesh(CigaretteArt.Cylinder(0.00392f, 0.0012f), "band"), null);
                 SetPart(root, "Scorch", ToMesh(CigaretteArt.Cylinder(0.003905f, 0.0025f), "scorch"),
-                    Clone(opaque, "scorch", Tex("scorch", CigaretteArt.Scorch), Color.white, 0.06f));
+                    GameFinish.StandardScorch = Clone(opaque, "scorch", Tex("scorch", CigaretteArt.Scorch), Color.white, 0.06f));
                 SetPart(root, "Ash", ToMesh(CigaretteArt.AshColumn(), "ash"),
                     Clone(glowing, "ash", Tex("ash", CigaretteArt.Ash), Color.white, 0.03f, 0f, Tex("ash_glow", CigaretteArt.AshGlow),
                         new Color(0.05f, 0.05f, 0.05f)));

@@ -5,7 +5,7 @@ Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; pu
 
 ## PICK UP HERE (2026-11-28 night, after the raid on the grip pass)
 
-Built pair: .work/nextpass/ready (client DLL 6c1a05e7, server DLL 53e43c3e, bundle 825ea9d7; they go together). NOT installed (the install still has the grip
+Built pair: .work/nextpass/ready (client DLL f3d618ff, server DLL 53e43c3e, bundle 825ea9d7; they go together). NOT installed (the install still has the grip
 pass, 986c799b / 3c1fdbeb) and unseen in game. Raid log: .work/lab/raid-2026-11-28-night. Joel's own report hasn't come in yet.
 From that log: the hand "jumps" on screen with 0.0 cm of hand motion are the view turning (settled); the 46-49 cm ones are off
 screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
@@ -21,13 +21,19 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
 - Unsupported weapon states are listed in docs/armed-smoking.md.
 - Bug review (same night), fixed: a burnt butt that could never be tossed (destroyed arm, knife out) blocked smoking (MakeWay: it
   falls for a new one); ArmedSmoke.EndAll was never called (now at raid end); with Smoke duration 0 armed smoking ignored the
-  pack's own time. ready/ = client DLL 6c1a05e7, server DLL 53e43c3e (corrupt save kept as .bad). Read for it: ArmedSmoke, SmokeEvents (parts), LighterRule, SmokePatch, Backend,
+  pack's own time. ready/ = client DLL f3d618ff, server DLL 53e43c3e (corrupt save kept as .bad). Read for it: ArmedSmoke, SmokeEvents (parts), LighterRule, SmokePatch, Backend,
   Addiction (parts), CigaretteVisuals (parts). Also read: Props, ObservedSmoke, Ignition, ToolLook, FlameFx,
   CigaretteSmoke, ExhaleFx, SmokeSim (first half), the whole server. NOT read: ToolArt, CigaretteArt, PackArt, the rest of SmokeEvents.
   Second round fixed: a failed smoke sim threw every frame in its owners; golden extra time assumed pace 0.85 (F12 allows 0.6);
   one variant's loot/offer error stopped the server mod's load; a half-built tool model stayed visible; match char.
 - .work tidied: old, unreferenced items are in .work/_archive/2026-11-28 (MANIFEST.txt lists them; move back to restore). Left
   alone: the worktrees _smoker_golden and _smoker_smoke, which hold uncommitted files.
+- Cigarettes in the game's shader (GameFinish.cs, Joel 2026-11-28: "need to look natural in the game world"): paper, filter, filter
+  end, band, tobacco and scorch clone the matchbox's material (p0/Reflective/Bumped Specular), maps copied with the gloss in
+  alpha (the shader reads it there; ours were alpha 1). Ash and coal stay Standard (they glow). F12 Visuals "Game shader on
+  cigarettes" (on) turns it off; Standard until the matchbox has loaded. Thrown butts cast a shadow. UNSEEN: judge indoors, in
+  sun, at night with a flashlight, night vision and thermal; log line "cigarettes in the game's shader". The band, gloss
+  (GameFinish.Alpha) and the ash/paper join (Standard beside p0) are the likeliest to need tuning.
 - Checks of this build: .work/nextpass/fc.txt, light.txt, framing.txt (138 clip x glove pairs). The thinnest glove's pinch "float"
   is 1.7-2.0 mm against a 1.5 mm line: no thumb move of 225 tried is better on all three gloves.
 

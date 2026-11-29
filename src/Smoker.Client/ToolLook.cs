@@ -59,6 +59,7 @@ namespace Smoker.Client
                 Set(cigarette, "Filter", ArtMaterial("filter", variant?.FilterTexture, true, 0.15f, opaque) ?? m[0]);
                 Set(cigarette, "FilterStain", ArtMaterial("filter_end", variant?.FilterEndTexture, false, 0.14f, opaque) ?? m[1]);
                 Set(cigarette, "Band", BandMaterial(variant?.BandColor, opaque) ?? m[2]);
+                GameFinish.Apply(cigarette);
             }
             catch (Exception ex)
             {
@@ -150,6 +151,21 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>A flat normal map in the layout the game's shaders unpack.</summary>
+        internal static Texture2D FlatNormal => CigaretteLook.Tex("flat_normal", () =>
+        {
+            var img = new CigaretteArt.Image(4, 4);
+            for (var y = 0; y < 4; y++)
+            {
+                for (var x = 0; x < 4; x++)
+                {
+                    img.Set(x, y, 1f, 0.5f, 0.5f, 0.5f);
+                }
+            }
+
+            return img;
+        }, true, true);
+
         private static Material[] GameGold(Material zibbo, Material opaque)
         {
             Material Gold(string name, Texture2D main, Texture2D bump)
@@ -171,19 +187,7 @@ namespace Smoker.Client
                 return m;
             }
 
-            var flat = CigaretteLook.Tex("flat_normal", () =>
-            {
-                var img = new CigaretteArt.Image(4, 4);
-                for (var y = 0; y < 4; y++)
-                {
-                    for (var x = 0; x < 4; x++)
-                    {
-                        img.Set(x, y, 1f, 0.5f, 0.5f, 0.5f);
-                    }
-                }
-
-                return img;
-            }, true, true);
+            var flat = FlatNormal;
             return new[]
             {
                 Gold("paper_gold_game", CigaretteLook.Tex("paper_gold_game", () => CigaretteArt.GoldPaper(true)),
