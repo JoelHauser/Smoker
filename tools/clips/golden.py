@@ -412,6 +412,28 @@ def _wrist_past(style, track, t0, t1):
     return worst
 
 
+# a via point that carries the hand against the face or past the screen's right edge (2026-11-29: 8 cm from the eye, 1.55 screen
+# widths across) costs too; low is fine, a hand leaves the view downward
+VIEW_COST = 0.4
+
+
+VIA_GAP = 0.10
+JERK_OK, JERK_COST = 0.6, 0.02      # m/s of velocity change in a frame, and m of clearance per m/s over it
+
+
+def _max_jump(track, t0, t1):
+    P = np.array([track.at(float(t)).pos for t in np.arange(t0 - 2.0 / 30.0, t1 + 3.0 / 30.0, 1.0 / 30.0)])
+    return float(np.linalg.norm(np.diff(P, 2, axis=0), axis=1).max() * 30.0) if len(P) > 2 else 0.0
+
+
+def _out_of_view(track, t0, t1):
+    worst = 0.0
+    for t in np.arange(t0, t1 + 1e-6, 1.0 / 30.0):
+        x, _, z = track.at(float(t)).pos
+        worst = max(worst, 0.13 - float(z), float(x) - max(0.16, 0.75 * float(z)))
+    return worst
+
+
 TURN_OK = 400.0                  # deg/s: the light-up audit's wrist-flip line
 
 
@@ -429,6 +451,8 @@ def clear_keys(style, keys, obstacles):
         t0, t1 = keys[i][0], keys[i + 1][0]
         if t1 - t0 >= 0.15:
             worst, at = _margin(style, Track(keys, flow=True), obstacles, t0, t1)
+            # (a via key just beside another is a kink: 2026-11-29, 282 cm/s in one frame)
+            at = None if at is None else min(max(at, t0 + VIA_GAP), t1 - VIA_GAP) if t1 - t0 >= 2.0 * VIA_GAP else 0.5 * (t0 + t1)
             if worst < 0.0:
                 mid = Track(keys, flow=True).at(at)
                 best = (worst, None)
@@ -441,7 +465,8 @@ def clear_keys(style, keys, obstacles):
                     m = (_margin(style, tr, obstacles, t0, t1)[0] - 0.05 * float(np.linalg.norm(o))
                          - 0.0001 * max(0.0, _max_turn(style, tr, t0, t1) - TURN_OK)
                          - SPEED_COST * max(0.0, _max_speed(tr, t0, t1) - SPEED_OK)
-                         - WRIST_COST * _wrist_past(style, tr, t0, t1))
+                         - WRIST_COST * _wrist_past(style, tr, t0, t1) - VIEW_COST * _out_of_view(tr, t0, t1)
+                         - JERK_COST * max(0.0, _max_jump(tr, t0, t1) - JERK_OK))
                     if m > best[0]:
                         best = (m, o)
                 if best[1] is not None:

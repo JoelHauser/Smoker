@@ -78,14 +78,49 @@ namespace Smoker.Client
             cigarette.localPosition = new Vector3(0f, 0f, baseScale.z * Offset(k.z, authoredKz, lips));
         }
 
-        /// <summary>The size a transform is really drawn at, per axis of its own. Transform.lossyScale can't say it under a
-        /// parent squashed along another axis: it gave back the local scale (z 1.25: the stretch that undoes the squash), so
-        /// the thrown and the armed copies, which leave the squashed hands, came out up to a quarter too big.</summary>
-        public static Vector3 DrawnScale(Transform t) => new Vector3(t.TransformVector(Vector3.right).magnitude,
-            t.TransformVector(Vector3.up).magnitude, t.TransformVector(Vector3.forward).magnitude);
+        /// <summary>The held cigarette's own size: its template's scale (CigaretteBurn.Reset). Copies that leave the hands are
+        /// made this size. Measuring it doesn't work where they are made: the game squashes the hands only between the arm IK
+        /// and the end of the frame, so in a clip event the correction alone is seen (2026-11-29 raid: armed and thrown copies
+        /// up to 25% too long).</summary>
+        public static Vector3 CigaretteScale = Vector3.one;
 
-        /// <summary>The way it is drawn pointing (the squash turns it, Transform.rotation doesn't show that).</summary>
-        public static Quaternion DrawnRotation(Transform t) =>
+        private static Transform _seen;
+        private static int _seenFrame = -1;
+        private static Vector3 _seenPos, _seenPosInHead;
+        private static Quaternion _seenRot, _seenRotInHead;
+
+        /// <summary>The held cigarette as it is about to be drawn (every frame, before rendering, squash and correction on).</summary>
+        public static void Remember(Transform cigarette, Transform head)
+        {
+            _seen = cigarette;
+            _seenFrame = UnityEngine.Time.frameCount;
+            _seenPos = cigarette.position;
+            _seenRot = Live(cigarette);
+            if (head != null)
+            {
+                var back = Quaternion.Inverse(head.rotation);
+                _seenPosInHead = back * (_seenPos - head.position);
+                _seenRotInHead = back * _seenRot;
+            }
+        }
+
+        private static bool Fresh(Transform t) => t != null && ReferenceEquals(t, _seen) && UnityEngine.Time.frameCount - _seenFrame <= 2;
+
+        /// <summary>Where and which way it was last drawn (the squash turns it, Transform.rotation doesn't show that).</summary>
+        public static Vector3 DrawnPosition(Transform t) => Fresh(t) ? _seenPos : t.position;
+
+        public static Quaternion DrawnRotation(Transform t) => Fresh(t) ? _seenRot : Live(t);
+
+        /// <summary>The same from the camera, in its axes and true metres (no scale).</summary>
+        public static bool DrawnInHead(Transform t, out Vector3 pos, out Quaternion rot)
+        {
+            pos = _seenPosInHead;
+            rot = _seenRotInHead;
+            return Fresh(t);
+        }
+
+        /// <summary>Which way a transform points now, its parents' squash included.</summary>
+        public static Quaternion Live(Transform t) =>
             Quaternion.LookRotation(t.TransformVector(Vector3.forward), t.TransformVector(Vector3.up));
 
         /// <summary>Debug: the cigarette's drawn length (filter end to lit end, cm).</summary>

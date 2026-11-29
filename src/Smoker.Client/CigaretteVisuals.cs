@@ -267,7 +267,7 @@ namespace Smoker.Client
             if (original != null)
             {
                 // the disposable lighter has three ways to light up; every other tool its own sequence
-                var light = toolClip ?? Pick(LightClips, (int)SmokerPlugin.ForceLight.Value - 1, ref _lastLight);
+                var light = LightFor(toolClip, grip, golden);
                 // the golden cigarette: the same light-up with the reveal and twirl in it (played once, as the light-up is)
                 light = SessionGrip.Clip(light, grip);
                 if (golden && Clips.ContainsKey(light + "_goldencig"))
@@ -534,6 +534,40 @@ namespace Smoker.Client
 
         /// <summary>A loaded clip of the set: the forced one, else a random one other than last time's. Clips missing
         /// from the bundle are skipped (the first of each set is the base clip and always there).</summary>
+        private static bool _lastDouble;
+
+        /// <summary>The light-up: the disposable's three, or the other lighter's one flick or two (its _b clip: the first a dud).
+        /// Two flicks take 0.9 s more: never picked for a smoke too short for it, and not for a golden cigarette on a metal
+        /// lighter (no such clip).</summary>
+        private static string LightFor(string toolClip, int grip, bool golden)
+        {
+            var forced = SmokerPlugin.ForceLight.Value;
+            var seconds = SmokerPlugin.SmokeSeconds.Value;
+            var brief = seconds > 0f && seconds < 14f;
+            if (toolClip == null)
+            {
+                if (forced != LightVariant.Auto || !brief)
+                {
+                    return Pick(LightClips, (int)forced - 1, ref _lastLight);
+                }
+
+                var single = new[] { LightClips[0], LightClips[2] };
+                var last = _lastLight == 2 ? 1 : _lastLight == 0 ? 0 : -1;
+                var picked = Pick(single, -1, ref last);
+                _lastLight = last == 1 ? 2 : 0;
+                return picked;
+            }
+
+            if (golden || !Clips.ContainsKey(SessionGrip.Clip(toolClip + "_b", grip)))
+            {
+                return toolClip;
+            }
+
+            var two = forced == LightVariant.Auto ? !brief && !_lastDouble && Random.Next(2) == 0 : forced == LightVariant.TwoStrike;
+            _lastDouble = two;
+            return two ? toolClip + "_b" : toolClip;
+        }
+
         private static string Pick(string[] set, int forced, ref int last)
         {
             var have = Enumerable.Range(0, set.Length).Where(i => Clips.ContainsKey(set[i])).ToList();

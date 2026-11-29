@@ -2,35 +2,56 @@ using UnityEngine;
 
 namespace Smoker.Client
 {
-    /// <summary>Armed smoking's left hand at the lips: the mirror image of the right hand that put the cigarette there, swung
-    /// with the cigarette to the corner of the mouth (wrist bends measured on the rig: 33 / 35 / 12 deg in the V / pinch /
-    /// cupped grip, .work/lab/armed_mirror.py). Managed math only, for tests.</summary>
-    internal static class ArmedGrip
+    /// <summary>Armed smoking's left hand on the cigarette, and its way there. The grips (ArmedGrip.Fits.cs) are fitted on the
+    /// left glove itself. Managed math only, for tests.
+    ///
+    /// EFT's frame: the arm IK is solved with the hands unsquashed; right after it, in the same LateUpdate, the hands are squashed
+    /// along the view (Player.RibcageScaleCurrent; 0.79 at FOV 65) and drawn so; at the end of the frame the squash is taken off
+    /// again. Clip events and the IK never see it. So a place for the hand is worked out as drawn, and un-squashed about the
+    /// camera for the IK. (2026-11-29: they were mixed: the palm came out 9-16 mm off and the fingers closed beside the
+    /// cigarette.)</summary>
+    internal static partial class ArmedGrip
     {
-        /// <summary>The cigarette in the left palm: its place in the right one, mirrored (palm frames mirror in local z). The
-        /// shaft must mirror as a direction: conjugating by the z flip alone also flips the cigarette's own z, its shaft, so
-        /// the left hand held it back to front (2026-11-28 raid: the pinch's palm behind the eye).</summary>
-        public static void Mirror(Vector3 rightPos, Quaternion rightRot, out Vector3 leftPos, out Quaternion leftRot)
+        /// <summary>A direction or offset as drawn, for an unsquashed one.</summary>
+        public static Vector3 Squash(Vector3 v, Vector3 axis, float k) => v + axis * ((k - 1f) * Vector3.Dot(axis, v));
+
+        /// <summary>The unsquashed one that is drawn as v.</summary>
+        public static Vector3 Unsquash(Vector3 v, Vector3 axis, float k) => v + axis * ((1f / k - 1f) * Vector3.Dot(axis, v));
+
+        /// <summary>The palm (unsquashed, from the camera, world axes) that holds a cigarette drawn with its grip point at `grip`
+        /// (from the camera) pointing along `dir`.</summary>
+        public static void PalmFor(int g, Vector3 grip, Vector3 dir, Quaternion head, Vector3 axis, float k, out Vector3 pos, out Quaternion rot)
         {
-            leftPos = new Vector3(rightPos.x, rightPos.y, -rightPos.z);
-            leftRot = new Quaternion(-rightRot.x, -rightRot.y, rightRot.z, rightRot.w) * new Quaternion(0f, 1f, 0f, 0f);
+            var palm = head * Palm[g];
+            rot = FromTo(palm * Shaft[g], Unsquash(dir, axis, k)) * palm;
+            pos = Unsquash(grip, axis, k) - rot * Point[g];
         }
 
-        /// <summary>The left palm (head frame) for a cigarette at home in the corner. `cigInHead`: how the right hand left it
-        /// in the lips (head frame); `rightPos`, `rightRot`: the cigarette in the right palm then.</summary>
-        public static void PalmAtLips(Vector3 rightPos, Quaternion rightRot, Quaternion cigInHead, Vector3 homePos, Vector3 homeDir,
-            out Vector3 palmPos, out Quaternion palmRot)
+        public static Vector3 GripPoint(int g) => Point[g];
+
+        public static Vector3 ShaftIn(int g) => Shaft[g];
+
+        // --- the way between the weapon's grip and the mouth ----------------------------------------------------------
+        // Swept over the hip pose of 154 firearms' own meshes (.work/lab/path_sweep.py): straight over, with a bow of 9 cm, the
+        // V hand brushed 48 of them.
+        private static readonly Vector3 Bow = new Vector3(-0.12f, -0.06f, -0.02f);   // left, down, toward the chest (head frame)
+        private const float Lift = 0.06f;                                            // off the weapon along the back of the hand
+        private const float LiftEarly = 0.35f;
+
+        /// <summary>How far to the side of the straight way the hand is at blend w (0 on the weapon, 1 at the mouth): `back`: the
+        /// back of the hand on the weapon.</summary>
+        public static Vector3 Detour(float w, Quaternion head, Vector3 back)
         {
-            Mirror(rightPos, rightRot, out var leftPos, out var leftRot);
-            // the mirrored cigarette (its own x flipped with the head's, as Mirror does: the shaft keeps its sense), turned the
-            // short way to point out of the corner
-            var cig = new Quaternion(cigInHead.x, -cigInHead.y, -cigInHead.z, cigInHead.w);
-            var swing = FromTo(cig * Vector3.forward, homeDir);
-            palmRot = swing * cig * Conj(leftRot);
-            palmPos = homePos - palmRot * leftPos;
+            w = Mathf.Clamp01(w);
+            return (head * Bow) * Mathf.Sin(Mathf.PI * w) + back * (Lift * Mathf.Sin(Mathf.PI * Mathf.Pow(w, LiftEarly)));
         }
 
-        public static Quaternion Conj(Quaternion q) => new Quaternion(-q.x, -q.y, -q.z, q.w);
+        /// <summary>The wrist turns once the hand is off the weapon.</summary>
+        public static float Turn(float w)
+        {
+            var u = Mathf.Clamp01((w - 0.1f) / 0.9f);
+            return u * u * (3f - 2f * u);
+        }
 
         /// <summary>The shortest turn taking direction a to direction b.</summary>
         public static Quaternion FromTo(Vector3 a, Vector3 b)

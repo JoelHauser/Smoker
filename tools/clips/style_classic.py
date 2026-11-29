@@ -33,6 +33,8 @@ CIG_CURLS = {1: (70, 50, 40), 2: (26, 22, 11), 3: (28, 24, 12), 4: (56, 66, 40),
 CIG_SPREAD = {2: -14, 3: 8, 4: 6, 5: 10}
 CIG_THUMB_Y = -50.0
 CIG_OPEN = {1: (0, 10, 5), 2: (8, 14, 8), 3: (10, 16, 8), 4: (30, 40, 25), 5: (36, 40, 25)}
+# letting go at the lips in the V: the thumb stays tucked (opening, it swept through the shaft: 3.3 mm), the two fingers part
+V_OPEN_THUMB, V_OPEN_Y = (66, 48, 38), -50.0
 CIG_OPEN_SPREAD = {2: -16, 3: 6, 4: 8, 5: 12}
 # real-size lighter (0.75 x the Crickent model) upright in the fist, top 4.3 cm above the index knuckle so the
 # flame clears the hand, fingers wrapped (contacts ~1 mm), thumb pad 5 mm from the wheel, pressing 2 mm
@@ -360,6 +362,15 @@ class Style:
         fing = nrm(rig.dir_to_root(h.fingers))
         return math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(fore, fing))))))
 
+    def elbow_out(self, h):
+        """The right elbow's angle out to the side from straight below the shoulder (deg). 2026-11-29: the pinch came to the
+        lips with it 124-127 deg out, above the eye (the V: 2-14)."""
+        rig = self.rig
+        _, elbow, _, _ = choreo.solve_arm(rig, "R", rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar), h.hint)
+        s = rig.to_cam(rig.fixed_world(rig.find("Base HumanRUpperarm"))[0])
+        d = rig.to_cam(elbow) - s
+        return math.degrees(math.atan2(float(d[0]), -float(d[1])))
+
     def wrist(self, side, h):
         rig = self.rig
         return np.round(choreo.solve_arm(rig, side, rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar), h.hint)[2], 0)
@@ -385,6 +396,8 @@ class Style:
             for hint in hints:
                 h = self.hand_from_palm(side, *palm, curls, spreads, thumb_y, hint)
                 c0 = self.cost(side, h)
+                if side == "R" and self.held_grip != "v":
+                    c0 += 1.5 * max(0.0, self.elbow_out(h) - 42.0)          # (the pinch's way to the lips: 65 deg out)
                 r_term = ref_weight * math.degrees(2 * math.acos(min(1.0, abs(float(np.dot(palm[1], ref_rot)))))) if ref_rot is not None else 0.0
                 cands.append((c0, r_term, h, r))
         # Branch and bound (2026-11-27: the matchbox's glove-mesh avoid() made one light-up search run 20+ silent minutes).
@@ -494,7 +507,8 @@ DIP_LIGHT = 0.0
 # in the lips is unchanged (mouth() keeps it), every light-up's lighter, shield and golden seam re-solve from it
 LIP_DIR_LIGHT = (0.12, 0.34, 1.0)
 LIP_DIR_DRAG = (0.30, -0.12, 0.95)     # taken to the lips from the right hand
-GRIP_LIP_DIR = {"pinch": (0.17, -0.04, 1.0), "cupped": (0.20, -0.12, 1.0)}     # the drags of the pinch and cupped grips
+GRIP_LIP_DIR = {"pinch": (0.17, -0.04, 1.0), "cupped": (0.10, -0.36, 1.0)}     # the drags of the pinch and cupped grips
+# (cupped, 2026-11-29: was (0.20, -0.12, 1.0): wrist 74 / 23 / 74 deg at the lips)
 LIP_DIR_SIDE = (0.48, -0.06, 0.87)     # the side drag: more across the mouth, from further right
 
 
@@ -766,13 +780,15 @@ class Classic(Style):
             for roll in range(0, 360, 5):
                 r = rigfk.qmul(rigfk.qaxis(axis, roll), rot)
                 palm = self.palm_from_prop(pos, r, grip)
-                for hint in [(0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3), (0.3, -0.9, 0.3), (0.95, 0.0, -0.3)]:
+                for hint in [(0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.3, -0.9, 0.3), (0.5, -0.8, -0.3), (0.2, -1.0, -0.1)]:
                     h = with_(self.hand_from_palm("R", *palm, curls, spreads, ty, hint), thumb_y=ty)
                     pts = self.hand_points_cam("R", h)
                     fl_, dv_, tw_ = self.wrist("R", h)
                     c = (self.cost("R", h) + 2 * max(0.0, abs(fl_) - 50) + 2 * max(0.0, abs(dv_) - 30) + 2 * max(0.0, abs(tw_) - 80) + 4000.0 * max(0.0, 0.024 - float(np.min(np.linalg.norm(np.asarray(pts) - MOUTH, axis=1))))
-                         + (40.0 * sum(self.occludes(pts, v, 12.0, 0.0) for v in views) if self.held_grip != "pinch" else
-                            45.0 * (2.0 - float(np.dot(nrm(h.fingers), nrm((-0.95, 0.1, 0.25)))) - float(np.dot(nrm(h.palmar), nrm((0.0, -1.0, 0.1))))))
+                         + 40.0 * sum(self.occludes(pts, v, 12.0, 0.0) for v in views)
+                         # a low elbow (the pinch was pulled level from the right, as in its reference frame: 127 deg out)
+                         + 3.0 * max(0.0, self.elbow_out(h) - (32.0 if self.held_grip == "pinch" else 46.0))
+                         + (6.0 * max(0.0, abs(fl_) - 72) if self.held_grip == "cupped" else 0.0)
                          + 3.0 * max(0.0, abs(float(self.wrist("R", h)[2] - t_rest)) - 45.0))
                     if best is None or c < best[0]:
                         best = (c, r, hint)
@@ -858,13 +874,24 @@ class Classic(Style):
             self._mouth_roll[key_] = self.held("R", pos, rot, CIG_GRIP, CIG_CURLS, CIG_SPREAD, thumb_y=CIG_THUMB_Y)[2][1]
         rot = self._mouth_roll[key_]
         palm = self.palm_from_prop(pos, rot, CIG_GRIP)
+        if curls is CIG_OPEN:
+            curls = {**curls, 1: V_OPEN_THUMB}
+            spreads = {**spreads, 2: -20, 3: 12}
         best = None
         for hint in [(0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3)]:
-            h = self.hand_from_palm("R", *palm, curls, spreads, CIG_THUMB_Y if curls is CIG_CURLS else 0.0, hint=hint)
+            h = self.hand_from_palm("R", *palm, curls, spreads, CIG_THUMB_Y if curls is CIG_CURLS else V_OPEN_Y, hint=hint)
             c = self.cost("R", h)
             if best is None or c < best[0]:
                 best = (c, h)
         return best[1], (pos, rot)
+
+    # a failed first flick: the thumb stays where its stroke ended (no flame comes), lifts off, the hand sinks a little, the
+    # thumb goes back and strikes again this long after the first
+    DUD_GAP = 0.90
+
+    def dud_keys(self, s0, off, ready):
+        low = lambda h: with_(h, move=(-0.004, -0.012, -0.003))
+        return [key(s0 + 0.20, off), key(s0 + 0.40, low(off)), key(s0 + 0.58, low(ready)), key(s0 + self.DUD_GAP - 0.18, ready)]
 
     # each clip: frame(t) -> (hands, props {name: pose or None}, flags {name: bool}, dip)
     # Lighting variants (clip seconds; the game plays these at 1 + Surgery skill, 1.38x measured):
@@ -874,7 +901,8 @@ class Classic(Style):
     LIGHTS = {
         # flame 0.6 s longer, the ember 0.3 s later (Joel, 2026-11-24: let the player see the flame)
         "shield": dict(strikes=(1.42,), flame_on=1.42, light_end=3.32, ember=2.15, length=5.0),
-        "twostrike": dict(strikes=(1.40, 1.76), flame_on=1.76, light_end=3.62, ember=2.50, length=5.3),
+        # (2026-11-29: the strikes were 0.36 s apart, the thumb back on the wheel 0.16 s after the dud: read as one)
+        "twostrike": dict(strikes=(1.40, 2.30), flame_on=2.30, light_end=4.16, ember=3.04, length=5.84),
         "open": dict(strikes=(1.36,), flame_on=1.36, light_end=3.02, ember=2.04, length=4.7),
     }
 
@@ -925,6 +953,24 @@ class Classic(Style):
         f, p = turn_part(low, self.near_lips(r_mouth), 0.5)
         return with_(low, fingers=f, palmar=p)
 
+    def withdrawn(self, rel, dest):
+        """Where the pinch and cupped hands go once off the cigarette: a short way down, out and away from the face, on the
+        way to what they do next. (2026-11-29: the V's step, 8 cm right and back toward the face, stretched over their later
+        left hand, carried them off the right edge of the screen at 8 cm from the eye and then whipped them back left.)"""
+        best = None
+        for dx in (0.0, 0.02, 0.04):
+            for dy in (-0.07, -0.05, -0.03):
+                for dz in (0.02, 0.045, 0.07):
+                    for u in (0.2, 0.35, 0.5):
+                        f, p = turn_part(rel, dest, u)
+                        h = with_(rel, move=(dx, dy, dz), fingers=f, palmar=p)
+                        fl, dv, tw = (abs(float(x)) for x in self.wrist("R", h))
+                        c = (max(0.0, fl - 60) + 2 * max(0.0, dv - 28) + max(0.0, tw - 85) + max(0.0, self.elbow_out(h) - 40.0)
+                             + 250.0 * float(np.linalg.norm(np.array([dx - 0.02, dy + 0.05, dz - 0.045]))) + 8.0 * abs(u - 0.35))
+                        if best is None or c < best[0]:
+                            best = (c, h)
+        return best[1]
+
     def near_lips(self, h, back=0.012):
         """A point just short of the lips on the way in (or out): the reach passes it at speed and settles
         into the lips, instead of arriving at full speed and stopping dead at the mouth."""
@@ -954,7 +1000,7 @@ class Classic(Style):
         # chest without stopping, decelerating into the lips (pass 4 blended the shipped clip's own rise in over
         # 0.35 s, then started this raise from a standstill)
         keys = [key(0.0, self.entry_r), key(0.40, self.rise_pass(r_mouth), "pass"),
-                key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0)), key(0.86, r_mouth),
+                key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0) if self.held_grip == "v" else (0.01, 0.0, 0.0)), key(0.86, r_mouth),
                 key(0.92, r_mouth), key(1.00, r_release, "away")]
         if variant != "shield" and getattr(self, "probe", None) is not None:
             # the tool light-ups' way off the cigarette and round the left hand (the straight way down and back went through
@@ -972,10 +1018,15 @@ class Classic(Style):
                 # the cup eases 3 mm out with the left hand's small lift
                 rel = self.r_release_pose()
                 keys = keys[:-1] + [key(0.97, r_take), key(1.05, rel, "away")]
-                step = with_(rel, move=(0.08, 0.02, -0.035))
-                f_, p_ = turn_part(step, self.shield_open, 0.35)
-                keys += [key(1.14, with_(step, fingers=f_, palmar=p_), "linear")]
+                if self.held_grip == "v":
+                    step = with_(rel, move=(0.08, 0.02, -0.035))
+                    f_, p_ = turn_part(step, self.shield_open, 0.35)
+                    keys += [key(1.14, with_(step, fingers=f_, palmar=p_), "linear")]
+                else:
+                    keys += [key(1.10, self.withdrawn(rel, self.shield_open), "pass")]
                 out = (0.003, 0.0, 0.0)
+            if out[0] and self.held_grip != "v":
+                keys += [key(s0 - 0.17, with_(self.shield_open, move=(0.05, 0.0, -0.01)), "pass")]      # (the thumb past the tip: 3.3 mm)
             keys += [key(s0 - 0.08 if len(keys) and keys[-1][0] > 1.1 else s0 - 0.22, with_(self.shield_open, move=(0.02, -0.006, 0.0) if out[0] else (0.0, 0.0, 0.0)), "smooth",
                          (0.02, 0.0, 0.0) if out[0] else (0.03, -0.03, 0.0)),
                      key(s0 + 0.07, self.shield, "out"),
@@ -1012,7 +1063,7 @@ class Classic(Style):
         if variant == "shield":
             near = lighter(with_(l_light, move=np.array([-0.012, -0.045, -0.012])), {**fist, 1: l_ready.curls[1]}, l_ready.thumb_y)
             # up beside the tip only once the right hand has stepped out of the way (1.08: its thumb in the right ring finger)
-            approach = [key(1.12, with_(near, move=(-0.026, -0.012, 0.0)), "pass")]
+            approach = [key(1.18 if self.held_grip == "v" else 1.12, with_(near, move=(-0.026, -0.012, 0.0)), "pass")]
         else:
             near = lighter(with_(l_light, move=np.array([-0.03, -0.035, 0.0])), {**fist, 1: l_ready.curls[1]}, l_ready.thumb_y)
             approach = [key(1.02, near, "smooth", (-0.02, -0.01, 0.01))]
@@ -1021,7 +1072,7 @@ class Classic(Style):
         strike = lambda s0, last: [key(s0 + dt, h, *k) for dt, h, *k in th["roll"](last)]
         lkeys += [key(strikes[0] - 0.18, l_ready, "out")] + strike(strikes[0], len(strikes) == 1)
         for n_, (s0, s1) in enumerate(zip(strikes, strikes[1:])):   # a dud: the thumb back up onto the wheel, strike again
-            lkeys += [key(s0 + dt, h, *k) for dt, h, *k in th["dud"]] + [key(s0 + 0.16, l_ready, "smooth")] + strike(s1, n_ + 2 == len(strikes))
+            lkeys += self.dud_keys(s0, l_off, l_ready) + strike(s1, n_ + 2 == len(strikes))
         lkeys += [key(ember, l_lift), key(E - 0.10, l_hold),
                   key(E, l_off, "out"), key(E + 0.35, l_away, "smooth", (-0.01, 0.0, 0.0)),
                   key(stowed, l_stow, "smooth", (-0.02, 0.0, 0.0)),
@@ -1269,7 +1320,7 @@ class Classic(Style):
                 wp_cache[k] = with_(self.held("R", pos, rot, grip, curls, gsp, thumb_y=ty, ref=h_a, ref_weight=1.0)[1], thumb_y=ty)
             return wp_cache[k]
 
-        def drag(at, up, lips, leave, down, exhale, rest=rest_g, inhale_=None, arc_up=(0.03, 0.025, -0.01), arc_down=(0.035, -0.018, 0.0)):
+        def drag(at, up, lips, leave, down, exhale, rest=rest_g, inhale_=None, arc_up=(0.01, -0.005, 0.0), arc_down=(0.012, -0.012, 0.0)):
             events.append((at + exhale, "SmokerExhale"))
             out = self.drag_keys(at, up, lips, leave, down, rest, mouth, inhale_ or [((lips + leave) / 2, inhale)], arc_up, arc_down)
             # comfortable waypoints up to the lips and back down (the grip libraries' holds are far apart in roll)
@@ -1291,7 +1342,7 @@ class Classic(Style):
             ("deep", 6.4, lambda a: drag(a, 0.45, 1.55, 3.05, 3.95, 5.15, inhale_=[(1.95, inhale), (2.6, deep)])
              + [key(a + 4.6, with_(rest_g, move=(0.0, 0.004, 0.0))), key(a + 5.6, with_(rest_g, move=(0.0, 0.002, 0.0))), key(a + 6.4, rest_g)]),
             ("low", 6.2, lambda a: [key(a + 0.9, low_g, "smooth", (0.01, -0.01, 0.0)), key(a + 2.0, with_(low_g, move=(0.0, -0.004, 0.002))), key(a + 2.7, low_g)]
-             + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=low_g, arc_up=(0.04, 0.02, -0.01)) + [key(a + 5.7, rest_g, "smooth"), key(a + 6.2, rest_g)]),
+             + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=low_g) + [key(a + 5.7, rest_g, "smooth"), key(a + 6.2, rest_g)]),
             # roll: the thumb works at the cigarette, between two poses that both hold it (GRIP_ROCK); the pinch has none (of
             # 225 tried every one loosened it or dug in): its wrist rolls a little instead
             ("roll", 2.8, lambda a: [key(a + 0.3, rest_g), key(a + 0.9, rock[0]), key(a + 1.5, rock[1]), key(a + 2.1, rest_g),

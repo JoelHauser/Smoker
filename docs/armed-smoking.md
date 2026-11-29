@@ -41,7 +41,7 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
    smoke goes on the normal way.
 4. While it burns (the F12 smoke duration × the variant's durationScale, from the handoff): tip smoke, coal, burn
    to 0.85, and a drag every 7-14 s, only when `CanGesture` holds (deferred otherwise, never forced). A drag means:
-   reach (0.55 s, the session's grip closing over the last 45%), draw (ember flares), then back home (0.6 s, exhale from the
+   reach (0.70 s: the fingers open off the weapon first, the session's grip closes over the last 45%), draw (ember flares), then back home (0.75 s, exhale from the
    mouth). In 35% of drags the cigarette is taken out for the exhale and put back, and it eases back to its exact
    lips pose.
 5. Burnt down: the discard waits for a safe moment. The ember dies 4 s after the end (no burning on). If there's no
@@ -73,10 +73,22 @@ speed, what the wrist's turn adds at the cigarette, and the fingers' push.
   measured: 14 containers with no usable mesh (RPDN, M3, AUG A3 black and others), optics and other attachments, folded
   stocks, and the left hand's way to the weapon.
 
+## The hand (2026-11-29, ArmedGrip.cs)
+
+- Frame order (decompiled): the arm IK runs unsquashed; `FirstPersonStrategy.ApplyFovAdjustments` squashes the hands right after
+  it in the same LateUpdate and takes it off at the end of the frame. Clip events, Update and the IK never see the squash;
+  `Application.onBeforeRender` does. Poses are worked out as drawn and un-squashed about the camera for the IK. Before this the
+  palm was 16 / 9 / 1.5 mm off (V / pinch / cupped), the thumb never touched, and the copy was 25% too long.
+- Grips fitted on the left glove (three meshes): skin 1.9 mm in to 1.1 mm off at squash 1 to 0.65. The rig's left and right bones
+  mirror but their rest rotations don't (up to 45 deg): shapes made on the left rest pose can't match the right hand's.
+- The way there and back, measured against 154 firearms' base meshes at the hip (default and thickest glove, forearm as a
+  3.3 cm capsule; .work/lab/path_final.py): past the first third of the reach, the trip out and all three discards: none touched
+  in any grip (before: V 48, pinch 5, cupped 41). Within the first third the hand is still leaving the grip. Not measured:
+  attachments, sway, recoil, the game's own finger pose on each weapon, its elbow goal.
+
 ## Not done / not known (prototype)
 
-- Nothing has been seen in game: elbow path, the left palm pose at the lips (`ArmedGrip`: the mirror image of the
-  right hand that put it there, swung to the corner of the mouth; not fitted on the left glove mesh), finger shape, whether the IK reaches the lips from every
+- Nothing has been seen in game: elbow path, whether the IK reaches the lips from every
   weapon pose.
 - Other players (Fika) don't see the armed cigarette or the gestures. The third-person body isn't involved.
 - The golden cigarette keeps its look but not its live reflection probe after the handoff.

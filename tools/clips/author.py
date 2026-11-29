@@ -35,10 +35,12 @@ def event(time, name, data="", number=0):
 
 # variant clips added to the bundle, and the clip each is cloned from (same bindings)
 TOOL_STARTS = {"smoker_start_zibbo": "zibbo", "smoker_start_surv": "surv", "smoker_start_match": "match",
-               "smoker_start_hunt": "hunt"}
+               "smoker_start_hunt": "hunt", "smoker_start_zibbo_b": "zibbo", "smoker_start_surv_b": "surv"}
+# (_b: two flicks, the first a dud; a golden cigarette is lit with the single flick on these)
+NO_GOLD = ("smoker_start_zibbo_b", "smoker_start_surv_b")
 # the golden cigarette's light-ups (golden.py): every light-up again with the reveal and twirl inserted
 LIGHT_STARTS = ["smoker_start", "smoker_start_b", "smoker_start_c"] + list(TOOL_STARTS)
-GOLD = {n + "_goldencig": n for n in LIGHT_STARTS}
+GOLD = {n + "_goldencig": n for n in LIGHT_STARTS if n not in NO_GOLD}
 # each session holds the cigarette in one grip (Joel, 2026-11-28): the clips once per grip, the V's under the plain names
 GRIPS = {"v": "", "pinch": "_pinch", "cupped": "_cupped"}
 GRIP_STARTS = [n for n in LIGHT_STARTS if n not in ("smoker_start_match", "smoker_start_hunt")]      # (matches: the V only)
@@ -47,8 +49,10 @@ VARIANTS = {**{g: "smoker_start" for g in GOLD}, "smoker_start_b": "smoker_start
             "smoker_lower": "smoker_abort", "smoker_smoke_pinch": "smoker_smoke_1", "smoker_smoke_cupped": "smoker_smoke_1"}
 for _g in ("_pinch", "_cupped"):
     for _n in GRIP_STARTS:
-        VARIANTS[_n + _g] = VARIANTS[_n + _g + "_goldencig"] = "smoker_start"
-        GOLD[_n + _g + "_goldencig"] = _n + _g
+        VARIANTS[_n + _g] = "smoker_start"
+        if _n not in NO_GOLD:
+            VARIANTS[_n + _g + "_goldencig"] = "smoker_start"
+            GOLD[_n + _g + "_goldencig"] = _n + _g
     for _n in ("smoker_flick", "smoker_flick_b", "smoker_flick_c"):
         VARIANTS[_n + _g] = "smoker_flick"
     VARIANTS["smoker_lower" + _g] = "smoker_abort"
@@ -167,6 +171,7 @@ def tool_plan(style, args, matches=True):
     if getattr(args, "skip_matches", False) or not matches:
         want -= set(MATCH_CLIPS)
     makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": style.start_surv,
+              "smoker_start_zibbo_b": lambda: style.start_zibbo(double=True), "smoker_start_surv_b": lambda: style.start_surv(double=True),
               "smoker_start_match": style.start_match, "smoker_start_hunt": lambda: style.start_match(hunt=True)}
     out = {}
     for name in TOOL_STARTS:

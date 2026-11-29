@@ -123,14 +123,15 @@ namespace Smoker.Client
         private bool _out;
 
         private bool _inHand;
-        private Vector3 _lipsPos, _homePos, _handPos;          // head-local (lips), palm-local (hand)
-        private Quaternion _lipsRot, _homeRot, _handRot;
+        // from the camera in its own axes, true metres as drawn (never Transform.TransformPoint: the camera bone is squashed too)
+        private Vector3 _lipsPos, _homePos;
+        private Quaternion _lipsRot, _homeRot;
         private float _lipsEase = 1f;                          // 1: at _homePos; eases back after a trip out
         private Vector3 _lipsFromPos;
         private Quaternion _lipsFromRot;
 
-        private Vector3 _lipsPalmPos;                          // head-local left palm at the lips (ArmedGrip)
-        private Quaternion _lipsPalmRot;
+        private float _takeEase;                               // 0: where the lips held it, 1: where the hand does
+        private Vector3 _arm;                                  // the cigarette from the palm as drawn, camera axes (the launch)
 
         private float _startedAt, _endsAt, _lastFrame;
         private float _nextPuffAt;
@@ -176,7 +177,7 @@ namespace Smoker.Client
         /// <summary>SmokeEvents at SmokerHandoff (armed smoke): take the cigarette over. False when anything is missing:
         /// the smoke then goes on the normal way.</summary>
         public static bool Start(Player player, Transform held, CigaretteBurn burn, Transform head, Material particles,
-            Vector3 rightGripPos, Quaternion rightGripRot, Quaternion cigInHead, float seconds, int grip)
+            float seconds, int grip)
         {
             if (Current != null || player == null || held == null || burn == null || head == null || player.PlayerBones == null ||
                 player.PlayerBones.LeftPalm == null)
@@ -192,9 +193,9 @@ namespace Smoker.Client
             s._palm = player.PlayerBones.LeftPalm;
             try
             {
-                var copy = Instantiate(held.gameObject, held.position, TrueLength.DrawnRotation(held));
+                var copy = Instantiate(held.gameObject, TrueLength.DrawnPosition(held), TrueLength.DrawnRotation(held));
                 copy.name = "SmokerArmedCigarette";
-                copy.transform.localScale = TrueLength.DrawnScale(held);        // (lossyScale: a quarter too long)
+                copy.transform.localScale = TrueLength.CigaretteScale;
                 CigaretteBurn.CopyLook(held, copy.transform);
                 foreach (var r in copy.GetComponentsInChildren<Renderer>(true))
                 {
@@ -217,8 +218,12 @@ namespace Smoker.Client
             }
 
             // the cigarette where it is, in the head's frame: its place in the lips for the rest of the smoke
-            s._lipsPos = head.InverseTransformPoint(s._cig.position);
-            s._lipsRot = Quaternion.Inverse(head.rotation) * s._cig.rotation;
+            if (!TrueLength.DrawnInHead(held, out s._lipsPos, out s._lipsRot))
+            {
+                s._lipsRot = Quaternion.LookRotation(CornerDir, Vector3.up);
+                s._lipsPos = Mouth - s._lipsRot * new Vector3(0f, 0f, 0.006f);
+            }
+
             // then over into the corner of the mouth away from the stock, pointing out to that side: one place, kept for the
             // whole smoke (nothing reacts to the weapon, so it never wanders). Where the light-up leaves it, straight ahead on
             // the middle line, the receiver and the sights of a shouldered weapon stand.
@@ -228,8 +233,6 @@ namespace Smoker.Client
             s._lipsFromRot = s._lipsRot;
             s._lipsEase = 0f;
             s._grip = Mathf.Clamp(grip, 0, SessionGrip.Count - 1);
-            ArmedGrip.PalmAtLips(rightGripPos, rightGripRot, cigInHead, s._homePos, CornerDir.normalized,
-                out s._lipsPalmPos, out s._lipsPalmRot);
             var now = Time.time;
             s._startedAt = now;
             s._lastFrame = now;
@@ -238,8 +241,8 @@ namespace Smoker.Client
             s._lastCigPos = s._cig.position;
             Current = s;
             _planned = null;
-            s.Note($"took the cigarette over: {s._burn?.Describe() ?? "no burn"}; burns {seconds:0.0}s; left palm at the lips " +
-                   $"{Cm(s._lipsPalmPos)} (head frame, grip {s._grip})");
+            s.Note($"took the cigarette over: {s._burn?.Describe() ?? "no burn"}; burns {seconds:0.0}s; grip {s._grip}, in the lips at " +
+                   $"{Cm(s._lipsPos)} (from the camera), size {s._cig.localScale.z:0.000}");
             return true;
         }
 
@@ -427,7 +430,7 @@ namespace Smoker.Client
 
             _withExhaleTrip = !discard && UnityEngine.Random.value < 0.35f;
             _poseLevel = _player.MovementContext != null ? _player.MovementContext.PoseLevel : 0f;
-            SetPhase(ArmedPhase.Reach, 0.55f);
+            SetPhase(ArmedPhase.Reach, ReachSeconds);
             Note(discard ? $"discard ({ArmedToss.All[_toss].Name}): the left hand comes up for it" : _withExhaleTrip ? "drag, out of the lips for the exhale" : "drag at the lips");
         }
 
@@ -437,6 +440,8 @@ namespace Smoker.Client
             _phaseAt = Time.time;
             _phaseLength = length;
         }
+
+        private const float ReachSeconds = 0.70f, HomeSeconds = 0.75f;
 
         private float U => _phaseLength > 0f ? Mathf.Clamp01((Time.time - _phaseAt) / _phaseLength) : 1f;
 
@@ -462,10 +467,9 @@ namespace Smoker.Client
         /// phase clock runs on the frame the IK is solved.</summary>
         private bool GesturePose(out Vector3 pos, out Quaternion rot)
         {
-            var head = _head;
-            var lipsPalm = (head.TransformPoint(_lipsPalmPos), head.rotation * _lipsPalmRot);
-            // the cigarette out for the exhale: lower, to the left and forward of the mouth, the wrist as it was
-            var away = (head.TransformPoint(_lipsPalmPos + new Vector3(-0.045f, -0.075f, 0.07f)), head.rotation * _lipsPalmRot);
+            // the cigarette at home in the lips, and out for the exhale: lower, to the left and forward, the wrist as it was
+            var lipsPalm = PalmAt(Vector3.zero, Quaternion.identity);
+            var away = PalmAt(new Vector3(-0.045f, -0.075f, 0.07f), Quaternion.identity);
             pos = lipsPalm.Item1;
             rot = lipsPalm.Item2;
             var u = U;
@@ -473,7 +477,8 @@ namespace Smoker.Client
             {
                 case ArmedPhase.Reach:
                     _w = Ease(u);
-                    _fingers = Ease(Mathf.InverseLerp(0.55f, 1f, u));
+                    _fingers = Ease(Mathf.InverseLerp(0f, 0.22f, u));       // off the weapon's grip first...
+                    _hold = Ease(Mathf.InverseLerp(0.55f, 1f, u));          // ...then closing on the cigarette
                     if (u >= 1f)
                     {
                         if (_isDiscard || _withExhaleTrip)
@@ -504,7 +509,7 @@ namespace Smoker.Client
                         else
                         {
                             _exhaleAt = Time.time + UnityEngine.Random.Range(0.45f, 0.8f);
-                            SetPhase(ArmedPhase.Home, 0.6f);
+                            SetPhase(ArmedPhase.Home, HomeSeconds);
                         }
                     }
 
@@ -540,7 +545,7 @@ namespace Smoker.Client
                     if (u >= 1f)
                     {
                         BackToLips();
-                        SetPhase(ArmedPhase.Home, 0.6f);
+                        SetPhase(ArmedPhase.Home, HomeSeconds);
                     }
 
                     break;
@@ -548,24 +553,23 @@ namespace Smoker.Client
                     _w = 1f;
                     _fingers = 1f;
                     ArmedToss.All[_toss].At(u, out var offset, out var turn);
-                    pos = head.TransformPoint(_lipsPalmPos + offset);
-                    rot = head.rotation * (turn * _lipsPalmRot);
+                    (pos, rot) = PalmAt(offset, turn);
                     if (u >= 1f)
                     {
                         Release();
-                        SetPhase(ArmedPhase.Home, 0.55f);
+                        SetPhase(ArmedPhase.Home, HomeSeconds);
                     }
 
                     break;
                 case ArmedPhase.Home:
                     _w = 1f - Ease(u);
-                    _fingers = 1f - Ease(Mathf.InverseLerp(0f, 0.45f, u));
+                    _hold = 1f - Ease(Mathf.InverseLerp(0f, 0.35f, u));
+                    _fingers = 1f - Ease(Mathf.InverseLerp(0.72f, 1f, u));
                     if (_discarded)
                     {
                         // the hand follows through from the speed it let go at (it stopped dead at the release)
                         ArmedToss.All[_toss].After(u * _phaseLength, 0.045f, out var run, out var last);
-                        pos = head.TransformPoint(_lipsPalmPos + run);
-                        rot = head.rotation * (last * _lipsPalmRot);
+                        (pos, rot) = PalmAt(run, last);
                     }
 
                     if (u >= 1f)
@@ -600,6 +604,23 @@ namespace Smoker.Client
             return _phase != ArmedPhase.None;
         }
 
+        private float _hold = 1f;
+
+        /// <summary>The hands' squash: its axis (world) and factor, as it is about to be drawn this frame.</summary>
+        private Vector3 SquashAxis => _player.HandsRotation * Vector3.forward;
+
+        private float SquashK => Mathf.Clamp(_player.RibcageScaleCurrent, 0.4f, 1.2f);
+
+        /// <summary>The palm for the IK (world, unsquashed): holding the cigarette where it lies in the lips, moved by `offset` and
+        /// turned about the palm by `turn` (camera axes, as drawn).</summary>
+        private (Vector3, Quaternion) PalmAt(Vector3 offset, Quaternion turn)
+        {
+            var q = _head.rotation;
+            var dir = _homeRot * Vector3.forward;
+            ArmedGrip.PalmFor(_grip, q * (_homePos + dir * TrueLength.GripZ), q * dir, q, SquashAxis, SquashK, out var pos, out var rot);
+            return (_head.position + pos + ArmedGrip.Unsquash(q * offset, SquashAxis, SquashK), q * turn * Quaternion.Inverse(q) * rot);
+        }
+
         private void FinishGesture()
         {
             _phase = ArmedPhase.None;
@@ -617,18 +638,21 @@ namespace Smoker.Client
         // --- the cigarette's owner --------------------------------------------------------------------------------
         private void TakeInHand()
         {
-            _handPos = _palm.InverseTransformPoint(_cig.position);
-            _handRot = Quaternion.Inverse(_palm.rotation) * _cig.rotation;
             _inHand = true;
+            _takeEase = 0f;
         }
 
         private void BackToLips()
         {
-            _lipsFromPos = _head.InverseTransformPoint(_cig.position);
-            _lipsFromRot = Quaternion.Inverse(_head.rotation) * _cig.rotation;
+            // (the cigarette is where it was last drawn; the camera has moved on since: its frame then, kept in PoseCigarette)
+            _lipsFromPos = _drawnPos;
+            _lipsFromRot = _drawnRot;
             _lipsEase = 0f;
             _inHand = false;
         }
+
+        private Vector3 _drawnPos;                  // the cigarette as last drawn, from the camera
+        private Quaternion _drawnRot = Quaternion.identity;
 
         private void Release()
         {
@@ -646,8 +670,7 @@ namespace Smoker.Client
             if (_head != null)
             {
                 var toss = ArmedToss.All[_toss];
-                var arm = _palm != null ? _head.InverseTransformDirection(_cig.position - _palm.position) : Vector3.zero;
-                velocity = _headVelocity + _head.TransformDirection(toss.LaunchVelocity(arm));
+                velocity = _headVelocity + _head.TransformDirection(toss.LaunchVelocity(_arm));
                 spin = _head.TransformDirection(toss.LaunchSpin);
             }
 
@@ -705,22 +728,35 @@ namespace Smoker.Client
                 return;
             }
 
+            // (before rendering: the hands are squashed now, so the palm's matrix is where the glove is drawn)
+            var camera = _head.rotation;
+            if (_lipsEase < 1f)
+            {
+                _lipsEase = Mathf.MoveTowards(_lipsEase, 1f, Time.deltaTime / 0.35f);
+                var e = Ease(_lipsEase);
+                _lipsPos = Vector3.Lerp(_lipsFromPos, _homePos, e);
+                _lipsRot = Quaternion.Slerp(_lipsFromRot, _homeRot, e);
+            }
+
+            var at = _lipsPos;
+            var turned = _lipsRot;
             if (_inHand && _palm != null)
             {
-                _cig.SetPositionAndRotation(_palm.TransformPoint(_handPos), _palm.rotation * _handRot);
+                var back = Quaternion.Inverse(camera);
+                var dir = (back * _palm.TransformVector(ArmedGrip.ShaftIn(_grip))).normalized;
+                var held = ArmedGrip.FromTo(_homeRot * Vector3.forward, dir) * _homeRot;
+                var grip = back * (_palm.TransformPoint(ArmedGrip.GripPoint(_grip)) - _head.position);
+                // the IK's last millimetres are eased out as the fingers take it
+                _takeEase = Mathf.MoveTowards(_takeEase, 1f, Time.deltaTime / 0.12f);
+                var e = Ease(_takeEase);
+                at = Vector3.Lerp(_lipsPos, grip - dir * TrueLength.GripZ, e);
+                turned = Quaternion.Slerp(_lipsRot, held, e);
+                _arm = at - back * (_palm.position - _head.position);
             }
-            else
-            {
-                if (_lipsEase < 1f)
-                {
-                    _lipsEase = Mathf.MoveTowards(_lipsEase, 1f, Time.deltaTime / 0.35f);
-                    var e = Ease(_lipsEase);
-                    _lipsPos = Vector3.Lerp(_lipsFromPos, _homePos, e);
-                    _lipsRot = Quaternion.Slerp(_lipsFromRot, _homeRot, e);
-                }
 
-                _cig.SetPositionAndRotation(_head.TransformPoint(_lipsPos), _head.rotation * _lipsRot);
-            }
+            _drawnPos = at;
+            _drawnRot = turned;
+            _cig.SetPositionAndRotation(_head.position + camera * at, camera * turned);
 
             var dt = Time.deltaTime;
             if (dt > 1e-4f)
@@ -796,45 +832,12 @@ namespace Smoker.Client
                 return;
             }
 
-            // round the weapon, not through it: the way between its grip and the mouth bows out to the left and toward the chest
-            var bow = _head.TransformDirection(Bow) * Mathf.Sin(Mathf.PI * _w);
-            solver.SetIKPosition(Vector3.Lerp(solver.IKPosition, pos, _w) + bow);
-            solver.SetIKRotation(Quaternion.Slerp(solver.IKRotation, rot, _w));
+            // off the weapon along the back of the hand, round it, then to the mouth; back the same way, to its grip as it is now
+            var live = solver.IKRotation;
+            solver.SetIKPosition(Vector3.Lerp(solver.IKPosition, pos, _w) + ArmedGrip.Detour(_w, _head.rotation, live * Vector3.up));
+            solver.SetIKRotation(Quaternion.Slerp(live, rot, ArmedGrip.Turn(_w)));
         }
 
-        private static readonly Vector3 Bow = new Vector3(-0.09f, -0.035f, -0.02f);
-
-        // Left hand bind local rotations [digit 1..5][joint 1..3] (skeleton.bundle; the same table as Mercy's Fingers.cs)
-        private static readonly Quaternion[,] Bind =
-        {
-            { new Quaternion(0.58061f, 0.32734f, 0.03451f, 0.74469f), new Quaternion(-0.01186f, -0.00014f, 0.07907f, 0.99680f), new Quaternion(0.01326f, -0.01721f, 0.15739f, 0.98730f) },
-            { new Quaternion(0.02152f, -0.02071f, 0.18553f, 0.98218f), new Quaternion(-0.00384f, 0.00216f, 0.24600f, 0.96926f), new Quaternion(0.00562f, -0.00776f, 0.19340f, 0.98107f) },
-            { new Quaternion(-0.00747f, -0.04152f, 0.23053f, 0.97215f), new Quaternion(0.00678f, -0.03026f, 0.22232f, 0.97448f), new Quaternion(0.00736f, 0.00007f, 0.25063f, 0.96805f) },
-            { new Quaternion(-0.02075f, -0.11532f, 0.22563f, 0.96714f), new Quaternion(-0.01307f, -0.02371f, 0.30982f, 0.95041f), new Quaternion(-0.00600f, -0.01130f, 0.12789f, 0.99171f) },
-            { new Quaternion(-0.07905f, -0.17327f, 0.26094f, 0.94638f), new Quaternion(0.00040f, -0.04904f, 0.32071f, 0.94591f), new Quaternion(0.00743f, 0.01055f, 0.11577f, 0.99319f) },
-        };
-
-        // A loose V: index and middle nearly straight (the cigarette between them at the base), ring and little curled
-        // under, the thumb resting; flexion (deg) about each joint's local +Z over its bind swing; NaN keeps the bind.
-        private static readonly float[,] VShape =
-        {
-            { float.NaN, 14f, 18f }, { 8f, 12f, 6f }, { 10f, 14f, 8f }, { 48f, 58f, 34f }, { 54f, 58f, 34f },
-        };
-
-        // the pinch and the cupped hold, as the clips' (style_tools.GRIPS_FITTED), mirrored by the bones
-        private static readonly float[,] PinchShape =
-        {
-            { float.NaN, -5f, 20f }, { 30f, 64f, 15f }, { 56f, 66f, 36f }, { 62f, 68f, 38f }, { 66f, 70f, 40f },
-        };
-
-        private static readonly float[,] CuppedShape =
-        {
-            { float.NaN, 8f, 32f }, { 44f, 64f, 40f }, { 40f, 58f, 40f }, { 46f, 62f, 42f }, { 52f, 64f, 42f },
-        };
-
-        private float[,] Shape => _grip == 1 ? PinchShape : _grip == 2 ? CuppedShape : VShape;
-
-        private static Quaternion[,] _swing;
         private readonly Transform[,] _digits = new Transform[5, 3];
         private bool _digitsFound;
 
@@ -844,24 +847,6 @@ namespace Smoker.Client
             if (_fingers <= 0.001f || _palm == null)
             {
                 return;
-            }
-
-            if (_swing == null)
-            {
-                var sw = new Quaternion[5, 3];
-                for (var d = 0; d < 5; d++)
-                {
-                    for (var j = 0; j < 3; j++)
-                    {
-                        var b = Bind[d, j];
-                        var twist = new Quaternion(0f, 0f, b.z, b.w);
-                        var n = Mathf.Sqrt(twist.z * twist.z + twist.w * twist.w);
-                        twist = n > 1e-6f ? new Quaternion(0f, 0f, twist.z / n, twist.w / n) : Quaternion.identity;
-                        sw[d, j] = b * Quaternion.Inverse(twist);
-                    }
-                }
-
-                _swing = sw;
             }
 
             if (!_digitsFound)
@@ -889,8 +874,7 @@ namespace Smoker.Client
                         continue;
                     }
 
-                    var f = Shape[d, j];
-                    var target = float.IsNaN(f) ? Bind[d, j] : _swing[d, j] * Quaternion.AngleAxis(f, Vector3.forward);
+                    var target = Quaternion.Slerp(ArmedGrip.Open[d, j], ArmedGrip.Fingers[_grip, d, j], _hold);
                     t.localRotation = Quaternion.Slerp(t.localRotation, target, _fingers);
                 }
             }
