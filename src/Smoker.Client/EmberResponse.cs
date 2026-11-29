@@ -10,6 +10,7 @@ namespace Smoker.Client
     {
         public const float BuildTau = 0.14f;     // seconds: ~90% of a drag's heat in ~0.45 s with the second stage
         public const float CoolTau = 1.0f;       // seconds: mostly settled ~2.5 s after the drag
+        public const float LightingCoolTau = 0.28f;
         public const float GlowTau = 0.09f;      // the second stage: rounds the corners
 
         public float Heat, Glow;
@@ -20,7 +21,8 @@ namespace Smoker.Client
             Glow = 0f;
         }
 
-        public void Step(bool drawing, float dt)
+        /// <summary>cool: how fast it dies back (the short lighting draws use a quicker one, so each flares on its own).</summary>
+        public void Step(bool drawing, float dt, float cool = CoolTau)
         {
             if (dt <= 0f)
             {
@@ -28,7 +30,7 @@ namespace Smoker.Client
             }
 
             var target = drawing ? 1f : 0f;
-            Heat += (target - Heat) * (1f - (float)Math.Exp(-dt / (drawing ? BuildTau : CoolTau)));
+            Heat += (target - Heat) * (1f - (float)Math.Exp(-dt / (drawing ? BuildTau : cool)));
             Glow += (Heat - Glow) * (1f - (float)Math.Exp(-dt / GlowTau));
         }
 

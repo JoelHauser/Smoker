@@ -44,6 +44,7 @@ namespace Smoker.Client
         private const int HandsLayer = 1;
         /// <summary>This smoke's smoking library (one per grip: CigaretteVisuals.SmokeClips).</summary>
         public string SmokeClipName = "smoker_smoke_1";
+        public int Grip;                    // 0 V, 1 pinch, 2 cupped: this cigarette's, start to discard (SessionGrip)
         // The hands layer of the snack's controller (item_food_snacker_beef), dumped 2026-11-23:
         //   OUT TO USE (light-up) -> USE at 100%, no blend; -> ABORT 0 at 18% if not Active
         //   USE (smoking)         -> USE 1 (discard) at 90% if Active, blend 10% of USE: 2.6 s of this 26 s clip,
@@ -61,7 +62,7 @@ namespace Smoker.Client
         private static readonly int AbortState = Animator.StringToHash("Hands.ABORT 1");
         private static readonly int AbortAfterDiscardState = Animator.StringToHash("Hands.ABORT 2");
         private const float DiscardLeadClip = 2.29f;      // clip seconds into the discard (88%) by which the use should end
-        private const float DiscardReleaseClip = 0.86f;   // the discards let go at 0.83-0.90 s
+        private const float DiscardReleaseClip = 1.0f;    // the discards hand over at ~0.95-1.2 s
         private const float DiscardBlend = 0.2f;
         private const float CancelBlend = 0.3f;
         private const float SegmentMargin = 0.2f;         // real seconds spare after a segment before the discard is due
@@ -244,6 +245,7 @@ namespace Smoker.Client
 
             _wasInHands = false;
             _released = false;
+            _inAir = false;
             ShowArmedHidden();
             _handedOff = false;
             _rightGripKnown = false;
@@ -896,7 +898,11 @@ namespace Smoker.Client
 
         private void OnEnable() => Application.onBeforeRender += FollowHead;
 
-        private void OnDisable() => Application.onBeforeRender -= FollowHead;
+        private void OnDisable()
+        {
+            Application.onBeforeRender -= FollowHead;
+            FinishFlight();
+        }
 
         private bool Smoking()
         {
@@ -934,6 +940,7 @@ namespace Smoker.Client
                 _drawnMax = 0f;
             }
 
+            FinishFlight();
             _goldReflections.End();
             foreach (var part in new Component[] { Cigarette, Lighter, Exhale })
             {
@@ -1021,6 +1028,13 @@ namespace Smoker.Client
         /// <summary>Clip event: the cigarette is left alone in the lips (1) or a hand has it again (0).</summary>
         public void SmokerLips(int inLips)
         {
+            if (PlayingDiscard())
+            {
+                // let go, not at the lips: the grip stays the anchor (easing to the tip's would slide it along as it flies)
+                _inAir = inLips != 0 && !_released;
+                return;
+            }
+
             _lipsTarget = inLips != 0 ? 1f : 0f;
             if (inLips != 0 && Armed && !_rightGripKnown && RightHand != null && Cigarette != null)
             {
@@ -1063,7 +1077,7 @@ namespace Smoker.Client
                 seconds *= k;
             }
 
-            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, _rightGripPos, _rightGripRot, _rightGripKnown, seconds))
+            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, _rightGripPos, _rightGripRot, _rightGripKnown, seconds, Grip))
             {
                 return;
             }
@@ -1179,7 +1193,7 @@ namespace Smoker.Client
             // DiscardReleaseClip into it
             var left = SecondsLeft();
             var toRelease = left - (DiscardLeadClip - DiscardReleaseClip) / _speed;
-            _burn.Update(dt, lit, drawing, left > 0f ? Mathf.Max(toRelease, 0.2f) : 0f, _cigaretteVelocity);
+            _burn.Update(dt, lit, drawing, left > 0f ? Mathf.Max(toRelease, 0.2f) : 0f, _cigaretteVelocity, _puffPhase == PuffPhase.Drawing);
         }
 
         private bool _lit;
@@ -1198,9 +1212,10 @@ namespace Smoker.Client
 
         private static readonly float[][] PuffPatterns =
         {
-            new[] { 0.05f, 0.40f, 0.70f, 1.05f },     // two short draws
-            new[] { 0.05f, 0.35f, 0.65f, 1.35f },     // a short one, then a slightly longer one
-            new[] { 0.05f, 0.45f, 1.30f, 1.70f },     // a draw, a pause, another
+            // (2026-11-28, "make lighting puffs noticeable": deliberate draws with room to let each one out between)
+            new[] { 0.05f, 0.45f, 0.95f, 1.40f },               // two draws
+            new[] { 0.05f, 0.35f, 0.75f, 1.35f },               // a short one, then a longer pull
+            new[] { 0.05f, 0.32f, 0.66f, 0.93f, 1.27f, 1.60f }, // three quick ones
         };
 
         private void ResetPuffs()
@@ -1275,16 +1290,20 @@ namespace Smoker.Client
                 if (t >= _puffs[i] && t < _puffs[i + 1])
                 {
                     drawing = true;
+                    if (!_wasDrawing)
+                    {
+                        _exhaleFx?.Hush();
+                    }
                 }
 
-                if (i / 2 == _puffBreaths && t >= _puffs[i + 1] + 0.08f)
+                if (i / 2 == _puffBreaths && t >= _puffs[i + 1] + 0.06f)
                 {
                     _puffBreaths++;
                     var last = i + 2 >= _puffs.Length;
                     var gap = last ? float.MaxValue : _puffs[i + 2] - _puffs[i + 1];
-                    if (gap >= 0.45f && _exhaleFx != null && Head != null)
+                    if (gap >= 0.3f && _exhaleFx != null && Head != null)
                     {
-                        _exhaleFx.Breathe(Head, DefaultMouth, last ? 0.45f : 0.3f);
+                        _exhaleFx.Breathe(Head, DefaultMouth, last ? 0.75f : 0.45f);
                     }
                 }
             }
@@ -1315,12 +1334,16 @@ namespace Smoker.Client
 
             var since = Time.time - _drawEndedAt;
             var rate = since < 1.2f ? 52f : 40f;
-            var density = since < 1.2f ? 1.3f : 1f;
+            // just caught: the tip smokes harder between the lighting draws and for a moment after them
+            var density = _puffPhase == PuffPhase.Drawing || _puffPhase == PuffPhase.Resting ? 1.8f : since < 1.2f ? 1.3f : 1f;
             _smoke.Feed(Cigarette.TransformPoint(_burn.TipLocal), _cigaretteVelocity, Time.deltaTime, rate, density);
         }
 
-        // Debug: any palm move of more than 4 cm in one rendered frame (in the camera's frame), with the clip state.
-        private Vector3 _lastPalm;
+        // Debug: any palm move of more than 4 cm in one rendered frame, with the clip state. Measured twice: in the camera's
+        // frame (what is seen) and in the hands rig's own (what the animation did). A quick turn of the view against the
+        // hands moves the first and not the second: the two on-screen "jumps" of the 2026-11-27 raid kept the palm's distance
+        // from the eye to within 1 mm (SurvL) and 9 mm (cupped) where the clip holds the hand still.
+        private Vector3 _lastPalm, _lastRigPalm;
         private bool _palmKnown;
 
         private void WatchJumps()
@@ -1331,6 +1354,7 @@ namespace Smoker.Client
             }
 
             var p = Head.InverseTransformPoint(RightHand.position);
+            var rig = transform.InverseTransformPoint(RightHand.position);
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
             _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
             var clip = $"{(ClipInfo.Count > 0 ? ClipInfo[0].clip.name : "none")} at {state.normalizedTime:0.00}";
@@ -1342,7 +1366,10 @@ namespace Smoker.Client
             if (_palmKnown && (p - _lastPalm).magnitude > 0.04f && Time.deltaTime < 0.05f)
             {
                 _animator.GetNextAnimatorClipInfo(HandsLayer, NextClipInfo);
-                SmokerPlugin.Log.LogInfo($"Smoker: right hand jumped {(p - _lastPalm).magnitude * 100f:0.0}cm in one frame; clip " +
+                var own = (rig - _lastRigPalm).magnitude * 100f;
+                SmokerPlugin.Log.LogInfo($"Smoker: right hand jumped {(p - _lastPalm).magnitude * 100f:0.0}cm in one frame " +
+                                           $"({own:0.0}cm of it the hand's own move{(own < 1.5f ? ": the view turned against the hands" : "")}, " +
+                                           $"distance from the eye {_lastPalm.magnitude * 100f:0.0} to {p.magnitude * 100f:0.0}cm); clip " +
                                            $"{clip}" +
                                            $"{(_animator.IsInTransition(HandsLayer) ? $" blending into {(NextClipInfo.Count > 0 ? NextClipInfo[0].clip.name : "?")}" : "")}, " +
                                            $"IK right " +
@@ -1353,6 +1380,7 @@ namespace Smoker.Client
             }
 
             _lastPalm = p;
+            _lastRigPalm = rig;
             _lastClip = clip;
             _lastVp = vp;
             _lastSeen = seen;
@@ -1399,8 +1427,8 @@ namespace Smoker.Client
                 _trackAt[i] = _trackAt[i - 1];
             }
 
-            _trackPos[0] = Cigarette.TransformPoint(new Vector3(0f, 0f, 0.042f));
-            _trackRot[0] = Cigarette.rotation;
+            _trackPos[0] = Cigarette.TransformPoint(new Vector3(0f, 0f, ThrownCigarette.FlightPivot));
+            _trackRot[0] = TrueLength.DrawnRotation(Cigarette);
             _trackAt[0] = now;
             var k = _trackAt[2] >= 0f ? 2 : _trackAt[1] >= 0f ? 1 : 0;
             if (k == 0 || now - _trackAt[k] > 0.2f)
@@ -1412,6 +1440,12 @@ namespace Smoker.Client
 
             var dt = now - _trackAt[k];
             _cigaretteVelocity = (_trackPos[0] - _trackPos[k]) / dt;
+            if (_inAir)
+            {
+                // the average over the window is the speed at its middle: the fall since then is added
+                _cigaretteVelocity += Physics.gravity * (dt * 0.5f);
+            }
+
             (_trackRot[0] * Quaternion.Inverse(_trackRot[k])).ToAngleAxis(out var angle, out var axis);
             if (angle > 180f)
             {
@@ -1439,11 +1473,39 @@ namespace Smoker.Client
             }
 
             ThrownCigarette.Throw(Cigarette, _cigaretteVelocity, _cigaretteSpin, kind, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
-                CigaretteLook.SmokeMaterial(ParticleTemplate));
+                CigaretteLook.SmokeMaterial(ParticleTemplate), _handsGone ? 0f : Time.deltaTime);
             _smoke?.Break();
         }
 
         private bool _released;
+
+        // the discard clip has let go of the cigarette (its SmokerLips event) and hasn't handed it over yet (SmokerRelease)
+        private bool _inAir, _handsGone;
+
+        /// <summary>The hands went away (weapon drawn, death, a pooled prefab) during the few frames a discard clip carries
+        /// the cigarette through the air itself: it would have vanished in mid-flight. It goes on as the thrown copy.</summary>
+        private void FinishFlight()
+        {
+            if (_inAir && !_released && Cigarette != null && Comfort.Common.Singleton<EFT.GameWorld>.Instantiated)
+            {
+                _handsGone = true;
+                SmokerRelease(0);
+                _handsGone = false;
+            }
+
+            _inAir = false;
+        }
+
+        private bool PlayingDiscard()
+        {
+            if (_animator == null)
+            {
+                return false;
+            }
+
+            return _animator.GetCurrentAnimatorStateInfo(HandsLayer).fullPathHash == DiscardState ||
+                   (_animator.IsInTransition(HandsLayer) && _animator.GetNextAnimatorStateInfo(HandsLayer).fullPathHash == DiscardState);
+        }
 
         private void LookWithClip()
         {

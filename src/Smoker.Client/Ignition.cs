@@ -57,6 +57,10 @@ namespace Smoker.Client
         public static bool IsGoldenCigarette(string packId, float hpPercent) =>
             hpPercent > 0f && GoldenRoll(packId, GoldenKey(hpPercent));
 
+        /// <summary>This cigarette among all: its pack and its number in it (null when it can't be told).</summary>
+        public static string CigaretteKey(Item pack) =>
+            pack is FoodDrink food && food.FoodDrinkComponent != null ? $"{pack.Id}:{GoldenKey(food.FoodDrinkComponent.HpPercent)}" : null;
+
         /// <summary>Which cigarette of the pack this is: the cigarettes left counting the one being smoked. A smoke drains
         /// the resource from k to k - (1 - SmokePatch.Margin) and the game floors it to k-1 when the smoke ends, finished
         /// or interrupted (MedEffect.Residue), so rounding up with half the margin of slack gives k at every moment of that
@@ -163,10 +167,10 @@ namespace Smoker.Client
             return (Tool.Disposable, "no supported lighter carried");
         }
 
-        /// <summary>Real seconds the golden light-up's reveal and toss add (tools/clips/golden.py LENGTH, 7.26 clip s, at
+        /// <summary>Real seconds the golden light-up's reveal and toss add (tools/clips/golden.py LENGTH, 8.22 clip s, at
         /// the slowest pace the F12 setting allows, plus a margin): the game's use time is lengthened by this much so the
         /// smoking after the light-up is as long as a normal cigarette's.</summary>
-        public const float GoldenExtraSeconds = 7.26f / 0.85f + 0.3f;
+        public const float GoldenExtraSeconds = 8.22f / 0.85f + 0.3f;
 
         public static string LightClip(Tool tool) => tool switch
         {

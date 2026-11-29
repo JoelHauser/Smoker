@@ -129,6 +129,24 @@ def frames(t0, t1):
     return [k / 30.0 for k in range(a, b + 1)]
 
 
+def _once(fit):
+    """The left hand's fits don't depend on the grip the right hand holds the cigarette in: each is solved once per run (the
+    same arguments) and reused for the other grips' light-ups."""
+    import functools
+
+    @functools.wraps(fit)
+    def run(self, *a, **k):
+        if isinstance(k.get("pick"), list):
+            return fit(self, *a, **k)
+        memo = self.__dict__.setdefault("_fits", {})
+        key_ = (fit.__name__, grasp._key(*[list(x.items()) if isinstance(x, dict) else x for x in a],
+                                         *[(n, list(v.items()) if isinstance(v, dict) else v) for n, v in sorted(k.items())]))
+        if key_ not in memo:
+            memo[key_] = fit(self, *a, **k)
+        return memo[key_]
+    return run
+
+
 class Tools(Classic):
     def __init__(self, rig, art_dir):
         super().__init__(rig)
@@ -257,6 +275,7 @@ class Tools(Classic):
         return np.asarray(p, float) + rigfk.qrot(q, np.array([0.0, 0.0, -dz])), q
 
     # --- the glove on the tool ---------------------------------------------------------------------------
+    @_once
     def seat(self, tool, h, grip, state, label, carry_shift=True, margin=0.0):
         """The tool seated in the left hand on the glove meshes: moved out of the palm (along the palm's normal) until
         no hands mesh's palm goes into it, the hand moved back by as much (the tool stays where it was aimed), then
@@ -366,6 +385,7 @@ class Tools(Classic):
                                                              "change": best[3]} if best else "none: kept")
         return best[1] if best and best[0] > g0 else h
 
+    @_once
     def hook_finger(self, tool, h, grip, label, digit=2, press=0.0008, margin=0.0, state=None):
         """A left finger hooked round the tool: its three joints searched separately (close_fingers' one curl pattern
         stops at the first touch: on the matchbox the index met the top face at closure 0.4 and lay straight out along
@@ -399,6 +419,7 @@ class Tools(Classic):
         return with_(h, pos=c + rodrigues(np.asarray(h.pos, float) - c, a, deg), fingers=nrm(rodrigues(h.fingers, a, deg)),
                      palmar=nrm(rodrigues(h.palmar, a, deg)), hint=nrm(rodrigues(np.asarray(h.hint, float), a, deg * 0.5)))
 
+    @_once
     def touch(self, h, pose, tool, state, local, normal, label=None, digit=1, press=0.0, alts=(), pick=None, clear=False):
         """The left thumb's skin onto a point of the tool (tool frame), the tool at `pose`, its parts at `state`.
         alts: more (local, normal) spots to try; the cleanest wins (no part entered first, then the pad nearest its
@@ -437,6 +458,7 @@ class Tools(Classic):
                     best[k] = (d, bend)
         return best
 
+    @_once
     def thumb_grip(self, h, grip, spots, label, shifts=None, rolls=(0.0,)):
         """The grip (tool in the palm's frame) whose natural thumb reaches every spot best, the tool kept exactly where it is
         (at h with `grip`) and the palm re-solved round it: returns (hand, grip). The hand-set grips needed 70-75 deg at both
@@ -538,6 +560,8 @@ class Tools(Classic):
         for d in (4, 5):
             hooked = self.hook_finger("crickent", l_light, self.light_grip, f"crickent {('ring', 'little')[d - 4]}", digit=d)
             l_light = hooked if hooked.curls[d] != l_light.curls[d] else with_(l_light, curls={d: LIGHTER_CURLS[d]})
+        # the middle finger eased off a little: the lighter's corner sat 4.4 mm in the thickest glove (2.0 in the default)
+        l_light = with_(l_light, curls={3: tuple(0.95 * c for c in l_light.curls[3])})
         ready_h = with_(l_light, move=(0.0, -0.008, -0.002))
         ready = self.ck_touch(ready_h, c, n, "crickent rest on the wheel")
         light = self.ck_touch(l_light, self.CK_LEVER, lever_n, "crickent lever held", press=0.0015, near=ready)
@@ -565,31 +589,62 @@ class Tools(Classic):
         self.contact_times["crickent"] = [t for t, *_ in rolls[True]]
         self._ck_thumbs = {"ready": ready, "light": light, "lift": lift, "hold": hold, "off": off,
                            "roll": lambda last: rolls[last], "dud": dud}
+        # the shield round the hand that finally holds the lighter (shield.py), on the glove
+        import shield
+        self.shield, self.shield_report = shield.fit(self, light)
+        self.shield_open = with_(self.shield, curls=style_classic.SHIELD_OPEN, move=(0.012, -0.004, -0.004))
         return self._ck_thumbs
 
     # --- the right hand's share of every light-up: cigarette to the lips and back --------------------------
     def right_lips(self, take, length, wait_keys, name=None):
         """Up from the entry pose, the cigarette left in the lips at 0.92 s, `wait_keys` (the right hand's job while the
         cigarette is in the lips), back to the lips to take it at `take`, the relaxed hold by take + 0.8."""
-        r_mouth, lips = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT)
-        r_open = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)[0]
+        r_mouth, lips = self.r_at_mouth(DIP_LIGHT, self.placed_dir())
+        r_open = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0]
         r_release = self.r_release_pose()
-        r_take, _ = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)
-        r_grab, _ = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT)
+        r_take, _ = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)
+        r_grab, _ = self.r_at_mouth(DIP_LIGHT, self.placed_dir())
         keys = [key(0.0, self.entry_r), key(0.40, self.rise_pass(r_mouth), "pass"),
                 key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0)), key(0.86, r_mouth),
                 key(0.92, r_mouth), key(0.97, r_open), key(1.05, r_release, "away")]
         keys += wait_keys
         keys += [key(take - 0.12, r_take, "smooth", (0.035, -0.025, 0.0)), key(take, r_grab), key(take + 0.10, r_grab),
-                 key(take + 0.32, self.near_lips(r_grab, 0.03), "pass"),
+                 key(take + 0.32, self.near_lips(r_grab, 0.03), "pass"), *self.way_down(take, r_grab),
                  key(take + 0.80, self.relax, "smooth", (0.03, -0.03, 0.0)), key(length, self.relax)]
         if name:
             self.lips_window[f"smoker_start_{name}"] = (0.92, take)
         return keys, lips
 
+    def clear_right(self, variant, right, left, take, light_end):
+        """The pinch's and cupped grip's right hand kept clear of the left hand and the lighter while it is off the cigarette
+        (golden.clear_keys: a via point for each move that comes too near); the V's way was cleared by hand."""
+        if self.held_grip == "v" or self.probe is None:
+            return right
+        return self.cleared(right, left, self.light_grip, take)
+
+    def cleared(self, right, left, grip, take):
+        import golden
+        lips = self.lips_track(take)(2.0)[1:]
+        a = self.rig.to_cam(lips[0])
+        b = self.rig.to_cam(lips[0] + rigfk.qrot(lips[1], np.array([0.0, 0.0, 0.084])))
+
+        def obstacles(t):
+            lh = left.at(t)
+            pts = list(self.hand_points_cam("L", lh))
+            pose = self.tool_pose(lh, grip)
+            pts += [self.rig.to_cam(pose[0] + rigfk.qrot(pose[1], np.array(o))) for o in golden.TOOL_PTS]
+            return np.asarray(pts), (a, b) if 1.1 < t < take - 0.15 else None
+
+        keys = list(right.keys)
+        n0 = sum(1 for k in keys if k[0] < 0.92)
+        n1 = sum(1 for k in keys if k[0] <= take + 0.11)
+        mid, done = golden.clear_keys(self, keys[n0:n1], obstacles)
+        self.reports.setdefault("cleared right", []).append((self.held_grip, done))
+        return style_classic.Track(keys[:n0] + mid + keys[n1:], flow=True)
+
     def r_release_pose(self):
         """The right hand just off the cigarette it left in the lips (1.06 s)."""
-        r_open = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)[0]
+        r_open = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0]
         return with_(r_open, move=tuple(-nrm(r_open.palmar) * 0.02 + np.array([0.006, -0.012, -0.004])))
 
     def r_wait_keys(self, take):
@@ -599,7 +654,7 @@ class Tools(Classic):
         # first a short quick step right, clear of the lighter coming up (all the way aside by 1.13 s flew 17.9 cm in a
         # frame; aside by 1.26 s left the hands 10 mm into each other at 1.1 s), then on round to the side
         r_rel = self.r_release_pose()
-        r_take = self.r_at_mouth(DIP_LIGHT, LIP_DIR_LIGHT, CIG_OPEN, CIG_OPEN_SPREAD)[0]
+        r_take = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0]
         # stage 3: the turns spread over the moves (the step aside turned the whole hand in 0.18 s, 567 deg/s, and the way
         # back to the take ~480 deg/s): the key between carries part of the turn
         def turned(h, toward, u):
@@ -609,6 +664,11 @@ class Tools(Classic):
         # right side at ~16-18 cm deep: stepping right-and-back went through them, 10 mm, at 1.06-1.13 s), then down and back
         step = with_(r_rel, move=(0.08, 0.02, -0.035))
         wide = with_(step, move=(0.07, -0.025, 0.0))          # further right before dropping back past the left fingers
+        if self.held_grip != "v":
+            # back to the filter already turned as it will take it (blending the turn there: 126 deg of forearm twist)
+            return [key(1.14, turned(step, a, 0.25), "linear"), key(1.30, turned(wide, a, 0.5), "pass"), key(1.62, a, "smooth"),
+                    key(take - 0.62, with_(a, move=(0.0, 0.004, 0.0))),
+                    key(take - 0.30, with_(r_take, move=(0.075, -0.05, 0.0)), "pass")]
         return [key(1.14, turned(step, a, 0.25), "linear"), key(1.26, turned(wide, a, 0.5), "pass"),
                 key(1.40, turned(with_(a, move=(0.08, 0.05, 0.0)), r_rel, 0.2), "smooth"),
                 key(1.58, a, "smooth"),
@@ -1634,7 +1694,23 @@ class Tools(Classic):
 
     # --- the clip every light-up shares ------------------------------------------------------------------
     def _light_clip(self, name, rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, tool_pose, lighter_grip=LIGHTER_GRIP):
+        cig_grip = self.hold()[0]
+        late = self.LIGHT_DELAY[self.held_grip]
+        if late:
+            import golden
+            rkeys, lkeys = self.later(rkeys, self.RELEASED), self.later(lkeys)
+            take, length, stowed, E, ember = take + late, length + late, stowed + late, E + late, ember + late
+            F = None if F is None else F + late
+            events = [(e[0] + late,) + tuple(e[1:]) for e in events]
+            tl = golden.shift_timeline(tl, 0.0, late)
+            for table in (self.contact_times, self.moments):
+                if name in table:
+                    table[name] = [t + late for t in table[name]]
+            self.lips_window[f"smoker_start_{name}"] = (0.92, take)
+        lips_at = self.lips_track(take)
         right, left = Track(rkeys, flow=True), Track(lkeys, flow=True)
+        if self.held_grip != "v":
+            right = self.cleared(right, left, lighter_grip, take)
         self.tracks = getattr(self, "tracks", {})
         self.tracks[name] = (right, left)
         bad = []
@@ -1651,7 +1727,7 @@ class Tools(Classic):
 
         def frame(t):
             hands = {"R": right.at(t), "L": with_(left.at(t), move=style_classic.life(t, length))}
-            props = {"cigarette": ("hand", "R", CIG_GRIP) if (t < 0.92 or t >= take) else ("pose",) + lips,
+            props = {"cigarette": ("hand", "R", cig_grip) if (t < 0.92 or t >= take) else lips_at(t),
                      "lighter": ("hand", "L", lighter_grip)}
             if tl.grip is not None:
                 props["match"] = ("hand", "R", tl.grip)
@@ -1778,14 +1854,13 @@ class Tools(Classic):
     # fitted on the glove skin by grip_fit.py (2026-11-27): (grip offset in the right palm's frame, curls, thumb_y); the
     # fingers' spreads are 0 (GRIP_SPREADS), as they were fitted
     GRIPS_FITTED = {
-        # pinch: the lit end out past the fingertips and away from the back of the hand (PINCH_OUT 0.75), 1.8 cm of filter
-        # free on the palm side (glove skin 5.9-7.5 mm from the lips' hold); straight out the back ran the shaft along the
-        # curled index to 5-7 cm (by the ember)
-        # (the first fits took the fingers' direction from the curled index's last bone, which points back at the palm: this
-        # pinch had its lit end toward the wrist; refitted with the hand's own direction, checked in the palm frame: lit
-        # end out past the fingertips, filter on the palm side)
-        "pinch": ((np.array([-0.10074, -0.07615, -0.04139]), np.array([-0.51597, 0.63167, 0.50675, -0.27922])),
-                  {1: (8, 38, 32), 2: (45, 68, 40), 3: (56, 70, 44), 4: (64, 74, 46), 5: (68, 74, 44)}, -20.0),
+        # pinch (2026-11-28, Joel's first-person reference frame, .work/gripass/pinch_reference.png): the hand level from the
+        # right, the index arched over the shaft and the thumb flat under it, tip to tip, the other three curled down behind;
+        # the shaft runs sideways through the hand (palm +z), so at the lips the filter is toward the eye. Fitted on the skin
+        # (.work/lab/ok_fit.py): pads exactly opposite, press 2.1 / 1.5 mm on the thickest glove, the middle finger 2.5 mm off.
+        # (Before: the shaft out past the fingertips, the hand under the mouth, drooping 28 deg.)
+        "pinch": ((np.array([-0.14002, -0.07823, -0.05471]), np.array([0.0, 0.14521, 0.0, 0.9894])),
+                  {1: (15, -5, 20), 2: (30, 64, 15), 3: (56, 66, 36), 4: (62, 68, 38), 5: (66, 70, 40)}, 20.0),
         # cupped: between the thumb pad and the thumb side of the index tip, the lit end back into the palm (the first fit
         # had it pointing out past the fingertips: caught on the render)
         # (then the thumb lay along the filter to its end, at the mouth: 1.8 cm of filter free and the thumb kept off its
@@ -1794,7 +1869,7 @@ class Tools(Classic):
         "cupped": ((np.array([-0.14744, -0.05423, -0.04768]), np.array([0.64322, 0.29371, 0.29371, 0.64322])),
                    {1: (26, 8, 32), 2: (44, 64, 40), 3: (40, 58, 40), 4: (46, 62, 42), 5: (52, 64, 42)}, -20.0),
     }
-    GRIP_SPREADS = {"pinch": {2: 0, 3: 0, 4: 0, 5: 0}, "cupped": {2: 0, 3: 0, 4: 0, 5: 0}}
+    GRIP_SPREADS = {**{g: {2: 0, 3: 0, 4: 0, 5: 0} for g in ("cupped",)}, "pinch": {2: 0, 3: 0, 4: 0, 5: 0}}
 
     def cig_grips_bone(self):
         """FROZEN (2026-11-27): the grips as they were built from bone points before the glove-skin refit, kept ONLY for the

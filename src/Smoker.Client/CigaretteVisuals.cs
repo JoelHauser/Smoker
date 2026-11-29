@@ -70,7 +70,7 @@ namespace Smoker.Client
         // discard are picked per cigarette (their states start once each, a clear boundary)
         // the smoking library per grip (GripChoice 1..3): each holds the cigarette its own way all smoke long
         private static readonly string[] SmokeClips = { "smoker_smoke_1", "smoker_smoke_pinch", "smoker_smoke_cupped" };
-        private static int _lastGrip = -1;
+        private static readonly SessionGrip Grips = new SessionGrip(new System.Random());
         private static readonly string[] LightClips = { "smoker_start", "smoker_start_b", "smoker_start_c" };  // LightVariant 1..3
         private static readonly string[] DiscardClips = { "smoker_flick", "smoker_flick_b", "smoker_flick_c" };  // DiscardVariant 1..3
         private static readonly System.Random Random = new System.Random();
@@ -239,7 +239,15 @@ namespace Smoker.Client
             events.Owner = player;
             events.Controller = controller;
             events.Prefab = prefab;
-            events.SmokeClipName = Pick(SmokeClips, (int)SmokerPlugin.ForceGrip.Value - 1, ref _lastGrip);
+            var grip = Grips.For(Ignition.CigaretteKey(controller.Item), (int)SmokerPlugin.ForceGrip.Value - 1, Ignition.IsMatch(tool));
+            if (grip != 0 && (!Clips.ContainsKey(SmokeClips[grip]) || !Clips.ContainsKey(SessionGrip.Clip(toolClip ?? LightClips[0], grip))))
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: the bundle has no {SessionGrip.Clip(toolClip ?? LightClips[0], grip)}: holding it in the V");
+                grip = 0;
+            }
+
+            events.SmokeClipName = SmokeClips[grip];
+            events.Grip = grip;
             events.Armed = ArmedSmoke.IsPlanned(controller.Item);
             events.BeginSmoke();
             if (cigarette == null)
@@ -261,17 +269,18 @@ namespace Smoker.Client
                 // the disposable lighter has three ways to light up; every other tool its own sequence
                 var light = toolClip ?? Pick(LightClips, (int)SmokerPlugin.ForceLight.Value - 1, ref _lastLight);
                 // the golden cigarette: the same light-up with the reveal and twirl in it (played once, as the light-up is)
+                light = SessionGrip.Clip(light, grip);
                 if (golden && Clips.ContainsKey(light + "_goldencig"))
                 {
                     light += "_goldencig";
                 }
-                var discard = Pick(DiscardClips, (int)SmokerPlugin.ForceDiscard.Value - 1, ref _lastDiscard);
+                var discard = SessionGrip.Clip(Pick(DiscardClips, (int)SmokerPlugin.ForceDiscard.Value - 1, ref _lastDiscard), grip);
                 if (SmokerPlugin.DebugLog.Value)
                 {
                     SmokerPlugin.Log.LogInfo($"Smoker: a {(golden ? "GOLDEN " : "")}{brand} cigarette, lit with the {tool} ({why}): {light}; held {events.SmokeClipName}; ends with {discard}");
                 }
 
-                SwapController(prefab, animator, OverrideFor(original, light, discard, events.SmokeClipName), player);
+                SwapController(prefab, animator, OverrideFor(original, light, discard, events.SmokeClipName, SessionGrip.Clip("smoker_lower", grip)), player);
             }
         }
 
@@ -549,7 +558,7 @@ namespace Smoker.Client
             return set[pick];
         }
 
-        private static AnimatorOverrideController OverrideFor(RuntimeAnimatorController original, string light, string discard, string smoke)
+        private static AnimatorOverrideController OverrideFor(RuntimeAnimatorController original, string light, string discard, string smoke, string lowered)
         {
             if (Overrides.TryGetValue((original, light, discard, smoke), out var cached))
             {
@@ -571,7 +580,7 @@ namespace Smoker.Client
                 // abort_1 plays in ABORT 0 (a cancelled light-up), abort_2 in ABORT 1 (a cancelled smoke, or the use ending
                 // before any discard): the hands lowered from the relaxed pose, cigarette in the fingers. abort_3 plays
                 // in ABORT 2, after the discard: the hands already down, empty.
-                var lower = Clips.ContainsKey("smoker_lower") ? "smoker_lower" : "smoker_abort";
+                var lower = Clips.ContainsKey(lowered) ? lowered : Clips.ContainsKey("smoker_lower") ? "smoker_lower" : "smoker_abort";
                 var ours = name.EndsWith("_use_1") ? smoke
                     : name.EndsWith("_use_2") ? discard
                     : name.EndsWith("_start") ? light

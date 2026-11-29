@@ -79,6 +79,9 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>Stops the breath going out (what is out drifts on): nobody breathes out while drawing in.</summary>
+        public void Hush() => _cloud?.Hush();
+
         private void OnEnable() => Application.onBeforeRender += Frame;
 
         private void OnDisable() => Application.onBeforeRender -= Frame;

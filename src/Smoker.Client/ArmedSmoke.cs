@@ -104,6 +104,11 @@ namespace Smoker.Client
         // --- the session ------------------------------------------------------------------------------------------
         private static readonly Vector3 Mouth = new Vector3(0f, -0.058f, 0.084f);   // SmokeEvents.DefaultMouth
 
+        // the left corner of the mouth (head frame): x right, y up, z ahead
+        private static readonly Vector3 CornerOffset = new Vector3(-0.018f, 0f, -0.004f);
+        private static readonly Vector3 CornerDir = new Vector3(-0.55f, -0.10f, 0.83f);
+        private int _grip;                  // the session's (0 V, 1 pinch, 2 cupped): the left hand takes it the same way
+
         private Player _player;
         private Transform _head;            // the FP camera (ProceduralWeaponAnimation.HandsContainer.CameraTransform)
         private Transform _palm;            // PlayerBones.LeftPalm
@@ -142,14 +147,16 @@ namespace Smoker.Client
         private float _exhaleAt = -1f;
         private float _poseLevel;
         private Vector3 _lastCigPos;
-        private Vector3 _cigVelocity;
+        private Vector3 _cigVelocity, _headVelocity, _tossVelocity, _lastHeadPos;
+        private bool _headKnown;
+        private const float TossSpin = 700f;         // deg/s: the wrist's own ~220 at the release and the fingers' flick
 
         public bool Owns(Player p) => p != null && ReferenceEquals(p, _player);
 
         /// <summary>SmokeEvents at SmokerHandoff (armed smoke): take the cigarette over. False when anything is missing:
         /// the smoke then goes on the normal way.</summary>
         public static bool Start(Player player, Transform held, CigaretteBurn burn, Transform head, Material particles,
-            Vector3 rightGripPos, Quaternion rightGripRot, bool haveRightGrip, float seconds)
+            Vector3 rightGripPos, Quaternion rightGripRot, bool haveRightGrip, float seconds, int grip)
         {
             if (Current != null || player == null || held == null || burn == null || head == null || player.PlayerBones == null ||
                 player.PlayerBones.LeftPalm == null)
@@ -165,9 +172,9 @@ namespace Smoker.Client
             s._palm = player.PlayerBones.LeftPalm;
             try
             {
-                var copy = Instantiate(held.gameObject, held.position, held.rotation);
+                var copy = Instantiate(held.gameObject, held.position, TrueLength.DrawnRotation(held));
                 copy.name = "SmokerArmedCigarette";
-                copy.transform.localScale = held.lossyScale;        // true length: TrueLength had undone the squash
+                copy.transform.localScale = TrueLength.DrawnScale(held);        // (lossyScale: a quarter too long)
                 CigaretteBurn.CopyLook(held, copy.transform);
                 foreach (var r in copy.GetComponentsInChildren<Renderer>(true))
                 {
@@ -190,8 +197,17 @@ namespace Smoker.Client
             }
 
             // the cigarette where it is, in the head's frame: its place in the lips for the rest of the smoke
-            s._homePos = s._lipsPos = head.InverseTransformPoint(s._cig.position);
-            s._homeRot = s._lipsRot = Quaternion.Inverse(head.rotation) * s._cig.rotation;
+            s._lipsPos = head.InverseTransformPoint(s._cig.position);
+            s._lipsRot = Quaternion.Inverse(head.rotation) * s._cig.rotation;
+            // then over into the corner of the mouth away from the stock, pointing out to that side: one place, kept for the
+            // whole smoke (nothing reacts to the weapon, so it never wanders). Where the light-up leaves it, straight ahead on
+            // the middle line, the receiver and the sights of a shouldered weapon stand.
+            s._homeRot = Quaternion.LookRotation(CornerDir, Vector3.up);
+            s._homePos = Mouth + CornerOffset - s._homeRot * new Vector3(0f, 0f, 0.006f);
+            s._lipsFromPos = s._lipsPos;
+            s._lipsFromRot = s._lipsRot;
+            s._lipsEase = 0f;
+            s._grip = Mathf.Clamp(grip, 0, SessionGrip.Count - 1);
             if (haveRightGrip)
             {
                 // the V the right hand held it in at the lips, mirrored for the left hand (palm frames mirror in local z)
@@ -222,7 +238,8 @@ namespace Smoker.Client
             var grip = cigRot * Vector3.forward;                    // cigarette axis (head frame)
             var at = _homePos + cigRot * new Vector3(0f, 0f, TrueLength.GripZ);
             var palmRel = Quaternion.Inverse(_vGripRot);
-            var want = new Vector3(-0.08f, -0.17f, 0.07f);
+            // where the wrist should come from: up from the chest (V, cupped), level from the left (the pinch)
+            var want = _grip == 1 ? new Vector3(-0.15f, -0.08f, 0.09f) : new Vector3(-0.10f, -0.17f, 0.07f);
             var best = float.MaxValue;
             for (var a = 0; a < 360; a += 15)
             {
@@ -383,13 +400,7 @@ namespace Smoker.Client
                     Note("burnt down: discarding at the next safe moment");
                 }
 
-                if (_discardDue && now >= _endsAt + GiveUpAfter)
-                {
-                    Note($"no safe moment for {GiveUpAfter:0}s after it burnt down: let it fall from the lips");
-                    Drop();
-                    End();
-                    return;
-                }
+                // (burnt out, it stays in the lips until the left hand is free to take it: never thrown from the mouth)
 
                 var due = _discardDue || now >= _nextPuffAt;
                 if (due && now - _lastGestureEnd > 1.5f)
@@ -409,7 +420,6 @@ namespace Smoker.Client
             _lastFrame = now;
         }
 
-        private const float GiveUpAfter = 60f;
         private float _deferLogged = -10f;
 
         private void Begin(bool discard)
@@ -543,6 +553,7 @@ namespace Smoker.Client
                     var k = u * u;                                   // accelerating into the release
                     pos = Vector3.Lerp(lipsPalm.Item1, toss.Item1, k);
                     rot = Quaternion.Slerp(lipsPalm.Item2, toss.Item2, k);
+                    _tossVelocity = (toss.Item1 - lipsPalm.Item1) * (2f / _phaseLength);
                     if (u >= 1f)
                     {
                         Release();
@@ -555,7 +566,10 @@ namespace Smoker.Client
                     _fingers = 1f - Ease(Mathf.InverseLerp(0f, 0.45f, u));
                     if (_discarded)
                     {
-                        pos = toss.Item1;
+                        // the hand follows through from the speed it let go at (it stopped dead at the release)
+                        const float through = 0.045f;
+                        pos = toss.Item1 + (toss.Item1 - lipsPalm.Item1).normalized *
+                            (through * (1f - Mathf.Exp(-u * _phaseLength * _tossVelocity.magnitude / through)));
                         rot = toss.Item2;
                     }
 
@@ -631,7 +645,18 @@ namespace Smoker.Client
             _inHand = false;
             _discarded = true;
             Note($"released: {_burn?.Describe() ?? "?"}; moving {_cigVelocity.magnitude:0.00} m/s");
-            ThrownCigarette.Throw(_cig, _cigVelocity, Vector3.zero, 0, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
+            // the toss's own speed at its end (the pose runs u^2: twice its length over its time), the body's on top, and what
+            // the fingers add; the spin is the wrist's turn plus the fingers' flick. (The half-smoothed 1.1 m/s with no spin
+            // was all that was left once the thrown copy stopped adding a push of its own, 2026-11-28.)
+            var velocity = _cigVelocity;
+            var spin = Vector3.zero;
+            if (_head != null)
+            {
+                velocity = _headVelocity + _tossVelocity + _head.TransformDirection(new Vector3(-0.35f, 0.55f, 1.1f));
+                spin = _head.TransformDirection(Vector3.right) * -TossSpin;
+            }
+
+            ThrownCigarette.Throw(_cig, velocity, spin, 0, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
                 CigaretteLook.SmokeMaterial(_particles));
             DestroyCigarette();
         }
@@ -694,6 +719,13 @@ namespace Smoker.Client
             }
 
             _lastCigPos = _cig.position;
+            if (dt > 1e-4f && _headKnown)
+            {
+                _headVelocity = Vector3.Lerp(_headVelocity, (_head.position - _lastHeadPos) / dt, 0.5f);
+            }
+
+            _lastHeadPos = _head.position;
+            _headKnown = true;
 
             var now = Time.time;
             var drawing = _phase == ArmedPhase.Draw && !_isDiscard;
@@ -754,9 +786,13 @@ namespace Smoker.Client
                 return;
             }
 
-            solver.SetIKPosition(Vector3.Lerp(solver.IKPosition, pos, _w));
+            // round the weapon, not through it: the way between its grip and the mouth bows out to the left and toward the chest
+            var bow = _head.TransformDirection(Bow) * Mathf.Sin(Mathf.PI * _w);
+            solver.SetIKPosition(Vector3.Lerp(solver.IKPosition, pos, _w) + bow);
             solver.SetIKRotation(Quaternion.Slerp(solver.IKRotation, rot, _w));
         }
+
+        private static readonly Vector3 Bow = new Vector3(-0.09f, -0.035f, -0.02f);
 
         // Left hand bind local rotations [digit 1..5][joint 1..3] (skeleton.bundle; the same table as Mercy's Fingers.cs)
         private static readonly Quaternion[,] Bind =
@@ -774,6 +810,19 @@ namespace Smoker.Client
         {
             { float.NaN, 14f, 18f }, { 8f, 12f, 6f }, { 10f, 14f, 8f }, { 48f, 58f, 34f }, { 54f, 58f, 34f },
         };
+
+        // the pinch and the cupped hold, as the clips' (style_tools.GRIPS_FITTED), mirrored by the bones
+        private static readonly float[,] PinchShape =
+        {
+            { float.NaN, -5f, 20f }, { 30f, 64f, 15f }, { 56f, 66f, 36f }, { 62f, 68f, 38f }, { 66f, 70f, 40f },
+        };
+
+        private static readonly float[,] CuppedShape =
+        {
+            { float.NaN, 8f, 32f }, { 44f, 64f, 40f }, { 40f, 58f, 40f }, { 46f, 62f, 42f }, { 52f, 64f, 42f },
+        };
+
+        private float[,] Shape => _grip == 1 ? PinchShape : _grip == 2 ? CuppedShape : VShape;
 
         private static Quaternion[,] _swing;
         private readonly Transform[,] _digits = new Transform[5, 3];
@@ -830,7 +879,7 @@ namespace Smoker.Client
                         continue;
                     }
 
-                    var f = VShape[d, j];
+                    var f = Shape[d, j];
                     var target = float.IsNaN(f) ? Bind[d, j] : _swing[d, j] * Quaternion.AngleAxis(f, Vector3.forward);
                     t.localRotation = Quaternion.Slerp(t.localRotation, target, _fingers);
                 }

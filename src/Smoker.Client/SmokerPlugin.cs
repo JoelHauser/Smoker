@@ -17,7 +17,7 @@ namespace Smoker.Client
     // names match the segment names in the smoking clip (tools/clips style_classic.smoke_library)
     internal enum SmokeCycle { Auto, Classic, Long, Double, Low, Quick, Side, Deep, Across, Tap, Inspect, Adjust, Glance, Rest, Still, Out }
 
-    internal enum DiscardVariant { Auto, Flick, Drop, Side }
+    internal enum DiscardVariant { Auto, Flick, Roll, Side }
 
     // Auto, then the Tool / Brand values in order (ToolArt.cs)
     internal enum ToolChoice { Auto, Disposable, Zibbo, GoldZibbo, SurvL, Matches, HuntingMatches }
