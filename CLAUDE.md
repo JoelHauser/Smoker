@@ -5,7 +5,7 @@ Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; pu
 
 ## PICK UP HERE (2026-11-28 night, after the raid on the grip pass)
 
-Built pair: .work/nextpass/ready (client DLL a1fc34fe, server DLL 53e43c3e, bundle 825ea9d7; they go together). NOT installed (the install still has the grip
+Built pair: .work/nextpass/ready (client DLL 6c4bb189, server DLL 53e43c3e, bundle 4bed4aad; they go together). NOT installed (the install still has the grip
 pass, 986c799b / 3c1fdbeb) and unseen in game. Raid log: .work/lab/raid-2026-11-28-night. Joel's own report hasn't come in yet.
 From that log: the hand "jumps" on screen with 0.0 cm of hand motion are the view turning (settled); the 46-49 cm ones are off
 screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
@@ -16,12 +16,12 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
 - Loop contact (frame_check, now run on the loops too): "across" hand crossing 13.8 -> 0; V rub and cupped roll thumb poses picked
   by a contact sweep (3.7/3.8 -> <= 2.4); smoker_lower holds the lighter in the fitted grip (5.5 -> 2.8).
 - Armed discards (ArmedToss.cs + tests): flick / roll / side, launch from the palm, wrist and fingers together. Added after the
-  pair above was built: the DLL in ready/ is rebuilt with each client change (check its md5), the bundle is the same.
+  pair above was built: the DLL in ready/ is rebuilt with each client change (check its md5), the bundle can be older.
 - The Zibbo/SurvL lid-close "flip" (560 / 477 deg/s) is the flick Joel asked for: not a defect.
 - Unsupported weapon states are listed in docs/armed-smoking.md.
 - Bug review (same night), fixed: a burnt butt that could never be tossed (destroyed arm, knife out) blocked smoking (MakeWay: it
   falls for a new one); ArmedSmoke.EndAll was never called (now at raid end); with Smoke duration 0 armed smoking ignored the
-  pack's own time. ready/ = client DLL a1fc34fe, server DLL 53e43c3e (corrupt save kept as .bad). Read for it: ArmedSmoke, SmokeEvents (parts), LighterRule, SmokePatch, Backend,
+  pack's own time. ready/ = client DLL 6c4bb189, server DLL 53e43c3e (corrupt save kept as .bad). Read for it: ArmedSmoke, SmokeEvents (parts), LighterRule, SmokePatch, Backend,
   Addiction (parts), CigaretteVisuals (parts). Also read: Props, ObservedSmoke, Ignition, ToolLook, FlameFx,
   CigaretteSmoke, ExhaleFx, SmokeSim (first half), the whole server. NOT read: ToolArt, CigaretteArt, PackArt, the rest of SmokeEvents.
   Second round fixed: a failed smoke sim threw every frame in its owners; golden extra time assumed pace 0.85 (F12 allows 0.6);
@@ -34,6 +34,9 @@ screen at the clip's start; no Smoker exception; drawn length 8.25 everywhere.
   cigarettes" (on) turns it off; Standard until the matchbox has loaded. Thrown butts cast a shadow. UNSEEN: judge indoors, in
   sun, at night with a flashlight, night vision and thermal; log line "cigarettes in the game's shader". The band, gloss
   (GameFinish.Alpha) and the ash/paper join (Standard beside p0) are the likeliest to need tuning.
+- Third build (bundle 4bed4aad): cupped return waypoint chosen for the wrist (83/-71/79 deg -> 61/-27/47), the planner scores the
+  wrist, the V's entry pose has its fitted grip (press 3.8 -> 2.0). 816 check values: none worse than the second build, 30 better.
+  Left: hands 3.5 mm on one frame (V shield, thickest), cigarette grazes <= 3.9 mm, right wrists <= 2 deg past the limits.
 - Checks of this build: .work/nextpass/fc.txt, light.txt, framing.txt (138 clip x glove pairs). The thinnest glove's pinch "float"
   is 1.7-2.0 mm against a 1.5 mm line: no thumb move of 225 tried is better on all three gloves.
 

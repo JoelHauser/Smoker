@@ -64,7 +64,7 @@ speed, what the wrist's turn adds at the cigarette, and the fingers' push.
   weapon, left shoulder.
 - Cigarette stays in the lips, gestures wait (`CanGesture`): weapon busy, trigger held, aiming, inventory, door, sprinting,
   leaning, mounted, left shoulder, any state but standing or moving normally, an interaction, a destroyed left arm.
-- Clearance, estimated from the game's files for 191 weapons (each container's base mesh in its rest pose, the rig's camera at
+- Clearance, estimated from the game's files for 191 weapon containers, about 150 of them firearms (each container's base mesh in its rest pose, the rig's camera at
   the hip and at the weapon's aim point; no attachments, sway, recoil or procedural offsets): at the hip the cigarette is
   88 mm or more from every weapon. Aiming, 3 come within 2 mm (AUG A1, AUG A3, one M60E4: up to 0.6 mm in), all beside the
   filter. Not measured: 14 containers with no usable mesh (RPDN, M3, AUG A3 black and others), stocks, cheek pads, optics and
