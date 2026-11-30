@@ -55,17 +55,17 @@ namespace Smoker.Tests
 
             var variant = new Smoker.Server.ResolvedVariant
             {
-                Id = "menthol", VariantId = "menthol", ItemId = "6b08abfe0e966668cdd164a1", Cloned = true, Cigarette = "Wilston",
-                PackTint = "#8FE0B0", PackLayout = "faces", PackGloss = 0.4, BandColor = "#112233", BuffSet = "Buffs_Smoker_Calm",
+                Id = "strike_blue", VariantId = "strike_blue", ItemId = "6c1a8e2f4b7d9035e1f2a3b4", Cloned = true, Cigarette = "Strike",
+                PackTint = "#6FA8DC", PackLayout = "faces", PackGloss = 0.4, BandColor = "#112233", BuffSet = "Buffs_Smoker_Calm",
                 DurationScale = 0.8, RequireLighter = true,
             };
             var json = System.Text.Json.JsonSerializer.Serialize(variant, Smoker.Server.SmokerJson.Write);
             var client = JsonConvert.DeserializeObject<ClientVariant>(json, ClientRead);
-            Assert.Equal("menthol", client.Id);
+            Assert.Equal("strike_blue", client.Id);
             Assert.Equal(variant.ItemId, client.ItemId);
             Assert.True(client.Cloned);
-            Assert.Equal("Wilston", client.Cigarette);
-            Assert.Equal("#8FE0B0", client.PackTint);
+            Assert.Equal("Strike", client.Cigarette);
+            Assert.Equal("#6FA8DC", client.PackTint);
             Assert.Equal("faces", client.PackLayout);
             Assert.Equal(0.4f, client.PackGloss.Value, 5);
             Assert.Equal("#112233", client.BandColor);

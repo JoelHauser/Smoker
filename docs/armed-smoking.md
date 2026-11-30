@@ -1,6 +1,6 @@
 # Armed smoking (experimental prototype)
 
-F12 → Experimental → "Smoke with your weapon up", **off by default**. Code: `src/Smoker.Client/ArmedSmoke.cs`, with hooks
+F12 → Experimental → "Smoke with your weapon up", **off by default**. Code: `src/Smoker.Client/Armed/ArmedSmoke.cs`, with hooks
 in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDurationPatch` (use time), and the
 `SmokerHandoff` clip event written by `tools/clips/build.py`. Nothing here runs unless the setting is on.
 

@@ -8,11 +8,11 @@
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\src\Smoker.Client\CigaretteArt.cs" Link="CigaretteArt.cs" />
-    <Compile Include="..\..\src\Smoker.Client\CigaretteArt.Gold.cs" Link="CigaretteArt.Gold.cs" />
-    <Compile Include="..\..\src\Smoker.Client\CigaretteArt.Wear.cs" Link="CigaretteArt.Wear.cs" />
-    <Compile Include="..\..\src\Smoker.Client\ToolArt.cs" Link="ToolArt.cs" />
-    <Compile Include="..\..\src\Smoker.Client\SmokeSim.cs" Link="SmokeSim.cs" />
-    <Compile Include="..\..\src\Smoker.Client\PackLayout.cs" Link="PackLayout.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Props\CigaretteArt.cs" Link="CigaretteArt.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Props\CigaretteArt.Gold.cs" Link="CigaretteArt.Gold.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Props\CigaretteArt.Wear.cs" Link="CigaretteArt.Wear.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Props\ToolArt.cs" Link="ToolArt.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Effects\SmokeSim.cs" Link="SmokeSim.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Props\PackLayout.cs" Link="PackLayout.cs" />
   </ItemGroup>
 </Project>

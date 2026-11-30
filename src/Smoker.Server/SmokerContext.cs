@@ -55,7 +55,11 @@ public sealed class SmokerContext
             return new SmokerConfig();
         }
 
-        Upgrade(config);
+        foreach (var note in Upgrade(config))
+        {
+            Notes.Add((false, note));
+        }
+
         var upgraded = Serialize(config);
         if (!string.Equals(Normalize(upgraded), Normalize(text), StringComparison.Ordinal))
         {
@@ -73,10 +77,26 @@ public sealed class SmokerContext
         return config;
     }
 
-    /// <summary>A config from an older version, completed: the default buff sets and profile it lacks are added, and the
-    /// mod's own buff sets that are no longer defaults and that nothing refers to are dropped.</summary>
-    private static void Upgrade(SmokerConfig config)
+    /// <summary>A brand that was a default and was taken out (id, item id). Configs written while it was a default still
+    /// list it: it is retired there, not deleted, so a stash that holds its packs still loads (an item the server doesn't
+    /// know breaks the profile). Retired, it no longer spawns or sells.</summary>
+    private static readonly (string Id, string ItemId)[] RemovedDefaults = [("wilston_menthol", "6b08abfe0e966668cdd164a1")];
+
+    /// <summary>A config from an older version, completed: the default buff sets and profile it lacks are added, the mod's
+    /// own buff sets that are no longer defaults and that nothing refers to are dropped, and brands that stopped being
+    /// defaults are retired. What it did, for the log.</summary>
+    public static List<string> Upgrade(SmokerConfig config)
     {
+        var notes = new List<string>();
+        foreach (var v in config.Variants ?? [])
+        {
+            if (v != null && !v.Retired && RemovedDefaults.Any(r => r.Id == v.Id && string.Equals(r.ItemId, v.ItemId, StringComparison.OrdinalIgnoreCase)))
+            {
+                v.Retired = true;
+                notes.Add($"Variant '{v.Id}' is no longer part of the mod: retired (packs already in stashes keep working; no new ones spawn or sell).");
+            }
+        }
+
         var defaults = new SmokerConfig();
         foreach (var (name, entries) in defaults.BuffSets)
         {
@@ -92,6 +112,8 @@ public sealed class SmokerContext
         {
             config.BuffSets.Remove(name);
         }
+
+        return notes;
     }
 
     /// <summary>One variant per *.json in variants/, in name order. A file that doesn't parse is reported and skipped;

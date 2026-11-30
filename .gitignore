@@ -1,14 +1,17 @@
+# A whitelist: everything at the top level is ignored (scratch folders like .work stay local) except what is listed.
 /*
 !/.gitignore
 !/README.md
+!/CLAUDE.md
 !/Directory.Build.props
 !/Smoker.sln
-!/media/
 !/src/
-!/tools/
 !/tests/
+!/tools/
 !/docs/
 !/unity/
+
+# unity/: only the two bundles (the clip pipeline's base and the shipped build)
 /unity/*
 !/unity/Build/
 /unity/Build/*
@@ -16,14 +19,15 @@
 !/unity/Source/
 /unity/Source/*
 !/unity/Source/smoker.base.bundle
-__pycache__/
+
+# cut from the local game install, never committed: the tools' geometry (tools/art/gameart.py) and the game's pack art
+# (tools/art/packtemplates.py --spt)
+src/Smoker.Client/Generated/
+docs/templates/game/
+
+# build output
 bin/
 obj/
 .vs/
 *.user
-# game geometry cut from the local install by tools/art/gameart.py (never committed)
-src/Smoker.Client/Generated/
-!/HANDOFF.md
-!/CLAUDE.md
-# game art cut from the local install by tools/art/packtemplates.py --spt (never committed)
-docs/templates/game/
+__pycache__/

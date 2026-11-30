@@ -78,22 +78,24 @@ Weights are relative, not percentages: each item a container rolls is picked in 
 Every addition is made once per spot, so restarting or rebuilding never multiplies them. The server log says how many
 bot pools got each new item at start-up, and how many container types per map when loot is generated.
 
-## Example (included, enabled)
+## Example
+
+Not shipped: save it as `variants/strike_blue.json` to try it.
 
 ```json
 {
-  "id": "wilston_menthol",
-  "itemId": "6b08abfe0e966668cdd164a1",
-  "cloneFrom": "573476f124597737e04bf328",
-  "name": "Wilston Menthol cigarettes",
-  "shortName": "Menthol",
-  "description": "A pack of Wilston menthols. Same smoke, greener pack, harder to come by.",
-  "look": { "cigarette": "Wilston", "packTint": "#8FE0B0" },
+  "id": "strike_blue",
+  "itemId": "6c1a8e2f4b7d9035e1f2a3b4",
+  "cloneFrom": "5734770f24597738025ee254",
+  "name": "Strike Blue cigarettes",
+  "shortName": "Blue",
+  "description": "Strike in a blue pack. Same smoke, harder to come by.",
+  "look": { "cigarette": "Strike", "packTint": "#6FA8DC" },
   "loot": { "rarity": 0.25 }
 }
 ```
 
-The example uses existing assets only: the Wilston model, tinted. For real new artwork see
+The example uses existing assets only: the Strike model, tinted. For real new artwork see
 [custom-cigarettes.md](custom-cigarettes.md). No finished artwork ships with the mod; the templates are in `docs/templates`.
 
 ## How it works

@@ -67,12 +67,15 @@ Props and the bundle (2026-11-30: nothing of the original Nicotine assets left)
 - tools/clips/bundle_clean.py strips and checks a bundle; author.py runs it on every build and refuses an unclean result.
 - The 4 base clips in smoker.base.bundle are still Nicotine's motion (the pipeline's reference pose and entry pose come from
   them). Replacing them with the game's own snack clips needs a full rebuild on the home PC (Joel chose to leave it for now).
-- Client layout: HandsSetup (dresses the hands prefab, first and third person), ClipLibrary + ClipRoles (bundle, clips,
-  which game state plays which clip: tested), GameModels (the game's Crickent and tool materials), PropKit/PropLayout (props),
-  ClipLook + BoneSnapshot (the view following the clip; pack bones put back), HandsClaim (is this smoke still the hands'),
-  UseClock (the use's med effect and time left), SnackSounds (the snack's sounds muted), SmokeProbe (F12 diagnostics),
-  Hierarchy (find/remove/mesh-child helpers), RaidTracker (raid start/end, the buzz). LighterRule also patches player types
-  from assemblies loaded later (Fika). Unity objects: compare with == null, never ?. or ?? (they skip Unity's destroyed check).
+- Client layout (src/Smoker.Client, one namespace Smoker.Client; folders are only for finding things):
+  Core (SmokerPlugin, Backend + Models: the server's config, RaidTracker: raid start/end and the buzz, Hierarchy helpers);
+  Hands (HandsSetup dresses the hands prefab in first and third person; ClipLibrary + ClipRoles: the bundle and which game
+  state plays which clip; HandsClaim, UseClock, SnackSounds, ClipLook + BoneSnapshot, GameModels, and the game patches
+  SmokePatch, LighterRule, PackEffects); Smoking (SmokeEvents, ObservedSmoke, CigaretteBurn, grips, pace, puffs, TrueLength,
+  Ignition, SmokeProbe: F12 diagnostics); Armed (armed smoking, StanceMod); Props (PropKit/PropLayout, CigaretteArt and
+  CigaretteLook, tools, pack art, thrown cigarette, falling match and ash); Effects (flame, exhale, smoke, ember); Audio
+  (SmokeAudio, Sounds, the WAVs). LighterRule also patches player types from assemblies loaded later (Fika). Unity objects:
+  compare with == null, never ?. or ?? (they skip Unity's destroyed check). tools/README.md maps the tools.
 - Server: PackItem (a pack as a smokable food item), PackDescription (its text, pure and tested), SmokerContext (config.json:
   upgraded in place with the old file kept as config.json.bak).
 
@@ -114,14 +117,14 @@ the thickest glove, thinnest glove's pinch <= 2 mm loose, wrists a little past c
 
 Matches (deferred, debug only: F12 "Experimental: matches")
 - Ignition.Supported / Counts gate them everywhere; build with --skip-matches (keeps the four match clips' curves; they have the old V grip). Joel's
-  match briefs and choices: HANDOFF.md. The matchbox strike crowds the left fingers 11-16 mm (2.62-2.83 s): only a design change fixes it.
+  match briefs and choices: docs/briefs/matches-and-golden.md. The matchbox strike crowds the left fingers 11-16 mm (2.62-2.83 s): only a design change fixes it.
 - Their code looks idle in a release; it is not dead.
 
 Server and variants
 - Data-driven variants: docs/variants.md; SmokerVariants (validation), SmokerDatabase (CreateItemFromClone at Preload+80100). Client: Backend.LoadConfig
   blocks at Awake; PackArt postfixes ObjectsFactory.CreateItemAsync with property blocks (pooled models are shared by prefab: restore or they
   keep the last look) and NEVER awaits in the wrapper. JSON fields that only the other side reads look unused in one assembly.
-- The owner's systems brief: docs/brief-2026-11-26-systems.md. Done: variants, sound. Not done: partial cigarettes giving proportional effects.
+- The owner's systems brief: docs/briefs/2026-11-26-systems.md. Done: variants, sound. Not done: partial cigarettes giving proportional effects.
 
 Not checked: Fika and third person in full (others see one fixed hold and no armed smoking), paces 0.6 / 1.5, an in-game profile, armed clearance
 with optics and attachments. Open for Joel: a floor for smokes of 12 s or less.

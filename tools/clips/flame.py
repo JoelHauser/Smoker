@@ -1,4 +1,4 @@
-"""The flame FlameFx draws (src/Smoker.Client/FlameFx.cs: FlameStyle, Shape, Catch, Noise), line for line, for
+"""The flame FlameFx draws (src/Smoker.Client/Effects/FlameFx.cs: FlameStyle, Shape, Catch, Noise), line for line, for
 previews: the same ribbon (outer envelope and inner core, 10 rows), the same noise, colours and catch. Keep the two in
 step: a change to one is a change to both.
 

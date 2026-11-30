@@ -3,7 +3,7 @@
 How to give a cigarette variant its own pack artwork and its own cigarette, with exactly the images this mod reads.
 Everything here was checked against the actual meshes and materials: the game's pack bundles, Smoker's
 `smoker.bundle`, and the code that dresses them (`PackArt.cs`, `PackLayout.cs`, `ToolLook.ApplyBrand`,
-`CigaretteLook.cs`, `CigaretteBurn` in `Props.cs`). How to add the variant entry itself (ids, rarity, effects) is in
+`CigaretteLook.cs`, `CigaretteBurn.cs`). How to add the variant entry itself (ids, rarity, effects) is in
 [variants.md](variants.md). This page covers only how it looks.
 
 Three levels, from easiest to hardest:
@@ -102,8 +102,8 @@ so the original print's relief shows through new art. Use this layout only for s
 "look": {
   "cigarette": "Wilston",
   "packLayout": "faces",
-  "packTexture": "menthol_pack.png",
-  "packNormal": "menthol_pack_n.png",
+  "packTexture": "blue_pack.png",
+  "packNormal": "blue_pack_n.png",
   "packGloss": 0.2,
   "packTint": "#FFFFFF"
 }
@@ -158,9 +158,9 @@ resolution freely.
 ```json
 "look": {
   "cigarette": "Wilston",
-  "paperTexture": "menthol_paper.png",
-  "filterTexture": "menthol_tipping.png",
-  "filterEndTexture": "menthol_filter_end.png",
+  "paperTexture": "blue_paper.png",
+  "filterTexture": "blue_tipping.png",
+  "filterEndTexture": "blue_filter_end.png",
   "bandColor": "#2E7D5B"
 }
 ```

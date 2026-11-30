@@ -281,18 +281,6 @@ public static class Variants
         Vanilla("malboro", "573476d324597737da2adc13"),
         Vanilla("wilston", "573476f124597737e04bf328"),
         Vanilla("strike", "5734770f24597738025ee254"),
-        // the documented example: a new brand made from existing assets only (the Wilston pack, tinted green; no new art)
-        new VariantConfig
-        {
-            Id = "wilston_menthol",
-            ItemId = "6b08abfe0e966668cdd164a1",
-            CloneFrom = "573476f124597737e04bf328",
-            Name = "Wilston Menthol cigarettes",
-            ShortName = "Menthol",
-            Description = "A pack of Wilston menthols. Same smoke, greener pack, harder to come by.",
-            Look = new VariantLook { Cigarette = "Wilston", PackTint = "#8FE0B0" },
-            Loot = new VariantLoot { Rarity = 0.25 },
-        },
     ];
 
     private static VariantConfig Vanilla(string id, string itemId) => new() { Id = id, ItemId = itemId };
