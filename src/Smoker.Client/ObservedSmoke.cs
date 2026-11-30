@@ -22,7 +22,6 @@ namespace Smoker.Client
         public Transform Cigarette;
         public GameObject Ember;
         public ParticleSystem Exhale;
-        public AudioClip Sound;
         public Player Owner;
         public Player.MedsController Controller;
         public WeaponPrefab Prefab;
@@ -180,9 +179,17 @@ namespace Smoker.Client
                     Ember.SetActive(true);
                 }
 
-                var sound = Ignition.IsMatch(Tool) ? ToolSounds.Get(ToolSounds.MatchStrike)
-                    : Tool == Tool.Disposable ? Sound : ToolSounds.Get(ToolSounds.Flint);
-                SmokeEvents.PlayLighter(sound, Cigarette != null ? Cigarette.position : transform.position);
+                var from = Cigarette != null ? Cigarette : transform;
+                if (Ignition.IsMatch(Tool))
+                {
+                    SmokeAudio.Play(SmokeSound.MatchStrike, from, false);
+                }
+                else
+                {
+                    var plain = Tool == Tool.Disposable;
+                    SmokeAudio.Play(plain ? SmokeSound.Wheel : SmokeSound.MetalWheel, from, false);
+                    SmokeAudio.Play(plain ? SmokeSound.Ignite : SmokeSound.MetalIgnite, from, false);
+                }
             }
 
             var flameOn = since >= FlameFrom && since < FlameUntil;
@@ -218,6 +225,7 @@ namespace Smoker.Client
             if (_lit && !_exhaled && at > 0f && info.normalizedTime >= at)
             {
                 _exhaled = true;
+                SmokeAudio.Play(SmokeSound.Exhale, Cigarette != null ? Cigarette : transform, false, 0.8f);
                 if (Exhale != null)
                 {
                     Exhale.gameObject.SetActive(true);

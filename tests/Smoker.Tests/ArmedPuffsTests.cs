@@ -106,7 +106,7 @@ namespace Smoker.Tests
         {
             for (var g = 0; g < 3; g++)
             {
-                Assert.InRange(ArmedGrip.Approach[g].magnitude, 0.055f, 0.065f);
+                Assert.InRange(ArmedGrip.Approach[g].magnitude, 0.055f, 0.09f);
                 foreach (var q in new[] { ArmedGrip.LookTurn[g], ArmedGrip.Off[g, 1, 0], ArmedGrip.Off[g, 4, 2] })
                 {
                     Assert.InRange(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 0.999f, 1.001f);

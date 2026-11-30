@@ -10,10 +10,10 @@ namespace Smoker.Client
         // its axis, for the last 0.2 s in and the first 0.25 s out: the "black spots" were glove showing through the paper.
 
         /// <summary>Where the opened hand stands off its hold (head frame, m): it comes to the cigarette from there.</summary>
-        public static readonly Vector3[] Approach = { new Vector3(-0.0224f, -0.0298f, 0.0470f), new Vector3(-0.0599f, -0.0018f, 0.0022f), new Vector3(-0.0591f, -0.0001f, -0.0104f) };
+        public static readonly Vector3[] Approach = { new Vector3(-0.0224f, -0.0298f, 0.0470f), new Vector3(-0.0472f, -0.0250f, 0.0273f), new Vector3(-0.0712f, -0.0089f, 0.0456f) };
 
         /// <summary>The same, on the way between there and the weapon (Detour).</summary>
-        private static readonly Vector3[] Bow = { new Vector3(-0.10f, -0.12f, 0f), new Vector3(-0.14f, -0.02f, 0.06f), new Vector3(-0.14f, -0.02f, 0.06f) };
+        private static readonly Vector3[] Bow = { new Vector3(-0.10f, -0.12f, 0f), new Vector3(-0.1600f, -0.1000f, 0.0200f), new Vector3(-0.1400f, -0.0200f, 0.0600f) };
 
         /// <summary>How far toward Open the fingers are by the time the hand stands off (0: they stay just off the cigarette).</summary>
         public static readonly float[] Relaxed = { 0f, 0.5f, 0.5f };
@@ -29,23 +29,29 @@ namespace Smoker.Client
                 { new Quaternion(-0.23379f, -0.12523f, 0.51791f, 0.81328f), new Quaternion(-0.00525f, 0.00522f, 0.57356f, 0.81913f), new Quaternion(0.00001f, 0.00000f, 0.35837f, 0.93358f) },
             },
             {
-                { new Quaternion(0.68201f, 0.19764f, 0.18892f, 0.67831f), new Quaternion(0.07993f, 0.03413f, -0.05386f, 0.99476f), new Quaternion(-0.00001f, -0.00001f, 0.16747f, 0.98588f) },
-                { new Quaternion(0.00597f, -0.04326f, 0.23422f, 0.97120f), new Quaternion(-0.00326f, -0.00139f, 0.54720f, 0.83700f), new Quaternion(0.00349f, 0.00490f, 0.13016f, 0.99148f) },
-                { new Quaternion(-0.00746f, 0.03293f, 0.46837f, 0.88288f), new Quaternion(-0.00621f, -0.00171f, 0.54807f, 0.83641f), new Quaternion(0.00179f, 0.00708f, 0.30585f, 0.95205f) },
-                { new Quaternion(-0.09785f, -0.04431f, 0.51061f, 0.85308f), new Quaternion(-0.00400f, 0.00464f, 0.55918f, 0.82902f), new Quaternion(-0.00218f, 0.00164f, 0.32557f, 0.94552f) },
-                { new Quaternion(-0.18752f, -0.05469f, 0.53275f, 0.82342f), new Quaternion(-0.00525f, 0.00522f, 0.57356f, 0.81913f), new Quaternion(0.00001f, 0.00000f, 0.34202f, 0.93969f) },
+                { new Quaternion(0.67039f, 0.19306f, 0.19302f, 0.68996f), new Quaternion(0.07996f, 0.03404f, -0.05278f, 0.99482f), new Quaternion(-0.00001f, -0.00001f, 0.16747f, 0.98588f) },
+                { new Quaternion(0.00500f, -0.04736f, 0.23388f, 0.97110f), new Quaternion(-0.00327f, -0.00137f, 0.55188f, 0.83391f), new Quaternion(0.00349f, 0.00490f, 0.13016f, 0.99148f) },
+                { new Quaternion(-0.00388f, 0.03945f, 0.47145f, 0.88100f), new Quaternion(-0.00621f, -0.00173f, 0.54568f, 0.83797f), new Quaternion(0.00179f, 0.00708f, 0.30585f, 0.95205f) },
+                { new Quaternion(-0.09810f, -0.04375f, 0.51547f, 0.85015f), new Quaternion(-0.00400f, 0.00464f, 0.55918f, 0.82902f), new Quaternion(-0.00218f, 0.00164f, 0.32557f, 0.94552f) },
+                { new Quaternion(-0.18783f, -0.05362f, 0.53744f, 0.82037f), new Quaternion(-0.00525f, 0.00522f, 0.57356f, 0.81913f), new Quaternion(0.00001f, 0.00000f, 0.34202f, 0.93969f) },
             },
             {
-                { new Quaternion(0.73853f, 0.34562f, 0.00644f, 0.57886f), new Quaternion(0.08333f, 0.02469f, 0.06118f, 0.99434f), new Quaternion(-0.00001f, -0.00001f, 0.27551f, 0.96130f) },
-                { new Quaternion(-0.02402f, -0.10487f, 0.36384f, 0.92523f), new Quaternion(-0.00321f, -0.00151f, 0.51529f, 0.85701f), new Quaternion(0.00443f, 0.00406f, 0.33361f, 0.94269f) },
-                { new Quaternion(-0.00811f, 0.04190f, 0.34390f, 0.93804f), new Quaternion(-0.00607f, -0.00216f, 0.48441f, 0.87482f), new Quaternion(0.00204f, 0.00701f, 0.34033f, 0.94028f) },
-                { new Quaternion(-0.09079f, -0.05739f, 0.38791f, 0.91542f), new Quaternion(-0.00424f, 0.00442f, 0.51503f, 0.85715f), new Quaternion(-0.00212f, 0.00172f, 0.35837f, 0.93358f) },
-                { new Quaternion(-0.17954f, -0.07694f, 0.42939f, 0.88174f), new Quaternion(-0.00551f, 0.00494f, 0.52990f, 0.84802f), new Quaternion(0.00001f, 0.00000f, 0.35837f, 0.93358f) },
+                { new Quaternion(0.73696f, 0.34781f, 0.00528f, 0.57957f), new Quaternion(0.08346f, 0.02424f, 0.06656f, 0.99399f), new Quaternion(-0.00001f, -0.00001f, 0.27551f, 0.96130f) },
+                { new Quaternion(-0.02270f, -0.10158f, 0.36372f, 0.92568f), new Quaternion(-0.00320f, -0.00153f, 0.51062f, 0.85980f), new Quaternion(0.00443f, 0.00406f, 0.33361f, 0.94269f) },
+                { new Quaternion(-0.00828f, 0.04221f, 0.33697f, 0.94053f), new Quaternion(-0.00606f, -0.00219f, 0.48042f, 0.87701f), new Quaternion(0.00204f, 0.00701f, 0.34033f, 0.94028f) },
+                { new Quaternion(-0.09097f, -0.05712f, 0.39069f, 0.91423f), new Quaternion(-0.00424f, 0.00442f, 0.51503f, 0.85715f), new Quaternion(-0.00212f, 0.00172f, 0.35837f, 0.93358f) },
+                { new Quaternion(-0.17978f, -0.07639f, 0.43206f, 0.88043f), new Quaternion(-0.00551f, 0.00494f, 0.52990f, 0.84802f), new Quaternion(0.00001f, 0.00000f, 0.35837f, 0.93358f) },
             },
         };
 
-        /// <summary>The inspection: the palm's place from its hold at the lips (head frame, m) and the wrist's turn there.</summary>
-        public static readonly Vector3[] LookAt = { new Vector3(-0.0082f, -0.0096f, 0.1785f), new Vector3(-0.0212f, -0.0575f, 0.1373f), new Vector3(0.0101f, 0.0021f, 0.1187f) };
-        public static readonly Quaternion[] LookTurn = { new Quaternion(-0.43455f, -0.00768f, -0.00423f, 0.90061f), new Quaternion(0.32191f, 0.20852f, 0.31772f, 0.86715f), new Quaternion(0.15886f, 0.45175f, 0.12506f, 0.86893f) };
+        /// <summary>The inspection: the palm's place from its hold at the lips (head frame, m) and the wrist's turn there. Refitted
+        /// 2026-11-29 evening (.work/pass5/inspect_fit2.py) with the whole cigarette and the fingers holding it in the lower
+        /// foreground: before, the V's filter and hand were below the screen and the cupped filter off its left edge.</summary>
+        public static readonly Vector3[] LookAt = { new Vector3(-0.0074f, 0.0070f, 0.1480f), new Vector3(-0.0039f, 0.0000f, 0.1214f), new Vector3(0.0195f, 0.0352f, 0.1227f) };
+        public static readonly Quaternion[] LookTurn = { new Quaternion(-0.38119f, 0.04798f, -0.03241f, 0.92268f), new Quaternion(0.01249f, 0.47230f, -0.00787f, 0.88131f), new Quaternion(0.11634f, 0.54115f, -0.02338f, 0.83251f) };
+
+        /// <summary>The drag taken out of the lips for the exhale (it was played wholly below the screen in every grip).</summary>
+        public static readonly Vector3[] OutAt = { new Vector3(-0.0066f, -0.0148f, 0.1110f), new Vector3(-0.0168f, -0.0014f, 0.1354f), new Vector3(0.0187f, 0.0189f, 0.1279f) };
+        public static readonly Quaternion[] OutTurn = { new Quaternion(-0.16800f, -0.51495f, -0.20360f, 0.81557f), new Quaternion(-0.00265f, 0.45741f, 0.00135f, 0.88925f), new Quaternion(0.15728f, 0.57168f, -0.01698f, 0.80508f) };
     }
 }

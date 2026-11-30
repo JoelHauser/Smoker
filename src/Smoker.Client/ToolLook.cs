@@ -21,7 +21,7 @@ namespace Smoker.Client
         /// (look.paperTexture, filterTexture, filterEndTexture, bandColor), else the brand's. A missing file falls back
         /// to the brand's part. Materials are cached per brand and per art file, never edited after creation, so one
         /// variant's look can't leak onto another's.</summary>
-        public static void ApplyBrand(Transform cigarette, Brand brand, VariantInfo variant, Material opaque)
+        public static void ApplyBrand(Transform cigarette, Brand brand, VariantInfo variant, Material opaque, int wear)
         {
             if (cigarette == null || opaque == null)
             {
@@ -59,7 +59,7 @@ namespace Smoker.Client
                 Set(cigarette, "Filter", ArtMaterial("filter", variant?.FilterTexture, true, 0.15f, opaque) ?? m[0]);
                 Set(cigarette, "FilterStain", ArtMaterial("filter_end", variant?.FilterEndTexture, false, 0.14f, opaque) ?? m[1]);
                 Set(cigarette, "Band", BandMaterial(variant?.BandColor, opaque) ?? m[2]);
-                GameFinish.Apply(cigarette);
+                GameFinish.Apply(cigarette, wear);
             }
             catch (Exception ex)
             {
@@ -105,6 +105,27 @@ namespace Smoker.Client
             return material;
         }
 
+        private static readonly Dictionary<int, Material> GoldenFilters = new Dictionary<int, Material>();
+
+        /// <summary>The golden tipping with this cigarette's handling in its relief; the stamped paper keeps its own.</summary>
+        private static Material GoldenFilter(int wear)
+        {
+            if (!_goldenGame)
+            {
+                return _golden[1];
+            }
+
+            if (!GoldenFilters.TryGetValue(wear, out var m) || m == null)
+            {
+                m = new Material(_golden[1]) { name = _golden[1].name + "_" + wear };
+                m.SetTexture("_BumpMap", GameFinish.WearNormal(wear, true));
+                UnityEngine.Object.DontDestroyOnLoad(m);
+                GoldenFilters[wear] = m;
+            }
+
+            return m;
+        }
+
         private static Material[] _golden;
         private static Material _goldenFrom;
         private static bool _goldenGame;
@@ -115,7 +136,7 @@ namespace Smoker.Client
         /// Smoker's paper maps on it, the SPT stamp engraved in them (CigaretteArt.GoldPaper/GoldPaperNormal). Until
         /// (or unless) the Gold Zibbo's model is loaded, the Standard fallback: metallic gold, the stamp only in the
         /// albedo (this bundle's Standard has no normal-map variant).</summary>
-        public static void ApplyGolden(Transform cigarette, bool golden, Material opaque)
+        public static void ApplyGolden(Transform cigarette, bool golden, Material opaque, int wear)
         {
             if (cigarette == null || opaque == null)
             {
@@ -136,13 +157,22 @@ namespace Smoker.Client
                 if (_golden == null || _golden[0] == null || (game != null && game != _goldenFrom) || (game == null && _goldenGame))
                 {
                     _golden = game != null ? GameGold(game, opaque) : StandardGold(opaque);
+                    foreach (var old in GoldenFilters.Values)
+                    {
+                        if (old != null)
+                        {
+                            UnityEngine.Object.Destroy(old);
+                        }
+                    }
+
+                    GoldenFilters.Clear();
                     _goldenFrom = game;
                     _goldenGame = game != null;
                     SmokerPlugin.Log.LogInfo($"Smoker: golden cigarette finish: {(_goldenGame ? $"the game's gold ({game.shader.name}, from the Gold Zibbo), the stamp engraved" : "Standard metallic fallback (the Gold Zibbo's model isn't loaded), the stamp in the colour only")}");
                 }
 
                 Set(cigarette, "Paper", _golden[0]);
-                Set(cigarette, "Filter", _golden[1]);
+                Set(cigarette, "Filter", GoldenFilter(wear));
                 Set(cigarette, "Band", _golden[2]);
             }
             catch (Exception ex)
@@ -677,128 +707,9 @@ namespace Smoker.Client
         }
     }
 
-    /// <summary>Short procedural sounds for the tools' mechanisms (the bundle ships only the disposable lighter's click):
-    /// the Zibbo lid's clink open and its duller clap shut, the SurvL cap's threads, a flint wheel, a match striking
-    /// and flaring, the matchbox tray sliding, a match shaken out.</summary>
+    /// <summary>The kinds in the clips' SmokerToolSound events. The sounds are SmokeAudio's.</summary>
     internal static class ToolSounds
     {
-        private const int Rate = 44100;
-        private static readonly Dictionary<int, AudioClip> Clips = new Dictionary<int, AudioClip>();
-        public const int LidOpen = 0, LidClose = 1, CapOff = 2, CapOn = 3, MatchStrike = 4, Tray = 5, MatchOut = 6, Flint = 7;
-
-        public static AudioClip Get(int kind)
-        {
-            if (Clips.TryGetValue(kind, out var c) && c != null)
-            {
-                return c;
-            }
-
-            var rng = new System.Random(1000 + kind);
-            float Noise() => (float)(rng.NextDouble() * 2 - 1);
-            float[] data;
-            switch (kind)
-            {
-                case LidOpen:
-                case LidClose:
-                {
-                    // a metal clink: a few inharmonic partials, fast decay; the open is brighter, the close duller
-                    var len = kind == LidOpen ? 0.16f : 0.12f;
-                    data = new float[(int)(Rate * len)];
-                    var partials = kind == LidOpen ? new[] { 2650f, 4130f, 6020f, 7900f } : new[] { 1500f, 2380f, 3700f };
-                    for (var i = 0; i < data.Length; i++)
-                    {
-                        var t = i / (float)Rate;
-                        var s = 0f;
-                        for (var p = 0; p < partials.Length; p++)
-                        {
-                            s += Mathf.Sin(2f * Mathf.PI * partials[p] * t) * Mathf.Exp(-t * (40f + p * 25f)) / (p + 1);
-                        }
-
-                        s += Noise() * Mathf.Exp(-t * 300f) * 0.6f;      // the click of contact
-                        data[i] = s * 0.5f;
-                    }
-
-                    break;
-                }
-                case CapOff:
-                case CapOn:
-                {
-                    // plastic threads: a short burst of ticks
-                    data = new float[(int)(Rate * 0.45f)];
-                    for (var k = 0; k < 6; k++)
-                    {
-                        var at = (int)(Rate * (0.02f + k * 0.07f + (float)rng.NextDouble() * 0.015f));
-                        for (var i = 0; i < 400 && at + i < data.Length; i++)
-                        {
-                            data[at + i] += Noise() * Mathf.Exp(-i / 60f) * 0.35f;
-                        }
-                    }
-
-                    break;
-                }
-                case MatchStrike:
-                {
-                    // the scratch along the striker, then the flare (a hissing burst that settles)
-                    data = new float[(int)(Rate * 0.7f)];
-                    float lp = 0f;
-                    for (var i = 0; i < data.Length; i++)
-                    {
-                        var t = i / (float)Rate;
-                        var scratch = t < 0.12f ? Noise() * (0.6f + 0.4f * Mathf.Sin(t * 900f)) : 0f;
-                        var flare = t > 0.11f ? Noise() * Mathf.Exp(-(t - 0.11f) * 7f) * Mathf.Min(1f, (t - 0.11f) * 60f) : 0f;
-                        lp += (flare - lp) * 0.25f;
-                        data[i] = scratch * 0.4f + lp * 0.7f;
-                    }
-
-                    break;
-                }
-                case Tray:
-                {
-                    // cardboard sliding: low, soft rasp
-                    data = new float[(int)(Rate * 0.22f)];
-                    float lp = 0f;
-                    for (var i = 0; i < data.Length; i++)
-                    {
-                        var t = i / (float)Rate;
-                        lp += (Noise() - lp) * 0.08f;
-                        data[i] = lp * Mathf.Sin(Mathf.PI * t / 0.22f) * 1.2f;
-                    }
-
-                    break;
-                }
-                case MatchOut:
-                {
-                    // a short whoosh as the match is shaken out
-                    data = new float[(int)(Rate * 0.3f)];
-                    float lp = 0f;
-                    for (var i = 0; i < data.Length; i++)
-                    {
-                        var t = i / (float)Rate;
-                        lp += (Noise() - lp) * 0.15f;
-                        data[i] = lp * Mathf.Sin(Mathf.PI * t / 0.3f) * 0.8f;
-                    }
-
-                    break;
-                }
-                default:
-                {
-                    // a flint wheel: a gritty scrape and a few sparks' ticks
-                    data = new float[(int)(Rate * 0.18f)];
-                    for (var i = 0; i < data.Length; i++)
-                    {
-                        var t = i / (float)Rate;
-                        data[i] = Noise() * Mathf.Exp(-t * 18f) * (0.5f + 0.5f * Mathf.Sin(t * 2400f)) * 0.5f;
-                    }
-
-                    break;
-                }
-            }
-
-            c = AudioClip.Create("smoker_tool_" + kind, data.Length, 1, Rate, false);
-            c.SetData(data, 0);
-            UnityEngine.Object.DontDestroyOnLoad(c);
-            Clips[kind] = c;
-            return c;
-        }
+        public const int LidOpen = 0, LidClose = 1, CapOff = 2, CapOn = 3, MatchStrike = 4, Tray = 5;
     }
 }

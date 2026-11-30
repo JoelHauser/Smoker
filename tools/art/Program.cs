@@ -91,6 +91,19 @@ internal static class Program
             Tex("filter_end_" + b.ToString().ToLowerInvariant(), CigaretteArt.FilterEndFor(b));
         }
 
+        // what handling leaves on one (CigaretteArt.Wear.cs), over each variant's own print
+        for (var v = 0; v < CigaretteArt.WearVariants; v++)
+        {
+            var paper = CigaretteArt.PaperFor(Brand.Malboro);
+            CigaretteArt.LayWear(paper.Rgba, paper.Width, paper.Height, CigaretteArt.Wear(v, false));
+            Tex("worn_paper_" + v, paper);
+            var tip = CigaretteArt.FilterFor(Brand.Malboro);
+            CigaretteArt.LayWear(tip.Rgba, tip.Width, tip.Height, CigaretteArt.Wear(v, true));
+            Tex("worn_filter_" + v, tip);
+            Tex("worn_normal_" + v, CigaretteArt.WearNormal(v, false));
+            Tex("worn_filter_normal_" + v, CigaretteArt.WearNormal(v, true));
+        }
+
         Tex("brushed", CigaretteArt.Brushed());
         Tex("chimney", CigaretteArt.Chimney());
         Tex("case", CigaretteArt.Case());

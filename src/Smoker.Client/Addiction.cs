@@ -164,6 +164,7 @@ namespace Smoker.Client
             if (!Singleton<GameWorld>.Instantiated || !ReferenceEquals(Singleton<GameWorld>.Instance, _world))
             {
                 ArmedSmoke.EndAll();
+                SmokeAudio.Silence();
             }
 
             if (_health != null)

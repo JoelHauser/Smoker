@@ -43,6 +43,33 @@ namespace Smoker.Client
         private static void Finalizer() => Starting = null;
     }
 
+    /// <summary>Left or right click while the hands smoke (MedsInputTranslator is the only caller): the cigarette is thrown away
+    /// at once, not when the game's own cancel comes round 0.6 s later. The game's cancel still runs. Weapon keys don't come
+    /// through here: they take the hands as they always did.</summary>
+    [HarmonyPatch(typeof(Player.MedsController), nameof(Player.MedsController.Remove))]
+    internal static class PutOutPatch
+    {
+        [HarmonyPrefix]
+        private static void Prefix(Player.MedsController __instance)
+        {
+            var live = SmokeEvents.Live;
+            if (live != null && ReferenceEquals(live.Controller, __instance) && live.Owner != null && live.Owner.IsYourPlayer)
+            {
+                live.CancelByPlayer();
+            }
+        }
+    }
+
+    /// <summary>The game lowering the hands while they are throwing the cigarette away: held until the toss plays
+    /// (SmokeEvents.HoldsActive), at most SmokeEvents' own limit.</summary>
+    [HarmonyPatch(typeof(ObjectInHandsAnimator), nameof(ObjectInHandsAnimator.SetActiveParam))]
+    internal static class HoldActivePatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(ObjectInHandsAnimator __instance, bool active) =>
+            active || SmokeEvents.Live == null || !SmokeEvents.Live.HoldsActive(__instance);
+    }
+
     /// <summary>"Use" on food opens the game's how-much slider; a pack always smokes one cigarette, so skip the
     /// dialog and light one straight away. Other food and drink keep the slider.</summary>
     [HarmonyPatch(typeof(ItemUiContext), nameof(ItemUiContext.ShowSplitMenuDialog))]
