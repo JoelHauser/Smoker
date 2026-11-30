@@ -191,13 +191,13 @@ Neither the pack box nor the cigarette is loaded from a model file you can swap:
     built into a bundle that the server item's `Prefab.path` points at. That's a different kind of mod: Smoker clones
     items with the base pack's prefab and has no route for a new one.
 - **Cigarette:** the meshes are generated (`CigaretteArt.Cylinder`, `AshColumn`, `EmberRing`). The burn-down, the
-  grip, the flame-to-tip contact and the smoke all assume this layout (part names and the `CigaretteBurn` constants:
-  `PaperStart` 28.2 mm, 49 mm of paper, 3.9 mm radius). A thinner, longer or unfiltered shape means changing those
-  constants and meshes together, rechecking the clips' grip (`tools/clips`, `author.py --check --contact`), and
-  rebuilding. A cigarette normal or gloss map additionally needs the bundle rebuilt in Unity with a Standard material
+  grip, the flame-to-tip contact and the smoke all assume this layout (part names and sizes in `PropLayout.cs`:
+  `PaperStart` 28.2 mm, 49 mm of paper, 3.9 mm radius; `tools/clips/proplayout.py` mirrors it). A thinner, longer or
+  unfiltered shape means changing both together, rechecking the clips' grip (`tools/clips`, `author.py --check --contact`),
+  and rebuilding. A cigarette normal or gloss map additionally needs the bundle rebuilt in Unity with a Standard material
   that uses `_NORMALMAP` / `_METALLICGLOSSMAP`, so those variants ship. The source project for `smoker.bundle` isn't in
-  this repo: `unity/Source/smoker.base.bundle` is edited by script (`tools/clips/author.py`), and there are no Unity
-  scenes or `.mat` files to open.
+  this repo: `unity/Source/smoker.base.bundle` is edited by script (`tools/clips/author.py`, then `bundle_clean.py`: only
+  clips, shaders and three carrier materials ship), and there are no Unity scenes or `.mat` files to open.
 
 ## From artwork to the game: checklist
 

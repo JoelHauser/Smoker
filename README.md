@@ -14,13 +14,7 @@ In Fika, other players see you smoke.
 ## What a cigarette does
 
 - **Item:** +3 energy, -0.5 hydration, 3 minutes of painkiller.
-- **Calm:** heals 60 HP over a minute. Stress Resistance goes up 15 and Attention, Perception and Endurance go up 10 for 4 minutes, then a 1-minute comedown. Another cigarette within 90 seconds has half the effect.
-- **Relief:** stops hand tremor and tunnel vision, shortens contusion and stun, and softens other stimulants' side effects. Positive buffs already running last a little longer.
-- **Too many:** a 4th cigarette within 2 minutes starts a coughing fit.
-
-## Addiction
-
-Every cigarette adds to your addiction. Above 20%, going without one brings cravings, then withdrawal: restlessness, shakes, headaches, tunnel vision and worse, getting stronger over the raid. A smoke ends it. Stay off them and the addiction fades.
+- **Calm:** heals 60 HP over a minute. Stress Resistance goes up 15 and Attention, Perception and Endurance go up 10 for 4 minutes, then a 1-minute comedown. Another cigarette while it lasts adds nothing to it.
 
 ## Install
 

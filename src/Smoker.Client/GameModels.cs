@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Comfort.Common;
+using Diz.Jobs;
+using Diz.Resources;
+using EFT;
+using UnityEngine;
+
+namespace Smoker.Client
+{
+    /// <summary>The game's own models the props borrow, loaded with the game's loader at each raid start (RaidTracker): the
+    /// Crickent (the held disposable's fallback model) and the ignition tools' materials (ToolLook dresses their parts with
+    /// them). The bundles go into the Raid pools, which the game unloads after the raid, so what was cached is checked and
+    /// reloaded every time.</summary>
+    internal static class GameModels
+    {
+        private const string CrickentBundle = "assets/content/items/barter/lighters/item_crickent.bundle";
+
+        private static readonly (Tool Tool, string Bundle)[] ToolBundles =
+        {
+            (Tool.Zibbo, "assets/content/items/barter/lighters/item_zibbo.bundle"),
+            (Tool.GoldZibbo, "assets/content/items/barter/lighters/item_zibbo_gold.bundle"),
+            (Tool.SurvL, "assets/content/items/barter/item_barter_flammable_survlighter/item_barter_flammable_survlighter.bundle"),
+            (Tool.Matches, "assets/content/items/barter/matches/item_matches.bundle"),
+            (Tool.HuntingMatches, "assets/content/items/barter/item_barter_flammable_huntermatches/item_barter_flammable_huntermatches.bundle"),
+        };
+
+        private static Mesh _crickentMesh;
+        private static Material[] _crickentMaterials;
+        private static bool _crickentLoading, _toolsLoading;
+
+        public static async void PreloadLighter()
+        {
+            if ((_crickentMesh != null && _crickentMaterials != null && _crickentMaterials.All(m => m != null)) || _crickentLoading)
+            {
+                return;
+            }
+
+            if (!Singleton<ObjectsFactory>.Instantiated)
+            {
+                SmokerPlugin.Log.LogWarning("Smoker: the game's object factory isn't up, the Crickent fallback model isn't loaded");
+                return;
+            }
+
+            _crickentLoading = true;
+            try
+            {
+                await Load(new[] { CrickentBundle });
+                var renderer = Renderer(Singleton<IEasyAssets>.Instance.GetAsset<GameObject>(CrickentBundle));
+                if (renderer != null)
+                {
+                    _crickentMesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                    _crickentMaterials = renderer.sharedMaterials;
+                }
+
+                SmokerPlugin.Log.LogInfo($"Smoker: Crickent lighter model {(renderer != null ? "loaded" : "not found")}");
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: could not load the Crickent lighter model: {ex.Message}");
+            }
+            finally
+            {
+                _crickentLoading = false;
+            }
+        }
+
+        /// <summary>Each ignition tool's LOD0 materials (shaders, normal and specular maps), shared and never modified, for
+        /// ToolLook. Until (or unless) this finishes the tools are the procedural models.</summary>
+        public static async void PreloadTools()
+        {
+            // the golden cigarette's maps and the wear variants (worker threads, once a session): ready before the first smoke
+            CigaretteArt.PrewarmGold();
+            CigaretteArt.PrewarmWear();
+            foreach (var dead in ToolLook.GameMaterials.Where(kv => kv.Value == null || kv.Value.Length == 0 || kv.Value[0] == null)
+                         .Select(kv => kv.Key).ToList())
+            {
+                ToolLook.GameMaterials.Remove(dead);
+            }
+
+            var wanted = ToolBundles.Where(b => !ToolLook.GameMaterials.ContainsKey(b.Tool)).ToList();
+            if (_toolsLoading || !GameParts.Available || wanted.Count == 0 || !Singleton<ObjectsFactory>.Instantiated)
+            {
+                return;
+            }
+
+            _toolsLoading = true;
+            try
+            {
+                await Load(wanted.Select(b => b.Bundle));
+                var found = new List<string>();
+                foreach (var (tool, bundle) in wanted)
+                {
+                    var renderer = Renderer(Singleton<IEasyAssets>.Instance.GetAsset<GameObject>(bundle));
+                    if (renderer != null && renderer.sharedMaterials.Length > 0 && renderer.sharedMaterials[0] != null)
+                    {
+                        ToolLook.GameMaterials[tool] = renderer.sharedMaterials;
+                        found.Add($"{tool} ({string.Join("/", renderer.sharedMaterials.Select(m => m != null ? m.shader.name : "none"))})");
+                    }
+                }
+
+                SmokerPlugin.Log.LogInfo($"Smoker: ignition tools from the game's models: {(found.Count > 0 ? string.Join(", ", found) : "none found")}");
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: could not load the tools' game models, they stay procedural: {ex.Message}");
+            }
+            finally
+            {
+                _toolsLoading = false;
+            }
+        }
+
+        private static System.Threading.Tasks.Task Load(IEnumerable<string> bundles) =>
+            Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local,
+                bundles.Select(b => new ResourceKey { path = b }).ToArray(), JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken);
+
+        /// <summary>An item prefab's visible model: its most detailed mesh renderer, not a collider (layer 18 or so named).</summary>
+        private static MeshRenderer Renderer(GameObject prefab) =>
+            prefab == null ? null : prefab.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.GetComponent<MeshFilter>()?.sharedMesh != null && r.gameObject.layer != 18
+                            && r.name.IndexOf("collid", StringComparison.OrdinalIgnoreCase) < 0
+                            && r.name.IndexOf("colid", StringComparison.OrdinalIgnoreCase) < 0)
+                .OrderByDescending(r => r.GetComponent<MeshFilter>().sharedMesh.vertexCount)
+                .FirstOrDefault();
+
+        /// <summary>The held disposable's model: the detailed procedural lighter (CigaretteLook), or the game's Crickent if
+        /// that can't be built. In the Crickent's frame, held at PropLayout.LighterScale (a real 8.5 cm lighter: the fist
+        /// closes around it and the flame clears the fingers, as fitted in tools/clips).</summary>
+        public static void DressLighter(Transform lighter)
+        {
+            var model = Hierarchy.MeshChild(lighter, "Model");
+            model.localScale = Vector3.one * PropLayout.LighterScale;
+            if (PropKit.Opaque != null && CigaretteLook.DressLighter(model, PropKit.Opaque))
+            {
+                return;
+            }
+
+            if (_crickentMesh == null)
+            {
+                PreloadLighter();
+                return;
+            }
+
+            var filter = model.GetComponent<MeshFilter>();
+            if (filter.sharedMesh != _crickentMesh)
+            {
+                filter.sharedMesh = _crickentMesh;
+                model.GetComponent<MeshRenderer>().sharedMaterials = _crickentMaterials;
+            }
+        }
+    }
+}

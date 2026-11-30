@@ -1,3 +1,4 @@
+using System;
 using Comfort.Common;
 using EFT;
 using EFT.HealthSystem;
@@ -7,6 +8,10 @@ using JsonType;
 
 namespace Smoker.Client
 {
+    /// <summary>What a pack's inspect window and tooltips say. The server describes the whole pack (its use time, energy,
+    /// hydration and painkiller are a pack's worth, spread over every cigarette), but one use smokes one cigarette: each
+    /// figure is shown for one. The buzz (a stimulator buff set the client applies itself, RaidTracker) is listed too, so
+    /// it shows with the game's own stimulant rows.</summary>
     [HarmonyPatch(typeof(FoodDrink), MethodType.Constructor, typeof(string), typeof(FoodDrinkTemplate))]
     internal static class PackEffects
     {
@@ -18,53 +23,56 @@ namespace Smoker.Client
                 return;
             }
 
-            PerCigarette(__instance);
-            AddRush(__instance);
-        }
-
-        private static void PerCigarette(FoodDrink pack)
-        {
-            var n = pack.FoodDrinkComponent?.MaxResource ?? 0f;
-            var health = pack.HealthEffectsComponent;
-            if (n <= 1f)
+            var perPack = __instance.FoodDrinkComponent?.MaxResource ?? 0f;
+            if (perPack > 1f)
             {
-                return;
-            }
-
-            foreach (var attribute in pack.Attributes)
-            {
-                var name = attribute.Name;
-                switch (attribute.Id)
+                foreach (var attribute in __instance.Attributes)
                 {
-                    case EItemAttributeId id when id == EItemAttributeId.UseTime:
-                        var time = (health.UseTime / n).ToString("0.#");
-                        attribute.StringValue = () => time + "sec".Localized();
-                        attribute.FullStringValue = () => "USE TIME".Localized() + " " + time + "sec".Localized();
-                        break;
-                    case EHealthFactorType factor when health.HealthEffects != null && health.HealthEffects.TryGetValue(factor, out var spec):
-                        var one = new HealthEffectSpecification { Delay = spec.Delay, Duration = spec.Duration / n, Value = spec.Value / n };
-                        attribute.Base = () => one.Value;
-                        attribute.StringValue = () => one.GetStringValue();
-                        attribute.FullStringValue = () => one.GetFullStringValue(name);
-                        break;
-                    case EDamageEffectType type when health.DamageEffects != null && health.DamageEffects.TryGetValue(type, out var damage):
-                        var cut = new DamageEffectSpecification
-                        {
-                            Delay = damage.Delay,
-                            Duration = damage.Duration / n,
-                            FadeOut = damage.FadeOut,
-                            Cost = damage.Cost,
-                            HealthPenaltyMin = damage.HealthPenaltyMin,
-                            HealthPenaltyMax = damage.HealthPenaltyMax,
-                        };
-                        attribute.StringValue = () => cut.GetStringValue();
-                        attribute.FullStringValue = () => cut.GetFullStringValue(name);
-                        break;
+                    ShowOne(attribute, __instance.HealthEffectsComponent, perPack);
                 }
             }
+
+            ListBuzz(__instance);
         }
 
-        private static void AddRush(FoodDrink pack)
+        /// <summary>One attribute row rewritten for a single cigarette, if it is one the pack's total scales.</summary>
+        private static void ShowOne(ItemAttribute row, HealthEffectsComponent pack, float perPack)
+        {
+            if (row.Id is EItemAttributeId id && id == EItemAttributeId.UseTime)
+            {
+                var seconds = (pack.UseTime / perPack).ToString("0.#");
+                Show(row, () => seconds + "sec".Localized(), () => "USE TIME".Localized() + " " + seconds + "sec".Localized());
+            }
+            else if (row.Id is EHealthFactorType factor && pack.HealthEffects != null && pack.HealthEffects.TryGetValue(factor, out var total))
+            {
+                var one = new HealthEffectSpecification { Delay = total.Delay, Duration = total.Duration / perPack, Value = total.Value / perPack };
+                row.Base = () => one.Value;
+                Show(row, () => one.GetStringValue(), () => one.GetFullStringValue(row.Name));
+            }
+            else if (row.Id is EDamageEffectType damage && pack.DamageEffects != null && pack.DamageEffects.TryGetValue(damage, out var whole))
+            {
+                var one = new DamageEffectSpecification
+                {
+                    Delay = whole.Delay,
+                    Duration = whole.Duration / perPack,
+                    FadeOut = whole.FadeOut,
+                    Cost = whole.Cost,
+                    HealthPenaltyMin = whole.HealthPenaltyMin,
+                    HealthPenaltyMax = whole.HealthPenaltyMax,
+                };
+                Show(row, () => one.GetStringValue(), () => one.GetFullStringValue(row.Name));
+            }
+        }
+
+        private static void Show(ItemAttribute row, Func<string> value, Func<string> full)
+        {
+            row.StringValue = value;
+            row.FullStringValue = full;
+        }
+
+        /// <summary>The buzz as the item's stimulator rows: the variant's own buff set, else the standard one, if the game's
+        /// globals know it (the server registers every set).</summary>
+        private static void ListBuzz(FoodDrink pack)
         {
             if (!string.IsNullOrEmpty(pack.HealthEffectsComponent.StimulatorBuffs) || !Singleton<GlobalConfiguration>.Instantiated)
             {
@@ -74,21 +82,20 @@ namespace Smoker.Client
             var set = Backend.VariantOf(pack.TemplateId.ToString())?.BuffSet;
             if (string.IsNullOrEmpty(set))
             {
-                set = Backend.Config?.Relief?.CalmBuffSet;
+                set = RaidTracker.StandardBuzz;
             }
 
-            var buffs = Singleton<GlobalConfiguration>.Instance.Health?.Effects?.Stimulator?.Buffs;
-            if (string.IsNullOrEmpty(set) || buffs == null || !buffs.ContainsKey(set))
+            var known = Singleton<GlobalConfiguration>.Instance.Health?.Effects?.Stimulator?.Buffs;
+            if (known != null && known.ContainsKey(set))
             {
-                return;
+                new StimulatorBuffsComponent(pack, new NamedBuffSet(set)).SetupStimulatorBuffsAttributes(pack);
             }
-
-            new StimulatorBuffsComponent(pack, new BuffSetName(set)).SetupStimulatorBuffsAttributes(pack);
         }
 
-        private sealed class BuffSetName : IStimulatorBuffsComponentTemplate
+        /// <summary>The template the game's stimulator component reads its buff set's name from.</summary>
+        private sealed class NamedBuffSet : IStimulatorBuffsComponentTemplate
         {
-            public BuffSetName(string name) => StimulatorBuffs = name;
+            public NamedBuffSet(string name) => StimulatorBuffs = name;
 
             public string StimulatorBuffs { get; }
         }

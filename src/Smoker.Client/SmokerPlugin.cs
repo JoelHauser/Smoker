@@ -8,7 +8,7 @@ namespace Smoker.Client
 {
     internal enum LightVariant { Auto, Shield, TwoStrike, Open }
 
-    // the grip a smoke is held in (SmokeClips in CigaretteVisuals, in this order)
+    // the grip a smoke is held in (ClipLibrary.SmokeClips, in this order)
     internal enum GripChoice { Auto, V, Pinch, Cupped }
 
     // the small draws that get a cigarette going while the flame is at the tip (Joel's brief, point 3)
@@ -34,8 +34,6 @@ namespace Smoker.Client
         public const string Version = "0.2.1";
 
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Enabled;
-        internal static ConfigEntry<bool> ShowNotifications;
         internal static ConfigEntry<bool> ShowSmokeInfo;
         internal static ConfigEntry<bool> LookDown;
         internal static ConfigEntry<bool> DebugLog;
@@ -63,9 +61,7 @@ namespace Smoker.Client
         private void Awake()
         {
             Log = Logger;
-            Enabled = Config.Bind("General", "Enabled", true, "Track addiction and withdrawal. One cigarette per use always applies.");
-            ShowNotifications = Config.Bind("General", "Notifications", true, "Craving, withdrawal and milestone messages.");
-            ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack and your addiction.");
+            ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack.");
             SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", 30f,
                 new ConfigDescription("How long one cigarette lasts, from use to the throw-away; the PMC fills it with drags and " +
                                       "pauses and the cigarette burns down over it. Takes effect on the next cigarette. 0 uses the " +
@@ -142,19 +138,22 @@ namespace Smoker.Client
                 new ConfigDescription("How light the smoke is drawn, on top of what the scene's light gives it (1 = as made).",
                     new AcceptableValueRange<float>(0.5f, 1.5f)));
 
-            // the cigarette's shader is automatic (GameFinish): the old on/off setting is ignored and taken out of the file
+            // settings that no longer exist, taken out of the file: the cigarette's shader is automatic (GameFinish); the
+            // tracker switch and its messages went with the systems they controlled
             Config.Remove(Config.Bind("Visuals", "Game shader on cigarettes", true).Definition);
+            Config.Remove(Config.Bind("General", "Enabled", true).Definition);
+            Config.Remove(Config.Bind("General", "Notifications", true).Definition);
             Config.Save();
 
             Backend.LoadConfig();
 
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(SmokerPlugin).Assembly);
-            CigaretteVisuals.Patch(harmony);
+            HandsSetup.Patch(harmony);
             LighterRule.Patch(harmony);
             PackArt.Patch(harmony);
 
-            gameObject.AddComponent<Addiction>();
+            gameObject.AddComponent<RaidTracker>();
             Log.LogInfo($"Smoker {Version} loaded");
         }
 

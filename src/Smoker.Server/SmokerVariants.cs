@@ -127,9 +127,6 @@ public sealed class VariantGameplay
     /// <summary>Seconds one cigarette lasts when the client's 'Smoke duration' is 0; empty: packs.smokeSeconds.</summary>
     public double? SmokeSeconds { get; set; }
 
-    /// <summary>Nicotine per cigarette relative to a standard cigarette (1). Scales exposure and addiction, not the buzz's length.</summary>
-    public double Nicotine { get; set; } = 1;
-
     /// <summary>Name of an entry in effectProfiles.</summary>
     public string EffectProfile { get; set; } = "standard";
 
@@ -230,7 +227,6 @@ public sealed class ResolvedVariant
     public string? FilterTexture { get; set; }
     public string? FilterEndTexture { get; set; }
     public string? BandColor { get; set; }
-    public double Nicotine { get; set; } = 1;
     public string BuffSet { get; set; } = "";
 
     /// <summary>The variant this item belongs to.</summary>
@@ -295,7 +291,6 @@ public static class Variants
             ShortName = "Menthol",
             Description = "A pack of Wilston menthols. Same smoke, greener pack, harder to come by.",
             Look = new VariantLook { Cigarette = "Wilston", PackTint = "#8FE0B0" },
-            Gameplay = new VariantGameplay { Nicotine = 0.8 },
             Loot = new VariantLoot { Rarity = 0.25 },
         },
     ];
@@ -402,11 +397,6 @@ public static class Variants
         if (g.SmokeSeconds is not null && (!double.IsFinite(g.SmokeSeconds.Value) || g.SmokeSeconds <= 0 || g.SmokeSeconds > 600))
         {
             errors.Add("gameplay.smokeSeconds must be above 0 and at most 600");
-        }
-
-        if (!double.IsFinite(g.Nicotine) || g.Nicotine < 0 || g.Nicotine > 3)
-        {
-            errors.Add("gameplay.nicotine must be 0-3 (1 = a standard cigarette)");
         }
 
         if (!config.EffectProfiles.ContainsKey(g.EffectProfile ?? ""))

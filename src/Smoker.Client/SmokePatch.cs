@@ -7,9 +7,13 @@ using UnityEngine;
 
 namespace Smoker.Client
 {
+    /// <summary>A smoke starting: the game is about to apply the pack (DoMedEffect) for your player. It takes exactly one
+    /// cigarette, whatever amount the caller asked for, and marks the pack as the one starting for SmokeDurationPatch.</summary>
     [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.DoMedEffect))]
     internal static class SmokePatch
     {
+        /// <summary>Taken off the one cigarette asked for, so the float sum of the pack's resource never rounds down past a
+        /// whole cigarette (a pack of 20 used up after 19).</summary>
         internal const float Margin = 0.001f;
 
         public static bool IsPack(Item item) => item is FoodDrink && Backend.PackIds.Contains(item.TemplateId.ToString());
@@ -22,21 +26,25 @@ namespace Smoker.Client
         [HarmonyPrefix]
         private static void Prefix(ActiveHealthController __instance, Item item, ref float? amount)
         {
-            if (!(item is FoodDrink food) || !IsPack(item) || __instance.Player == null || !__instance.Player.IsYourPlayer)
+            if (!(item is FoodDrink pack) || !IsPack(pack) || __instance.Player == null || !__instance.Player.IsYourPlayer)
             {
                 return;
             }
 
-            Starting = item;
-
-            var component = food.FoodDrinkComponent;
-            if (component.MaxResource <= 0f || component.HpPercent <= 0f)
+            Starting = pack;
+            var resource = pack.FoodDrinkComponent;
+            if (resource.MaxResource > 0f && resource.HpPercent > 0f)
             {
-                return;
+                amount = OneCigarette(resource.HpPercent, resource.MaxResource);
             }
+        }
 
-            var cigarette = Mathf.Min(1f, component.HpPercent);
-            amount = (cigarette > Margin * 2f ? cigarette - Margin : cigarette) / component.MaxResource;
+        /// <summary>The share of the pack one cigarette is: the last one (or the last part of one) as it is, otherwise one
+        /// cigarette less the margin.</summary>
+        internal static float OneCigarette(float left, float perPack)
+        {
+            var cigarette = Mathf.Min(1f, left);
+            return (cigarette > Margin * 2f ? cigarette - Margin : cigarette) / perPack;
         }
 
         [HarmonyFinalizer]

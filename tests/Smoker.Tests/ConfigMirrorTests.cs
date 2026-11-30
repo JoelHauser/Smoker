@@ -1,0 +1,77 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using Newtonsoft.Json;
+using Xunit;
+using ClientConfig = Smoker.Client.SmokerConfig;
+using ClientVariant = Smoker.Client.VariantInfo;
+using ServerConfig = Smoker.Server.SmokerConfig;
+
+namespace Smoker.Tests
+{
+    /// <summary>The client keeps its own copy of the config it reads from the server (Models.cs): its defaults are what it
+    /// uses before the server answers, and its field names are what it reads from the server's JSON. These catch the two
+    /// drifting apart.</summary>
+    public class ConfigMirrorTests
+    {
+        private static readonly JsonSerializerSettings ClientRead = new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace };
+
+        /// <summary>Before the server answers, the client must already agree with the server's defaults.</summary>
+        [Fact]
+        public void ClientDefaultsMatchTheServer()
+        {
+            var server = new ServerConfig();
+            var client = new ClientConfig();
+            Assert.Equal(server.Enabled, client.Enabled);
+            Assert.Equal(server.Packs.Ids, client.Packs.Ids);
+            Assert.Equal(server.Packs.LighterIds, client.Packs.LighterIds);
+            Assert.Equal(server.Packs.RequireLighter, client.Packs.RequireLighter);
+        }
+
+        /// <summary>What the server sends (its own serializer) read by the client (its own reader) keeps every value.</summary>
+        [Fact]
+        public void ServerJsonReadsIntoTheClient()
+        {
+            var server = new ServerConfig();
+            server.Enabled = false;
+            server.Packs.RequireLighter = true;
+            server.Packs.Ids = new() { "aaaaaaaaaaaaaaaaaaaaaaaa" };
+            server.Packs.LighterIds = new() { "bbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccc" };
+            var json = System.Text.Json.JsonSerializer.Serialize(server, Smoker.Server.SmokerJson.Write);
+            var client = JsonConvert.DeserializeObject<ClientConfig>(json, ClientRead);
+            Assert.False(client.Enabled);
+            Assert.True(client.Packs.RequireLighter);
+            Assert.Equal(server.Packs.Ids, client.Packs.Ids);
+            Assert.Equal(server.Packs.LighterIds, client.Packs.LighterIds);
+        }
+
+        /// <summary>Every per-brand field the client reads is one the server sends, and the values survive the trip.</summary>
+        [Fact]
+        public void VariantFieldsMatch()
+        {
+            var sent = typeof(Smoker.Server.ResolvedVariant).GetProperties().Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var read = typeof(ClientVariant).GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => f.Name).ToList();
+            Assert.DoesNotContain(read, n => !sent.Contains(n));
+
+            var variant = new Smoker.Server.ResolvedVariant
+            {
+                Id = "menthol", VariantId = "menthol", ItemId = "6b08abfe0e966668cdd164a1", Cloned = true, Cigarette = "Wilston",
+                PackTint = "#8FE0B0", PackLayout = "faces", PackGloss = 0.4, BandColor = "#112233", BuffSet = "Buffs_Smoker_Calm",
+                DurationScale = 0.8, RequireLighter = true,
+            };
+            var json = System.Text.Json.JsonSerializer.Serialize(variant, Smoker.Server.SmokerJson.Write);
+            var client = JsonConvert.DeserializeObject<ClientVariant>(json, ClientRead);
+            Assert.Equal("menthol", client.Id);
+            Assert.Equal(variant.ItemId, client.ItemId);
+            Assert.True(client.Cloned);
+            Assert.Equal("Wilston", client.Cigarette);
+            Assert.Equal("#8FE0B0", client.PackTint);
+            Assert.Equal("faces", client.PackLayout);
+            Assert.Equal(0.4f, client.PackGloss.Value, 5);
+            Assert.Equal("#112233", client.BandColor);
+            Assert.Equal("Buffs_Smoker_Calm", client.BuffSet);
+            Assert.Equal(0.8f, client.DurationScale.Value, 5);
+            Assert.True(client.RequireLighter);
+        }
+    }
+}

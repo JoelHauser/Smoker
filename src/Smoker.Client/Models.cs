@@ -1,16 +1,8 @@
 using System.Collections.Generic;
-using Newtonsoft.Json;
 
 namespace Smoker.Client
 {
 #pragma warning disable CS0649
-    internal sealed class StateResponse
-    {
-        public SavedState State;
-        public SmokerConfig Config;
-        public List<VariantInfo> Variants;
-    }
-
     internal sealed class ConfigResponse
     {
         public SmokerConfig Config;
@@ -34,42 +26,18 @@ namespace Smoker.Client
         public string FilterTexture;
         public string FilterEndTexture;
         public string BandColor;
-        public float Nicotine = 1f;
         public string BuffSet = "";
         public string VariantId = "";
         public float? DurationScale;                 // x the smoke's length (burn rate)
         public bool? RequireLighter;                 // overrides packs.requireLighter
     }
 
-    internal sealed class SavedState
-    {
-        [JsonProperty("addiction")] public float Addiction;
-
-        [JsonProperty("sinceLastSmoke")] public float SinceLastSmoke = -1;
-
-        [JsonProperty("smoked")] public int Smoked;
-    }
-
+    /// <summary>The part of the server's config.json the client reads (Smoker.Server.SmokerConfig). Its defaults are what
+    /// the client uses until the server answers; ConfigMirrorTests checks they and the field names match the server's.</summary>
     internal sealed class SmokerConfig
     {
         public bool Enabled = true;
         public PackConfig Packs = new PackConfig();
-        public ReliefConfig Relief = new ReliefConfig();
-        public AddictionConfig Addiction = new AddictionConfig();
-        public WithdrawalConfig Withdrawal = new WithdrawalConfig();
-        public OverdoConfig Overdo = new OverdoConfig();
-    }
-
-    internal sealed class OverdoConfig
-    {
-        public int ChainLimit = 3;
-        public float ChainWindowSeconds = 120;
-        public string BuffSet = "Buffs_Smoker_Overdo";
-        public float CoughSeconds = 120;
-        public float CoughIntervalMin = 10;
-        public float CoughIntervalMax = 22;
-        public string CoughPhrase = "Toxic";
-        public string Message = "Too many, too fast. You can't stop coughing.";
     }
 
     internal sealed class PackConfig
@@ -93,50 +61,6 @@ namespace Smoker.Client
             "57347b8b24597737dd42e192",     // Classic matches
             "5939a00786f7742fe8132936",     // Golden Zibbo lighter
         };
-    }
-
-    internal sealed class ReliefConfig
-    {
-        public bool RemoveTremor = true;
-        public float TunnelVisionCut = 1f;
-        public float ContusionCut = 0.75f;
-        public float StunCut = 0.5f;
-        public float NegativeBuffCut = 0.6f;
-        public float PositiveBuffBoost = 0.25f;
-        public float PositiveBuffBoostMaxSeconds = 90;
-        public float PositiveBuffBoostCap = 0.4f;
-        public string CalmBuffSet = "Buffs_Smoker_Calm";
-        public float RepeatWindowSeconds = 90;
-        public float RepeatFactor = 0.5f;
-    }
-
-    internal sealed class AddictionConfig
-    {
-        public float PerCigarette = 1.5f;
-        public float Ceiling = 110;
-        public float Threshold = 20;
-        public float WindowMinutesLight = 25;
-        public float WindowMinutesHeavy = 6;
-        public float RampMinutes = 15;
-        public float RecoveryPerMinute = 0.1f;
-    }
-
-    internal sealed class WithdrawalConfig
-    {
-        public float IntervalSecondsMild = 150;
-        public float IntervalSecondsSevere = 45;
-        public float Jitter = 0.3f;
-        public float CravingNoticeAt = 0.05f;
-        public List<WithdrawalEffect> Effects = new List<WithdrawalEffect>();
-    }
-
-    internal sealed class WithdrawalEffect
-    {
-        public string BuffSet = "";
-        public float MinSeverity;
-        public float MaxSeverity = 1;
-        public float Weight = 1;
-        public string Message;
     }
 #pragma warning restore CS0649
 }

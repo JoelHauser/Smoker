@@ -24,7 +24,7 @@ namespace Smoker.Client
         public const float GripZ = 0.029f;
 
         /// <summary>Filter end to the lit end: style_classic.LIT.</summary>
-        public const float TipZ = 0.0825f;
+        public const float TipZ = PropLayout.TipZ;
 
         /// <summary>The hands prefab's squash the clips are authored with: preview.SQUASH (the game's at FOV 65).</summary>
         public const float AuthoredSquash = 0.79f;

@@ -11,7 +11,7 @@ namespace Smoker.Client
     /// tangents, its pivot (the part's rest localPosition, rest pose closed), and which of the game prefab's materials
     /// each submesh draws with; plus the points the flames and clips use (wick, jet...). The game's meshes aren't
     /// readable at runtime, so this geometry has to come with the mod; the materials never do: they are the game's own,
-    /// taken from the item prefabs (CigaretteVisuals.PreloadTools). Missing or unreadable data leaves Available false and
+    /// taken from the item prefabs (GameModels.PreloadTools). Missing or unreadable data leaves Available false and
     /// the tools fall back to the procedural models (ToolArt).</summary>
     internal static class GameParts
     {

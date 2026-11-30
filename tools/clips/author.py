@@ -374,8 +374,8 @@ def main():
                     objs[t["m_Name"]].save_typetree(t)
                     kept.append(t["m_Name"])
         print(f"kept from the previous build (not re-solved): {sorted(kept)}", flush=True)
-    import strip_audio
-    strip_audio.strip(env)              # (the sounds ship in the DLL; an inherited lighter.mp3 came with the base bundle)
+    import bundle_clean
+    print(f"bundle: {bundle_clean.clean(env)}")   # clips, shaders and carrier materials only (props are built in code)
     data = env.file.save(packer="original")
     with open(OUT, "wb") as fh:
         fh.write(data)
@@ -391,6 +391,9 @@ def main():
               for n, _ in o.read_typetree()["m_Container"] if n.endswith(".anim")}
     if not set(built) <= listed:
         sys.exit(f"clips missing from the bundle's container: {sorted(set(built) - listed)}")
+    problems = bundle_clean.check(env2)
+    if problems:
+        sys.exit("bundle not clean: " + "; ".join(problems))
     print(f"wrote {OUT} ({os.path.getsize(OUT)} bytes), container lists {sorted(listed)}")
 
 
