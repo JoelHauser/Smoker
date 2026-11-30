@@ -3,14 +3,12 @@ using System.Text.Json.Serialization;
 
 namespace Smoker.Server;
 
+/// <summary>config.json. The property names are the file's keys (camelCase): renaming one loses that setting from every
+/// existing file, so they stay as they are.</summary>
 public sealed class SmokerConfig
 {
     public bool Enabled { get; set; } = true;
     public PackConfig Packs { get; set; } = new();
-    public ReliefConfig Relief { get; set; } = new();
-    public AddictionConfig Addiction { get; set; } = new();
-    public WithdrawalConfig Withdrawal { get; set; } = new();
-    public OverdoConfig Overdo { get; set; } = new();
 
     /// <summary>Every kind of cigarette pack (SmokerVariants.cs). Adding a brand = adding an entry here; see docs/variants.md.</summary>
     public List<VariantConfig> Variants { get; set; } = Smoker.Server.Variants.Defaults();
@@ -19,34 +17,25 @@ public sealed class SmokerConfig
 
     public Dictionary<string, List<BuffConfig>> BuffSets { get; set; } = DefaultBuffSets();
 
-    private static BuffConfig Skill(string skill, double value, double seconds, double delay = 1) =>
-        new() { BuffType = "SkillRate", SkillName = skill, Value = value, Duration = seconds, Delay = delay };
-
-    private static BuffConfig Rate(string type, double value, double seconds, double delay = 1) =>
-        new() { BuffType = type, Value = value, Duration = seconds, Delay = delay };
-
-    private static BuffConfig Effect(string type, double seconds) =>
-        new() { BuffType = type, Duration = seconds, AbsoluteValue = false };
-
-    private static Dictionary<string, List<BuffConfig>> DefaultBuffSets() => new()
+    /// <summary>The standard buzz: 4 minutes calmer and sharper with a minute's healing at the start, then a minute's
+    /// comedown.</summary>
+    private static Dictionary<string, List<BuffConfig>> DefaultBuffSets()
     {
-        ["Buffs_Smoker_Calm"] =
-        [
-            Rate("HealthRate", 1, 60),
-            Skill("StressResistance", 15, 240), Skill("Attention", 10, 240), Skill("Perception", 10, 240), Skill("Endurance", 10, 240),
-            Skill("StressResistance", -10, 60, 241), Rate("EnergyRate", -0.08, 60, 241),
-        ],
-        ["Buffs_Smoker_Overdo"] = [Rate("MaxStamina", -20, 120), Rate("StaminaRate", -1, 120)],
-        ["Buffs_Smoker_W_Restless"] = [Skill("StressResistance", -5, 240), Skill("Attention", -5, 240)],
-        ["Buffs_Smoker_W_Hunger"] = [Rate("EnergyRate", -0.06, 180), Rate("HydrationRate", -0.04, 180)],
-        ["Buffs_Smoker_W_Shakes"] = [Effect("HandsTremor", 25)],
-        ["Buffs_Smoker_W_Breath"] = [Rate("MaxStamina", -15, 240), Rate("StaminaRate", -0.5, 240)],
-        ["Buffs_Smoker_W_Headache"] = [Effect("Pain", 45)],
-        ["Buffs_Smoker_W_ShakesBad"] = [Effect("HandsTremor", 60), Skill("StressResistance", -10, 180)],
-        ["Buffs_Smoker_W_Tunnel"] = [Effect("QuantumTunnelling", 25)],
-        ["Buffs_Smoker_W_Dizzy"] = [new BuffConfig { BuffType = "Contusion", Value = 1, Duration = 8, AbsoluteValue = false, AppliesTo = ["Head"] }],
-        ["Buffs_Smoker_W_Sick"] = [Rate("HealthRate", -0.15, 60), Rate("EnergyRate", -0.1, 120), Rate("HydrationRate", -0.1, 120)],
-    };
+        const double buzz = 240, comedown = 60;
+        return new()
+        {
+            [PackDescription.StandardBuzz] =
+            [
+                BuffConfig.Rate("HealthRate", 1, 60),
+                BuffConfig.Skill("StressResistance", 15, buzz),
+                BuffConfig.Skill("Attention", 10, buzz),
+                BuffConfig.Skill("Perception", 10, buzz),
+                BuffConfig.Skill("Endurance", 10, buzz),
+                BuffConfig.Skill("StressResistance", -10, comedown, after: buzz),
+                BuffConfig.Rate("EnergyRate", -0.08, comedown, after: buzz),
+            ],
+        };
+    }
 }
 
 public sealed class PackConfig
@@ -91,91 +80,19 @@ public sealed class PackConfig
     public bool Describe { get; set; } = true;
 }
 
-public sealed class ReliefConfig
-{
-    public bool RemoveTremor { get; set; } = true;
-
-    public double TunnelVisionCut { get; set; } = 1;
-    public double ContusionCut { get; set; } = 0.75;
-    public double StunCut { get; set; } = 0.5;
-
-    public double NegativeBuffCut { get; set; } = 0.6;
-
-    public double PositiveBuffBoost { get; set; } = 0.25;
-
-    public double PositiveBuffBoostMaxSeconds { get; set; } = 90;
-    public double PositiveBuffBoostCap { get; set; } = 0.4;
-
-    public string CalmBuffSet { get; set; } = "Buffs_Smoker_Calm";
-
-    public double RepeatWindowSeconds { get; set; } = 90;
-
-    public double RepeatFactor { get; set; } = 0.5;
-}
-
-public sealed class AddictionConfig
-{
-    public double PerCigarette { get; set; } = 1.5;
-
-    public double Ceiling { get; set; } = 110;
-
-    public double Threshold { get; set; } = 20;
-
-    public double WindowMinutesLight { get; set; } = 25;
-    public double WindowMinutesHeavy { get; set; } = 6;
-
-    public double RampMinutes { get; set; } = 15;
-
-    public double RecoveryPerMinute { get; set; } = 0.1;
-}
-
-public sealed class WithdrawalConfig
-{
-    public double IntervalSecondsMild { get; set; } = 150;
-    public double IntervalSecondsSevere { get; set; } = 45;
-    public double Jitter { get; set; } = 0.3;
-
-    public double CravingNoticeAt { get; set; } = 0.05;
-
-    public List<WithdrawalEffect> Effects { get; set; } =
-    [
-        new() { BuffSet = "Buffs_Smoker_W_Restless", MinSeverity = 0.05, Weight = 3, Message = "You're getting restless. You need a smoke." },
-        new() { BuffSet = "Buffs_Smoker_W_Hunger", MinSeverity = 0.15, Weight = 2, Message = "Your stomach churns." },
-        new() { BuffSet = "Buffs_Smoker_W_Shakes", MinSeverity = 0.25, MaxSeverity = 0.6, Weight = 3, Message = "Your hands won't stop shaking." },
-        new() { BuffSet = "Buffs_Smoker_W_Breath", MinSeverity = 0.35, Weight = 2, Message = "You're short of breath." },
-        new() { BuffSet = "Buffs_Smoker_W_Headache", MinSeverity = 0.5, Weight = 2, Message = "A pounding headache sets in." },
-        new() { BuffSet = "Buffs_Smoker_W_ShakesBad", MinSeverity = 0.6, Weight = 3, Message = "The shakes are getting worse." },
-        new() { BuffSet = "Buffs_Smoker_W_Tunnel", MinSeverity = 0.6, Weight = 2, Message = "Your vision narrows." },
-        new() { BuffSet = "Buffs_Smoker_W_Dizzy", MinSeverity = 0.75, Weight = 2, Message = "A wave of dizziness hits you." },
-        new() { BuffSet = "Buffs_Smoker_W_Sick", MinSeverity = 0.85, Weight = 1, Message = "You feel sick to your core." },
-    ];
-}
-
-public sealed class OverdoConfig
-{
-    public int ChainLimit { get; set; } = 3;
-    public double ChainWindowSeconds { get; set; } = 120;
-    public string BuffSet { get; set; } = "Buffs_Smoker_Overdo";
-    public double CoughSeconds { get; set; } = 120;
-    public double CoughIntervalMin { get; set; } = 10;
-    public double CoughIntervalMax { get; set; } = 22;
-
-    public string CoughPhrase { get; set; } = "Toxic";
-
-    public string Message { get; set; } = "Too many, too fast. You can't stop coughing.";
-}
-
-public sealed class WithdrawalEffect
-{
-    public string BuffSet { get; set; } = "";
-    public double MinSeverity { get; set; }
-    public double MaxSeverity { get; set; } = 1;
-    public double Weight { get; set; } = 1;
-    public string? Message { get; set; }
-}
-
+/// <summary>One entry of a buff set, as the game's stimulator buffs take it. Delay counts from the end of the smoke; the
+/// game starts every buff at least 1 s in.</summary>
 public sealed class BuffConfig
 {
+    /// <summary>A skill raised (or lowered) by `value` levels for `seconds`, starting `after` seconds past the first.</summary>
+    public static BuffConfig Skill(string skill, double value, double seconds, double after = 0) =>
+        new() { BuffType = "SkillRate", SkillName = skill, Value = value, Duration = seconds, Delay = 1 + after };
+
+    /// <summary>A rate (HealthRate, EnergyRate, StaminaRate...) changed by `perSecond` for `seconds`, starting `after`
+    /// seconds past the first.</summary>
+    public static BuffConfig Rate(string type, double perSecond, double seconds, double after = 0) =>
+        new() { BuffType = type, Value = perSecond, Duration = seconds, Delay = 1 + after };
+
     public string BuffType { get; set; } = "";
     public double Chance { get; set; } = 1;
     public double Delay { get; set; } = 1;

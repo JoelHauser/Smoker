@@ -34,7 +34,7 @@ WHAT THE PASS IS:
   src/Smoker.Client/Audio. 23 CC0 recordings (tools/audio/CREDITS.md), mastered toward the game's own mechanisms (master.py), the takes
   PICKED BY EAR by Joel (apply_picks.py; page .work/pass6/sounds/sounds.html). Claude can't hear: make a page, let Joel pick. The wheel
   sounds at the click, ignition follows the flame, the catch the ember, draw and exhale the burn. Freesound sources: .work/pass6/src.
-- Nothing inherited plays or ships: lighter.mp3 is out of both bundles (tools/clips/strip_audio.py, run by author.py on every build), the
+- Nothing inherited plays or ships: lighter.mp3 is out of both bundles (tools/clips/bundle_clean.py, run by author.py on every build), the
   synthetic ToolSounds and PlayLighter are gone.
 - Shield on all 21 light-ups (2026-11-29, replacing the pose of 65d4ac6: Joel, "too close to the screen ... the end of the cig and the
   lighter in the center of the palm"): shield.py now holds one pinned pose, past the tip, the palm toward flame and eye. cup_for moves it as
@@ -56,6 +56,25 @@ LESSONS: run scripts written with the Write tool (heredocs with quotes broke sev
 A pose fit that scores only coverage finds poses no person would hold. Fits that pass on paper still need Joel's eye.
 
 ## Facts to keep (from the passes before; history is in git)
+
+Props and the bundle (2026-11-30: nothing of the original Nicotine assets left)
+- The cigarette, the lighter's flame root and the plain exhale are built in code (PropKit.cs) from PropLayout.cs, the one place
+  their numbers live (tools/clips/proplayout.py mirrors it for the previews; PropLayoutTests checks both). The clips animate
+  them by name (SmokerCigarette, SmokerLighter/Flame, SmokerCigarette/Ember): renaming a part stops it moving.
+- smoker.bundle holds only the clips, Unity's Standard and legacy particle shaders, and three bare carrier materials
+  (smoker_opaque, smoker_glow with _EMISSION, smoker_particles) that every material is cloned from. Its internal file is
+  CAB-dc20e0eb... (its own name: no clash with another mod's bundle). A DLL and a bundle from before this must not be mixed.
+- tools/clips/bundle_clean.py strips and checks a bundle; author.py runs it on every build and refuses an unclean result.
+- The 4 base clips in smoker.base.bundle are still Nicotine's motion (the pipeline's reference pose and entry pose come from
+  them). Replacing them with the game's own snack clips needs a full rebuild on the home PC (Joel chose to leave it for now).
+- Client layout: HandsSetup (dresses the hands prefab, first and third person), ClipLibrary + ClipRoles (bundle, clips,
+  which game state plays which clip: tested), GameModels (the game's Crickent and tool materials), PropKit/PropLayout (props),
+  ClipLook + BoneSnapshot (the view following the clip; pack bones put back), HandsClaim (is this smoke still the hands'),
+  UseClock (the use's med effect and time left), SnackSounds (the snack's sounds muted), SmokeProbe (F12 diagnostics),
+  Hierarchy (find/remove/mesh-child helpers), RaidTracker (raid start/end, the buzz). LighterRule also patches player types
+  from assemblies loaded later (Fika). Unity objects: compare with == null, never ?. or ?? (they skip Unity's destroyed check).
+- Server: PackItem (a pack as a smokable food item), PackDescription (its text, pure and tested), SmokerContext (config.json:
+  upgraded in place with the old file kept as config.json.bak).
 
 Squash and frames
 - EFT squashes the first-person hands along the view (Player.RibcageScaleCurrent: 1 at FOV 50, 0.79 at 65, 0.65 at 75). FRAME ORDER: animator
@@ -102,8 +121,7 @@ Server and variants
 - Data-driven variants: docs/variants.md; SmokerVariants (validation), SmokerDatabase (CreateItemFromClone at Preload+80100). Client: Backend.LoadConfig
   blocks at Awake; PackArt postfixes ObjectsFactory.CreateItemAsync with property blocks (pooled models are shared by prefab: restore or they
   keep the last look) and NEVER awaits in the wrapper. JSON fields that only the other side reads look unused in one assembly.
-- The owner's systems brief: docs/brief-2026-11-26-systems.md. Done: variants, sound. Not done: partial cigarettes giving proportional effects,
-  the separate exposure / dependence model, capped offline time.
+- The owner's systems brief: docs/brief-2026-11-26-systems.md. Done: variants, sound. Not done: partial cigarettes giving proportional effects.
 
 Not checked: Fika and third person in full (others see one fixed hold and no armed smoking), paces 0.6 / 1.5, an in-game profile, armed clearance
 with optics and attachments. Open for Joel: a floor for smokes of 12 s or less.
@@ -139,7 +157,7 @@ a full build's --dump: compare two dumps to prove a refactor changed nothing.
   `python -I tools/clips/author.py --spt H:/SPT4.1.X --art ART [--check] [--preview DIR]` rebuilds the bundle from
   `unity/Source/smoker.base.bundle`. Poses and timing live in `tools/clips/style_classic.py` (cigarette, lighter,
   smoking styles, discards) and `style_tools.py` (Zibbo, SurvL, matches, hunting matches); the bundle is
-  only ever written by this script (it also strips any audio: strip_audio.py). Its `tools:` line reports any key past a comfortable wrist (`extreme keys`). Read its output: wrist ranges, motion, the `between keys` line (every curve
+  only ever written by this script (bundle_clean.py then keeps only clips, shaders and the three carrier materials). Its `tools:` line reports any key past a comfortable wrist (`extreme keys`). Read its output: wrist ranges, motion, the `between keys` line (every curve
   evaluated as the game does between keys; it refuses to write if any rotation passes |q| < 0.9), the `shield`
   and `cup for` fits, and the `continuity` lines (every clip boundary the game or SmokeEvents crosses; keep the worst at a
   fraction of a cm and the opposite-sign count at 0). `--preview DIR` renders contact sheets from the game
@@ -150,7 +168,7 @@ a full build's --dump: compare two dumps to prove a refactor changed nothing.
   --bin src/Smoker.Client/Generated/toolparts.bin` cuts the Zibbo (lid, wheel), SurvL (flip cap, bail), matchbox
   (tray) and hunting card (one match) into parts with the game's UVs, merges their geometry into `tools.json` (the
   clips need it) and writes the part file the client embeds. The game's meshes aren't CPU-readable at runtime, so the
-  geometry ships in the DLL; materials never do (`CigaretteVisuals.PreloadTools` takes the item prefabs' own). The
+  geometry ships in the DLL; materials never do (`GameModels.PreloadTools` takes the item prefabs' own). The
   part file is game geometry: gitignored, build it locally. Without it the tools fall back to the procedural models.
 - Tool clips are fitted on the glove meshes, not the bones (`grasp.py`): the skin is 10-15 mm off a finger's bone line
   and varies by up to ~4.5 mm between tops (`handsurvey.py` measured all 76 hands meshes). Fit against
@@ -222,7 +240,7 @@ ABORT 0/1 when `Active` drops early. Every real segment stays below 90% of the s
   is fed from `Application.onBeforeRender`, in world space, unparented.
 - Only shaders the bundle ships are safe (Standard with/without `_EMISSION`, legacy particles); additive
   particles come from `Shader.Find` with a fallback.
-- Grips: each smoke plays one smoking library (`CigaretteVisuals.SmokeClips`), picked per cigarette. Segment tables are cached per clip.
+- Grips: each smoke plays one smoking library (`ClipLibrary.SmokeClips`), picked per cigarette. Segment tables are cached per clip.
   (Segment kinds g / o, the regrips into and out of a library, are still read for older bundles.)
 - Pace (F12 Animation pace): the hands state's speed multiplier comes from an animator float, found by value on the first
   smoke (UseTimeMultiplier is not on the first-person hands' animator) and put back in `EndSmoke`.

@@ -452,11 +452,11 @@ namespace Smoker.Client
     internal sealed class CigaretteBurn
     {
         // prefab layout along the cigarette (+Z from the filter end), metres
-        internal const float PaperStart = 0.0282f;
-        private const float PaperLength = 0.049f;
-        public const float PaperEnd = PaperStart + PaperLength;
+        internal const float PaperStart = PropLayout.PaperStart;
+        private const float PaperLength = PropLayout.PaperLength;
+        public const float PaperEnd = PropLayout.PaperEnd;
         private const float ScorchHalf = 0.00125f;
-        private const float AshLength = CigaretteLook.AshMeshLength;
+        private const float AshLength = PropLayout.AshLength;
         private const float SmokeOffset = 0.0004f;
         private static readonly int MainTexSt = Shader.PropertyToID("_MainTex_ST");
         private static readonly int BumpMapSt = Shader.PropertyToID("_BumpMap_ST");

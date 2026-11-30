@@ -1,0 +1,173 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace Smoker.Client
+{
+    /// <summary>smoker.bundle beside the DLL: the authored clips (tools/clips/author.py) and the shader carriers PropKit
+    /// builds the props on. Which clip plays where: the snack's controller is copied once per (controller, light-up,
+    /// discard, smoking library) into an override controller that plays ours in its states.</summary>
+    internal static class ClipLibrary
+    {
+        private static AssetBundle _bundle;
+        private static bool _failed;
+        private static readonly Dictionary<string, AnimationClip> Clips = new Dictionary<string, AnimationClip>();
+        private static readonly Dictionary<(RuntimeAnimatorController, string, string, string), AnimatorOverrideController> Overrides =
+            new Dictionary<(RuntimeAnimatorController, string, string, string), AnimatorOverrideController>();
+
+        // one smoking library per grip (GripChoice V, Pinch, Cupped); three light-ups for the disposable (LightVariant
+        // Shield, TwoStrike, Open); three discards (DiscardVariant Flick, Roll, Side). The first of each set is always built.
+        public static readonly string[] SmokeClips = { "smoker_smoke_1", "smoker_smoke_pinch", "smoker_smoke_cupped" };
+        public static readonly string[] LightClips = { "smoker_start", "smoker_start_b", "smoker_start_c" };
+        public static readonly string[] DiscardClips = { "smoker_flick", "smoker_flick_b", "smoker_flick_c" };
+        public const string Lower = "smoker_lower";
+        public const string Abort = "smoker_abort";
+        public const string GoldenSuffix = "_goldencig";
+
+        private static readonly System.Random Random = new System.Random();
+        private static int _lastLight = -1, _lastDiscard = -1;
+        private static bool _lastDouble;
+
+        public static bool Has(string clip) => clip != null && Clips.ContainsKey(clip);
+
+        /// <summary>Loads the bundle and builds the props, once. False if either failed (logged once): smoking then keeps
+        /// the game's snack look and animation.</summary>
+        public static bool Load()
+        {
+            if (_bundle != null)
+            {
+                return PropKit.Ready;
+            }
+
+            if (_failed)
+            {
+                return false;
+            }
+
+            var path = Path.Combine(Path.GetDirectoryName(typeof(SmokerPlugin).Assembly.Location) ?? ".", "smoker.bundle");
+            _bundle = File.Exists(path) ? AssetBundle.LoadFromFile(path) : null;
+            if (_bundle == null)
+            {
+                _failed = true;
+                SmokerPlugin.Log.LogWarning($"Smoker: {path} missing or unreadable, smoking keeps the snack animation.");
+                return false;
+            }
+
+            foreach (var clip in _bundle.LoadAllAssets<AnimationClip>())
+            {
+                Clips[clip.name] = clip;
+            }
+
+            var props = PropKit.Build(_bundle);
+            _failed = !props;
+            SmokerPlugin.Log.LogInfo($"Smoker: loaded {path}: props {(props ? "built" : "NOT built")}, {Clips.Count} clips ({string.Join(", ", Clips.Keys.OrderBy(k => k))})");
+            return props;
+        }
+
+        /// <summary>The light-up: one of the disposable's three, or another tool's one flick or two (its _b clip, the first
+        /// strike a dud). Two flicks take 0.9 s more: never for a smoke too short for it, nor for a golden cigarette (no such
+        /// clip).</summary>
+        public static string LightFor(string toolClip, int grip, bool golden)
+        {
+            var forced = SmokerPlugin.ForceLight.Value;
+            var seconds = SmokerPlugin.SmokeSeconds.Value;
+            var brief = seconds > 0f && seconds < 14f;
+            if (toolClip == null)
+            {
+                if (forced != LightVariant.Auto || !brief)
+                {
+                    return Pick(LightClips, (int)forced - 1, ref _lastLight);
+                }
+
+                // a brief smoke: one strike only (Shield or Open)
+                var single = new[] { LightClips[0], LightClips[2] };
+                var last = _lastLight == 2 ? 1 : _lastLight == 0 ? 0 : -1;
+                var picked = Pick(single, -1, ref last);
+                _lastLight = last == 1 ? 2 : 0;
+                return picked;
+            }
+
+            if (golden || !Has(SessionGrip.Clip(toolClip + "_b", grip)))
+            {
+                return toolClip;
+            }
+
+            var two = forced == LightVariant.Auto ? !brief && !_lastDouble && Random.Next(2) == 0 : forced == LightVariant.TwoStrike;
+            _lastDouble = two;
+            return two ? toolClip + "_b" : toolClip;
+        }
+
+        public static string Discard() => Pick(DiscardClips, (int)SmokerPlugin.ForceDiscard.Value - 1, ref _lastDiscard);
+
+        /// <summary>A loaded clip of the set: the forced one, else a random one other than last time's. Clips missing from
+        /// the bundle are skipped.</summary>
+        private static string Pick(string[] set, int forced, ref int last)
+        {
+            var have = Enumerable.Range(0, set.Length).Where(i => Has(set[i])).ToList();
+            if (have.Count == 0)
+            {
+                return set[0];
+            }
+
+            int pick;
+            if (forced >= 0 && have.Contains(forced))
+            {
+                pick = forced;
+            }
+            else
+            {
+                var previous = last;
+                var fresh = have.Count > 1 ? have.Where(i => i != previous).ToList() : have;
+                pick = fresh[Random.Next(fresh.Count)];
+            }
+
+            last = pick;
+            return set[pick];
+        }
+
+        /// <summary>The snack's controller playing ours (ClipRoles says which state gets which), one copy per combination,
+        /// kept while the game keeps the controller.</summary>
+        public static AnimatorOverrideController OverrideFor(RuntimeAnimatorController original, string light, string discard, string smoke, string lowered)
+        {
+            var key = (original, light, discard, smoke);
+            if (Overrides.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            var ours = new Dictionary<ClipRole, string>
+            {
+                [ClipRole.LightUp] = light,
+                [ClipRole.Smoking] = smoke,
+                [ClipRole.Discard] = discard,
+                [ClipRole.Lowered] = Has(lowered) ? lowered : Has(Lower) ? Lower : Abort,
+                [ClipRole.Empty] = Abort,
+            };
+            var result = new AnimatorOverrideController(original) { name = $"{original.name}_{light}_{discard}_{smoke}" };
+            var slots = new List<KeyValuePair<AnimationClip, AnimationClip>>(result.overridesCount);
+            result.GetOverrides(slots);
+            var swapped = new List<string>();
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var game = slots[i].Key != null ? slots[i].Key.name : "";
+                if (ours.TryGetValue(ClipRoles.RoleOf(game), out var name) && Clips.TryGetValue(name, out var clip))
+                {
+                    slots[i] = new KeyValuePair<AnimationClip, AnimationClip>(slots[i].Key, clip);
+                    swapped.Add($"{game} -> {name}");
+                }
+            }
+
+            result.ApplyOverrides(slots);
+            SmokerPlugin.Log.LogInfo($"Smoker: {original.name} plays {string.Join(", ", swapped)}");
+            // controllers the game has since unloaded (their raid's bundles) leave dead keys: drop them as we add
+            foreach (var dead in Overrides.Keys.Where(k => k.Item1 == null).ToList())
+            {
+                Overrides.Remove(dead);
+            }
+
+            Overrides[key] = result;
+            return result;
+        }
+    }
+}

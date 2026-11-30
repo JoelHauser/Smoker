@@ -121,49 +121,24 @@ def load_static_mesh(mesh_obj):
     return verts, tris
 
 
-def load_props(spt, bundle):
-    """Cigarette parts (prefab layout from the bundle) and the Crickent lighter, in their carrier frames."""
-    env = UnityPy.load(bundle)
-    tf, go, mf, meshes = {}, {}, {}, {}
-    for o in env.objects:
-        n = o.type.name
-        if n == "Transform":
-            tf[o.path_id] = o.read_typetree()
-        elif n == "GameObject":
-            go[o.path_id] = o.read_typetree()
-        elif n == "MeshFilter":
-            t = o.read_typetree()
-            mf[t["m_GameObject"]["m_PathID"]] = t["m_Mesh"]["m_PathID"]
-        elif n == "Mesh":
-            meshes[o.path_id] = o
-    name = {pid: go[t["m_GameObject"]["m_PathID"]]["m_Name"] for pid, t in tf.items()}
-    by_name = {name[pid]: (pid, t) for pid, t in tf.items()}
+def load_props(spt, bundle=None):
+    """Cigarette parts (PropLayout, as the client builds them), the flame and the Crickent lighter, in their carrier
+    frames. `bundle` is unused: the props are built in code, not shipped."""
+    import proplayout as pl
     color = {"Paper": (0.93, 0.92, 0.88), "Filter": (0.86, 0.55, 0.25), "Band": (0.85, 0.75, 0.4),
              "FilterStain": (0.7, 0.45, 0.2), "Ash": (0.45, 0.44, 0.42), "Scorch": (0.25, 0.2, 0.15), "Ember": (1.0, 0.35, 0.1)}
     parts = []
-    root_pid, _ = by_name["SmokerCigarette"]
-    for pid, t in tf.items():
-        if t["m_Father"]["m_PathID"] != root_pid:
-            continue
-        gid = t["m_GameObject"]["m_PathID"]
-        if gid not in mf or go[gid]["m_Name"] not in color:
-            continue
-        v, tri = load_static_mesh(meshes[mf[gid]])
-        lp, lr, ls = (np.array([t[k][c] for c in ("xyz" if k != "m_LocalRotation" else "xyzw")], float)
-                      for k in ("m_LocalPosition", "m_LocalRotation", "m_LocalScale"))
-        m = trs(lp, lr, ls)
-        v = (m[:3, :3] @ v.T).T + m[:3, 3]
-        parts.append(("cigarette", go[gid]["m_Name"], v, tri, color[go[gid]["m_Name"]]))
+    # in the cigarette's own frame (cig_local puts it on the carrier)
+    for name, start, length in pl.CIGARETTE_PARTS:
+        v, tri = pl.cylinder(pl.RADIUS, length)
+        parts.append(("cigarette", name, v + np.array([0.0, 0.0, start + length / 2]), tri, color[name]))
 
-    fpid, ft = by_name.get("Flame", (None, None))
-    if ft is not None and ft["m_GameObject"]["m_PathID"] in mf:
-        v, tri = load_static_mesh(meshes[mf[ft["m_GameObject"]["m_PathID"]]])
-        lp, lr, ls = (np.array([ft[k][c] for c in ("xyz" if k != "m_LocalRotation" else "xyzw")], float)
-                      for k in ("m_LocalPosition", "m_LocalRotation", "m_LocalScale"))
-        m = trs(lp * LIGHTER_SCALE, lr, ls)
-        global FLAME_BASE
-        FLAME_BASE = lp * LIGHTER_SCALE
-        parts.append(("flame", "Flame", (m[:3, :3] @ v.T).T + m[:3, 3], tri, (1.0, 0.75, 0.2)))
+    # the flame root on the disposable's nozzle, pointing up out of it (PropLayout.FlameRotation: 180 deg about X)
+    global FLAME_BASE
+    FLAME_BASE = pl.FLAME_POSITION.copy()
+    v, tri = pl.cone(*pl.FLAME_CONE)
+    m = trs(FLAME_BASE, np.array([1.0, 0.0, 0.0, 0.0]), np.full(3, pl.FLAME_SCALE))
+    parts.append(("flame", "Flame", (m[:3, :3] @ v.T).T + m[:3, 3], tri, (1.0, 0.75, 0.2)))
     crick = UnityPy.load(f"{spt}/{STREAMING}/{CRICKENT}")
     mrs = [o.read_typetree() for o in crick.objects if o.type.name == "MeshRenderer"]
     cmf = {o.read_typetree()["m_GameObject"]["m_PathID"]: o.read_typetree()["m_Mesh"]["m_PathID"] for o in crick.objects if o.type.name == "MeshFilter"}

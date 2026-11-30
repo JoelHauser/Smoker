@@ -11,9 +11,10 @@ using SPTarkov.Common.Models.Logging;
 
 namespace Smoker.Server;
 
-/// <summary>Turns every valid variant into a smokable pack: new variants are cloned from their base pack first (items must
-/// be added during Preload, before the database cutoff). An invalid variant is skipped with a message saying what to fix;
-/// the others still load.</summary>
+/// <summary>Makes every valid variant a smokable pack at server start (PackItem), cloning new brands from their base pack
+/// first (items must be added during Preload, before the database cutoff), then describes them (PackDescription),
+/// registers the buff sets the client gives, and adds the new brands to loot, bots and traders. A variant that fails
+/// validation is skipped with a message saying what to fix; the rest still load.</summary>
 [Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.Preload + 80100)]
 public sealed class SmokerDatabase(
     SmokerContext context,
@@ -26,24 +27,21 @@ public sealed class SmokerDatabase(
     CustomItemService customItems,
     ISptLogger<SmokerDatabase> logger) : IOnLoad
 {
-    private const string FoodParent = "5448e8d04bdc2ddf718b4569";
-
     /// <summary>The variants in use (after validation), in config order; the client gets these.</summary>
     public List<ResolvedVariant> Resolved { get; } = [];
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        if (context.ConfigError != null)
+        foreach (var (warning, message) in context.Notes)
         {
-            logger.Warning($"[Smoker] {context.ConfigError}");
-        }
-        else if (context.ConfigCreated)
-        {
-            logger.Info($"[Smoker] Wrote default config to {System.IO.Path.Combine(context.ModDirectory, "config.json")}");
-        }
-        else if (context.ConfigUpgraded)
-        {
-            logger.Info("[Smoker] Added new options to config.json (your values are kept).");
+            if (warning)
+            {
+                logger.Warning("[Smoker] " + message);
+            }
+            else
+            {
+                logger.Info("[Smoker] " + message);
+            }
         }
 
         foreach (var error in context.FileErrors)
@@ -59,7 +57,7 @@ public sealed class SmokerDatabase(
         var config = context.Config;
         if (!config.Enabled)
         {
-            logger.Info("[Smoker] Disabled in config.json.");
+            logger.Info("[Smoker] Off (config.json enabled: false): packs stay as the game has them.");
             return Task.CompletedTask;
         }
 
@@ -98,13 +96,14 @@ public sealed class SmokerDatabase(
                     continue;
                 }
 
-                var n = v.Gameplay?.Cigarettes ?? config.Packs.Cigarettes;
-                if (!ConvertPack(v, v.ItemId, n, config.Packs))
+                if (!templates.Items.TryGetValue(new MongoId(v.ItemId), out var item) || item.Properties == null)
                 {
+                    logger.Warning($"[Smoker] Variant '{v.Id}' ({source}) skipped: item {v.ItemId} not found.");
                     continue;
                 }
 
-                ApplyStats(v.ItemId, v.Item);
+                PackItem.MakeSmokable(item, v, config.Packs);
+                PackItem.ApplyStats(item, v.Item);
                 var buffSet = BuffSetOf(config, v);
                 used.Add(v);
                 Resolved.Add(Resolve(v, v.ItemId, buffSet));
@@ -171,7 +170,7 @@ public sealed class SmokerDatabase(
             return name;
         }
 
-        return config.EffectProfiles[v.Gameplay?.EffectProfile ?? "standard"].BuffSet;
+        return PackDescription.BuzzOf(config, v);
     }
 
     private static ResolvedVariant Resolve(VariantConfig v, string itemId, string buffSet) => new()
@@ -191,7 +190,6 @@ public sealed class SmokerDatabase(
         FilterTexture = string.IsNullOrEmpty(v.Look?.FilterTexture) ? null : v.Look.FilterTexture,
         FilterEndTexture = string.IsNullOrEmpty(v.Look?.FilterEndTexture) ? null : v.Look.FilterEndTexture,
         BandColor = string.IsNullOrEmpty(v.Look?.BandColor) ? null : v.Look.BandColor,
-        Nicotine = v.Gameplay?.Nicotine ?? 1,
         BuffSet = buffSet,
         DurationScale = v.Gameplay?.DurationScale,
         RequireLighter = v.Gameplay?.RequireLighter,
@@ -229,7 +227,7 @@ public sealed class SmokerDatabase(
         var result = customItems.CreateItemFromClone(new NewItemFromCloneDetails
         {
             ItemTplToClone = new MongoId(v.CloneFrom!),
-            ParentId = new MongoId(FoodParent),
+            ParentId = new MongoId(PackItem.FoodParent),
             NewId = new MongoId(itemId),
             NewItemName = internalName,
             HandbookParentId = handbookParent,
@@ -249,73 +247,6 @@ public sealed class SmokerDatabase(
             logger.Warning($"[Smoker] Variant '{v.Id}': could not create item {itemId} ({string.Join("; ", result.Errors ?? [])}).");
             return false;
         }
-
-        return true;
-    }
-
-    private void ApplyStats(string itemId, VariantItemStats? stats)
-    {
-        if (stats == null || !templates.Items.TryGetValue(new MongoId(itemId), out var item) || item.Properties == null)
-        {
-            return;
-        }
-
-        var p = item.Properties;
-        if (stats.Weight is { } w)
-        {
-            p.Weight = w;
-        }
-
-        if (stats.Width is { } width)
-        {
-            p.Width = width;
-        }
-
-        if (stats.Height is { } height)
-        {
-            p.Height = height;
-        }
-
-        if (stats.CanSellOnFlea is { } flea)
-        {
-            p.CanSellOnRagfair = flea;
-        }
-
-        if (!string.IsNullOrEmpty(stats.BackgroundColor))
-        {
-            p.BackgroundColor = stats.BackgroundColor;
-        }
-    }
-
-    private bool ConvertPack(VariantConfig v, string itemId, int n, PackConfig packs)
-    {
-        if (!templates.Items.TryGetValue(new MongoId(itemId), out var item) || item.Properties == null)
-        {
-            logger.Warning($"[Smoker] Variant '{v.Id}' skipped: item {itemId} not found.");
-            return false;
-        }
-
-        var g = v.Gameplay ?? new VariantGameplay();
-        var p = item.Properties;
-        var seconds = (g.SmokeSeconds ?? packs.SmokeSeconds) * (g.DurationScale ?? 1);
-        var pain = g.PainReliefSeconds ?? packs.PainReliefSeconds;
-        item.Parent = new MongoId(FoodParent);
-        p.MaxResource = n;
-        p.StackMaxSize = 1;
-        p.FoodEffectType = "afterUse";
-        p.UsePrefab = new Prefab { Path = packs.UsePrefab, Rcid = "" };
-        p.ItemSound = packs.ItemSound;
-        p.StimulatorBuffs = "";
-
-        p.FoodUseTime = seconds * n;
-        p.EffectsHealth = new Dictionary<HealthFactor, EffectsHealthProperties>
-        {
-            [HealthFactor.Energy] = new() { Value = (g.EnergyPerCigarette ?? packs.EnergyPerCigarette) * n },
-            [HealthFactor.Hydration] = new() { Value = (g.HydrationPerCigarette ?? packs.HydrationPerCigarette) * n },
-        };
-        p.EffectsDamage = pain > 0
-            ? new Dictionary<DamageEffectType, EffectsDamageProperties> { [DamageEffectType.Pain] = new() { Delay = 0, Duration = pain * n } }
-            : new Dictionary<DamageEffectType, EffectsDamageProperties>();
 
         return true;
     }
@@ -517,28 +448,21 @@ public sealed class SmokerDatabase(
         assort.LoyalLevelItems[offerId] = t.LoyaltyLevel;
     }
 
+    /// <summary>Every language's description of each pack gets the smoking text under its own (written in English). The
+    /// game's locales load lazily, so this runs as each one is first read.</summary>
     private void RegisterDescriptions(SmokerConfig config, List<VariantConfig> used)
     {
-        var details = new Dictionary<string, string>();
-        foreach (var v in used)
-        {
-            details[v.ItemId] = Details(config, v);
-        }
-
+        var texts = used.ToDictionary(v => $"{v.ItemId} Description", v => PackDescription.For(config, v));
         foreach (var language in locales.Global.Values)
         {
             language.AddTransformer(strings =>
             {
-                if (strings == null)
+                if (strings != null)
                 {
-                    return strings;
-                }
-
-                foreach (var (id, text) in details)
-                {
-                    var key = $"{id} Description";
-                    var flavour = strings.TryGetValue(key, out var original) ? original?.Trim() : null;
-                    strings[key] = string.IsNullOrEmpty(flavour) ? text : $"{flavour}\n\n{text}";
+                    foreach (var (key, text) in texts)
+                    {
+                        strings[key] = PackDescription.Under(strings.TryGetValue(key, out var own) ? own : null, text);
+                    }
                 }
 
                 return strings;
@@ -546,103 +470,15 @@ public sealed class SmokerDatabase(
         }
     }
 
-    private static string Details(SmokerConfig config, VariantConfig v)
-    {
-        var packs = config.Packs;
-        var g = v.Gameplay ?? new VariantGameplay();
-        var n = g.Cigarettes ?? packs.Cigarettes;
-        var nicotine = g.Nicotine;
-        var energy = g.EnergyPerCigarette ?? packs.EnergyPerCigarette;
-        var hydration = g.HydrationPerCigarette ?? packs.HydrationPerCigarette;
-        var pain = g.PainReliefSeconds ?? packs.PainReliefSeconds;
-        var scale = g.DurationScale ?? 1;
-        var length = Math.Abs(scale - 1) < 0.01 ? "" : scale < 1 ? $" It burns {Number((1 - scale) * 100)}% faster than most." : $" It burns {Number((scale - 1) * 100)}% slower than most.";
-        var lines = new List<string>
-        {
-            $"Smokable: {n} cigarettes per pack, one per use. The stats listed are for one cigarette." + length,
-            $"Per cigarette: {Signed(energy)} energy, {Signed(hydration)} hydration" +
-            (pain > 0 ? $", {Number(pain)} s of pain relief." : "."),
-        };
-
-        if (Math.Abs(nicotine - 1) > 0.01)
-        {
-            lines.Add(nicotine < 1 ? $"Lighter: {Number(nicotine * 100)}% of the nicotine of a standard cigarette." :
-                $"Stronger: {Number(nicotine * 100)}% of the nicotine of a standard cigarette (the habit builds faster).");
-        }
-
-        lines.Add("Takes the edge off: ends hand tremor and tunnel vision, and shortens concussion, stuns and the side effects of " +
-                  "stimulants and alcohol. Positive effects you already have last longer. Chain smoking works less.");
-
-        if (g.RequireLighter ?? packs.RequireLighter)
-        {
-            lines.Insert(1, "Needs a lighter in your gear.");
-        }
-
-        var set = g.Buffs is { Count: > 0 } ? "Buffs_Smoker_V_" + v.Id
-            : config.EffectProfiles.TryGetValue(g.EffectProfile ?? "standard", out var profile) ? profile.BuffSet : config.Relief.CalmBuffSet;
-        if (config.BuffSets.TryGetValue(set, out var rush) && rush.Count > 0)
-        {
-            var now = rush.Where(b => b.Delay <= 1).ToList();
-            var comedown = rush.Where(b => b.Delay > 1).ToList();
-            if (now.Count > 0)
-            {
-                lines.Add($"Buzzed for {Time(now.Max(b => b.Duration))}: {string.Join(", ", now.Select(Describe).Where(p => p != null))}.");
-            }
-
-            if (comedown.Count > 0)
-            {
-                lines.Add($"Then a {Time(comedown.Max(b => b.Duration))} comedown: {string.Join(", ", comedown.Select(Describe).Where(p => p != null))}.");
-            }
-
-            lines.Add($"The buzz doesn't stack: another cigarette within {Time(rush.Max(b => b.Delay + b.Duration) - 1)} only takes the edge off.");
-        }
-
-        lines.Add("Addictive: every cigarette brings the next craving sooner. Go too long without one and withdrawal sets in " +
-                  "(restlessness, shakes, headaches) and keeps getting worse until you smoke. Stay off them and the habit slowly fades.");
-        return string.Join("\n", lines);
-    }
-
-    private static string? Describe(BuffConfig buff) => buff.BuffType switch
-    {
-        "HealthRate" when buff.Value > 0 => $"heals {Number(buff.Value * buff.Duration)} HP over {Time(buff.Duration)}",
-        "HealthRate" => $"{Signed(buff.Value * buff.Duration)} HP over {Time(buff.Duration)}",
-        "EnergyRate" => $"{Signed(buff.Value * buff.Duration)} energy",
-        "HydrationRate" => $"{Signed(buff.Value * buff.Duration)} hydration",
-        "SkillRate" => $"{Signed(buff.Value)} {SplitWords(buff.SkillName)}",
-        "MaxStamina" => $"{Signed(buff.Value)} max stamina",
-        "StaminaRate" => $"{Signed(buff.Value)} stamina recovery",
-        _ => null,
-    };
-
-    private static string Time(double seconds) => seconds >= 60 && seconds % 60 == 0 ? $"{Number(seconds / 60)} min" : $"{Number(seconds)} s";
-
-    private static string Signed(double value) => (value > 0 ? "+" : "") + Number(value);
-
-    private static string Number(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
-    private static string SplitWords(string name) => System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
-
     private void RegisterBuffSets(SmokerConfig config)
     {
-        foreach (var (name, entries) in config.BuffSets)
+        foreach (var set in config.BuffSets)
         {
-            RegisterBuffSet(name, entries);
+            RegisterBuffSet(set.Key, set.Value);
         }
     }
 
-    private void RegisterBuffSet(string name, List<BuffConfig> entries)
-    {
-        var buffs = globals.Configuration.Health.Effects.Stimulator.Buffs;
-        buffs[name] = entries.Select(b => new Buff
-            {
-                BuffType = b.BuffType,
-                Chance = b.Chance,
-                Delay = b.Delay,
-                Duration = b.Duration,
-                Value = b.Value,
-                AbsoluteValue = b.AbsoluteValue,
-                SkillName = b.SkillName ?? "",
-                AppliesTo = b.AppliesTo ?? [],
-            }).ToList();
-    }
+    /// <summary>A buff set in the game's globals, where the client's TryDoExternalBuff looks it up by name.</summary>
+    private void RegisterBuffSet(string name, List<BuffConfig> entries) =>
+        globals.Configuration.Health.Effects.Stimulator.Buffs[name] = PackItem.ToGame(entries);
 }

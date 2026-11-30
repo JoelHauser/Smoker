@@ -1,16 +1,11 @@
-# Joel's systems brief, 2026-11-26 (variants, effects, addiction, audio)
+# Joel's systems brief, 2026-11-26 (variants, effects, audio)
 
-Variants (1) and sound (4) are done; effects and addiction (2, 3) are not started. Verbatim below.
+Variants (1) and sound (3) are done; effects (2) are not started. Verbatim below.
 
 ## Joel's decisions (2026-11-26, before stage 1)
 
 - Pack artwork: runtime PNG swap. A variant names a PNG in the mod folder; the client puts it on a per-variant material
   copy (inventory icon, inspect, world model). No game assets shipped, no per-variant bundles.
-- Relief that touches effects the mod doesn't own (tremor, tunnel vision, concussion, stun, stim side effects, extending
-  other positive buffs): KEEP as a feature behind an explicit config switch, on by default, described plainly; the only
-  place the mod touches foreign effects. Everything else is owned-only.
-- Time model: raid time as now, PLUS out-of-raid time (menus, hideout, game closed) at a configurable rate, capped per
-  gap (default about 2 h of catch-up), so long breaks give bounded recovery.
 
 ---
 
@@ -25,7 +20,7 @@ GOAL
 Expand the mod into a configurable smoking system with:
 - Easily added cigarette brands and variants.
 - Different pack artwork and rarities.
-- A coherent overhaul of smoking effects and addiction.
+- A coherent overhaul of smoking effects.
 - Detailed audio synchronized with ignition, drags, and exhaling.
 
 Implement the changes rather than stopping at a design proposal.
@@ -44,7 +39,6 @@ Support:
 - Optional cigarette appearance overrides.
 - Cigarettes per pack.
 - Smoking duration and consumption settings.
-- Nicotine strength.
 - Effect profile.
 - Relative rarity and supported acquisition settings.
 - Optional price and trader settings where applicable.
@@ -69,54 +63,19 @@ Support distinct phases:
 - Short-lived aftereffects.
 - Effects wearing off.
 
-Separate immediate smoking effects from accumulated nicotine exposure and withdrawal relief.
-
-Allow configurable benefits and drawbacks using mechanics actually supported by the target game version. Consider effects related to stress, tremor, stamina, hydration, or other relevant game systems, but verify available APIs before choosing the implementation.
+Allow configurable benefits and drawbacks using mechanics actually supported by the target game version. Consider effects related to stress, stamina, hydration, or other relevant game systems, but verify available APIs before choosing the implementation.
 
 Design principles:
 - Balanced and readable gameplay.
 - No unlimited buff stacking through repeated smoking.
 - Clear duration, intensity, stacking, and cooldown rules.
-- Partial smoking produces proportional exposure and effects.
+- Partial smoking produces proportional effects.
 - Cancelling or interrupting a cigarette handles effects cleanly.
-- Different nicotine strengths can matter without making every brand a separate behavior implementation.
 - Descriptions explain gameplay effects without presenting smoking as healthy.
 
 Do not overwrite unrelated vanilla or other-mod effects. Track and remove only effects owned by this mod.
 
-3. CONFIGURABLE ADDICTION AND WITHDRAWAL
-
-Add an optional nicotine dependence system with persistent progression.
-
-Track separately:
-- Recent nicotine exposure.
-- Longer-term dependence.
-- Tolerance, if implemented.
-- Time since nicotine use.
-- Withdrawal state.
-
-Repeated use should gradually increase dependence. Withdrawal should develop after an appropriate period without nicotine, and dependence should gradually recover with abstinence.
-
-Smoking can temporarily relieve withdrawal, but relief should not become an additional stackable super-buff.
-
-Provide configuration for:
-- Enabling/disabling addiction.
-- Dependence gain and recovery.
-- Withdrawal onset and severity.
-- Tolerance behavior.
-- Maximum penalties.
-- Whether progression occurs outside raids.
-- Overall effect strength.
-
-Define the time model explicitly: raid time, game time, or elapsed real time. Handle save/load and offline gaps predictably, with bounded calculations.
-
-Keep the default balance moderate and configurable. Do not assume exact timing or severity is medically realistic; this is a gameplay system.
-
-Persist state per profile using the project's supported persistence mechanism. Prevent state leaking between profiles. Handle death, raid transitions, cancelled actions, and disabling the feature without leaving stuck penalties.
-
-Expose a concise status through the existing settings/debug interface. Avoid intrusive HUD clutter.
-
-4. DETAILED, SYNCHRONIZED AUDIO
+3. DETAILED, SYNCHRONIZED AUDIO
 
 Build an audio sequence tied to the actual smoking and ignition states.
 
@@ -156,7 +115,7 @@ Provide independent volume controls for:
 
 Determine whether these sounds are local cosmetic audio or can be heard by AI/other players. Preserve existing behavior unless deliberately changed, and document it. Do not accidentally make subtle cosmetic sounds trigger AI hearing.
 
-5. AUDIO ASSETS AND FALLBACKS
+4. AUDIO ASSETS AND FALLBACKS
 
 Inspect existing audio assets before adding dependencies.
 
@@ -169,7 +128,7 @@ Inspect existing audio assets before adding dependencies.
 
 Document required filenames, supported formats, intended sound events, and how to add alternate clips.
 
-6. PRESERVE AND IMPROVE THE EXISTING EXPERIENCE
+5. PRESERVE AND IMPROVE THE EXISTING EXPERIENCE
 
 Ensure the new systems work with the current:
 - First-person hand animations.
@@ -184,14 +143,13 @@ Check for regressions such as cigarette scale increasing across uses, duplicate 
 
 Handle weapon changes, inventory actions, death, raid exit, and other supported interruptions consistently.
 
-Cache shared assets and avoid repeated disk loads during smoking. Keep ongoing addiction/effect updates lightweight rather than scanning every frame.
+Cache shared assets and avoid repeated disk loads during smoking. Keep ongoing effect updates lightweight rather than scanning every frame.
 
-7. SETTINGS AND AUTHORING DOCUMENTATION
+6. SETTINGS AND AUTHORING DOCUMENTATION
 
 Organize settings into clear groups:
 - Cigarette Variants.
 - Gameplay Effects.
-- Addiction.
 - Audio.
 - Advanced / Debug.
 
@@ -199,21 +157,19 @@ Provide concise instructions for adding a new cigarette variant:
 1. Create a variant entry with a unique ID.
 2. Reference the shared model.
 3. Assign pack artwork.
-4. Choose an effect profile and nicotine strength.
+4. Choose an effect profile.
 5. Configure rarity/acquisition.
 6. Validate and test the item.
 
 Include configuration validation with actionable errors. One invalid optional variant should not crash the entire mod.
 
-8. VERIFICATION AND DELIVERY
+7. VERIFICATION AND DELIVERY
 
 Verify:
 - Two variants sharing a model but using separate artwork assignments.
 - Correct quantities and variant identity after saving/loading.
 - Full and partial cigarette consumption.
 - Repeated use without uncontrolled effect stacking.
-- Dependence growth, withdrawal, relief, and recovery.
-- Disabling addiction without residual penalties.
 - Match and lighter audio sequences.
 - Crackle and exhale synchronization.
 - Interruption cleanup.

@@ -20,16 +20,14 @@ namespace Smoker.Client
         public Quaternion FlameRotation = Quaternion.identity;
 
         // the camera's up at rest in the hands prefab's root frame, unsquashed (tools/clips: rig.dir_to_root((0, 1, 0)))
-        private static readonly Vector3 BodyUp = new Vector3(0.05279f, 0.95476f, 0.29266f);
+        internal static readonly Vector3 BodyUp = new Vector3(0.05279f, 0.95476f, 0.29266f);
         public Transform Cigarette;
         public Transform CigaretteTemplate;
         private int _uses;
         public Transform Head;
         public ProceduralWeaponAnimation View;
 
-        private static readonly Quaternion CameraRest = Quaternion.Euler(-180f, 0f, 0f);
-        private Quaternion _looked;
-        private static bool _lookLogged;
+        private readonly ClipLook _look = new ClipLook();
 
         public Transform RightHand;
         public Transform RightMarker;
@@ -37,10 +35,10 @@ namespace Smoker.Client
         public Player Owner;
         public Player.MedsController Controller;
         public WeaponPrefab Prefab;
-        private bool _wasInHands;
+        private readonly HandsClaim _claim = new HandsClaim();
 
         private const int HandsLayer = 1;
-        /// <summary>This smoke's smoking library (one per grip: CigaretteVisuals.SmokeClips).</summary>
+        /// <summary>This smoke's smoking library (one per grip: ClipLibrary.SmokeClips).</summary>
         public string SmokeClipName = "smoker_smoke_1";
         public int Grip;                    // 0 V, 1 pinch, 2 cupped: this cigarette's, start to discard (SessionGrip)
         // The hands layer of the snack's controller (item_food_snacker_beef), dumped 2026-11-23:
@@ -82,18 +80,17 @@ namespace Smoker.Client
         private Animator _animator;
         private static readonly List<AnimatorClipInfo> ClipInfo = new List<AnimatorClipInfo>(2);
         private static readonly List<AnimatorClipInfo> NextClipInfo = new List<AnimatorClipInfo>(2);
-        private static readonly AccessTools.FieldRef<Player, float> RightHandIk =
+        internal static readonly AccessTools.FieldRef<Player, float> RightHandIk =
             AccessTools.FieldRefAccess<Player, float>("_firstPersonRightHand");
-        private static readonly AccessTools.FieldRef<Player, float> LeftHandIk =
+        internal static readonly AccessTools.FieldRef<Player, float> LeftHandIk =
             AccessTools.FieldRefAccess<Player, float>("_firstPersonLeftHand");
 
-        private readonly List<(Transform Bone, Vector3 Position, Quaternion Rotation, Vector3 Scale)> _pack =
-            new List<(Transform, Vector3, Quaternion, Vector3)>();
+        private readonly BoneSnapshot _pack = new BoneSnapshot();
 
-        // --- the ignition tool and the brand (CigaretteVisuals.Apply sets these before BeginSmoke) ------------------
+        // --- the ignition tool and the brand (HandsSetup.FirstPerson sets these before BeginSmoke) ------------------
         public Tool Tool = Tool.Disposable;
         public bool Golden;                 // the rare golden cigarette (Ignition.IsGolden), for this smoke
-        public uint Seed;                   // this cigarette's own look (CigaretteVisuals.SeedOf)
+        public uint Seed;                   // this cigarette's own look (HandsSetup.SeedOf)
         public bool Armed;                  // experimental armed smoking planned for this smoke (ArmedSmoke)
         public ToolLook.Rig ToolRig;
         public Material OpaqueTemplate;
@@ -275,7 +272,7 @@ namespace Smoker.Client
                 _goldReflections.End();
             }
 
-            _wasInHands = false;
+            _claim.Reset();
             _released = false;
             // until the smoking clip measures it (it kept its initial 1.4: the first armed smoke's hands were cut off 0.24 s early)
             _speed = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
@@ -1151,31 +1148,7 @@ namespace Smoker.Client
             return _leftValue;
         }
 
-        private float ReadSecondsLeft()
-        {
-            var health = Owner != null ? Owner.ActiveHealthController : null;
-            var item = Controller != null ? Controller.Item : null;
-            if (health == null || item == null)
-            {
-                return 0f;
-            }
-
-            foreach (var effect in health.Effects)
-            {
-                if (effect is ActiveHealthController.MedEffect med && ReferenceEquals(med.MedItem, item))
-                {
-                    switch (med.State)
-                    {
-                        case EEffectState.Added:
-                            return med.CurStateTimeLeft + med.WorkStateTime;
-                        case EEffectState.Started:
-                            return med.CurStateTimeLeft;
-                    }
-                }
-            }
-
-            return 0f;
-        }
+        private float ReadSecondsLeft() => UseClock.SecondsLeft(Owner, Controller != null ? Controller.Item : null);
 
         private void OnEnable() => Application.onBeforeRender += FollowHead;
 
@@ -1186,31 +1159,7 @@ namespace Smoker.Client
         }
 
         private bool Smoking()
-        {
-            if (Prefab != null && Prefab.IsInPool)
-            {
-                return false;
-            }
-
-            if (Owner == null || Controller == null)
-            {
-                return !_wasInHands;
-            }
-
-            // dead: the hands controller isn't guaranteed to change, but nothing may keep burning, smoking or lit
-            if (Owner.HealthController != null && !Owner.HealthController.IsAlive)
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(Owner.HandsController, Controller))
-            {
-                _wasInHands = true;
-                return true;
-            }
-
-            return !_wasInHands;
-        }
+            => _claim.Holds(Prefab, Owner, Controller, endOnDeath: true);
 
         private void EndSmoke()
         {
@@ -1282,7 +1231,7 @@ namespace Smoker.Client
 
             if (Cigarette != null)
             {
-                LookWithClip();
+                _look.Apply(Head, View);
             }
 
             if (Cigarette == null)
@@ -1424,25 +1373,7 @@ namespace Smoker.Client
             SmokerPlugin.Log.LogInfo($"Smoker: armed: the use ends in {seconds:0.00}s (was {old - t:0.00}s)");
         }
 
-        private ActiveHealthController.MedEffect UseEffect()
-        {
-            var health = Owner != null ? Owner.ActiveHealthController : null;
-            var item = Controller != null ? Controller.Item : null;
-            if (health == null || item == null)
-            {
-                return null;
-            }
-
-            foreach (var effect in health.Effects)
-            {
-                if (effect is ActiveHealthController.MedEffect med && ReferenceEquals(med.MedItem, item))
-                {
-                    return med;
-                }
-            }
-
-            return null;
-        }
+        private ActiveHealthController.MedEffect UseEffect() => UseClock.Find(Owner, Controller != null ? Controller.Item : null);
 
         private void ShowArmedHidden()
         {
@@ -1866,34 +1797,6 @@ namespace Smoker.Client
                    (_animator.IsInTransition(HandsLayer) && _animator.GetNextAnimatorStateInfo(HandsLayer).fullPathHash == DiscardState);
         }
 
-        private void LookWithClip()
-        {
-            var container = View != null ? View.HandsContainer : null;
-            if (!SmokerPlugin.LookDown.Value || Head == null || container == null || container.CameraAnimatedFP == null ||
-                container.CameraAnimatedTP == null)
-            {
-                return;
-            }
-
-            var current = Head.localRotation;
-            if (current == _looked)
-            {
-                return;
-            }
-
-            var share = Mathf.Clamp01(View.FarAimPlane);
-            var clip = container.CameraAnimatedFP.localRotation * container.CameraAnimatedTP.localRotation;
-            var applied = Quaternion.Lerp(CameraRest, clip, share);
-            _looked = clip * Quaternion.Inverse(applied) * current;
-            Head.localRotation = _looked;
-            if (!_lookLogged && Quaternion.Angle(clip, applied) > 5f)
-            {
-                _lookLogged = true;
-                SmokerPlugin.Log.LogInfo($"Smoker: added {Quaternion.Angle(clip, applied):0}deg of the clip's camera turn that the game " +
-                                           $"left out (Head Bobbing {share:0.00})");
-            }
-        }
-
         private void LateUpdate()
         {
             if (!Smoking())
@@ -1941,17 +1844,7 @@ namespace Smoker.Client
                 return;
             }
 
-            if (_flameFx == null)
-            {
-                // no flame card (no particle shader): the bundle's cones, flickering as before
-                var t = Time.time;
-                Flame.localScale = Vector3.Scale(FlameScale, new Vector3(1f + 0.06f * Mathf.Sin(t * 29f + 2f),
-                    1f + 0.12f * Mathf.Sin(t * 31f) + 0.07f * Mathf.Sin(t * 47f + 1f), 1f + 0.06f * Mathf.Sin(t * 23f)));
-            }
-            else
-            {
-                Flame.localScale = FlameScale;
-            }
+            Flame.localScale = FlameScale;
 
             // The flame burns straight up whatever the lighter's lean (the light-up leans the lighter toward the
             // tip so the thumb stays out of the view). "Up" is the body's up in the hands rig, the one the clip
@@ -2104,8 +1997,8 @@ namespace Smoker.Client
                 _flameSince = Time.time;
             }
 
-            var tip = Cigarette.TransformPoint(new Vector3(0f, 0f, 0.0825f));
-            var local = Cigarette.InverseTransformPoint(flame.position) - new Vector3(0f, 0f, 0.0825f);
+            var tip = Cigarette.TransformPoint(new Vector3(0f, 0f, PropLayout.TipZ));
+            var local = Cigarette.InverseTransformPoint(flame.position) - new Vector3(0f, 0f, PropLayout.TipZ);
             var up = transform.TransformVector(BodyUp).normalized;
             var d = flame.position - tip;
             string Describe() => $"root {d.magnitude * 100f:0.0}cm from the tip " +
@@ -2240,161 +2133,20 @@ namespace Smoker.Client
             }
         }
 
-        public void RememberPack(IEnumerable<Transform> bones)
-        {
-            if (_pack.Count > 0)
-            {
-                return;
-            }
+        /// <summary>The snack prefab's pack bones as the game left them (first dressing only), for RestorePack.</summary>
+        public void RememberPack(IEnumerable<Transform> bones) => _pack.Take(bones);
 
-            foreach (var bone in bones)
-            {
-                if (bone != null)
-                {
-                    _pack.Add((bone, bone.localPosition, bone.localRotation, bone.localScale));
-                }
-            }
-        }
+        public void RestorePack() => _pack.Restore();
 
-        public void RestorePack()
-        {
-            foreach (var (bone, position, rotation, scale) in _pack)
-            {
-                if (bone != null)
-                {
-                    bone.localPosition = position;
-                    bone.localRotation = rotation;
-                    bone.localScale = scale;
-                }
-            }
-        }
-
+        /// <summary>F12 "Animation diagnostics" on: SmokeProbe reports this smoke (started on the next LateUpdate).</summary>
         public void Measure(Player player, Transform cigarette, Transform lighter, Transform rightMarker, Transform leftMarker)
         {
             _pendingMeasure = SmokerPlugin.DebugLog.Value && player != null && player.PlayerBones != null
-                ? MeasureLater(player, cigarette, lighter, rightMarker, leftMarker)
+                ? new SmokeProbe(this, player, cigarette, lighter, rightMarker, leftMarker, () => _flameFx != null).Run()
                 : null;
         }
 
         private IEnumerator _pendingMeasure;
         private Coroutine _measuring;
-
-        private IEnumerator MeasureLater(Player player, Transform cigarette, Transform lighter, Transform rightMarker, Transform leftMarker)
-        {
-            var started = Time.time;
-            foreach (var at in new[] { 1.5f, 6.5f })
-            {
-                while (Time.time - started < at)
-                {
-                    yield return null;
-                }
-
-                yield return new WaitForEndOfFrame();
-                var right = player.PlayerBones.RightPalm;
-                var left = player.PlayerBones.LeftPalm;
-                string Cm(Transform a, Transform b) => a != null && b != null ? $"{Vector3.Distance(a.position, b.position) * 100f:0.0}cm" : "n/a";
-                SmokerPlugin.Log.LogInfo($"Smoker: {at:0.0}s into the smoke: cigarette {(cigarette != null && cigarette.gameObject.activeInHierarchy ? "shown" : "hidden")} " +
-                                           $"{Cm(cigarette, right)} from the right hand, lighter {(lighter != null && lighter.gameObject.activeInHierarchy ? "shown" : "hidden")} " +
-                                           $"{Cm(lighter, left)} from the left hand; IK markers off the hands: right {Cm(rightMarker, right)}, left {Cm(leftMarker, left)}");
-
-                var view = Camera.main;
-                if (view != null)
-                {
-                    string OnScreen(Transform t)
-                    {
-                        if (t == null)
-                        {
-                            return "n/a";
-                        }
-
-                        var p = view.WorldToViewportPoint(t.position);
-                        return $"({p.x:0.00}, {p.y:0.00}, {p.z:0.00})";
-                    }
-
-                    SmokerPlugin.Log.LogInfo($"Smoker:   camera transform +Z is {(Head != null ? Vector3.Angle(Head.forward, view.transform.forward) : -1f):0.0}deg off the view direction");
-                    if (Flame != null && cigarette != null)
-                    {
-                        // the lit end and the flame's top, in the cigarette's and the flame's own frames
-                        var tip = cigarette.TransformPoint(new Vector3(0f, 0f, 0.0825f));
-                        var flameTop = Flame.TransformPoint(new Vector3(0f, 0f, 0.019f));
-                        var tipView = view.WorldToViewportPoint(tip);
-                        SmokerPlugin.Log.LogInfo($"Smoker:   light-up: flame {(Flame.gameObject.activeInHierarchy ? "on" : "off")}, flame root " +
-                                                   $"{Vector3.Distance(Flame.position, tip) * 100f:0.0}cm and flame top {Vector3.Distance(flameTop, tip) * 100f:0.0}cm " +
-                                                   $"from the tip; tip on screen ({tipView.x:0.00}, {tipView.y:0.00}); flame {Vector3.Angle(Flame.forward, transform.TransformVector(BodyUp)):0}deg off body-up");
-                        // the ribbon FlameFx draws (2026-11-24: the light showed, the flame never did)
-                        var ribbon = (Lighter != null ? Lighter.Find("SmokerFlameFx/FlameRibbon") : null) ?? Flame.Find("FlameRibbon");
-                        var rr = ribbon != null ? ribbon.GetComponent<MeshRenderer>() : null;
-                        var rmf = ribbon != null ? ribbon.GetComponent<MeshFilter>() : null;
-                        var rm = rmf != null ? rmf.sharedMesh : null;
-                        if (rr == null || rm == null)
-                        {
-                            var names = new List<string>();
-                            foreach (var r in Flame.GetComponentsInChildren<Renderer>(true))
-                            {
-                                names.Add($"{r.name} {(r.enabled ? "on" : "off")}");
-                            }
-
-                            SmokerPlugin.Log.LogInfo($"Smoker:   flame ribbon: none (FlameFx {(_flameFx != null ? "attached" : "not attached")}); flame lossy scale {Flame.lossyScale}; renderers under the flame: {string.Join(", ", names)}");
-                        }
-                        else
-                        {
-                            var maxA = -1f;
-                            foreach (var c in rm.colors)
-                            {
-                                maxA = Mathf.Max(maxA, c.a);
-                            }
-
-                            var b = rr.bounds;
-                            var mat = rr.sharedMaterial;
-                            var bView = view.WorldToViewportPoint(b.center);
-                            SmokerPlugin.Log.LogInfo($"Smoker:   flame ribbon: renderer {(rr.enabled ? "on" : "off")}, object {(ribbon.gameObject.activeInHierarchy ? "active" : "inactive")}, " +
-                                                       $"visible {rr.isVisible}, layer {ribbon.gameObject.layer} (camera mask has it: {(view.cullingMask & (1 << ribbon.gameObject.layer)) != 0}); " +
-                                                       $"{rm.vertexCount} verts, bounds {b.size.x * 100f:0.00}x{b.size.y * 100f:0.00}x{b.size.z * 100f:0.00}cm, centre {Vector3.Distance(b.center, tip) * 100f:0.0}cm from the tip " +
-                                                       $"on screen ({bView.x:0.00}, {bView.y:0.00}, {bView.z:0.00}); max vertex alpha {maxA:0.00}; flame lossy scale {Flame.lossyScale}; " +
-                                                       $"material {(mat != null ? $"{mat.name} / {mat.shader.name} queue {mat.renderQueue} tex {(mat.mainTexture != null ? mat.mainTexture.name : "none")}" : "none")}");
-                        }
-                    }
-
-                    SmokerPlugin.Log.LogInfo($"Smoker:   on screen: cigarette {OnScreen(cigarette)}, lighter {OnScreen(lighter)}, right hand {OnScreen(right)}, " +
-                                               $"left hand {OnScreen(left)}; FOV {view.fieldOfView:0}, camera {(Head != null ? Head.InverseTransformPoint(view.transform.position) * 100f : Vector3.zero):F1}cm from Cam");
-                }
-
-                var animator = GetComponent<Animator>();
-                if (animator != null && lighter != null && leftMarker != null && cigarette != null && rightMarker != null)
-                {
-                    var layers = new List<string>();
-                    for (var i = 0; i < animator.layerCount; i++)
-                    {
-                        layers.Add($"{animator.GetLayerName(i)} {animator.GetLayerWeight(i):0.00}");
-                    }
-
-                    SmokerPlugin.Log.LogInfo($"Smoker:   real-hand placement moved the cigarette {Cm(cigarette, cigarette.parent)} and the lighter " +
-                                               $"{Cm(lighter, lighter.parent)}; hands turned off their markers: right " +
-                                               $"{(right != null ? Quaternion.Angle(right.rotation, rightMarker.rotation) : 0f):0.0}deg, left " +
-                                               $"{(left != null ? Quaternion.Angle(left.rotation, leftMarker.rotation) : 0f):0.0}deg; view squash " +
-                                               $"{(animator.transform.lossyScale.z / Mathf.Max(0.0001f, animator.transform.lossyScale.x)):0.00}");
-                    // The game squashes the ribcage and the hands prefab along their own local Z by
-                    // RibcageScaleCurrent (1 at FOV 50 .. 0.65 at FOV 75, FirstPersonStrategy). Props live under
-                    // the hands prefab, the real palms under the ribcage: log both squash axes and the IK weights.
-                    var ribcage = player.PlayerBones.Ribcage != null ? player.PlayerBones.Ribcage.Original : null;
-                    var hierarchy = player.HandsController != null && player.HandsController.HandsHierarchy != null
-                        ? player.HandsController.HandsHierarchy.Self
-                        : null;
-                    SmokerPlugin.Log.LogInfo($"Smoker:   squash {player.RibcageScaleCurrent:0.000}; ribcage scale " +
-                                               $"{(ribcage != null ? ribcage.localScale.ToString("F3") : "n/a")}, hands prefab scale " +
-                                               $"{(hierarchy != null ? hierarchy.localScale.ToString("F3") : "n/a")}, squash axes " +
-                                               $"{(ribcage != null && hierarchy != null ? Vector3.Angle(ribcage.forward, hierarchy.forward) : -1f):0.0}deg apart; " +
-                                               $"IK weight right {RightHandIk(player):0.00} left {LeftHandIk(player):0.00}; " +
-                                               $"palm lossy scale right {(right != null ? right.lossyScale.ToString("F3") : "n/a")}, cigarette lossy scale " +
-                                               $"{cigarette.lossyScale:F3}");
-                    var clips = animator.GetCurrentAnimatorClipInfo(1);
-                    SmokerPlugin.Log.LogInfo($"Smoker:   layers {string.Join(", ", layers)}; hands layer playing " +
-                                               $"{(clips.Length > 0 ? clips[0].clip.name : "nothing")} at {animator.GetCurrentAnimatorStateInfo(1).normalizedTime:0.00}" +
-                                               $"{(animator.IsInTransition(1) ? " (blending)" : "")}; lighter in the left marker's frame " +
-                                               $"{leftMarker.InverseTransformPoint(lighter.position) * 100f:F1}cm (grip: (-10.5, -4.0, 3.5)), cigarette in the right " +
-                                               $"marker's frame {rightMarker.InverseTransformPoint(cigarette.position) * 100f:F1}cm");
-                }
-            }
-        }
     }
 }

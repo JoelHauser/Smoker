@@ -1,0 +1,413 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using EFT;
+using EFT.InventoryLogic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Smoker.Client
+{
+    /// <summary>A pack is used like the game's beef snack (its server item says so): the game builds the snack's hands prefab
+    /// and controller. Just before the meds controller sets that prefab up, this dresses it for a smoke: the props on the
+    /// pack's carrier bones, the snack's mesh hidden and its sounds muted, SmokeEvents driving our clips through an override
+    /// controller. Another player smoking gets the third-person version (ObservedSmoke). Any other item on a pooled prefab
+    /// we dressed gets it back as it was.</summary>
+    internal static class HandsSetup
+    {
+        // our objects on a hands prefab, first and third person
+        private const string ObservedCigarette = "SmokerCigaretteTP";
+        private const string ObservedExhale = "SmokerExhaleTP";
+        private const string ObservedTool = "SmokerToolTP";
+        private const string ObservedMatch = "SmokerMatchTP";
+        private static readonly HashSet<string> Ours = new HashSet<string>
+        {
+            PropLayout.Cigarette, PropLayout.Lighter, PropLayout.Exhale, ObservedCigarette, ObservedExhale, ObservedTool, ObservedMatch,
+            "SmokerMatch", "SmokerMatchHunt",
+        };
+
+        // the snack prefab's bones: the props ride its pack carriers, which our clips animate
+        private const string CigaretteCarrier = "pack_cover001";
+        private const string LighterCarrier = "pack_cover00";
+        private static readonly string[] PackBones = { "pack_CAT", "pack_root", CigaretteCarrier, LighterCarrier };
+        private const string RightMarker = "weapon_R_IK_marker";
+        private const string LeftMarker = "weapon_L_IK_marker";
+        private const string CameraBone = "Camera_animated";
+        private const string ItemBone = "weapon";
+
+        // third person: the cigarette in the right hand's IK marker frame; the tool in the left palm the way the
+        // first-person clips hold it (tools/clips style_classic.LIGHTER_GRIP)
+        private static readonly Vector3 HoldPosition = new Vector3(-0.1229f, -0.0483f, -0.0169f);
+        private static readonly Quaternion HoldRotation = new Quaternion(-0.6797f, -0.4748f, -0.3681f, 0.4209f);
+        private static readonly Vector3 LeftHoldPosition = new Vector3(-0.105f, -0.040f, 0.035f);
+        private static readonly Quaternion LeftHoldRotation = new Quaternion(0f, 1f, 0f, 0f);
+
+        private static readonly SessionGrip Grips = new SessionGrip(new System.Random());
+        private static readonly System.Random Random = new System.Random();
+        private static readonly HashSet<Type> SeenControllers = new HashSet<Type>();
+        private static bool _thirdPersonLogged;
+
+        public static void Patch(Harmony harmony)
+        {
+            var setup = AccessTools.Method(typeof(Player.MedsController), "Setup");
+            if (setup == null)
+            {
+                SmokerPlugin.Log.LogWarning("Smoker: MedsController.Setup not found, smoking keeps the snack animation.");
+                return;
+            }
+
+            harmony.Patch(setup.MakeGenericMethod(typeof(Player.MedsController)), prefix: new HarmonyMethod(typeof(HandsSetup), nameof(BeforeSetup)));
+            SnackSounds.Patch(harmony);
+        }
+
+        /// <summary>MedsController.Setup's prefix: the hands prefab the game is about to set up, dressed for a smoke or put
+        /// back for anything else.</summary>
+        private static void BeforeSetup(Player.MedsController controller, Player player, Item item)
+        {
+            try
+            {
+                if (controller != null && SeenControllers.Add(controller.GetType()))
+                {
+                    SmokerPlugin.Log.LogInfo($"Smoker: watching {controller.GetType().Name} set up hands for food and meds");
+                }
+
+                var prefab = controller != null && controller._controllerObject != null ? controller._controllerObject.GetComponent<WeaponPrefab>() : null;
+                var instance = prefab != null ? prefab._objectInstance : null;
+                var animator = instance != null ? instance.GetComponent<Animator>() : null;
+                var pack = SmokePatch.IsPack(item);
+                if (animator == null)
+                {
+                    if (pack)
+                    {
+                        SmokerPlugin.Log.LogWarning($"Smoker: the {item.TemplateId} pack's hands have no animator (prefab {prefab != null}, " +
+                                                    $"instance {instance != null}): it plays as the snack");
+                    }
+
+                    return;
+                }
+
+                if (pack && player != null && ClipLibrary.Load())
+                {
+                    if (player.IsYourPlayer)
+                    {
+                        FirstPerson(controller, prefab, instance, animator, player);
+                    }
+                    else
+                    {
+                        Restore(prefab, instance, animator, player);
+                        ThirdPerson(controller, prefab, instance, player);
+                    }
+
+                    return;
+                }
+
+                Restore(prefab, instance, animator, player);
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogError($"Smoker: the hands couldn't be set up for smoking, the snack plays instead: {ex}");
+            }
+        }
+
+        private static void FirstPerson(Player.MedsController controller, WeaponPrefab prefab, GameObject instance, Animator animator, Player player)
+        {
+            var root = instance.transform;
+            var cigaretteCarrier = Hierarchy.Find(root, CigaretteCarrier);
+            var lighterCarrier = Hierarchy.Find(root, LighterCarrier);
+            if (cigaretteCarrier == null || lighterCarrier == null)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: {CigaretteCarrier}/{LighterCarrier} not found in {instance.name}, keeping the snack's look");
+                return;
+            }
+
+            Hierarchy.Remove(instance.transform, name => name == ObservedCigarette || name == ObservedExhale || name == ObservedTool);
+            var observed = instance.GetComponent<ObservedSmoke>();
+            if (observed != null)
+            {
+                observed.enabled = false;
+            }
+
+            var events = instance.GetComponent<SmokeEvents>() ?? instance.AddComponent<SmokeEvents>();
+            events.RememberPack(PackBones.Select(name => Hierarchy.Find(root, name)));
+
+            var cigarette = Attach(instance, cigaretteCarrier, PropKit.Cigarette, PropLayout.Cigarette, true);
+            var lighter = Attach(instance, lighterCarrier, PropKit.Lighter, PropLayout.Lighter, true);
+            GameModels.DressLighter(lighter);
+            var head = Hierarchy.Find(root, CameraBone);
+            var exhale = head != null ? Attach(instance, head, PropKit.Exhale, PropLayout.Exhale, false) : null;
+            ShowSnack(instance, false);
+
+            // the brand from the pack, the ignition tool from the inventory: both derived, so other players' clients arrive
+            // at the same ones. A forced brand (F12, testing) shows that brand's own cigarette, not the variant's art.
+            var opaque = PropKit.Opaque;
+            var brand = Ignition.BrandOf(controller.Item, true);
+            var variant = SmokerPlugin.ForceBrand.Value == BrandChoice.Auto && controller.Item != null
+                ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null;
+            var seed = SeedOf(controller.Item);
+            var wear = WearOf(seed);
+            var golden = Ignition.IsGolden(controller.Item, true);
+            ToolLook.ApplyBrand(cigarette, brand, variant, opaque, wear);
+            ToolLook.ApplyGolden(cigarette, golden, opaque, wear);
+
+            var (tool, why) = Ignition.Choose(player, true);
+            var toolClip = Ignition.LightClip(tool);
+            if (toolClip != null && !ClipLibrary.Has(toolClip))
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: {toolClip} isn't in the bundle, lighting with the disposable lighter");
+                (tool, toolClip) = (Tool.Disposable, null);
+            }
+
+            var rig = ToolLook.Dress(lighter, tool, opaque, PropLayout.FlamePosition);
+            if (tool != Tool.Disposable && !Ignition.IsMatch(tool) && rig == null)
+            {
+                (tool, toolClip) = (Tool.Disposable, null);
+            }
+
+            var grip = Grips.For(Ignition.CigaretteKey(controller.Item), (int)SmokerPlugin.ForceGrip.Value - 1, Ignition.IsMatch(tool));
+            if (grip != 0 && (!ClipLibrary.Has(ClipLibrary.SmokeClips[grip]) || !ClipLibrary.Has(SessionGrip.Clip(toolClip ?? ClipLibrary.LightClips[0], grip))))
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: the bundle has no {SessionGrip.Clip(toolClip ?? ClipLibrary.LightClips[0], grip)}: holding it in the V");
+                grip = 0;
+            }
+
+            events.Seed = seed;
+            events.Tool = tool;
+            events.ToolRig = rig;
+            events.Golden = golden;
+            events.OpaqueTemplate = opaque;
+            events.Lighter = lighter;
+            events.Exhale = exhale != null ? exhale.GetComponent<ParticleSystem>() : null;
+            events.Flame = lighter.Find(PropLayout.Flame);
+            events.FlameScale = PropLayout.FlameScale;
+            events.FlameRotation = PropLayout.FlameRotation;
+            events.Cigarette = cigarette;
+            events.CigaretteTemplate = PropKit.Cigarette.transform;
+            events.ParticleTemplate = PropKit.Particles;
+            events.RightHand = player.PlayerBones != null ? player.PlayerBones.RightPalm : null;
+            events.RightMarker = Hierarchy.Find(root, RightMarker);
+            events.Head = player.ProceduralWeaponAnimation != null && player.ProceduralWeaponAnimation.HandsContainer != null
+                ? player.ProceduralWeaponAnimation.HandsContainer.CameraTransform
+                : null;
+            events.View = player.ProceduralWeaponAnimation;
+            events.Owner = player;
+            events.Controller = controller;
+            events.Prefab = prefab;
+            events.SmokeClipName = ClipLibrary.SmokeClips[grip];
+            events.Grip = grip;
+            events.Armed = ArmedSmoke.IsPlanned(controller.Item);
+            events.BeginSmoke();
+
+            SnackSounds.Set(prefab, true);
+            events.Measure(player, cigarette, lighter, Hierarchy.Find(root, RightMarker), Hierarchy.Find(root, LeftMarker));
+
+            var original = prefab.AnimatorController;
+            if (original == null)
+            {
+                return;
+            }
+
+            // the golden cigarette: the same light-up with the reveal and twirl in it
+            var light = SessionGrip.Clip(ClipLibrary.LightFor(toolClip, grip, golden), grip);
+            if (golden && ClipLibrary.Has(light + ClipLibrary.GoldenSuffix))
+            {
+                light += ClipLibrary.GoldenSuffix;
+            }
+
+            var discard = SessionGrip.Clip(ClipLibrary.Discard(), grip);
+            if (SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: a {(golden ? "GOLDEN " : "")}{brand} cigarette, lit with the {tool} ({why}): {light}; held {events.SmokeClipName}; ends with {discard}");
+            }
+
+            Play(prefab, animator,
+                ClipLibrary.OverrideFor(original, light, discard, events.SmokeClipName, SessionGrip.Clip(ClipLibrary.Lower, grip)), player);
+        }
+
+        private static void ThirdPerson(Player.MedsController controller, WeaponPrefab prefab, GameObject instance, Player player)
+        {
+            var root = instance.transform;
+            var hand = Hierarchy.Find(root, RightMarker);
+            if (hand == null)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: {RightMarker} not found in {instance.name}, other players' smoke keeps the snack's look");
+                return;
+            }
+
+            if (!_thirdPersonLogged)
+            {
+                _thirdPersonLogged = true;
+                SmokerPlugin.Log.LogInfo($"Smoker: showing {player.Profile?.Nickname ?? "another player"}'s smoke ({controller.GetType().Name})");
+            }
+
+            // the same cigarette as in first person, in the brand of their pack
+            var opaque = PropKit.Opaque;
+            var wear = WearOf(SeedOf(controller.Item));
+            var cigarette = Attach(instance, hand, PropKit.Cigarette, ObservedCigarette, false);
+            cigarette.localPosition = HoldPosition;
+            cigarette.localRotation = HoldRotation;
+            ToolLook.ApplyBrand(cigarette, Ignition.BrandOf(controller.Item, false),
+                controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, opaque, wear);
+            ToolLook.ApplyGolden(cigarette, Ignition.IsGolden(controller.Item, false), opaque, wear);
+
+            // the tool they carry (the same derivation as their own client's) in the left hand for the light-up; for
+            // matches the box there and a match in the right hand
+            var (tool, _) = Ignition.Choose(player, false);
+            Transform toolProp = null;
+            ToolLook.Rig rig = null;
+            var left = Hierarchy.Find(root, LeftMarker);
+            if (left != null)
+            {
+                toolProp = Attach(instance, left, PropKit.Lighter, ObservedTool, false);
+                toolProp.localPosition = LeftHoldPosition;
+                toolProp.localRotation = LeftHoldRotation;
+                GameModels.DressLighter(toolProp);
+                rig = ToolLook.Dress(toolProp, tool, opaque, PropLayout.FlamePosition);
+                toolProp.gameObject.SetActive(false);
+            }
+
+            Transform match = null;
+            if (Ignition.IsMatch(tool))
+            {
+                match = ToolLook.Match(hand, tool == Tool.HuntingMatches, opaque);
+                match.localPosition = HoldPosition + new Vector3(0.004f, -0.006f, 0.0f);
+                match.localRotation = HoldRotation * Quaternion.Euler(0f, 25f, 0f);
+            }
+
+            var exhale = Attach(instance, root, PropKit.Exhale, ObservedExhale, false);
+            ShowSnack(instance, false);
+            SnackSounds.Set(prefab, true);
+
+            var ember = cigarette.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Ember");
+            var smoke = instance.GetComponent<ObservedSmoke>() ?? instance.AddComponent<ObservedSmoke>();
+            smoke.Cigarette = cigarette;
+            smoke.Ember = ember != null ? ember.gameObject : null;
+            smoke.Exhale = exhale.GetComponent<ParticleSystem>();
+            smoke.Owner = player;
+            smoke.Controller = controller;
+            smoke.Prefab = prefab;
+            smoke.Tool = tool;
+            smoke.ToolProp = toolProp;
+            smoke.ToolRig = rig;
+            smoke.Match = match;
+            smoke.ParticleTemplate = PropKit.Particles;
+            smoke.BeginSmoke();
+        }
+
+        /// <summary>A pooled prefab we dressed, used for something else (or a smoke the props couldn't be built for): our
+        /// objects gone, the snack's mesh, sounds, pack bones and controller as the game left them.</summary>
+        private static void Restore(WeaponPrefab prefab, GameObject instance, Animator animator, Player player)
+        {
+            SnackSounds.Set(prefab, false);
+            if (Hierarchy.Remove(instance.transform, Ours.Contains) == 0)
+            {
+                return;
+            }
+
+            var events = instance.GetComponent<SmokeEvents>();
+            if (events != null)
+            {
+                events.RestorePack();
+                events.enabled = false;
+            }
+
+            var observed = instance.GetComponent<ObservedSmoke>();
+            if (observed != null)
+            {
+                observed.enabled = false;
+            }
+
+            ShowSnack(instance, true);
+            if (prefab.AnimatorController != null)
+            {
+                Play(prefab, animator, prefab.AnimatorController, player);
+            }
+        }
+
+        /// <summary>This cigarette's look, from its pack and number: the same when it is put out and lit again, and on every client.</summary>
+        private static uint SeedOf(Item pack)
+        {
+            var key = Ignition.CigaretteKey(pack);
+            return key != null ? CigaretteArt.WearSeed(key) : (uint)Random.Next();
+        }
+
+        private static int WearOf(uint seed) =>
+            SmokerPlugin.ForceWear.Value >= 0 ? SmokerPlugin.ForceWear.Value : (int)(seed % CigaretteArt.WearVariants);
+
+        /// <summary>The prop named `name` under parent: the one already there (pooled prefabs are reused), else a copy of
+        /// the template on the layer the hands draw on. On a carrier it sits at the carrier's origin (the clips place it).</summary>
+        private static Transform Attach(GameObject instance, Transform parent, GameObject template, string name, bool onCarrier)
+        {
+            var child = parent.Find(name);
+            if (child == null)
+            {
+                child = UnityEngine.Object.Instantiate(template, parent, false).transform;
+                child.name = name;
+                var layer = HandsLayer(instance);
+                if (layer >= 0)
+                {
+                    Hierarchy.SetLayer(child, layer);
+                }
+
+                if (SmokerPlugin.DebugLog.Value)
+                {
+                    SmokerPlugin.Log.LogInfo($"Smoker: {name} on layer {child.gameObject.layer}, shaders " +
+                        string.Join(", ", child.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).Where(m => m != null)
+                            .Select(m => m.shader.name).Distinct()));
+                }
+            }
+
+            if (onCarrier)
+            {
+                child.localPosition = Vector3.zero;
+                child.localRotation = Quaternion.identity;
+            }
+
+            child.gameObject.SetActive(true);
+            return child;
+        }
+
+        /// <summary>The layer the snack's own mesh draws on (the first-person hands' camera layer), or -1.</summary>
+        private static int HandsLayer(GameObject instance)
+        {
+            var item = Hierarchy.Find(instance.transform, ItemBone);
+            var reference = item != null ? item.GetComponentsInChildren<Renderer>(true).FirstOrDefault(r => !Hierarchy.Under(r.transform, Ours)) : null;
+            return reference != null ? reference.gameObject.layer : -1;
+        }
+
+        /// <summary>The hands play this controller from now on (rebound to the player's rig, or on its own).</summary>
+        private static void Play(WeaponPrefab prefab, Animator animator, RuntimeAnimatorController controller, Player player)
+        {
+            if (animator.runtimeAnimatorController == controller)
+            {
+                return;
+            }
+
+            animator.runtimeAnimatorController = controller;
+            if (player == null)
+            {
+                animator.Rebind();
+                return;
+            }
+
+            prefab.RebindAnimator(player);
+        }
+
+        /// <summary>The snack item's own meshes (the beef stick) on or off; ours stay as they are.</summary>
+        private static void ShowSnack(GameObject instance, bool visible)
+        {
+            var item = Hierarchy.Find(instance.transform, ItemBone);
+            if (item == null)
+            {
+                return;
+            }
+
+            foreach (var renderer in item.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!Hierarchy.Under(renderer.transform, Ours))
+                {
+                    renderer.enabled = visible;
+                }
+            }
+        }
+    }
+}

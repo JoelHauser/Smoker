@@ -1,21 +1,30 @@
+using System.Collections.Generic;
 using EFT;
 using UnityEngine;
 
 namespace Smoker.Client
 {
-    /// <summary>Another player smoking, seen in third person: their brand's cigarette in the right hand, their ignition
-    /// tool (the one their own client picked from the same inventory) in the left hand for the light-up, lit at the
-    /// moment of lighting (the Zibbo's lid open, the SurvL's cap off; for matches the box, and a match struck in the
-    /// right hand and dropped once the cigarette catches), then the tip's glow and an exhale after each drag. The
-    /// hands keep the game's own third-person eating animation.</summary>
+    /// <summary>Another player smoking, seen in third person. Their hands keep the game's own third-person eating animation;
+    /// on it: their brand's cigarette in the right hand, and for the light-up the ignition tool their own client picked from
+    /// the same inventory in the left (the Zibbo's lid open and the SurvL's cap off while lit; for matches the box, with a
+    /// match struck in the right hand and dropped once the cigarette catches). Then the coal glows and a breath of smoke
+    /// follows each drag.
+    ///
+    /// The light-up runs on a fixed timeline from the moment the hands are theirs (the eating animation has no events to
+    /// hang it on): see the constants. The exhales follow the hands layer's use states.</summary>
     internal sealed class ObservedSmoke : MonoBehaviour
     {
+        // the light-up, seconds after the hands come up
+        private const float StrikeAt = 0.35f;                     // the strike: sound, and the coal catches
+        private const float FlameFrom = StrikeAt - 0.06f;
+        private const float FlameUntil = StrikeAt + 0.6f;
+        private const float ToolPutAwayAt = 1.25f;
+        private const float MatchDroppedAt = FlameUntil + 0.25f;
+
+        // the exhales: near the end of each drag state (normalized time)
         private const int HandsLayer = 1;
-        private const float LightAt = 0.35f;
-        private const float ToolShownUntil = 1.25f;
-        private const float FlameFrom = LightAt - 0.06f, FlameUntil = LightAt + 0.6f;
-        private static readonly int Drag = Animator.StringToHash("Hands.USE");
-        private static readonly int LastDrag = Animator.StringToHash("Hands.USE 1");
+        private static readonly int DragState = Animator.StringToHash("Hands.USE");
+        private static readonly int LastDragState = Animator.StringToHash("Hands.USE 1");
         private const float DragExhaleAt = 0.88f;
         private const float LastDragExhaleAt = 0.98f;
 
@@ -32,25 +41,24 @@ namespace Smoker.Client
         public Material ParticleTemplate;
 
         private Animator _animator;
-        private float _startedAt;
-        private bool _lit;
-        private bool _wasInHands;
-        private int _state;
-        private bool _exhaled;
+        private Transform _toolFlame, _matchFlame;
         private FlameFx _toolFx, _matchFx;
-        private bool _matchDropped;
+        private float _startedAt;
+        private readonly HandsClaim _claim = new HandsClaim();
+        private bool _struck, _matchDropped, _exhaled;
+        private int _state;
+
+        private bool Matches => Ignition.IsMatch(Tool);
 
         public void BeginSmoke()
         {
             _animator = GetComponent<Animator>();
             _startedAt = -1f;
-            _lit = false;
-            _wasInHands = false;
+            _claim.Reset();
+            _struck = _matchDropped = _exhaled = false;
             _state = 0;
-            _exhaled = false;
-            _matchDropped = false;
-            _toolFlame = ToolProp != null ? ToolProp.Find("Flame") : null;
-            _matchFlame = Match != null ? Match.Find("Flame") : null;
+            _toolFlame = ToolProp != null ? ToolProp.Find(PropLayout.Flame) : null;
+            _matchFlame = Match != null ? Match.Find(PropLayout.Flame) : null;
             if (Ember != null)
             {
                 Ember.SetActive(false);
@@ -58,19 +66,17 @@ namespace Smoker.Client
 
             try
             {
-                var flame = ToolProp != null ? ToolProp.Find("Flame") : null;
-                _toolFx = flame != null && !Ignition.IsMatch(Tool) ? FlameFx.Attach(ToolProp, flame, ParticleTemplate, ToolRig?.Wheel) : null;
+                _toolFx = _toolFlame != null && !Matches ? FlameFx.Attach(ToolProp, _toolFlame, ParticleTemplate, ToolRig?.Wheel) : null;
                 if (_toolFx != null)
                 {
                     _toolFx.Kind = ToolRig != null ? ToolRig.Flame : FlameKind.Gas;
                     _toolFx.HeightScale = 1f;
                 }
 
-                var mflame = Match != null ? Match.Find("Flame") : null;
-                _matchFx = mflame != null ? FlameFx.Attach(Match, mflame, ParticleTemplate, null) : null;
+                _matchFx = _matchFlame != null ? FlameFx.Attach(Match, _matchFlame, ParticleTemplate, null) : null;
                 if (_matchFx != null)
                 {
-                    _matchFx.Kind = Tool == Tool.HuntingMatches ? FlameKind.Storm : FlameKind.Match;
+                    _matchFx.Kind = MatchFlame;
                     _matchFx.LightScale = 0.8f;
                 }
             }
@@ -84,72 +90,25 @@ namespace Smoker.Client
             enabled = true;
         }
 
-        private bool Smoking()
-        {
-            if (Prefab != null && Prefab.IsInPool)
-            {
-                return false;
-            }
+        private FlameKind MatchFlame => Tool == Tool.HuntingMatches ? FlameKind.Storm : FlameKind.Match;
 
-            if (Owner == null || Controller == null)
-            {
-                return !_wasInHands;
-            }
-
-            if (ReferenceEquals(Owner.HandsController, Controller))
-            {
-                _wasInHands = true;
-                return true;
-            }
-
-            return !_wasInHands;
-        }
+        /// <summary>Whether this is still their smoke (HandsClaim; a death shows as their hands moving on).</summary>
+        private bool Smoking() => _claim.Holds(Prefab, Owner, Controller, endOnDeath: false);
 
         public void EndSmoke()
         {
-            foreach (var part in new Component[] { Cigarette, Exhale })
+            if (Cigarette != null)
             {
-                if (part != null)
-                {
-                    part.gameObject.SetActive(false);
-                }
+                Cigarette.gameObject.SetActive(false);
+            }
+
+            if (Exhale != null)
+            {
+                Exhale.gameObject.SetActive(false);
             }
 
             ShowTool(false, false);
             enabled = false;
-        }
-
-        /// <summary>The tool (and match) shown or not, and burning or not; the lid open / cap off while lit.</summary>
-        private void ShowTool(bool shown, bool flame)
-        {
-            var matches = Ignition.IsMatch(Tool);
-            if (ToolProp != null && ToolProp.gameObject.activeSelf != shown)
-            {
-                ToolProp.gameObject.SetActive(shown);
-            }
-
-            var toolFlame = _toolFlame;
-            if (toolFlame != null)
-            {
-                toolFlame.gameObject.SetActive(shown && flame && !matches);
-            }
-
-            ToolRig?.Lit(shown && flame);
-
-            if (Match != null)
-            {
-                var m = matches && shown && !_matchDropped;
-                if (Match.gameObject.activeSelf != m)
-                {
-                    Match.gameObject.SetActive(m);
-                }
-
-                var mf = _matchFlame;
-                if (mf != null)
-                {
-                    mf.gameObject.SetActive(m && flame);
-                }
-            }
         }
 
         private void LateUpdate()
@@ -160,7 +119,8 @@ namespace Smoker.Client
                 return;
             }
 
-            if (!_wasInHands && Owner != null && Controller != null)
+            // until the hands are theirs there is nothing to time from
+            if (!_claim.Taken && Owner != null && Controller != null)
             {
                 return;
             }
@@ -171,16 +131,29 @@ namespace Smoker.Client
             }
 
             var since = Time.time - _startedAt;
-            if (!_lit && since >= LightAt)
+            LightUp(since);
+            UprightFlames();
+            if (SmokerPlugin.DebugLog.Value)
             {
-                _lit = true;
+                LogShoulders(since);
+            }
+
+            FollowMouth();
+            ExhaleAfterDrags();
+        }
+
+        private void LightUp(float since)
+        {
+            if (!_struck && since >= StrikeAt)
+            {
+                _struck = true;
                 if (Ember != null)
                 {
                     Ember.SetActive(true);
                 }
 
                 var from = Cigarette != null ? Cigarette : transform;
-                if (Ignition.IsMatch(Tool))
+                if (Matches)
                 {
                     SmokeAudio.Play(SmokeSound.MatchStrike, from, false);
                 }
@@ -192,23 +165,51 @@ namespace Smoker.Client
                 }
             }
 
-            var flameOn = since >= FlameFrom && since < FlameUntil;
-            if (Match != null && Ignition.IsMatch(Tool) && !_matchDropped && since >= FlameUntil + 0.25f)
+            if (Match != null && Matches && !_matchDropped && since >= MatchDroppedAt)
             {
                 _matchDropped = true;
                 if (Match.gameObject.activeInHierarchy)
                 {
-                    FallingMatch.Drop(Match, Vector3.zero, Tool == Tool.HuntingMatches, 5f, Tool == Tool.HuntingMatches ? FlameKind.Storm : FlameKind.Match);
+                    FallingMatch.Drop(Match, Vector3.zero, Tool == Tool.HuntingMatches, 5f, MatchFlame);
                 }
             }
 
-            ShowTool(since < ToolShownUntil, flameOn);
-            UprightFlames();
-            if (SmokerPlugin.DebugLog.Value)
+            ShowTool(since < ToolPutAwayAt, since >= FlameFrom && since < FlameUntil);
+        }
+
+        /// <summary>The tool (and match) shown or not, and burning or not; the lid open / cap off while lit.</summary>
+        private void ShowTool(bool shown, bool flame)
+        {
+            if (ToolProp != null && ToolProp.gameObject.activeSelf != shown)
             {
-                LogShoulders(since);
+                ToolProp.gameObject.SetActive(shown);
             }
-            FollowMouth();
+
+            if (_toolFlame != null)
+            {
+                _toolFlame.gameObject.SetActive(shown && flame && !Matches);
+            }
+
+            ToolRig?.Lit(shown && flame);
+            if (Match == null)
+            {
+                return;
+            }
+
+            var match = Matches && shown && !_matchDropped;
+            if (Match.gameObject.activeSelf != match)
+            {
+                Match.gameObject.SetActive(match);
+            }
+
+            if (_matchFlame != null)
+            {
+                _matchFlame.gameObject.SetActive(match && flame);
+            }
+        }
+
+        private void ExhaleAfterDrags()
+        {
             if (_animator == null)
             {
                 return;
@@ -221,18 +222,60 @@ namespace Smoker.Client
                 _exhaled = false;
             }
 
-            var at = _state == Drag ? DragExhaleAt : _state == LastDrag ? LastDragExhaleAt : -1f;
-            if (_lit && !_exhaled && at > 0f && info.normalizedTime >= at)
+            var at = _state == DragState ? DragExhaleAt : _state == LastDragState ? LastDragExhaleAt : -1f;
+            if (!_struck || _exhaled || at < 0f || info.normalizedTime < at)
             {
-                _exhaled = true;
-                SmokeAudio.Play(SmokeSound.Exhale, Cigarette != null ? Cigarette : transform, false, 0.8f);
-                if (Exhale != null)
-                {
-                    Exhale.gameObject.SetActive(true);
-                    ExhaleLook.Apply(Exhale);
-                    Exhale.Emit(Random.Range(10, 15));
-                }
+                return;
             }
+
+            _exhaled = true;
+            SmokeAudio.Play(SmokeSound.Exhale, Cigarette != null ? Cigarette : transform, false, 0.8f);
+            if (Exhale != null)
+            {
+                Exhale.gameObject.SetActive(true);
+                ExhaleLook.Apply(Exhale);
+                Exhale.Emit(Random.Range(10, 15));
+            }
+        }
+
+        /// <summary>Flames burn straight up whatever the hand's lean.</summary>
+        private void UprightFlames()
+        {
+            Upright(ToolProp, _toolFlame, _toolFx);
+            Upright(Match, _matchFlame, _matchFx);
+        }
+
+        private static void Upright(Transform holder, Transform flame, FlameFx fx)
+        {
+            if (holder != null && flame != null && flame.gameObject.activeInHierarchy)
+            {
+                flame.rotation = Quaternion.LookRotation(Vector3.up, holder.forward);
+            }
+
+            fx?.Tick(Vector3.up);
+        }
+
+        // their mouth, from the head bone: forward along their look and a little down; the breath leaves downward too
+        private const float MouthForward = 0.12f, MouthDown = 0.03f, BreathDip = 0.25f;
+
+        /// <summary>The exhale emitter kept at their mouth, breathing out along where they look.</summary>
+        private void FollowMouth()
+        {
+            if (Exhale == null || Owner == null || Owner.PlayerBones == null || Owner.PlayerBones.Head == null)
+            {
+                return;
+            }
+
+            var head = Owner.PlayerBones.Head.Original;
+            if (head == null)
+            {
+                return;
+            }
+
+            var look = Owner.MovementContext != null ? Owner.LookDirection : Vector3.zero;
+            look = look.sqrMagnitude < 0.01f ? head.forward : look.normalized;
+            var mouth = head.position + look * MouthForward + Vector3.down * MouthDown;
+            Exhale.transform.SetPositionAndRotation(mouth, Quaternion.LookRotation(look + Vector3.down * BreathDip, Vector3.up));
         }
 
         // --- third-person shoulder diagnostics (the reported "shoulders look wrong"): the body's collarbones and upper
@@ -269,7 +312,7 @@ namespace Smoker.Client
                 return;
             }
 
-            var parts = new System.Collections.Generic.List<string>();
+            var parts = new List<string>();
             for (var i = 1; i < ShoulderNames.Length; i++)
             {
                 var b = _shoulderBones[i];
@@ -282,44 +325,7 @@ namespace Smoker.Client
 
             var state = _animator != null ? _animator.GetCurrentAnimatorStateInfo(HandsLayer).normalizedTime : -1f;
             SmokerPlugin.Log.LogInfo($"Smoker: {Owner.Profile?.Nickname ?? "observed player"} third person {since:0.0}s into the smoke " +
-                                       $"(hands {state:0.00}, pose {Owner.Pose}): relative to the chest {string.Join(", ", parts)}");
-        }
-
-        private Transform _toolFlame, _matchFlame;
-
-        private static void Upright(Transform holder, Transform flame, FlameFx fx)
-        {
-            if (holder != null && flame != null && flame.gameObject.activeInHierarchy)
-            {
-                flame.rotation = Quaternion.LookRotation(Vector3.up, holder.forward);
-            }
-
-            fx?.Tick(Vector3.up);
-        }
-
-        private void UprightFlames()
-        {
-            Upright(ToolProp, _toolFlame, _toolFx);
-            Upright(Match, _matchFlame, _matchFx);
-        }
-
-        private void FollowMouth()
-        {
-            var head = Owner != null && Owner.PlayerBones != null && Owner.PlayerBones.Head != null ? Owner.PlayerBones.Head.Original : null;
-            if (Exhale == null || head == null)
-            {
-                return;
-            }
-
-            var look = Owner.MovementContext != null ? Owner.LookDirection : head.forward;
-            if (look.sqrMagnitude < 0.01f)
-            {
-                look = head.forward;
-            }
-
-            look.Normalize();
-            Exhale.transform.SetPositionAndRotation(head.position + look * 0.12f - Vector3.up * 0.03f,
-                Quaternion.LookRotation(look - Vector3.up * 0.25f, Vector3.up));
+                                     $"(hands {state:0.00}, pose {Owner.Pose}): relative to the chest {string.Join(", ", parts)}");
         }
     }
 }

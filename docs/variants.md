@@ -14,7 +14,7 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
 | Part | What it decides |
 |---|---|
 | `look` | the pack's artwork or colour, and which cigarette appears in your hands |
-| `gameplay` | pack size, cigarette length, nicotine strength, effect profile |
+| `gameplay` | pack size, cigarette length, effect profile |
 | `loot` / `trade` / `item` | how often it spawns, who sells it, its weight, size and value |
 
 ## Adding a variant
@@ -41,8 +41,6 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
      tipping, mouth end and band, over that brand's.
 4. **Choose the effects.**
    - `gameplay.effectProfile`: a name from `effectProfiles`.
-   - `gameplay.nicotine`: 1 is a standard cigarette, 0.5 a light one, 1.5 a strong one. It scales how fast the habit
-     builds, not how long the buzz lasts.
    - `cigarettes` and `smokeSeconds` override the shared `packs` values.
 5. **Set rarity and how to get it.**
    - `loot.rarity`: the spawn rate relative to the base pack, wherever that pack spawns. 0.25 is a quarter as often,
@@ -64,7 +62,6 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
 |---|---|
 | `gameplay.cigarettes`, `smokeSeconds` | pack size; seconds per cigarette when the client's F12 'Smoke duration' is 0 |
 | `gameplay.durationScale` | 0.25-4, x the smoke's length whichever sets it (0.8 burns 20% faster; the burn-down follows) |
-| `gameplay.nicotine` | 0-3, how fast the habit builds |
 | `gameplay.effectProfile` / `gameplay.buffs` | a named profile, or the variant's own buzz (`HealthRate`, `EnergyRate`, `HydrationRate`, `SkillRate`, `MaxStamina`, `StaminaRate`; registered as `Buffs_Smoker_V_<id>`) |
 | `gameplay.requireLighter` | overrides `packs.requireLighter` |
 | `gameplay.energyPerCigarette`, `hydrationPerCigarette`, `painReliefSeconds` | override the shared `packs` values |
@@ -92,7 +89,6 @@ bot pools got each new item at start-up, and how many container types per map wh
   "shortName": "Menthol",
   "description": "A pack of Wilston menthols. Same smoke, greener pack, harder to come by.",
   "look": { "cigarette": "Wilston", "packTint": "#8FE0B0" },
-  "gameplay": { "nicotine": 0.8 },
   "loot": { "rarity": 0.25 }
 }
 ```

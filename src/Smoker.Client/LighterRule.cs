@@ -10,28 +10,62 @@ using HarmonyLib;
 
 namespace Smoker.Client
 {
+    /// <summary>What happens when your player uses a pack, before the game takes the hands: no lighter (when the pack
+    /// needs one) and nothing happens; with an armed cigarette still in the lips, that one is thrown away first; otherwise
+    /// the smoke goes ahead (and armed smoking is planned while the hands still hold the weapon).
+    ///
+    /// The check sits on Player.Proceed(FoodDrink, ...), in Player and in every subclass that overrides it (Fika's
+    /// players do). Subclasses in assemblies that load after this plugin are patched as their assembly loads.</summary>
     internal static class LighterRule
     {
+        private static readonly Type[] ProceedArgs = { typeof(FoodDrink), typeof(float), typeof(Callback<IMedsController>), typeof(int), typeof(bool) };
+        private static readonly HashSet<MethodBase> Patched = new HashSet<MethodBase>();
+        private static Harmony _harmony;
+
         public static void Patch(Harmony harmony)
         {
-            var prefix = new HarmonyMethod(typeof(LighterRule), nameof(Prefix));
-            var args = new[] { typeof(FoodDrink), typeof(float), typeof(Callback<IMedsController>), typeof(int), typeof(bool) };
-            var patched = new List<string>();
-            foreach (var type in AppDomain.CurrentDomain.GetAssemblies().SelectMany(Types).Where(t => typeof(Player).IsAssignableFrom(t)))
+            _harmony = harmony;
+            AppDomain.CurrentDomain.AssemblyLoad += (_, e) => PatchAssembly(e.LoadedAssembly, true);
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
-                var method = type.GetMethod("Proceed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly, null, args, null);
-                if (method != null && !method.IsAbstract)
-                {
-                    harmony.Patch(method, prefix: prefix);
-                    patched.Add(type.Name);
-                }
+                PatchAssembly(assembly, false);
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: lighter rule hooked into {string.Join(", ", patched)}");
+            SmokerPlugin.Log.LogInfo($"Smoker: lighter rule on {string.Join(", ", Patched.Select(m => m.DeclaringType?.Name))}");
+        }
+
+        private static void PatchAssembly(Assembly assembly, bool late)
+        {
+            try
+            {
+                foreach (var type in Types(assembly).Where(t => typeof(Player).IsAssignableFrom(t)))
+                {
+                    var method = type.GetMethod("Proceed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly, null, ProceedArgs, null);
+                    if (method == null || method.IsAbstract || !Patched.Add(method))
+                    {
+                        continue;
+                    }
+
+                    _harmony.Patch(method, prefix: new HarmonyMethod(typeof(LighterRule), nameof(Prefix)));
+                    if (late)
+                    {
+                        SmokerPlugin.Log.LogInfo($"Smoker: lighter rule on {type.Name} ({assembly.GetName().Name}, loaded later)");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: could not check {assembly.GetName().Name} for players: {ex.Message}");
+            }
         }
 
         private static IEnumerable<Type> Types(Assembly assembly)
         {
+            if (assembly.IsDynamic)
+            {
+                return Array.Empty<Type>();
+            }
+
             try
             {
                 return assembly.GetTypes();
@@ -48,39 +82,48 @@ namespace Smoker.Client
 
         private static bool Prefix(Player __instance, FoodDrink foodDrink, Callback<IMedsController> callback)
         {
-            if (!SmokePatch.IsPack(foodDrink) || __instance == null || !__instance.IsYourPlayer)
+            if (__instance == null || !__instance.IsYourPlayer || !SmokePatch.IsPack(foodDrink))
             {
                 return true;
             }
 
-            // experimental armed smoking: one cigarette at a time (one is still in the lips)
-            var canLight = !(Backend.VariantOf(foodDrink.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter) || HasLighter(__instance);
-            if (ArmedSmoke.Current != null && ArmedSmoke.Current.Owns(__instance) && !(canLight && ArmedSmoke.Current.MakeWay()))
+            var canLight = !NeedsLighter(foodDrink) || HasLighter(__instance);
+            var armed = ArmedSmoke.Current;
+            if (armed != null && armed.Owns(__instance) && !(canLight && armed.MakeWay()))
             {
-                // using a pack with one still in the lips puts that one out (the left hand tosses it when it can leave the weapon)
-                NotificationManager.DisplayMessageNotification(
-                    ArmedSmoke.Current.CancelByPlayer() ? "Throwing away the cigarette in your mouth." : "Finish the cigarette in your mouth first.",
-                    ENotificationDurationType.Default, ENotificationIconType.Default);
-                callback?.Invoke(new Result<IMedsController>(null, "Already smoking"));
+                // one cigarette at a time: using a pack with one in the lips throws that one away (the left hand tosses it
+                // when it can leave the weapon)
+                Refuse(callback, "Already smoking",
+                    armed.CancelByPlayer() ? "Throwing away the cigarette in your mouth." : "Finish the cigarette in your mouth first.", false);
                 return false;
             }
 
-            if (canLight)
+            if (!canLight)
             {
-                ArmedSmoke.Plan(__instance, foodDrink);     // the hands still hold the weapon here
-                return true;
+                Refuse(callback, "No lighter", "You need a lighter to smoke.", true);
+                return false;
             }
 
-            NotificationManager.DisplayMessageNotification("You need a lighter to smoke.", ENotificationDurationType.Default,
-                ENotificationIconType.Alert);
-            callback?.Invoke(new Result<IMedsController>(null, "No lighter"));
-            return false;
+            ArmedSmoke.Plan(__instance, foodDrink);
+            return true;
         }
 
+        private static bool NeedsLighter(FoodDrink pack) =>
+            Backend.VariantOf(pack.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter;
+
+        /// <summary>Carrying something to light it with: the first of the config's lighter ids the player has on them that
+        /// can light (matches only with "Experimental: matches" on).</summary>
         public static bool HasLighter(Player player)
         {
             var ids = Backend.Config.Packs.LighterIds;
             return player.Inventory.GetPlayerItems(EPlayerItems.Equipment).Any(i => ids.Contains(i.TemplateId.ToString()) && Ignition.Counts(i.TemplateId.ToString()));
+        }
+
+        private static void Refuse(Callback<IMedsController> callback, string reason, string message, bool alert)
+        {
+            NotificationManager.DisplayMessageNotification(message, ENotificationDurationType.Default,
+                alert ? ENotificationIconType.Alert : ENotificationIconType.Default);
+            callback?.Invoke(new Result<IMedsController>(null, reason));
         }
     }
 }

@@ -30,7 +30,7 @@ namespace Smoker.Tests
   ""description"": ""Unfiltered-tasting, filtered anyway."",
   ""look"": { ""cigarette"": ""Malboro"", ""packLayout"": ""faces"", ""packTexture"": ""red_star.pack.png"", ""packGloss"": 0.2,
               ""paperTexture"": ""red_star.paper.png"", ""bandColor"": ""#C0A040"" },
-  ""gameplay"": { ""cigarettes"": 10, ""nicotine"": 1.3, ""durationScale"": 0.8, ""requireLighter"": true,
+  ""gameplay"": { ""cigarettes"": 10, ""durationScale"": 0.8, ""requireLighter"": true,
                   ""buffs"": [ { ""buffType"": ""SkillRate"", ""skillName"": ""StressResistance"", ""value"": 12, ""duration"": 180, ""delay"": 1 } ] },
   ""loot"": { ""rarity"": 0.2, ""looseLootRarity"": 0.1, ""maps"": [""bigmap"", ""factory4_day""],
               ""containerTypes"": [""578f87b7245977356274f2cd""],

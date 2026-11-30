@@ -338,7 +338,7 @@ namespace Smoker.Client
             }
         }
 
-        /// <summary>The game's own materials for each tool (its prefab's LOD0 renderer), set by CigaretteVisuals.PreloadTools
+        /// <summary>The game's own materials for each tool (its prefab's LOD0 renderer), set by GameModels.PreloadTools
         /// once the item bundles have loaded. Shared, never modified: per-object changes go through property blocks.</summary>
         internal static readonly Dictionary<Tool, Material[]> GameMaterials = new Dictionary<Tool, Material[]>();
 
@@ -386,18 +386,7 @@ namespace Smoker.Client
 
         private static Transform Part(Transform parent, string name, Mesh mesh, Material[] mats, Vector3 pos = default, Quaternion? rot = null)
         {
-            var t = parent.Find(name);
-            if (t == null)
-            {
-                t = new GameObject(name).transform;
-                t.SetParent(parent, false);
-                t.gameObject.layer = parent.gameObject.layer;
-                t.gameObject.AddComponent<MeshFilter>();
-                var r = t.gameObject.AddComponent<MeshRenderer>();
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
-
+            var t = Hierarchy.MeshChild(parent, name, receiveShadows: false);
             t.localPosition = pos;
             t.localRotation = rot ?? Quaternion.identity;
             t.GetComponent<MeshFilter>().sharedMesh = mesh;

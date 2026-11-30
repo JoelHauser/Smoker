@@ -1,19 +1,18 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Smoker.Client
 {
-    /// <summary>Builds the first-person cigarette and lighter from CigaretteArt: clean meshes (the shipped ones had
-    /// scrambled UVs and mixed winding) and procedural textures on materials cloned from the bundle's own (so the shaders
-    /// and their compiled variants are ones the bundle ships: Standard with and without _EMISSION, and the legacy
-    /// particle shader). Same part names, sizes and local layout as the bundle prefab, so the grip, the burn-down and
-    /// the thrown copy keep working; the open paper end gets cut tobacco, the tip smoke moves to CigaretteSmoke.</summary>
+    /// <summary>The cigarette and the held lighter from CigaretteArt: meshes and procedural textures on materials cloned
+    /// from the bundle's carriers (PropKit), so the shaders and their compiled variants are ones the bundle ships:
+    /// Standard with and without _EMISSION, and the legacy particle shader. Parts laid out by PropLayout.</summary>
     internal static class CigaretteLook
     {
-        public const float AshMeshLength = 0.0028f;
+        public const float AshMeshLength = PropLayout.AshLength;
 
-        /// <summary>The ordinary paper (BuildCigarette's); null when the bundle's own cigarette is in use.</summary>
+        /// <summary>The ordinary paper (BuildCigarette's).</summary>
         public static Material PaperMaterial { get; private set; }
         public static Material TobaccoMaterial { get; private set; }
         private static Material _smoke, _flame, _spark;
@@ -108,25 +107,20 @@ namespace Smoker.Client
             return m;
         }
 
-        private static void SetPart(Transform root, string part, Mesh mesh, Material material)
+        /// <summary>One part of the cigarette at its place on the axis (PropLayout), drawn with this mesh and material,
+        /// lit like the hands holding it and casting no shadow.</summary>
+        private static Transform AddPart(Transform root, string part, Mesh mesh, Material material)
         {
-            var t = root.Find(part);
-            if (t == null)
-            {
-                return;
-            }
-
-            var filter = t.GetComponent<MeshFilter>();
-            var renderer = t.GetComponent<MeshRenderer>();
-            if (filter != null)
-            {
-                filter.sharedMesh = mesh;
-            }
-
-            if (renderer != null && material != null)
-            {
-                renderer.sharedMaterial = material;
-            }
+            var spec = PropLayout.CigaretteParts.First(p => p.Name == part);
+            var t = new GameObject(part).transform;
+            t.SetParent(root, false);
+            t.localPosition = new Vector3(0f, 0f, spec.Centre);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = t.gameObject.AddComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            InWorldLight(r);
+            return t;
         }
 
         /// <summary>A cigarette part lit like the hands holding it: the scene's light probes, its reflection probes (or
@@ -138,81 +132,57 @@ namespace Smoker.Client
             r.receiveShadows = true;
         }
 
-        private static Material MaterialOf(Transform root, string part) =>
-            root.Find(part)?.GetComponent<Renderer>()?.sharedMaterial;
-
-        /// <summary>A dressed, inactive copy of the bundle's cigarette, kept for the rest of the session: the held
-        /// cigarette is made from it and CigaretteBurn takes its baseline sizes from it. Null if dressing failed
-        /// (the caller keeps the bundle prefab).</summary>
-        public static GameObject BuildCigarette(GameObject bundlePrefab)
+        /// <summary>The cigarette template (inactive, kept for the session): the held cigarette is copied from it and
+        /// CigaretteBurn takes its baseline sizes from it. Parts named and placed by PropLayout (the clips and the burn
+        /// find them by name); the open paper end gets cut tobacco. The tip smoke is CigaretteSmoke (world space).</summary>
+        public static GameObject BuildCigarette(Material opaque, Material glowing)
         {
-            GameObject copy = null;
+            var copy = PropKit.Template(PropLayout.Cigarette);
             try
             {
-                copy = UnityEngine.Object.Instantiate(bundlePrefab);
-                copy.name = bundlePrefab.name;
-                copy.SetActive(false);
-                UnityEngine.Object.DontDestroyOnLoad(copy);
                 var root = copy.transform;
-                var opaque = MaterialOf(root, "Paper");
-                var glowing = MaterialOf(root, "Ember");
-                if (opaque == null || glowing == null)
-                {
-                    throw new InvalidOperationException("the bundle cigarette has no Paper/Ember materials");
-                }
-
+                root.localRotation = PropLayout.CigaretteRotation;
+                var r = PropLayout.Radius;
                 PaperMaterial = Clone(opaque, "paper", Tex("paper", CigaretteArt.Paper), Color.white, 0.14f);
-                SetPart(root, "Paper", ToMesh(CigaretteArt.Cylinder(0.0039f, 0.049f), "paper"), PaperMaterial);
-                SetPart(root, "Filter", ToMesh(CigaretteArt.Cylinder(0.0039f, 0.023f), "filter"),
+                AddPart(root, "Paper", ToMesh(CigaretteArt.Cylinder(r, PropLayout.PaperLength), "paper"), PaperMaterial);
+                AddPart(root, "Filter", ToMesh(CigaretteArt.Cylinder(r, Length("Filter")), "filter"),
                     Clone(opaque, "filter", Tex("filter", CigaretteArt.Filter), Color.white, 0.18f));
-                SetPart(root, "FilterStain", ToMesh(CigaretteArt.Cylinder(0.0039f, 0.004f, true, false, new[] { 0.75f, 0f, 0.25f, 1f }, 0.75f), "filter_end"),
+                AddPart(root, "FilterStain", ToMesh(CigaretteArt.Cylinder(r, Length("FilterStain"), true, false, new[] { 0.75f, 0f, 0.25f, 1f }, 0.75f), "filter_end"),
                     Clone(opaque, "filter_end", Tex("filter_end", CigaretteArt.FilterEnd), Color.white, 0.16f));
-                SetPart(root, "Band", ToMesh(CigaretteArt.Cylinder(0.00392f, 0.0012f), "band"), null);
-                SetPart(root, "Scorch", ToMesh(CigaretteArt.Cylinder(0.003905f, 0.0025f), "scorch"),
+                // the band takes its colour per brand (ToolLook.ApplyBrand); plain paper until then
+                AddPart(root, "Band", ToMesh(CigaretteArt.Cylinder(r + 0.00002f, Length("Band")), "band"), PaperMaterial);
+                AddPart(root, "Scorch", ToMesh(CigaretteArt.Cylinder(r + 0.000005f, Length("Scorch")), "scorch"),
                     GameFinish.StandardScorch = Clone(opaque, "scorch", Tex("scorch", CigaretteArt.Scorch), Color.white, 0.06f));
-                SetPart(root, "Ash", ToMesh(CigaretteArt.AshColumn(), "ash"),
+                AddPart(root, "Ash", ToMesh(CigaretteArt.AshColumn(), "ash"),
                     Clone(glowing, "ash", Tex("ash", CigaretteArt.Ash), Color.white, 0.03f, 0f, Tex("ash_glow", CigaretteArt.AshGlow),
                         new Color(0.05f, 0.05f, 0.05f)));
-                SetPart(root, "Ember", ToMesh(CigaretteArt.EmberRing(), "ember"),
+                AddPart(root, "Ember", ToMesh(CigaretteArt.EmberRing(), "ember"),
                     Clone(glowing, "ember", Tex("ember", CigaretteArt.Ember), Color.white, 0.05f, 0f, Tex("ember_glow", CigaretteArt.EmberGlow),
                         new Color(0.8f, 0.8f, 0.8f)));
 
+                var smoke = new GameObject(PropLayout.SmokePoint).transform;
+                smoke.SetParent(root, false);
+                smoke.localPosition = new Vector3(0f, 0f, PropLayout.SmokeZ);
+
                 var tobacco = new GameObject("Tobacco");
-                tobacco.layer = copy.layer;
                 tobacco.transform.SetParent(root, false);
-                tobacco.transform.localPosition = new Vector3(0f, 0f, CigaretteBurn.PaperEnd);
-                tobacco.AddComponent<MeshFilter>().sharedMesh = ToMesh(CigaretteArt.Disc(0.00385f), "tobacco");
+                tobacco.transform.localPosition = new Vector3(0f, 0f, PropLayout.PaperEnd);
+                tobacco.AddComponent<MeshFilter>().sharedMesh = ToMesh(CigaretteArt.Disc(r - 0.00005f), "tobacco");
                 var tr = tobacco.AddComponent<MeshRenderer>();
                 TobaccoMaterial = Clone(opaque, "tobacco", Tex("tobacco", CigaretteArt.Tobacco), Color.white, 0.02f);
                 tr.sharedMaterial = TobaccoMaterial;
                 tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-                // the tip smoke is CigaretteSmoke now (world space, emitted where the tip is rendered)
-                var tip = root.Find("Ember/TipSmoke");
-                if (tip != null)
-                {
-                    UnityEngine.Object.DestroyImmediate(tip.gameObject);
-                }
-
-                foreach (var r in copy.GetComponentsInChildren<MeshRenderer>(true))
-                {
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    InWorldLight(r);
-                }
-
+                InWorldLight(tr);
                 return copy;
             }
-            catch (Exception ex)
+            catch
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: could not build the detailed cigarette, keeping the bundle's: {ex.Message}");
-                if (copy != null)
-                {
-                    UnityEngine.Object.Destroy(copy);
-                }
-
-                return null;
+                UnityEngine.Object.Destroy(copy);
+                throw;
             }
         }
+
+        private static float Length(string part) => PropLayout.CigaretteParts.First(p => p.Name == part).Length;
 
         private static Mesh _lighterBody, _lighterWheel;
         private static Material[] _lighterMaterials;
@@ -243,16 +213,7 @@ namespace Smoker.Client
 
                 model.GetComponent<MeshFilter>().sharedMesh = _lighterBody;
                 model.GetComponent<MeshRenderer>().sharedMaterials = _lighterMaterials;
-                var wheel = model.Find("Wheel");
-                if (wheel == null)
-                {
-                    wheel = new GameObject("Wheel").transform;
-                    wheel.SetParent(model, false);
-                    wheel.gameObject.layer = model.gameObject.layer;
-                    wheel.gameObject.AddComponent<MeshFilter>();
-                    wheel.gameObject.AddComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-
+                var wheel = Hierarchy.MeshChild(model, "Wheel");
                 wheel.localPosition = new Vector3(CigaretteArt.WheelCentre[0], CigaretteArt.WheelCentre[1], CigaretteArt.WheelCentre[2]);
                 wheel.GetComponent<MeshFilter>().sharedMesh = _lighterWheel;
                 wheel.GetComponent<MeshRenderer>().sharedMaterial = _wheelMaterial;

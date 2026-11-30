@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using Newtonsoft.Json;
 using SPT.Common.Http;
 
@@ -36,14 +35,6 @@ namespace Smoker.Client
             }
         }
 
-        public static async Task<SavedState> LoadAsync()
-        {
-            var json = await RequestHandler.GetJsonAsync("/smoker/state");
-            var response = JsonConvert.DeserializeObject<StateResponse>(json, Read);
-            Apply(response?.Config, response?.Variants);
-            return response?.State ?? new SavedState();
-        }
-
         private static void Apply(SmokerConfig config, List<VariantInfo> variants)
         {
             if (config == null)
@@ -66,17 +57,5 @@ namespace Smoker.Client
 
         public static VariantInfo VariantOf(string templateId) =>
             templateId != null && Variants.TryGetValue(templateId, out var v) ? v : null;
-
-        public static async Task SaveAsync(SavedState state)
-        {
-            try
-            {
-                await RequestHandler.PostJsonAsync("/smoker/save", JsonConvert.SerializeObject(state));
-            }
-            catch (Exception ex)
-            {
-                SmokerPlugin.Log.LogWarning($"Smoker could not save addiction state: {ex.Message}");
-            }
-        }
     }
 }
