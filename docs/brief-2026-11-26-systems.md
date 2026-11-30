@@ -1,7 +1,6 @@
 # Joel's systems brief, 2026-11-26 (variants, effects, addiction, audio)
 
-Queued behind the animation brief in HANDOFF.md: start once the current animation build has been installed and
-tested in game. Verbatim below.
+Variants (1) and sound (4) are done; effects and addiction (2, 3) are not started. Verbatim below.
 
 ## Joel's decisions (2026-11-26, before stage 1)
 

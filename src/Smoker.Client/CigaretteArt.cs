@@ -114,15 +114,6 @@ namespace Smoker.Client
             return (float)Math.Sqrt(ox * ox + oy * oy) + Math.Min(Math.Max(qx, qy), 0f) - rad;
         }
 
-        private static float Segment(float x, float y, float ax, float ay, float bx, float by)
-        {
-            float px = x - ax, py = y - ay, dx = bx - ax, dy = by - ay;
-            var t = Math.Max(0f, Math.Min(1f, (px * dx + py * dy) / (dx * dx + dy * dy)));
-            px -= dx * t;
-            py -= dy * t;
-            return (float)Math.Sqrt(px * px + py * py);
-        }
-
         private static float Box(float x, float y, float x0, float y0, float x1, float y1)
         {
             var qx = Math.Max(x0 - x, x - x1);

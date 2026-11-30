@@ -7,7 +7,8 @@ namespace Smoker.Client
         // The way on and off the cigarette, and the inspection, fitted on three left gloves and swept over 152 firearms' own
         // meshes (.work/pass4/approach_fit.py, sweep2.py, inspect_fit.py). V, pinch, cupped. 2026-11-29: the hand came straight
         // from the weapon to its hold, the fingers closing on the way: in every grip the glove went through the cigarette, to
-        // its axis, for the last 0.2 s in and the first 0.25 s out: the "black spots" were glove showing through the paper.
+        // its axis, for the last 0.2 s in and the first 0.25 s out. Pinch and cupped refitted 2026-11-29 with the hand rolled about
+        // the shaft (Fits' Palm): it covered a third of the view at the lips, now 11% and 17%.
 
         /// <summary>Where the opened hand stands off its hold (head frame, m): it comes to the cigarette from there.</summary>
         public static readonly Vector3[] Approach = { new Vector3(-0.0224f, -0.0298f, 0.0470f), new Vector3(-0.0472f, -0.0250f, 0.0273f), new Vector3(-0.0712f, -0.0089f, 0.0456f) };

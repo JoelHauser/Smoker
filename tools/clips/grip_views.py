@@ -8,7 +8,6 @@ camera, FOV 65) and a close side camera looking at the cigarette's held part fro
 Moments come from the clips' own SmokerSegment tables (the event string), so the installed bundle can be shown as it is.
 """
 import argparse
-import math
 import os
 import sys
 

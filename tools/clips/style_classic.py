@@ -297,15 +297,6 @@ def life(t, length, amp=0.0011, edge=0.45):
                      0.5 * math.sin(2 * math.pi * t / 3.1 + 2.0)]) * amp * w
 
 
-def envelope(t, keys):
-    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
-        if t <= t0:
-            return v0
-        if t <= t1:
-            return v0 + (v1 - v0) * ease((t - t0) / (t1 - t0))
-    return keys[-1][1]
-
-
 class Style:
     def __init__(self, rig):
         self.rig = rig
@@ -576,7 +567,6 @@ class Classic(Style):
         self.tip_light = tip
         self.shield, self.shield_report = self.fit_shield(tip)
         # the same hand a little open and 1.5 cm further out: arriving, and leaving once the flame is out
-        self.shield_open = with_(self.shield, curls=SHIELD_OPEN, move=(0.012, -0.004, -0.004))
         # resting right hand while the left lights alone (two-strike light): low by the chest, out of view
         self.r_wait = self.comfortable("R", np.asarray(self.relax.pos) + np.array([-0.01, -0.09, -0.06]), RELAXED_R)
         # smoking rests: the usual one, the arm hanging low (cigarette tipped down), the elbow propped up
@@ -826,9 +816,11 @@ class Classic(Style):
     RELEASED = 1.06                                  # the right hand is off the cigarette from here (golden.GOLD_AT)
 
     def later(self, keys, after=None):
-        """Track keys moved LIGHT_DELAY later: all of them past the first (the left hand), or those past `after`."""
+        """Track keys moved LIGHT_DELAY later: all of them past the first (the left hand), or those past `after` (its first
+        step off the lips by half of it: the hand doesn't hang there)."""
         d = self.LIGHT_DELAY[self.held_grip]
-        return [(k[0] + d,) + tuple(k[1:]) if (k[0] > after if after is not None else k[0] > 0.0) else k for k in keys]
+        return [(k[0] + (0.5 * d if after is not None and k[0] < 1.12 else d),) + tuple(k[1:])
+                if (k[0] > after if after is not None else k[0] > 0.0) else k for k in keys]
 
     # A cupped hand can't hold the cigarette at the light-up's raised angle without lying across the view (or 160 deg of
     # forearm twist): it brings it to the lips as for a drag, and the lips raise it as the hand leaves, lower it again before
@@ -965,10 +957,6 @@ class Classic(Style):
                 best = (c, with_(h, thumb_y=ty))
         return best[1]
 
-    def clear_right(self, variant, right, left, take, light_end):
-        """The right hand's track kept clear of the left hand and the lighter (style_tools.Tools, on the glove)."""
-        return right
-
     def rise_pass(self, r_mouth):
         """The low point the right hand passes bringing the cigarette up (0.40 s), already half-turned toward its hold at the
         lips: the palm rolls 131 deg from the rest to the lips, and left all to the last 0.32 s it peaked at 710 deg/s."""
@@ -1005,6 +993,31 @@ class Classic(Style):
         """From the flame going out to the cupping hand taking the cigarette."""
         return 0.66 if self.held_grip == "v" else 0.94
 
+    def shield_keys(self, cup, rel, r_take, s0, ember, E, take):
+        """The right hand's job while the cigarette is alone in the lips, in every light-up: from just off it (rel) out to the
+        right, forward past the left hand, in round the flame from the right by the strike (s0); held while it burns; out the
+        same way as it goes out (E) and back to the cigarette (r_take). Straight there it went 25 mm through the left fingers
+        (2026-11-29). These ways were fitted on the skin: the planner (Tools.cleared) must not move them."""
+        v = self.held_grip == "v"
+        opened = with_(cup, curls=lerp_curls(cup.curls, SHIELD_OPEN, 0.8), move=(0.014, -0.006, 0.002))
+
+        def at(h, u, dx, dy, z):
+            """Beside the shield's place by dx, dy (m) at depth z, turned from h toward the cup by u."""
+            f, p = turn_part(h, cup, u)
+            return with_(with_(cup, move=(dx, dy, z - float(cup.pos[2]))), fingers=f, palmar=p)
+
+        keys = [key(1.22, at(rel, 0.35, 0.065, -0.03, 0.105), "pass") if v else key(1.10, at(rel, 0.3, 0.085, -0.03, 0.115), "pass"),
+                key(s0 - (0.04 if v else 0.14), at(rel, 0.6, 0.090, -0.02, 0.17), "pass"), key(s0 + (0.13 if v else 0.10), cup),
+                key(ember, with_(cup, move=(0.004, 0.002, 0.0))), key(E + 0.02, with_(cup, move=(0.005, 0.001, 0.0))),
+                key(E + 0.17, with_(opened, move=(0.055, 0.012, 0.0)), "pass")]
+        if v:
+            near = np.asarray(r_take.pos) - np.asarray(cup.pos)
+            keys += [key(take - 0.30, at(r_take, 0.12, near[0] + 0.085, near[1] + 0.005, float(r_take.pos[2]) + 0.005), "pass")]
+        else:
+            # beside the lips, turned as it will take it (left to the last 0.1 s: 59 mm in a frame)
+            keys += [key(take - 0.62, at(r_take, 0.55, 0.095, -0.01, 0.13), "pass"), key(take - 0.36, self.back_via(r_take, opened), "pass")]
+        return keys
+
     def start(self, variant="shield"):
         v = self.LIGHTS[variant]
         length, F, E, ember = v["length"], v["flame_on"], v["light_end"], v["ember"]
@@ -1031,37 +1044,15 @@ class Classic(Style):
         keys = [key(0.0, self.entry_r), key(0.40, self.rise_pass(r_mouth), "pass"),
                 key(0.72, self.near_lips(r_mouth), "pass", (0.03, 0.02, 0.0) if self.held_grip == "v" else (0.01, 0.0, 0.0)), key(0.86, r_mouth),
                 key(0.92, r_mouth), key(1.00, r_release, "away")]
-        if True:
-            # one curved move out and down from the lips to beside the flame, arriving a little open before the
-            # strike; the cup closes as the wheel turns, holds round the flame (a small settle as the tip catches),
-            # and opens again as the flame goes out, before the hand goes back for the cigarette
-            s0 = strikes[0]
-            out = (0.0, 0.0, 0.0)
-            if getattr(self, "probe", None) is not None:
-                # off the cigarette to the right and back, nearer the face than the left fingers as they come up with the
-                # lighter, then round to the flame's side from the right (straight there: 20 mm of them in the palm, 1.1 s);
-                # the cup eases 3 mm out with the left hand's small lift
-                rel = self.r_release_pose()
-                keys = keys[:-1] + [key(0.97, r_take), key(1.05, rel, "away")]
-                if self.held_grip == "v":
-                    step = with_(rel, move=(0.08, 0.02, -0.035))
-                    f_, p_ = turn_part(step, self.shield_open, 0.35)
-                    keys += [key(1.14, with_(step, fingers=f_, palmar=p_), "linear")]
-                else:
-                    keys += [key(1.10, self.withdrawn(rel, self.shield_open), "pass")]
-                out = (0.003, 0.0, 0.0)
-            # in from the right, open, the fingers closing to the cup as the thumb goes to the wheel: there before the
-            # strike (it arrived 0.07 s after the flame, and stopped dead 2 cm short first)
-            wide = with_(self.shield_open, move=(0.050, -0.018, 0.004))
-            keys += [key(s0 - 0.17, wide, "pass"), key(s0 + 0.02, self.shield)] if self.held_grip != "v" else [
-                key(s0 - 0.04, with_(self.shield_open, move=(0.024, -0.008, 0.002)), "pass"), key(s0 + 0.10, self.shield)]
-            keys += [
-                     key(ember, with_(self.shield, move=np.array([0.001, 0.002, 0.0]) + out)),
-                     key(E + 0.02, with_(self.shield, move=np.array([0.002, 0.001, 0.0]) + out)),
-                     key(E + 0.20, with_(self.shield_open, move=(0.034, -0.014, 0.002)), "pass")]
-            if self.held_grip != "v" and getattr(self, "probe", None) is not None:
-                # beside the lips, turned as it will take it (left to the last 0.1 s: 59 mm in a frame)
-                keys += [key(take - 0.46, self.back_via(r_take, self.shield_open), "pass")]
+        # one curved move out and down from the lips to beside the flame, arriving a little open before the
+        # strike; the cup closes as the wheel turns, holds round the flame (a small settle as the tip catches),
+        # and opens again as the flame goes out, before the hand goes back for the cigarette
+        s0 = strikes[0]
+        rel = r_release
+        if getattr(self, "probe", None) is not None:
+            rel = self.r_release_pose()
+            keys = keys[:-1] + [key(0.97, r_take), key(1.05, rel, "away")]
+        keys += self.shield_keys(self.shield, rel, r_take, s0, ember, E, take)
         keys += [key(take - 0.12, r_take, "smooth", (0.035, -0.025, 0.0)), key(take, r_grab), key(take + 0.10, r_grab),
                  key(take + 0.32, self.near_lips(r_grab, 0.03), "pass"),
                  *self.way_down(take, r_grab),
@@ -1106,7 +1097,6 @@ class Classic(Style):
         strikes = [s_ + late for s_ in strikes]
         self.lips_window[{"shield": "smoker_start", "twostrike": "smoker_start_b", "open": "smoker_start_c"}[variant]] = (0.92, take)
         lips_at = self.lips_track(take)
-        right = self.clear_right("shield", right, left, take, E)
 
         def frame(t):
             dip = DIP_LIGHT
@@ -1290,7 +1280,6 @@ class Classic(Style):
         drag and idle starts and ends on this grip's relaxed pose. (Until 2026-11-28 the clip opened with a regrip from the V and
         closed with one back to it; each session now has its own light-ups and discards in this grip.)"""
         self.using(g)
-        relax = self._v_relax
         grip, curls, ty = self.cig_grips()[g]
         gsp = {**CIG_SPREAD, **getattr(self, "GRIP_SPREADS", {}).get(g, {})}     # the spreads the grip was fitted with
         rest_g = self.relax

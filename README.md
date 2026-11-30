@@ -6,7 +6,7 @@ Every pack holds 20 cigarettes: Apollo Soyuz, Malboro, Wilston and Strike. Each 
 
 - **Light up** with whatever lighter you carry: a disposable lighter, Zibbo, Golden Zibbo or SurvL. Each one has its own moves, flame and sound.
 - **Smoke** in one of three grips (between the fingers, pinched or cupped). Drags and idles vary, the cigarette burns down and drops ash, and you exhale real smoke.
-- **Finish** with a flick, a drop or a toss to the side.
+- **Finish** with a flick, a drop or a toss to the side. Click while you smoke to throw it away early.
 - One cigarette in a hundred is **golden**.
 
 In Fika, other players see you smoke.
@@ -31,8 +31,8 @@ Copy into your SPT folder:
 
 ## Settings
 
-- **In game (F12):** smoke duration, animation pace, and whether the camera follows the animation's full head movement (on by default; off lets your Head Bobbing setting scale it).
-- **Experimental (F12, off by default):** smoke with your weapon up. The cigarette stays in your lips after you light it, the weapon comes back, and your left hand takes the odd drag when it's free. Only you see it.
+- **In game (F12):** smoke duration, animation pace, how loud smoking sounds, how bright the ember, flame and smoke are, and whether the camera follows the animation's full head movement (on by default; off lets your Head Bobbing setting scale it).
+- **Experimental (F12, off by default):** smoke with your weapon up. The cigarette stays in your lips after you light it, the weapon comes back, and your left hand takes the odd drag, or a look at it, when it's free. Use a pack again to throw it away. Only you see it. Works with Fontaine's Stance Overhaul, which it doesn't need.
 - **Server:** `SPT_Runtime/user/mods/Smoker/config.json` holds every number above. SPT creates it on first start; restart SPT after you change it.
 
 ## Building from source

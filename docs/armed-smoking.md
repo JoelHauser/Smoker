@@ -41,12 +41,15 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
    smoke goes on the normal way.
 4. While it burns (the F12 smoke duration x the variant's durationScale, from the handoff): tip smoke, coal, burn down.
    Breathing (`ArmedPuffs`) needs no hand: a draw on the cigarette in the lips every 5-9.5 s, let out 0.45-0.9 s later, both
-   hands on the weapon. Separately, every 14-24 s and only when `CanGesture` holds (deferred otherwise, never forced), the
-   left hand comes up: a drag at the lips, a drag taken out for the exhale, or an inspection (out in view, the hand turned a
-   little each way, back). F12 Debug "Force armed gesture" picks. A hand at the lips asks the breathing for its draw, so
-   there is one draw and one exhale at a time; the strand at the tip goes on, thinner, through a draw.
+   hands on the weapon. Separately (`ArmedSchedule`) the left hand comes up 4.5-7.5 s after the handoff and then every 9-16 s: an
+   inspection until one has got into view, then a drag at the lips, a drag taken out for the exhale or another inspection. Only
+   when `CanGesture` has held for 0.6 s; deferred otherwise, never forced. A hand at the lips asks the breathing for its draw, so
+   there is one draw and one exhale at a time; the strand at the tip goes on, thinner, through a draw. F12 Debug "Force armed
+   gesture" and "Inspect now".
    The way there (`ArmedGrip.ReachAt`): to a place standing off the cigarette, the hand open; onto it; then the fingers
    close. Back the same way round. Never through the cigarette.
+   Stances (Fontaine's Stance Overhaul, optional, `StanceMod`): drags and inspections only in none, low ready and patrol; a change
+   of stance puts the cigarette back. The final toss isn't held back.
 5. Burnt down: the discard waits for a safe moment. The ember dies 4 s after the end (no burning on). If there's no
    safe moment it stays in the lips until there is one. The discard is reach, pinch, toss (thrown with the hand's measured
    velocity, the existing `ThrownCigarette`), then the hand back to the weapon. It happens once, and the session
@@ -90,28 +93,20 @@ speed, what the wrist's turn adds at the cigarette, and the fingers' push.
   in any grip (before: V 48, pinch 5, cupped 41). Within the first third the hand is still leaving the grip. Not measured:
   attachments, sway, recoil, the game's own finger pose on each weapon, its elbow goal.
 
-## The black spots (2026-11-29)
+## The hand as drawn, and the black spots
 
-The glove went through the cigarette, to its axis, for the last 0.2 s of every reach and the first 0.25 s of every return, in
-all three grips on three gloves (`.work/pass4/armed_touch.py`): dark glove through the paper. The material, scale, layer and
-property blocks don't change at contact (the debug log prints them at each transfer). Now the approach and the opened hand are fitted
-(`ArmedGrip.Way.cs`): 0.2 mm in at most before the fingers close, no weapon touched of 152. Not ruled out without
-seeing it in game: EFT's screen-space shadows and occlusion between the glove and the cigarette.
-
-## 2026-11-29 evening
-
-The schedule above is out of date: ArmedSchedule (first gesture 4.5-7.5 s after the handoff, an inspection until one got into view, then
-every 9-16 s). A shot no longer drops the cigarette: only a reload, the inventory, a door or another weapon does. The hand's measured
-view-axis offset (5.2 mm in the raid) is taken off every frame (MeasureError). The black spots are neither the glove nor its shadow
-(captures, same night: the paper is white with the arms hidden and still casting): a screen-space effect, not fixed; the section above is wrong.
-
-Stances (Fontaine's Stance Overhaul, optional, StanceMod.cs): drags and inspections only in none, low ready and patrol; a change of stance
-puts the cigarette back; the final toss isn't held back. Putting it out: the pack used again or the F12 key (CancelByPlayer).
+- The game squashes the arm about the ribcage and the camera about the hands prefab, which leaves a constant offset along the view (5.2 mm in
+  the raids). `MeasureError` measures it every steered frame and takes it off: 0.0 mm at every take since, but see CLAUDE.md (a camera
+  that turns by itself, as in free look, spoils it).
+- Before the approach was fitted the glove went through the cigarette on every reach; now 0.2 mm in at most before the fingers close.
+- The dark spots on the paper are neither the glove nor its shadow (captures of 2026-11-29: the paper is white with the arms hidden and still casting
+  shadow, black with them shown and casting none): a screen-space effect. Not fixed.
+- A shot puts the cigarette back in the lips; only a reload, the inventory, a door or another weapon drops it. Putting it out: use a
+  pack again, or the F12 key (`CancelByPlayer`).
 
 ## Not done / not known (prototype)
 
-- Nothing has been seen in game: elbow path, whether the IK reaches the lips from every
-  weapon pose.
+- The elbow's path and whether the IK reaches the lips from every weapon pose have only been seen with a few weapons.
 - Other players (Fika) don't see the armed cigarette or the gestures. The third-person body isn't involved.
 - The golden cigarette keeps its look but not its live reflection probe after the handoff.
 - Underbarrel launcher mode, bipods and one-handed states are untested; the prototype only checks the states above.

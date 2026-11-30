@@ -30,7 +30,6 @@ import choreo        # noqa: E402
 import cliplib       # noqa: E402
 import fit           # noqa: E402
 import handset       # noqa: E402
-import lab           # noqa: E402
 import preview       # noqa: E402
 import rigfk         # noqa: E402
 import UnityPy       # noqa: E402

@@ -132,7 +132,7 @@ def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
              ("smoke f0 -> lower f0", smoke0, snap("smoker_lower", 0)),
              ("lower end -> abort", snap("smoker_lower", -1), snap("smoker_abort", 0)),
              ("abort -> SHIPPED start f0 (weapon swap)", snap("smoker_abort", 0), snap("SHIPPED start", 0))]
-    for n in ("smoker_flick", "smoker_flick_b", "smoker_flick_c"):
+    for n in (n for n in ("smoker_flick", "smoker_flick_b", "smoker_flick_c") if n in built):
         pairs += [(f"smoke f0 -> {n} f0", smoke0, snap(n, 0)), (f"{n} end -> abort", snap(n, -1), snap("smoker_abort", 0))]
     for name, a, b in style.segments:
         if name == "pad":

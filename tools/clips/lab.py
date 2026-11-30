@@ -57,34 +57,6 @@ class Scene:
         return pose, verts, props
 
     # --- metrics ------------------------------------------------------------------------------------
-    def cigarette_contacts(self, verts, cig, length=CIG_LENGTH):
-        T, R, _ = cig
-        local = preview.cig_unlocal(R, (verts - T) @ preview.q2m(R))
-        r = np.hypot(local[:, 0], local[:, 1])
-        along = (local[:, 2] > -0.002) & (local[:, 2] < length)
-        gap = np.where(along, r - CIG_RADIUS, np.inf)
-        out = {}
-        for lab in np.unique(self.label):
-            m = self.label == lab
-            if m.any() and np.isfinite(gap[m]).any():
-                out[lab] = float(gap[m].min())
-        return out, local
-
-    def lighter_contacts(self, verts, lighter):
-        T, R, _ = lighter
-        local = (verts - T) @ preview.q2m(R)
-        lo, hi = self.lighter_min, self.lighter_max
-        # signed distance to the box (negative inside)
-        q = np.abs(local - (lo + hi) / 2) - (hi - lo) / 2
-        outside = np.linalg.norm(np.maximum(q, 0), axis=1)
-        inside = np.minimum(np.max(q, axis=1), 0)
-        sd = outside + inside
-        out = {}
-        for lab in np.unique(self.label):
-            m = self.label == lab
-            if m.any():
-                out[lab] = float(sd[m].min())
-        return out, local
 
     # --- renders ------------------------------------------------------------------------------------
     def items(self, verts, props, show=("cigarette", "lighter"), cig_length=None):
@@ -103,9 +75,6 @@ class Scene:
                 w = (upright(-(m[:3, :3] @ np.array([0, 0, 1.0])), self.rig.dir_to_root((0, 1, 0))) @ (w - base).T).T + base
             items.append((w, tri, np.tile(color, (len(tri), 1))))
         return items
-
-    def game_view(self, items, label=""):
-        return preview.render(items, self.rig.cam_pos, self.rig.cam_axes, label=label)
 
     def closeup(self, items, target, from_dir, dist=0.28, up=(0, 1, 0), label="", size=(520, 432)):
         """Camera at target - from_dir*dist (unsquashed root frame), looking at target."""

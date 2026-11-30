@@ -88,8 +88,8 @@ namespace Smoker.Client
     /// centreline sways more toward the tip, its width follows a rounded root and a soft licking tip, its colour runs
     /// root -> body -> tip through vertex colours, all moved by smooth noise (no scaling of a fixed shape). It leans
     /// away from the way it is carried, flares as it catches (each kind its own way) and goes when its Flame object does.
-    /// One point light per flame, found by name and reused (never stacked), following the flame's brightness; no
-    /// shadows. SmokeEvents keeps the Flame object upright (its +z is the body's up) and calls Tick after.
+    /// Two point lights per flame, found by name and reused (never stacked), following the flame's brightness, no shadows:
+    /// the room's, and a close one (12 cm) for the palm cupped round it. SmokeEvents keeps the Flame object upright (its +z is the body's up) and calls Tick after.
     /// tools/clips/flame.py is the same flame, for previews.</summary>
     internal sealed class FlameFx
     {
@@ -99,7 +99,8 @@ namespace Smoker.Client
         private const string HolderName = "SmokerFlameFx";
         private readonly Transform _flame, _lighter, _holder;
         private Transform _wheel;
-        private readonly Light _light;
+        private readonly Light _light, _glow;
+        private const float GlowRange = 0.12f, GlowStrength = 1.6f;
         private readonly Renderer _ribbon;
         private readonly ParticleSystem _sparks;
         private readonly Mesh _mesh;
@@ -115,7 +116,7 @@ namespace Smoker.Client
         private FlameKind _kind = FlameKind.Gas;
         private static Camera _camera;
 
-        private FlameFx(Transform lighter, Transform flame, Transform holder, Mesh mesh, Renderer ribbon, Light light, ParticleSystem sparks,
+        private FlameFx(Transform lighter, Transform flame, Transform holder, Mesh mesh, Renderer ribbon, Light light, Light glow, ParticleSystem sparks,
             Transform wheel)
         {
             _lighter = lighter;
@@ -124,8 +125,29 @@ namespace Smoker.Client
             _mesh = mesh;
             _ribbon = ribbon;
             _light = light;
+            _glow = glow;
             _sparks = sparks;
             _wheel = wheel;
+        }
+
+        private static Light FindLight(Transform holder, string name)
+        {
+            var at = holder.Find(name);
+            if (at == null)
+            {
+                at = new GameObject(name).transform;
+                at.SetParent(holder, false);
+                at.gameObject.AddComponent<Light>();
+            }
+
+            var l = at.GetComponent<Light>();
+            l.type = LightType.Point;
+            l.intensity = 0f;
+            l.bounceIntensity = 0f;
+            l.shadows = LightShadows.None;
+            l.renderMode = LightRenderMode.ForcePixel;
+            l.enabled = false;
+            return l;
         }
 
         /// <summary>Still drawing this lighter (the pooled hands prefab gets a new lighter after serving another item).</summary>
@@ -216,24 +238,12 @@ namespace Smoker.Client
                 ribbonRenderer.enabled = false;
             }
 
-            var lightT = holder.Find("FlameLight");
-            if (lightT == null)
-            {
-                lightT = new GameObject("FlameLight").transform;
-                lightT.SetParent(holder, false);
-                lightT.gameObject.AddComponent<Light>();
-            }
-
-            // One small point light, no shadows (the cheapest light that reaches the hands, the cigarette and whatever is
-            // within half a metre): a short range so a dark room gets a glow round the hands and not light all over it.
+            // Small point lights, no shadows (the cheapest that reach the hands, the cigarette and whatever is within half a
+            // metre): short ranges so a dark room gets a glow round the hands and not light all over it. The close one
+            // ends before the face: it is for the inside of the hand that shields the flame, which the room's alone left dull.
             // Reused across smokes (found by name), so lights never pile up.
-            var l = lightT.GetComponent<Light>();
-            l.type = LightType.Point;
-            l.intensity = 0f;
-            l.bounceIntensity = 0f;
-            l.shadows = LightShadows.None;
-            l.renderMode = LightRenderMode.ForcePixel;
-            l.enabled = false;
+            var light = FindLight(holder, "FlameLight");
+            var glow = FindLight(holder, "FlameGlow");
 
             ParticleSystem sparks = null;
             var sparkMat = CigaretteLook.SparkMaterial(particleTemplate);
@@ -277,7 +287,7 @@ namespace Smoker.Client
                 sparks = sparksT.GetComponent<ParticleSystem>();
             }
 
-            return new FlameFx(lighter, flame, holder, mesh, ribbonRenderer, lightT.GetComponent<Light>(), sparks,
+            return new FlameFx(lighter, flame, holder, mesh, ribbonRenderer, light, glow, sparks,
                 wheel != null ? wheel : lighter.Find("Model/Wheel"));
         }
 
@@ -422,6 +432,12 @@ namespace Smoker.Client
                     _light.intensity = 0f;
                 }
 
+                if (_glow != null && _glow.enabled)
+                {
+                    _glow.enabled = false;
+                    _glow.intensity = 0f;
+                }
+
                 return;
             }
 
@@ -485,6 +501,14 @@ namespace Smoker.Client
                 _light.range = _style.LightRange;
                 _light.transform.position = root.position + root.forward * _style.Height * HeightScale * 0.35f;
                 _light.intensity = 0.85f * strength * LightScale * _style.Light * energy;
+                if (_glow != null)
+                {
+                    _glow.enabled = _light.enabled;
+                    _glow.color = _style.LightColor;
+                    _glow.range = GlowRange;
+                    _glow.transform.position = _light.transform.position;
+                    _glow.intensity = GlowStrength * strength * LightScale * _style.Light * energy;
+                }
             }
         }
 

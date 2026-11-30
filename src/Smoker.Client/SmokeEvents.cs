@@ -32,9 +32,7 @@ namespace Smoker.Client
         private static bool _lookLogged;
 
         public Transform RightHand;
-        public Transform LeftHand;
         public Transform RightMarker;
-        public Transform LeftMarker;
 
         public Player Owner;
         public Player.MedsController Controller;
@@ -94,7 +92,6 @@ namespace Smoker.Client
 
         // --- the ignition tool and the brand (CigaretteVisuals.Apply sets these before BeginSmoke) ------------------
         public Tool Tool = Tool.Disposable;
-        public Brand Brand = Brand.Generic;
         public bool Golden;                 // the rare golden cigarette (Ignition.IsGolden), for this smoke
         public uint Seed;                   // this cigarette's own look (CigaretteVisuals.SeedOf)
         public bool Armed;                  // experimental armed smoking planned for this smoke (ArmedSmoke)
@@ -392,7 +389,7 @@ namespace Smoker.Client
             {
                 if (Ignition.IsMatch(Tool) && RightMarker != null && OpaqueTemplate != null)
                 {
-                    _match = ToolLook.Match(RightMarker, Tool == Tool.HuntingMatches, OpaqueTemplate, ParticleTemplate);
+                    _match = ToolLook.Match(RightMarker, Tool == Tool.HuntingMatches, OpaqueTemplate);
                     var flame = _match.Find("Flame");
                     if (_matchFx == null || !_matchFx.Serves(_match))
                     {
@@ -754,6 +751,14 @@ namespace Smoker.Client
             return true;
         }
 
+        /// <summary>The cigarette falls from where it is, with the hand's motion: the one prop of this smoke.</summary>
+        private void LetFall()
+        {
+            _released = true;
+            ThrownCigarette.Throw(Cigarette, _cigaretteVelocity, Vector3.zero, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
+                CigaretteLook.SmokeMaterial(ParticleTemplate));
+        }
+
         private void Deactivate()
         {
             _cancel = CancelStep.None;
@@ -803,9 +808,7 @@ namespace Smoker.Client
                 if (!_released)
                 {
                     // something held it up (a state the game forced): never left to vanish with the hands
-                    ThrownCigarette.Throw(Cigarette, _cigaretteVelocity, Vector3.zero, 1, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
-                        CigaretteLook.SmokeMaterial(ParticleTemplate));
-                    _released = true;
+                    LetFall();
                     Cigarette.gameObject.SetActive(false);
                 }
 
@@ -1221,9 +1224,7 @@ namespace Smoker.Client
             if (_cancel != CancelStep.None && !_released && Cigarette != null && Comfort.Common.Singleton<EFT.GameWorld>.Instantiated &&
                 Owner != null && Owner.HealthController != null && Owner.HealthController.IsAlive)
             {
-                _released = true;
-                ThrownCigarette.Throw(Cigarette, _cigaretteVelocity, Vector3.zero, 1, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
-                    CigaretteLook.SmokeMaterial(ParticleTemplate));
+                LetFall();
             }
 
             _cancel = CancelStep.None;
@@ -1830,7 +1831,7 @@ namespace Smoker.Client
                                            $"tip moving {_cigaretteVelocity.magnitude:0.00} m/s, turning {_cigaretteSpin.magnitude:0} deg/s");
             }
 
-            ThrownCigarette.Throw(Cigarette, _cigaretteVelocity, _cigaretteSpin, kind, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
+            ThrownCigarette.Throw(Cigarette, _cigaretteVelocity, _cigaretteSpin, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
                 CigaretteLook.SmokeMaterial(ParticleTemplate), _handsGone ? 0f : Time.deltaTime);
             _smoke?.Break();
         }

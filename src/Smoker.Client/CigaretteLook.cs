@@ -364,6 +364,5 @@ namespace Smoker.Client
             return _spark;
         }
 
-        public static Mesh FlameCard() => ToMesh(CigaretteArt.FlameCard(0.0095f, 0.02f), "flame_card");
     }
 }

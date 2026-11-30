@@ -75,9 +75,6 @@ class GameTools:
                 if os.path.exists(p):
                     self.tex[name] = np.asarray(Image.open(p).convert("RGB"), float) / 255
 
-    def available(self):
-        return bool(self.parts)
-
     def _item(self, tool, part, R, T, tex_name, sub=None):
         v, n, uv, subs = self.parts[(tool, part)]
         out = []
@@ -133,15 +130,3 @@ class GameTools:
         char = np.array([1, 1, 1]) * (1 - spent) + np.array([0.18, 0.16, 0.15]) * spent
         return [{"v": v, "t": t, "uv": uv, "tex": self.tex.get(tex), "n": n, "spec": 0.1, "color": char if k == 1 else (1, 1, 1)}
                 for k, (g, t) in enumerate(sorted(subs.items())) if len(t)]
-
-
-def transform(items, R, T):
-    out = []
-    for it in items:
-        d = dict(it)
-        d["v"] = it["v"] @ R.T + T
-        if it.get("n") is not None:
-            d["n"] = it["n"] @ R.T
-        out.append(d)
-    return out
-

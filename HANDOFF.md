@@ -1,7 +1,7 @@
 # Handoff
 
-Joel's briefs and decisions, newest first, and how to set up a machine. The current state of the work is in
-CLAUDE.md; older status notes are in git history.
+Joel's briefs and decisions for the deferred match light-ups and the golden cigarette, newest first, and how to set up a
+machine. The current state of the work is in CLAUDE.md; the superseded 2026-11-24 brief and older status are in git history.
 
 ## Joel's matchbox-reach brief, 2026-11-26 (later the same day; from smoker_start_match_moments.png)
 
@@ -29,7 +29,7 @@ CLAUDE.md; older status notes are in git history.
 > visibility, clearance between hands, continuous match movement, smooth extraction-to-strike. Provide matching
 > first-person and external previews across 1.39-2.84 s; separate offline improvements from in-game checks.
 
-## Joel's brief, 2026-11-26 (the next pass; read this first)
+## Joel's brief, 2026-11-26 (matches: deferred; golden framing and smoke: done)
 
 From Joel's in-game test of 150e0a0 (raid log 2026-11-25 23:15: every tool forced in turn, golden on and off; no errors).
 Priorities: 1 hunting-match extraction, 2 matchbox finger poses, 3 first-person framing, 4 smoke; 7 (the match pinch)
@@ -150,10 +150,13 @@ applies to both match types. Verbatim:
 
 ## Set up on another machine
 
-`.work/` is gitignored, so regenerate it (use your SPT path: `C:/HUH` on the work laptop, `H:/SPT4.1.X` at home):
+The art in `.work/` is gitignored, so regenerate it, in a NEW folder (use your SPT path: `C:/HUH` on the work laptop, `H:/SPT4.1.X` at home):
 
     dotnet run -c Release --project tools/art -- .work/art
     python -I tools/art/gameart.py --spt <SPT> --art .work/art --bin src/Smoker.Client/Generated/toolparts.bin
+
+Builds: add `--skip-matches --stall-minutes 20` to author.py (matches are debug only). It strips audio from the bundle; sounds are
+WAVs in the DLL (tools/audio). The rest of `.work/` (armed fits, sound sources) exists only on the home PC: see CLAUDE.md.
 
 Check one tool (each run ~10-40 min; run the four in parallel):
 
@@ -165,157 +168,12 @@ Quick motion-only check (a few minutes): drop `--contact --closeups`. Read: `mot
 Close-ups: `<clip>_moments.png`, `<clip>.gif` (zoomed, FOV 26, aimed at the hands) and `<clip>_firstperson.png/.gif`
 (the real game camera, FOV 65: judge framing and readability on these, not on the zoomed ones).
 
-## Renamed to Smoker (2026-11-26)
-
-Joel's priority-zero brief: every old-name reference gone from the repo, the build output and the install. Done in one
-pass: paths, namespaces, assembly names (`Smoker.Client`, `Smoker.Server`, `Smoker.Tests`), plugin GUID
-`com.smoker.client`, server GUID `com.smoker.server`, routes `/smoker/state` and `/smoker/save`, buff sets
-`Buffs_Smoker_*`, clip and event names, the bundle (`smoker.bundle`, its prefabs and container paths; the clips' prop
-bindings re-hashed for the renamed objects), install folders `BepInEx/plugins/Smoker` and
-`SPT_Runtime/user/mods/Smoker`. The settings, the server config and the addiction state were migrated; the old install
-was backed up to `H:\SPTMods\_backups\pre-smoker-rename-2026-11-26` and removed. The repo now lives at
-JoelHauser/Smoker (git remote `smoker`).
-
-## Joel's brief of 2026-11-24 (history: the preamble's "current steps" are long done; 2026-11-25 decisions below supersede it)
-
-Overlaps with the current steps: its point 2 (matchbox extraction "through the wrist") is current steps 1-2; its
-point 1 (Hunt) replaces the hunt pick work in step 3, so read it before touching the Hunt pick. Note on point 1: the
-clips currently treat the hunting matches as a card with blistered matches (gameart.py cuts "one match" out of the
-card, `Slot.vis`); the brief describes a sealed container that is opened. Inspect the game's item/model first
-(`gameart.py`, the item's prefab and meshes) to settle which it is before re-choreographing.
-
-Repo notes for that pass: brands and the ignition tool are derived from the pack template / first carried
-`Packs.LighterIds` entry so Fika clients agree (`Ignition.cs`); a golden roll must be derived the same way (seeded
-from something every client shares), never `Random` per client. Tool clips carry their timeline in a
-`SmokerTimeline` event; lighting-puff variants would be new start clips (or segments) written by author.py.
-
-The brief, verbatim:
-
-> Implement another focused pass on ignition choreography, lighting puffs, and a rare golden-cigarette encounter.
-> Preserve the animation improvements and existing gameplay behavior.
->
-> **1. HUNT MATCHES: CORRECT CONTAINER INTERACTION**
->
-> For the Hunt matches, the PMC should open the sealed container, pop/pull out an individual match, and strike it
-> against the container's striker before lighting the cigarette.
->
-> Inspect the actual item and model to establish how the closure, opening, and striker work. Make the sequence
-> visually clear:
-> - Hold and open the container.
-> - Extract the match through its actual opening.
-> - Grip the match with its head exposed.
-> - Strike the head against the correct striker surface.
-> - Bring the lit match to the cigarette tip.
-> - Extinguish/dispose of the match and stow the container.
->
-> If movable parts or a separate match require additional asset work, implement that explicitly. Do not reuse the
-> standard matchbox choreography where the geometry and mechanism differ.
->
-> **2. MATCHBOX: EXTRACTION IS STILL BROKEN**
->
-> The PMC still appears to pull the match through their wrist. The interaction is difficult to understand and needs
-> to be re-choreographed.
->
-> Treat this as an unresolved defect. Inspect the actual hand meshes, box opening, match trajectory, attachment
-> changes, and coordinate spaces.
->
-> Establish clear contact poses:
-> - The left hand holds the box without blocking the tray opening.
-> - The right thumb and index finger reach the exposed match.
-> - The match exits through the tray opening along a physically possible path.
-> - The right hand withdraws clear of the left wrist and palm.
-> - The match head reaches the exterior striker for ignition.
->
-> Do not teleport the match from inside the box into an unrelated grip or move it through the supporting hand. Its
-> visible movement and attachment ownership must remain continuous.
->
-> Make the action readable from the FPS camera while verifying actual clearance from a side view. Inspect intermediate
-> frames, not just key poses.
->
-> **3. ADD PUFFING WHILE LIGHTING THE CIGARETTE**
->
-> While the cigarette is held at the lips during ignition, the PMC should take small lighting draws/puffs to
-> establish the burn.
->
-> Create a few restrained variations, for example:
-> - Two short draws.
-> - One short draw followed by a slightly longer one.
-> - A brief draw, pause, then another draw.
->
-> Coordinate these with the ignition:
-> - Flame contact reaches the tobacco tip.
-> - The ember brightens as the PMC draws.
-> - Smoke develops as the cigarette catches.
-> - Small mouth exhales appear between draws or immediately afterward.
->
-> Do not emit an exhale during the inhalation itself or produce burning-tip smoke before ignition. Keep mouth smoke
-> and cigarette smoke attached to their correct sources.
->
-> Use subtle sound and motion where supported, without exaggerated camera bobbing. Avoid new hand snapping or
-> flame-contact drift. Make the timing work with each ignition tool, including both match types.
->
-> **4. RARE GOLDEN CIGARETTE: 1 IN 100 CHANCE**
->
-> Add a 1% chance that a newly started cigarette is a special golden cigarette.
->
-> Roll once per new cigarette, not once per drag, animation loop, frame, or controller setup. Store that result for
-> the entire smoking session so pooling, transitions, or interruption handling cannot accidentally reroll it.
-> Independent 1% rolls are intended, not a guaranteed golden cigarette every hundred uses.
->
-> Appearance:
-> - A distinctive, shiny metallic-gold finish that looks impressive up close.
-> - Convincing highlights and material response under actual game lighting.
-> - Preserve readable cigarette details; avoid a flat yellow recolor or excessive glow.
-> - Keep its special appearance consistent through burning, ash progression, and discard.
->
-> Reveal and inspection:
-> - The PMC pulls out the cigarette, notices it, and pauses before lighting it.
-> - Play one of several short inspection variations: rotate it between the fingers, tilt it to catch the light, or
->   bring it slightly closer for a second look.
-> - Use natural hand motion rather than forcibly moving the player's camera.
-> - Transition smoothly from inspection into the selected ignition tool's sequence.
->
-> Special smoking:
-> - Give the golden cigarette a recognizable special smoking style beyond the initial inspection.
-> - Include a few deliberate admiring idle gestures and distinctive but believable drag/holding poses.
-> - Keep the sequence grounded in Tarkov's visual style.
-> - Preserve mouth contact, progressive burn-down, smoke, and reliable discard behavior.
->
-> This is a visual Easter egg. Do not add special buffs or change consumption without a separate request.
->
-> If Fika/observed-player support is active, make the golden result and chosen special sequence consistent across
-> clients. Do not independently reroll it for observers.
->
-> **5. IMPLEMENTATION AND VERIFICATION**
->
-> Add debug-only controls to:
-> - Force normal or golden cigarettes without affecting normal probability.
-> - Preview each golden inspection and special smoking variation.
-> - Force Hunt matches or the standard matchbox.
-> - Preview each lighting-puff variation.
->
-> Check:
-> - Match extraction and striking clearance with actual gloves.
-> - Readability from the normal FPS camera.
-> - All ignition methods with normal and golden cigarettes.
-> - Interruptions during inspection, extraction, striking, and lighting.
-> - No duplicate consumption, effects, props, or random rolls.
-> - No golden materials or special animation state leaking into subsequent normal cigarettes.
-> - Third-person hand, shoulder, and prop alignment.
-> - Particle, light, and prop cleanup.
->
-> Implement the changes and provide usable animated previews from first-person and side views. Clearly distinguish
-> offline checks from in-game verification.
->
-> Finish with the confirmed cause of the wrist/extraction issue, what changed, the available new variations, and a
-> concise test sequence covering the new behavior.
-
-## Joel's decisions, 2026-11-25 evening (supersede the brief above where they differ)
+## Joel's decisions, 2026-11-25 evening (they supersede the dropped 2026-11-24 brief)
 
 - Hunting matches: variant A, the card held back out (striker band toward the eye, struck without turning the card,
   `HUNT_BACK=1`). The matches are individually sealed: the PMC pops one out through the BACK of the card (pushed
   through its seal toward the right hand), takes it, strikes it on the band. Not slid out sideways.
-- Golden cigarette: the brief's point 4 "special smoking style" is replaced by Joel's prompt below. Keep the 1% roll and
+- Golden cigarette: the 2026-11-24 brief's "special smoking style" is replaced by Joel's prompt below. Keep the 1% roll and
   the gold look (done: `Ignition.IsGolden`, `ToolLook.ApplyGolden`, F12 "Force golden cigarette").
 
 Joel's golden prompt, verbatim:
