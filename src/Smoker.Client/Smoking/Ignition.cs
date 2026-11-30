@@ -172,6 +172,13 @@ namespace Smoker.Client
         /// smoking after the light-up is as long as a normal cigarette's.</summary>
         public static float GoldenExtraSeconds(float pace) => 8.88f / Math.Max(pace, 0.6f) + 0.3f;
 
+        /// <summary>The pack startup's clip seconds in front of every light-up (tools/clips/pack.py STOWED: copy it here after
+        /// changing it; PackShapeTests checks the two agree).</summary>
+        public const float PackSeconds = 5.96f;
+
+        /// <summary>How much longer a smoke's use runs for the pack startup (game seconds at this pace).</summary>
+        public static float PackExtraSeconds(float pace) => PackSeconds / Math.Max(pace, 0.6f);
+
         public static string LightClip(Tool tool) => tool switch
         {
             Tool.Zibbo => "smoker_start_zibbo",

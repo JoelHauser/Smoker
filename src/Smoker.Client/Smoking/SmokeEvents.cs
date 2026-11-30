@@ -115,6 +115,84 @@ namespace Smoker.Client
             _flameFx?.Strike(transform.TransformVector(BodyUp).normalized);
         }
 
+        // --- the pack the cigarette comes out of (PackModel; pack.py's startup in every light-up places, shows and opens it) ---
+        public PackModel Pack;
+        private bool _packBack;             // cancelled before the cigarette left the pack: it went back in, nothing is thrown
+        private bool _cigOut;               // the cigarette has left the pack (the timeline's Cig.out)
+        private float _packAway = -1f;      // since when the pack is being put away outside the light-up's own timeline
+
+        /// <summary>Clip event: the pack handled (pack.py SOUND_*: 0 taken out, 1 lid opened, 2 cigarette drawn, 3 lid shut, 4 put
+        /// away). The cloth handling take for taking it out and putting it away; the card's own sounds (lid, draw) have no
+        /// recording yet and stay silent.</summary>
+        public void SmokerPackSound(int kind)
+        {
+            if (kind == 0 || kind == 4)
+            {
+                SmokeAudio.Play(SmokeSound.Handle, Pack != null && Pack.Root != null ? Pack.Root : Lighter, true, 0.8f);
+            }
+        }
+
+        /// <summary>The pack each frame: during the light-up as its timeline says; any other time (a cancel, the end) its lid
+        /// closes and it is hidden once off screen (or after a moment).</summary>
+        private void TickPack(ToolTimeline tl, float t, bool lighting)
+        {
+            if (Pack == null || Pack.Root == null)
+            {
+                return;
+            }
+
+            if (lighting && tl != null && tl.HasPackGrip && _packAway < 0f)
+            {
+                Pack.Place(tl.PackGripPosition, tl.PackGripRotation);
+                var shown = tl.At("Pack.vis", t) > 0.5f;
+                Pack.Show(shown);
+                if (shown)
+                {
+                    Pack.SetLid(tl.At("PackLid.rx", t));
+                }
+
+                _cigOut = tl.At("Cig.out", t) > 0.5f;
+                return;
+            }
+
+            if (!Pack.Shown)
+            {
+                return;
+            }
+
+            if (_packAway < 0f)
+            {
+                _packAway = Time.time;
+            }
+
+            Pack.SetLid(Mathf.MoveTowards(Pack.LidAngle, 0f, 360f * Time.deltaTime));
+            var off = Head != null && Vector3.Angle(Head.forward, Pack.Root.position - Head.position) > 55f;
+            if (Time.time - _packAway > 2.5f || (off && Pack.LidAngle <= 0f))
+            {
+                Pack.Show(false);
+            }
+        }
+
+        /// <summary>A cancel while the cigarette is still in the pack: it stays there (the spare in its slot, the hands' own
+        /// cigarette hidden), the lid shuts and the hands lower the pack away. Nothing is thrown.</summary>
+        private void PutBack(string why)
+        {
+            _ending = true;
+            _packBack = true;
+            Pack.PutBack(true);
+            Douse();
+            if (Cigarette != null)
+            {
+                Cigarette.gameObject.SetActive(false);
+            }
+
+            _animator.CrossFadeInFixedTime(AbortLightState, MidSegmentBlend, HandsLayer, 0f);
+            if (SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: put out before the cigarette left the pack ({why}): it stays in, the pack is put away");
+            }
+        }
+
         /// <summary>Clip event: the tools' mechanisms (ToolSounds kinds: lid open/close, cap off/on, match strike, tray,
         /// match shaken out).</summary>
         public void SmokerToolSound(int kind)
@@ -274,6 +352,9 @@ namespace Smoker.Client
 
             _claim.Reset();
             _released = false;
+            _packBack = _cigOut = false;
+            _packAway = -1f;
+            Pack?.PutBack(false);
             // until the smoking clip measures it (it kept its initial 1.4: the first armed smoke's hands were cut off 0.24 s early)
             _speed = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
             _inAir = false;
@@ -579,6 +660,12 @@ namespace Smoker.Client
                     return;     // still lighting up: the use state comes next, and the discard from there
                 }
 
+                if (state.fullPathHash == LightState && Pack != null && Pack.Shown && !_cigOut)
+                {
+                    PutBack($"the use ended, {expected:0.0}s were still left");
+                    return;
+                }
+
                 Cancel(state.fullPathHash == LightState ? AbortLightState : AbortState, $"{expected:0.0}s were still left");
                 return;
             }
@@ -658,6 +745,13 @@ namespace Smoker.Client
             if (state.fullPathHash != LightState && state.fullPathHash != UseState)
             {
                 return false;
+            }
+
+            if (state.fullPathHash == LightState && Pack != null && Pack.Shown && !_cigOut)
+            {
+                SmokeAudio.Breathless();
+                PutBack("by the player");
+                return true;
             }
 
             _ending = true;
@@ -1177,6 +1271,7 @@ namespace Smoker.Client
             }
 
             _cancel = CancelStep.None;
+            Pack?.Show(false);
             if (ReferenceEquals(Live, this))
             {
                 Live = null;
@@ -1838,6 +1933,11 @@ namespace Smoker.Client
 
                 ToolsAtRest();
             }
+
+            if (_packBack && Cigarette != null && Cigarette.gameObject.activeSelf)
+            {
+                Cigarette.gameObject.SetActive(false);
+            }
             if (Flame == null || !Flame.gameObject.activeInHierarchy)
             {
                 _flameFx?.Tick(bodyUp);
@@ -1884,6 +1984,7 @@ namespace Smoker.Client
             {
                 ToolsAtRest();
                 TickMatch(bodyUp);
+                TickPack(null, 0f, false);
                 return;
             }
 
@@ -1899,10 +2000,12 @@ namespace Smoker.Client
             {
                 ToolsAtRest();
                 TickMatch(bodyUp);
+                TickPack(null, 0f, false);
                 return;
             }
 
             var t = Mathf.Clamp01(state.normalizedTime) * clip.length;
+            TickPack(_timeline, t, true);
             var rig = ToolRig;
             if (rig != null)
             {

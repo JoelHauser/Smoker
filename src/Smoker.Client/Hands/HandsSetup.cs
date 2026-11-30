@@ -23,7 +23,7 @@ namespace Smoker.Client
         private static readonly HashSet<string> Ours = new HashSet<string>
         {
             PropLayout.Cigarette, PropLayout.Lighter, PropLayout.Exhale, ObservedCigarette, ObservedExhale, ObservedTool, ObservedMatch,
-            "SmokerMatch", "SmokerMatchHunt",
+            "SmokerMatch", "SmokerMatchHunt", PackModel.Name,
         };
 
         // the snack prefab's bones: the props ride its pack carriers, which our clips animate
@@ -149,6 +149,24 @@ namespace Smoker.Client
             ToolLook.ApplyBrand(cigarette, brand, variant, opaque, wear);
             ToolLook.ApplyGolden(cigarette, golden, opaque, wear);
 
+            // the pack it comes out of: the item in use (its own model, material and art), always twenty in it, dressed as the one taken; a golden one is
+            // the hands' own cigarette, gold in the pack already
+            PackModel pack = null;
+            try
+            {
+                pack = PackModel.Dress(Hierarchy.Find(root, LeftMarker), controller.Item,
+                    controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, brand, variant, wear, golden, opaque);
+                var layer = HandsLayer(instance);
+                if (pack != null && layer >= 0)
+                {
+                    Hierarchy.SetLayer(pack.Root, layer);         // drawn by the hands' camera, like the other props
+                }
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: the pack for the hands couldn't be built, the light-up plays without it: {ex.Message}");
+            }
+
             var (tool, why) = Ignition.Choose(player, true);
             var toolClip = Ignition.LightClip(tool);
             if (toolClip != null && !ClipLibrary.Has(toolClip))
@@ -174,6 +192,7 @@ namespace Smoker.Client
             events.Tool = tool;
             events.ToolRig = rig;
             events.Golden = golden;
+            events.Pack = pack;
             events.OpaqueTemplate = opaque;
             events.Lighter = lighter;
             events.Exhale = exhale != null ? exhale.GetComponent<ParticleSystem>() : null;

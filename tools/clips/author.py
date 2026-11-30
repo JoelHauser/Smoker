@@ -208,6 +208,7 @@ def main():
     ap.add_argument("--lightups-only", action="store_true", help="with --check: build only the light-ups (and the smoking clip's "
                     "first segment, the lower and the abort, which the continuity checks need): no grip libraries, discards or golden "
                     "clips (a stage-3 check in minutes instead of ~15)")
+    ap.add_argument("--no-pack", action="store_true", help="build the light-ups without the pack startup (pack.py)")
     ap.add_argument("--art", required=True, help="tools/art output folder (tools.json: the ignition tools' geometry; OBJs for previews)")
     args = ap.parse_args()
     import stall
@@ -246,6 +247,10 @@ def main():
     style.probe = grasp.Probe(scene0, rig, chans["smoker_start"], build.base_row(rig, chans["smoker_start"]),
                               handset.load(args.spt, handset.FIT + [handset.DEFAULT]))
     style.fit_match_grip()
+    import pack
+    packer = None if args.no_pack else pack.PackStart(style)
+    if packer is not None:
+        print(f"pack: {packer.report}", flush=True)
     print(f"style {style.name}: lighter yaw/tilt {style.lighter_yaw}, left wrist at the light "
           f"(flex, deviation, twist) {np.round(style.l_light_wrist, 0)}")
 
@@ -260,12 +265,21 @@ def main():
                   "smoker_start_c": ("smoker_start", style.start("open")), **tool_plan(style, args, grip == "v")}
         for n, (base, clip) in starts.items():
             clip = style.rolled(clip, grip)
-            plan[n + suf] = (base, clip)
             if suf and n + suf not in style.lips_window and n in style.lips_window:
                 style.lips_window[n + suf] = style.lips_window[n]
             if not args.lightups_only and n + suf + "_goldencig" in GOLD:
                 print(f"  golden {n + suf}", flush=True)
-                plan[n + suf + "_goldencig"] = ("smoker_start", golden.golden_clip(style, gold, clip, n + suf + "_goldencig", n + suf))
+                gclip = golden.golden_clip(style, gold, clip, n + suf + "_goldencig", n + suf)
+                if packer is not None:
+                    gclip = packer.build(gclip, n + suf + "_goldencig", golden=True)
+                    pack.register(style, n + suf + "_goldencig", golden=True)
+                plan[n + suf + "_goldencig"] = ("smoker_start", gclip)
+            # the pack startup in front of every light-up (after the golden one is made from the plain clip)
+            if packer is not None:
+                print(f"  pack {n + suf}", flush=True)
+                clip = packer.build(clip, n + suf)
+                pack.register(style, n + suf)
+            plan[n + suf] = (base, clip)
         lib = style.smoke_library() if grip == "v" else style.grip_library(grip)
         style.using(grip)
         plan["smoker_smoke_1" if grip == "v" else "smoker_smoke" + suf] = ("smoker_smoke_1", style.rolled(lib, grip))

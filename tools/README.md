@@ -27,7 +27,8 @@ from anywhere.
 - **The rig and the clips:** `rigfk.py` (the snack prefab's hands rig), `cliplib.py` (read/write the bundle's clips),
   `build.py` (timelines to curves, with checks), `timeline.py` (the light-ups' prop timelines), `overrides.py` (hand edits).
 - **Poses:** `choreo.py` (pose authoring), `style_classic.py` (cigarette, lighter, drags, discards), `style_tools.py` (Zibbo,
-  SurvL, matches), `golden.py` (the golden reveal), `shield.py` (the shield hand).
+  SurvL, matches), `golden.py` (the golden reveal), `shield.py` (the shield hand),
+  `pack.py` (the pack startup in front of every light-up: the pack in the left hand, the lid, the draw, the turn into the grip).
 - **Fitting on the game's gloves:** `grasp.py`, `fit.py`, `handset.py`.
 - **Checks and pictures:** `lab.py`, `contact.py`, `tool_checks.py`, `grip_audit.py`, `framing.py`, `previews.py`,
   `closeups.py`, `gameview.py`, `toolview.py`, `raster.py`.

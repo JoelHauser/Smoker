@@ -14,5 +14,6 @@
     <Compile Include="..\..\src\Smoker.Client\Props\ToolArt.cs" Link="ToolArt.cs" />
     <Compile Include="..\..\src\Smoker.Client\Effects\SmokeSim.cs" Link="SmokeSim.cs" />
     <Compile Include="..\..\src\Smoker.Client\Props\PackLayout.cs" Link="PackLayout.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Props\PackShape.cs" Link="PackShape.cs" />
   </ItemGroup>
 </Project>
