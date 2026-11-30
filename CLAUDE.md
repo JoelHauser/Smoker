@@ -3,7 +3,50 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-11-29 afternoon, polish pass)
+## PICK UP HERE (2026-11-29 night)
+
+WHERE WE LEFT OFF: everything below is committed, pushed and INSTALLED in H:/SPT4.1.X (client 25323f06 + bundle f03ec511, together).
+132 tests pass, no build is running. NOTHING in this pair has been run in game: waiting on Joel's raid. Rollback pair + cfg:
+H:/SPTMods/_backups/smoker-0b63db1e-installed-2026-11-29. Commit/push/install only when Joel asks. Briefs: H:/SPTMods/_briefs/.
+
+NEXT, in order:
+1. Copy the raid's BepInEx/LogOutput.log out before EFT is relaunched. Look for: exceptions, "put out by the player" followed by exactly one
+   "released", "the camera moved", "deferred: HighReady", "armed: taken from the lips" (layer must be 8), "ended the smoke itself".
+2. Joel's report on: cancelling DURING lighting / in the lips / golden reveal (never tried; a weapon key pressed mid-toss waits, 3.2 s at
+   most); the shield on the Zibbo and SurvL (hand 2-3 cm further right); the sounds in real play; stances; pinch and cupped armed poses.
+3. Black spots, NOT fixed. Captures of 2026-11-29 (.work/pass6/cap): with the arms hidden but still casting shadow the paper is white; with
+   them shown and casting none it is black. So not the glove, not its shadow: a screen-space effect (occlusion) that needs the arm
+   drawn. Asked of Joel: one armed smoke with TraceSix on and one off (it replaces the ambient). Earlier causes here were wrong.
+4. High ready: gestures WAIT there; a real path round the raised weapon needs a measured weapon pose in that stance.
+
+VERIFIED IN RAID (logs .work/pass6/raid, raid2): the armed hand 0.0 mm off at every take, 0.2 at most at returns (was 5.2: MeasureError);
+5 of 5 cancels threw one cigarette (3 in the smoke, 2 armed); the camera's own motion in a gesture 0.0 mm / 0.3 deg (3.5 mm once: active
+aim); Stance Overhaul found, a stance change mid-toss dropped one cigarette. An older client ran those.
+
+WHAT THE PASS IS:
+- Sound: SmokeAudio (own sources, the game's Character mixer group; bots hear nothing), Sounds.cs (levels: one gain), WAVs embedded from
+  src/Smoker.Client/Audio. 23 CC0 recordings (tools/audio/CREDITS.md), mastered toward the game's own mechanisms (master.py), the takes
+  PICKED BY EAR by Joel (apply_picks.py; page .work/pass6/sounds/sounds.html). Claude can't hear: make a page, let Joel pick. The wheel
+  sounds at the click, ignition follows the flame, the catch the ember, draw and exhale the burn. Freesound sources: .work/pass6/src.
+- Nothing inherited plays or ships: lighter.mp3 is out of both bundles (tools/clips/strip_audio.py, run by author.py on every build), the
+  synthetic ToolSounds and PlayLighter are gone.
+- Shield on all 21 light-ups: style_classic.start (every variant), style_tools.cup_keys / cup_for (the approved hand moved as little as
+  clears the open lid or cap). shield.py is UNCHANGED: Joel likes that pose. Rejected by Joel: palm-up bowls and an open upright hand.
+  Show Joel a picture before any bundle build that changes a pose. Checks: .work/pass5/cmp_b.txt; b/c now have the V shield's one-frame
+  3.3 mm finger brush at 1.27 s. Picture: .work/pass6/shield_all.png. Build ~45 min beside EFT (.work/pass5/run.sh).
+- Cancel: PutOutPatch (MedsController.Remove: left / right click) -> SmokeEvents.CancelByPlayer (toss, or the light-up's own way of taking it
+  out of the lips first); HoldActivePatch keeps the game's SetActiveParam(false) until the toss plays (OUT TO USE leaves for ABORT 0 past
+  18% on one such frame). Unlit stays unlit (KeepOut). Armed: use a pack again, or F12 "Throw away cigarette (weapon up)".
+- Armed: ArmedSchedule (every cigarette looked at once, early), refitted look / out poses, pinch and cupped hands rolled about the shaft
+  (31% -> 11% and 34% -> 17% of the view), a shot puts it back instead of dropping it. StanceMod: Fontaine's Stance Overhaul 0.1.1 by
+  reflection, optional; inferred from its code except as verified above. F12 Debug "Inspect now".
+- Wear: CigaretteArt.Wear.cs, 8 variants from pack:number. Gold paper untouched. Unseen by Joel in detail.
+- The "Capture hand contact" tool is removed: it showed the shadow-only body inside the camera (most of the "camera" report).
+
+LESSONS: run scripts written with the Write tool (heredocs with quotes broke several times); a replace that matches nothing must fail loudly.
+A pose fit that scores only coverage finds poses no person would hold. Fits that pass on paper still need Joel's eye.
+
+## EARLIER: PICK UP HERE (2026-11-29 afternoon, polish pass)
 
 Built, 117 tests pass, committed + pushed, INSTALLED 2026-11-29 (hash-checked; rollback H:/SPTMods/_backups/smoker-a741159-installed-2026-11-29), nothing in it seen in game. The set (goes in together): .work/pass4/ready, md5
 client 83d6f11e, bundle a5f4d083, server c5583eab (server: item.backgroundColor, new). Installed before: a741159

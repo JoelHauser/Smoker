@@ -98,6 +98,16 @@ property blocks don't change at contact (the debug log prints them at each trans
 (`ArmedGrip.Way.cs`): 0.2 mm in at most before the fingers close, no weapon touched of 152. Not ruled out without
 seeing it in game: EFT's screen-space shadows and occlusion between the glove and the cigarette.
 
+## 2026-11-29 evening
+
+The schedule above is out of date: ArmedSchedule (first gesture 4.5-7.5 s after the handoff, an inspection until one got into view, then
+every 9-16 s). A shot no longer drops the cigarette: only a reload, the inventory, a door or another weapon does. The hand's measured
+view-axis offset (5.2 mm in the raid) is taken off every frame (MeasureError). The black spots are neither the glove nor its shadow
+(captures, same night: the paper is white with the arms hidden and still casting): a screen-space effect, not fixed; the section above is wrong.
+
+Stances (Fontaine's Stance Overhaul, optional, StanceMod.cs): drags and inspections only in none, low ready and patrol; a change of stance
+puts the cigarette back; the final toss isn't held back. Putting it out: the pack used again or the F12 key (CancelByPlayer).
+
 ## Not done / not known (prototype)
 
 - Nothing has been seen in game: elbow path, whether the IK reaches the lips from every

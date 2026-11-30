@@ -58,7 +58,6 @@ namespace Smoker.Client
         private static Vector3? _flamePosition;
         private static Quaternion _flameRotation = Quaternion.identity;
         private const float LighterScale = 0.75f;
-        private static AudioClip _lighterSound;
         private static Mesh _crickentMesh;
         private static Material[] _crickentMaterials;
         private static bool _crickentLoading;
@@ -195,9 +194,12 @@ namespace Smoker.Client
             // a forced brand (F12 testing) shows that brand's own cigarette, not the variant's art
             var variant = SmokerPlugin.ForceBrand.Value == BrandChoice.Auto && controller.Item != null
                 ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null;
-            ToolLook.ApplyBrand(cigarette, brand, variant, opaque);
+            var seed = SeedOf(controller.Item);
+            var wear = WearOf(seed);
+            ToolLook.ApplyBrand(cigarette, brand, variant, opaque, wear);
             var golden = Ignition.IsGolden(controller.Item, true);
-            ToolLook.ApplyGolden(cigarette, golden, opaque);
+            ToolLook.ApplyGolden(cigarette, golden, opaque, wear);
+            events.Seed = seed;
             var (tool, why) = Ignition.Choose(player, true);
             var toolClip = Ignition.LightClip(tool);
             if (toolClip != null && !Clips.ContainsKey(toolClip))
@@ -220,7 +222,6 @@ namespace Smoker.Client
             events.Golden = golden;
             events.OpaqueTemplate = opaque;
             events.Lighter = lighter;
-            events.Sound = _lighterSound;
             events.Exhale = exhale != null ? exhale.GetComponent<ParticleSystem>() : null;
             events.Flame = lighter != null ? lighter.Find("Flame") : null;
             events.FlameScale = _flameScale;
@@ -305,8 +306,9 @@ namespace Smoker.Client
             cigarette.localRotation = HoldRotation;
             var opaque = OpaqueMaterial();
             var brand = Ignition.BrandOf(controller.Item, false);
-            ToolLook.ApplyBrand(cigarette, brand, controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, opaque);
-            ToolLook.ApplyGolden(cigarette, Ignition.IsGolden(controller.Item, false), opaque);
+            ToolLook.ApplyBrand(cigarette, brand, controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, opaque,
+                WearOf(SeedOf(controller.Item)));
+            ToolLook.ApplyGolden(cigarette, Ignition.IsGolden(controller.Item, false), opaque, WearOf(SeedOf(controller.Item)));
 
             // the ignition tool this player carries (the same derivation as on their own client), in the left hand for
             // the light-up; for matches the box, and a match in the right hand
@@ -345,7 +347,6 @@ namespace Smoker.Client
             smoke.Cigarette = cigarette;
             smoke.Ember = ember != null ? ember.gameObject : null;
             smoke.Exhale = exhale != null ? exhale.GetComponent<ParticleSystem>() : null;
-            smoke.Sound = _lighterSound;
             smoke.Owner = player;
             smoke.Controller = controller;
             smoke.Prefab = prefab;
@@ -361,6 +362,16 @@ namespace Smoker.Client
         /// procedural prop (brands, tools, matches).</summary>
         private static Material OpaqueMaterial() =>
             _cigarettePrefab != null ? _cigarettePrefab.transform.Find("Paper")?.GetComponent<Renderer>()?.sharedMaterial : null;
+
+        /// <summary>This cigarette's look, from its pack and number: the same when it is put out and lit again, and on every client.</summary>
+        private static uint SeedOf(Item pack)
+        {
+            var key = Ignition.CigaretteKey(pack);
+            return key != null ? CigaretteArt.WearSeed(key) : (uint)Random.Next();
+        }
+
+        private static int WearOf(uint seed) =>
+            SmokerPlugin.ForceWear.Value >= 0 ? SmokerPlugin.ForceWear.Value : (int)(seed % CigaretteArt.WearVariants);
 
         private static int Discard(GameObject instance, Func<string, bool> which)
         {
@@ -671,14 +682,13 @@ namespace Smoker.Client
             _flameScale = flame != null ? flame.localScale : Vector3.one;
             _flamePosition = flame != null ? flame.localPosition : (Vector3?)null;
             _flameRotation = flame != null ? flame.localRotation : Quaternion.identity;
-            _lighterSound = _bundle.LoadAllAssets<AudioClip>().FirstOrDefault();
             foreach (var clip in _bundle.LoadAllAssets<AnimationClip>())
             {
                 Clips[clip.name] = clip;
             }
 
             SmokerPlugin.Log.LogInfo($"Smoker: loaded {path} (cigarette {(_cigarettePrefab != null ? "ok" : "MISSING")}, " +
-                                       $"lighter {(_lighterPrefab != null ? "ok" : "MISSING")}, sound {(_lighterSound != null ? "ok" : "MISSING")}, " +
+                                       $"lighter {(_lighterPrefab != null ? "ok" : "MISSING")}, " +
                                        $"exhale {(_exhalePrefab != null ? "ok" : "MISSING")}, " +
                                        $"clips {string.Join(", ", Clips.Keys)})");
             return _cigarettePrefab != null;
@@ -743,6 +753,7 @@ namespace Smoker.Client
         {
             // the golden cigarette's maps (a worker thread, once a session): ready before one is ever smoked
             CigaretteArt.PrewarmGold();
+            CigaretteArt.PrewarmWear();
             // the bundles load into the Raid pools, which the game unloads after the raid: their materials are destroyed
             // then (Unity-null). Forget those, or every tool stayed procedural for the rest of the session (GameReady saw
             // the dead material and fell back; this method saw the key and never reloaded)

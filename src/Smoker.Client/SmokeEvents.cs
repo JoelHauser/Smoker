@@ -14,7 +14,6 @@ namespace Smoker.Client
     internal sealed class SmokeEvents : MonoBehaviour
     {
         public Transform Lighter;
-        public AudioClip Sound;
         public ParticleSystem Exhale;
         public Transform Flame;
         public Vector3 FlameScale = Vector3.one;
@@ -90,7 +89,6 @@ namespace Smoker.Client
         private static readonly AccessTools.FieldRef<Player, float> LeftHandIk =
             AccessTools.FieldRefAccess<Player, float>("_firstPersonLeftHand");
 
-        private static bool _warned;
         private readonly List<(Transform Bone, Vector3 Position, Quaternion Rotation, Vector3 Scale)> _pack =
             new List<(Transform, Vector3, Quaternion, Vector3)>();
 
@@ -98,6 +96,7 @@ namespace Smoker.Client
         public Tool Tool = Tool.Disposable;
         public Brand Brand = Brand.Generic;
         public bool Golden;                 // the rare golden cigarette (Ignition.IsGolden), for this smoke
+        public uint Seed;                   // this cigarette's own look (CigaretteVisuals.SeedOf)
         public bool Armed;                  // experimental armed smoking planned for this smoke (ArmedSmoke)
         public ToolLook.Rig ToolRig;
         public Material OpaqueTemplate;
@@ -115,11 +114,10 @@ namespace Smoker.Client
         private AnimationClip _timelineOf;
         private readonly MaterialPropertyBlock _matchBlock = new MaterialPropertyBlock();
 
+        /// <summary>Clip event: the thumb turns the wheel (a dud or not: the ignition is heard when the flame really comes, Hear).</summary>
         public void SmokerLighterClick()
         {
-            // the disposable lighter's own click; a flint wheel for the Zibbo and the SurvL
-            var sound = Tool == Tool.Disposable ? Sound : ToolSounds.Get(ToolSounds.Flint);
-            PlayLighter(sound, Lighter != null ? Lighter.position : transform.position);
+            SmokeAudio.Play(Tool == Tool.Disposable ? SmokeSound.Wheel : SmokeSound.MetalWheel, Lighter, true);
             _flameFx?.Strike(transform.TransformVector(BodyUp).normalized);
         }
 
@@ -127,9 +125,71 @@ namespace Smoker.Client
         /// match shaken out).</summary>
         public void SmokerToolSound(int kind)
         {
-            var at = Ignition.IsMatch(Tool) && _match != null && kind != ToolSounds.Tray ? _match.position
-                : Lighter != null ? Lighter.position : transform.position;
-            PlayLighter(ToolSounds.Get(kind), at);
+            switch (kind)
+            {
+                case ToolSounds.LidOpen: SmokeAudio.Play(SmokeSound.LidOpen, Lighter, true); break;
+                case ToolSounds.LidClose: SmokeAudio.Play(SmokeSound.LidClose, Lighter, true); break;
+                case ToolSounds.CapOff: SmokeAudio.Play(SmokeSound.CapOpen, Lighter, true); break;
+                case ToolSounds.CapOn: SmokeAudio.Play(SmokeSound.CapClose, Lighter, true); break;
+                // (matches, debug only; a match shaken out is hardly heard: nothing)
+                case ToolSounds.MatchStrike: SmokeAudio.Play(SmokeSound.MatchStrike, _match != null ? _match : Lighter, true); break;
+                case ToolSounds.Tray: SmokeAudio.Play(SmokeSound.Matchbox, Lighter, true); break;
+            }
+        }
+
+        private bool _flameOn, _wasLit, _handled;
+        private float _handleAt = -1f;
+
+        /// <summary>The sounds that follow what is actually there this frame: the flame coming and going, the tobacco catching, the
+        /// lighter taken up a moment before it is first worked.</summary>
+        private void Hear()
+        {
+            var flame = Flame != null && Flame.gameObject.activeInHierarchy && !Ignition.IsMatch(Tool);
+            if (flame != _flameOn)
+            {
+                _flameOn = flame;
+                if (flame)
+                {
+                    SmokeAudio.Play(Tool == Tool.Disposable ? SmokeSound.Ignite : SmokeSound.MetalIgnite, Lighter, true);
+                }
+                else if (Tool == Tool.Disposable && Lighter != null && Lighter.gameObject.activeInHierarchy && !_ending)
+                {
+                    SmokeAudio.Play(SmokeSound.Release, Lighter, true);         // the gas lever comes up
+                }
+            }
+
+            if (_lit != _wasLit)
+            {
+                _wasLit = _lit;
+                if (_lit && Head != null && !_handedOff)
+                {
+                    SmokeAudio.Play(SmokeSound.Catch, Head, true, 1f, -1f, DefaultMouth);
+                }
+            }
+
+            if (!_handled && _animator != null && !_ending && !Ignition.IsMatch(Tool))
+            {
+                var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+                if (state.fullPathHash == LightState && _handleAt >= 0f && state.normalizedTime * state.length * Mathf.Abs(state.speed * state.speedMultiplier) >= _handleAt)
+                {
+                    _handled = true;
+                    SmokeAudio.Play(SmokeSound.Handle, Lighter, true);
+                }
+            }
+        }
+
+        private static float HandleTime(AnimationClip clip)
+        {
+            var first = float.MaxValue;
+            foreach (var e in clip.events)
+            {
+                if (e.functionName == nameof(SmokerLighterClick) || e.functionName == nameof(SmokerToolSound))
+                {
+                    first = Mathf.Min(first, e.time);
+                }
+            }
+
+            return first < float.MaxValue ? Mathf.Max(0.1f, first - 0.4f) : -1f;
         }
 
         /// <summary>Clip event carrying the light-up's prop timeline; read from the clip directly (ApplyTools), so the
@@ -140,33 +200,6 @@ namespace Smoker.Client
 
         /// <summary>Clip event in the tap idle: the ash breaks off.</summary>
         public void SmokerTapAsh() => _burn?.TapAsh(_cigaretteVelocity);
-
-        public static void PlayLighter(AudioClip sound, Vector3 position)
-        {
-            if (sound == null)
-            {
-                return;
-            }
-
-            try
-            {
-                if (Singleton<BetterAudio>.Instantiated)
-                {
-                    Singleton<BetterAudio>.Instance.PlayAtPoint(position, sound, BetterAudio.AudioSourceGroupType.Character, 15, 0.8f);
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                if (!_warned)
-                {
-                    _warned = true;
-                    SmokerPlugin.Log.LogWarning($"Smoker: game audio refused the lighter sound, playing it directly: {ex.Message}");
-                }
-            }
-
-            AudioSource.PlayClipAtPoint(sound, position, 0.8f);
-        }
 
         // Mouth in the camera's frame when no lips point was measured this smoke (measured lips: (0.1, -5.8, 8.4) cm).
         private static readonly Vector3 DefaultMouth = new Vector3(0f, -0.058f, 0.084f);
@@ -254,6 +287,12 @@ namespace Smoker.Client
             _handedOff = false;
             _handoffPassed = false;
             _armedSeconds = -1f;
+            _cancel = CancelStep.None;
+            _dropActive = _letActive = false;
+            Live = this;
+            _flameOn = _wasLit = _lit = _handled = false;
+            _handleAt = -1f;
+            SmokeAudio.Breathless();
             _leftFrame = -1;
             _emberPart = null;
             _trackAt[0] = _trackAt[1] = _trackAt[2] = -1f;
@@ -379,7 +418,7 @@ namespace Smoker.Client
             }
             var before = _burn != null && SmokerPlugin.DebugLog.Value ? _burn.Describe() : null;
             _burn = CigaretteBurn.For(Cigarette, CigaretteTemplate);
-            _burn?.Reset();
+            _burn?.Reset(Seed, Golden);
             _squashed = FindSquashed();
             _cigaretteScale = CigaretteTemplate != null ? CigaretteTemplate.localScale : Vector3.one;
             _lips = _lipsTarget = 0f;
@@ -504,6 +543,11 @@ namespace Smoker.Client
                 _lastLeftAt = now;
             }
 
+            if (StepCancel())
+            {
+                return;
+            }
+
             var active = _animator.GetBool(ActiveParam);
             _sawActive |= active;
             if (_ending)
@@ -585,6 +629,217 @@ namespace Smoker.Client
                 // the side), not on the relaxed pose the discard starts from, so a longer blend than at a boundary.
                 StartDiscard("time ran short mid-segment", MidSegmentBlend);
             }
+        }
+
+        // --- put out by the player (left or right click: MedsInputTranslator -> MedsController.Remove) ------------------
+        // The game waits 0.6 s there and then drops Active: the hands sank, cigarette and all (2026-11-29 raid, 7 times). Now the
+        // click itself starts the disposal, from wherever things are: in the hand, the session's discard; in the lips, the
+        // light-up's own way of taking it out of them first. Active is kept up until the toss has begun, so the controller's own
+        // ways out (ABORT 0 at 18% of the light-up, ABORT 1) don't cut in; from there it is the natural end's path.
+        private enum CancelStep { None, Wait, Retrieve, Toss }
+        private CancelStep _cancel;
+        private float _cancelAt, _cancelUntil, _takeTime;
+        private const float CancelMost = 3.2f;             // whatever happens, the game has its hands back by then
+        private const float RetrieveLead = 0.42f;
+        private bool _litAtCancel;                 // skipping ahead in the light-up mustn't light it: the clip's ember is on there
+
+        /// <summary>The hands that smoke now, for the input hook (one local player).</summary>
+        public static SmokeEvents Live;
+
+        /// <summary>The player cancelled. Once: later clicks change nothing. False when there is nothing of ours to dispose of (the
+        /// game's own ending goes on).</summary>
+        public bool CancelByPlayer()
+        {
+            if (_cancel != CancelStep.None)
+            {
+                return true;
+            }
+
+            if (_ending || _handedOff || _released || _animator == null || Cigarette == null || !isActiveAndEnabled || PlayingDiscard())
+            {
+                return false;
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            if (state.fullPathHash != LightState && state.fullPathHash != UseState)
+            {
+                return false;
+            }
+
+            _ending = true;
+            _litAtCancel = _lit;
+            _cancelAt = Time.time;
+            _cancelUntil = _cancelAt + CancelMost;
+            SmokeAudio.Breathless();
+            _exhaleFx?.Hush();
+            var light = state.fullPathHash == LightState;
+            var at = "in the hand";
+            if (light && _lipsTarget > 0.5f && NextTake(out var take, out var clip))
+            {
+                var t = Mathf.Clamp01(state.normalizedTime) * clip.length;
+                _takeTime = take;
+                if (take - t <= RetrieveLead + 0.1f || take - t < 0.6f)
+                {
+                    _cancel = CancelStep.Wait;              // the hand is on its way already (or it is in the air: caught first)
+                    at = "about to be taken";
+                }
+                else
+                {
+                    _cancel = CancelStep.Retrieve;
+                    at = "in the lips";
+                    Douse();
+                    _animator.CrossFadeInFixedTime(LightState, 0.3f, HandsLayer, take - RetrieveLead);
+                }
+            }
+            else
+            {
+                BeginToss();
+            }
+
+            if (SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: put out by the player, {at} ({(light ? "lighting" : "smoking")} at {state.normalizedTime:0.00}, " +
+                                           $"{(_lit ? "lit" : "unlit")}, {_burn?.Describe() ?? "?"})");
+            }
+
+            return true;
+        }
+
+        /// <summary>The next moment in the light-up a hand has the cigarette again (clip seconds).</summary>
+        private bool NextTake(out float take, out AnimationClip clip)
+        {
+            take = float.MaxValue;
+            _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
+            clip = ClipInfo.Count > 0 ? ClipInfo[0].clip : null;
+            if (clip == null)
+            {
+                return false;
+            }
+
+            var t = Mathf.Clamp01(_animator.GetCurrentAnimatorStateInfo(HandsLayer).normalizedTime) * clip.length;
+            foreach (var e in clip.events)
+            {
+                if (e.functionName == nameof(SmokerLips) && e.intParameter == 0 && e.time > t)
+                {
+                    take = Mathf.Min(take, e.time);
+                }
+            }
+
+            return take < float.MaxValue;
+        }
+
+        /// <summary>The flame out this instant: the rest of the light-up is skipped.</summary>
+        private void Douse()
+        {
+            ToolsAtRest();
+            if (Flame != null)
+            {
+                Flame.gameObject.SetActive(false);
+            }
+        }
+
+        private bool _dropActive, _letActive;
+
+        /// <summary>ObjectInHandsAnimator.SetActiveParam(false) while the cigarette is being put out: kept for later. Active is read by the
+        /// animator right after the game's Update, so raising it again in LateUpdate came a frame late: the light-up leaves
+        /// for ABORT 0 past 18% on one such frame.</summary>
+        public bool HoldsActive(ObjectInHandsAnimator hands)
+        {
+            if (_cancel == CancelStep.None || _released || _letActive || Controller == null || !ReferenceEquals(Controller.FirearmsAnimator, hands))
+            {
+                return false;
+            }
+
+            _dropActive = true;
+            return true;
+        }
+
+        private void Deactivate()
+        {
+            _cancel = CancelStep.None;
+            if (_dropActive)
+            {
+                _dropActive = false;
+                Controller?.FirearmsAnimator?.SetActiveParam(false);
+            }
+        }
+
+        /// <summary>Every frame of a cancel (the clip's curves write these first): no flame, and a cigarette that never caught stays so.</summary>
+        private void KeepOut()
+        {
+            if (Flame != null && Flame.gameObject.activeSelf)
+            {
+                Flame.gameObject.SetActive(false);
+            }
+
+            if (!_litAtCancel && Cigarette != null)
+            {
+                var ember = Cigarette.Find("Ember");
+                if (ember != null)
+                {
+                    ember.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void BeginToss()
+        {
+            _cancel = CancelStep.Toss;
+            Douse();
+            // (the wind-up's first quarter second lies in the blend: the toss answers the click)
+            _animator.CrossFadeInFixedTime(DiscardState, 0.28f, HandsLayer, 0.25f);
+        }
+
+        /// <summary>Each frame of a cancel. True: it has the hands.</summary>
+        private bool StepCancel()
+        {
+            if (_cancel == CancelStep.None)
+            {
+                return false;
+            }
+
+            if (Time.time > _cancelUntil || _released)
+            {
+                if (!_released)
+                {
+                    // something held it up (a state the game forced): never left to vanish with the hands
+                    ThrownCigarette.Throw(Cigarette, _cigaretteVelocity, Vector3.zero, 1, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
+                        CigaretteLook.SmokeMaterial(ParticleTemplate));
+                    _released = true;
+                    Cigarette.gameObject.SetActive(false);
+                }
+
+                Deactivate();
+                return true;
+            }
+
+            KeepOut();
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            if (_cancel != CancelStep.Toss)
+            {
+                _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
+                var clip = ClipInfo.Count > 0 ? ClipInfo[0].clip : null;
+                if (state.fullPathHash != LightState)
+                {
+                    BeginToss();            // (it went on into the smoke by itself: the hand has it)
+                }
+                else if (clip != null && _lipsTarget < 0.5f && Mathf.Clamp01(state.normalizedTime) * clip.length >= _takeTime + 0.12f)
+                {
+                    BeginToss();
+                }
+
+                return true;
+            }
+
+            // the toss is playing: the game's own way out from here (USE 1 -> ABORT 2 at 94%), if it has asked for it
+            if (_dropActive && PlayingDiscard() && !_animator.IsInTransition(HandsLayer))
+            {
+                _dropActive = false;
+                _letActive = true;
+                Controller?.FirearmsAnimator?.SetActiveParam(false);
+            }
+
+            return true;
         }
 
         private const float MidSegmentBlend = 0.4f;
@@ -963,7 +1218,26 @@ namespace Smoker.Client
                 _drawnMax = 0f;
             }
 
+            if (_cancel != CancelStep.None && !_released && Cigarette != null && Comfort.Common.Singleton<EFT.GameWorld>.Instantiated &&
+                Owner != null && Owner.HealthController != null && Owner.HealthController.IsAlive)
+            {
+                _released = true;
+                ThrownCigarette.Throw(Cigarette, _cigaretteVelocity, Vector3.zero, 1, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
+                    CigaretteLook.SmokeMaterial(ParticleTemplate));
+            }
+
+            _cancel = CancelStep.None;
+            if (ReferenceEquals(Live, this))
+            {
+                Live = null;
+            }
+
             FinishFlight();
+            if (ArmedSmoke.Current == null)
+            {
+                SmokeAudio.Breathless();        // (an armed cigarette goes on being smoked after the hands are gone)
+            }
+
             _goldReflections.End();
             foreach (var part in new Component[] { Cigarette, Lighter, Exhale })
             {
@@ -1094,6 +1368,11 @@ namespace Smoker.Client
                 return;
             }
 
+            if (_cancel != CancelStep.None)
+            {
+                return;
+            }
+
             var med = UseEffect();
             if (med == null || med.State != EEffectState.Started)
             {
@@ -1195,8 +1474,11 @@ namespace Smoker.Client
 
         private void Burn()
         {
-            if (_burn == null)
+            // (handed over: the burn is the armed copy's. Going on here put the hidden one's char and ash back on screen, a second
+            // set beside the copy, and burned it down too)
+            if (_burn == null || _handedOff)
             {
+                _lit = false;
                 return;
             }
 
@@ -1218,6 +1500,7 @@ namespace Smoker.Client
             }
 
             _wasDrawing = drawing;
+            SmokeAudio.Drawing(lit && drawing && !_released, Head, DefaultMouth, _puffPhase == PuffPhase.Drawing ? 0.75f : 1f);
             _lit = lit;
             // burn down to the butt by the release: the discard starts Lead() before the use ends and lets go
             // DiscardReleaseClip into it
@@ -1536,6 +1819,11 @@ namespace Smoker.Client
             }
 
             _released = true;
+            if (_cancel != CancelStep.None)
+            {
+                KeepOut();              // (a clip event: this frame's curves have just put the ember back on)
+            }
+
             if (SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Log.LogInfo($"Smoker: released the cigarette ({(DiscardVariant)(kind + 1)}): {_burn?.Describe() ?? "?"}; " +
@@ -1630,6 +1918,7 @@ namespace Smoker.Client
             }
 
             KeepSmoking();
+            Hear();
             var bodyUp = transform.TransformVector(BodyUp).normalized;
             try
             {
@@ -1709,6 +1998,7 @@ namespace Smoker.Client
                 _timelineOf = clip;
                 _timeline = ToolTimeline.For(clip);
                 _timelineClip = clip.name;
+                _handleAt = HandleTime(clip);
             }
 
             if (_timeline == null)

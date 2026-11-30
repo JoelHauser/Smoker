@@ -10,7 +10,7 @@ namespace Smoker.Client
         // the head's frame with the cigarette at home (before the turn that lines the shaft up); Fingers: local rotations.
         private static readonly Vector3[] Point = { new Vector3(-0.14196f, -0.00934f, 0.02169f), new Vector3(-0.13150f, -0.07979f, 0.02786f), new Vector3(-0.12537f, -0.07261f, 0.04732f) };
         private static readonly Vector3[] Shaft = { new Vector3(-0.42510f, 0.89657f, 0.12432f), new Vector3(0.36527f, -0.02382f, -0.93060f), new Vector3(0.73344f, -0.67970f, -0.00806f) };
-        private static readonly Quaternion[] Palm = { new Quaternion(0.67578f, -0.46781f, -0.53120f, 0.20567f), new Quaternion(-0.19891f, 0.97376f, -0.08509f, 0.07062f), new Quaternion(0.18277f, -0.65816f, 0.72939f, 0.03764f) };
+        private static readonly Quaternion[] Palm = { new Quaternion(0.67578f, -0.46781f, -0.53120f, 0.20567f), new Quaternion(-0.62332f, 0.73350f, -0.26005f, 0.07625f), new Quaternion(0.31785f, -0.52797f, 0.77958f, -0.11170f) };
 
         /// <summary>[grip, digit 1..5, joint 1..3]</summary>
         public static readonly Quaternion[,,] Fingers =

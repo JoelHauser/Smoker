@@ -69,6 +69,7 @@ namespace Smoker.Client
             _head = head;
             _mouth = mouth;
             _cloud?.Breathe(strength);
+            SmokeAudio.Play(SmokeSound.Exhale, head, true, Mathf.Lerp(0.45f, 1f, strength), strength < 0.5f ? 0.3f : strength < 0.8f ? 0.65f : -1f, mouth);
             if (head != null)
             {
                 _tint = _light.Tint(head.TransformPoint(mouth));
@@ -80,7 +81,11 @@ namespace Smoker.Client
         }
 
         /// <summary>Stops the breath going out (what is out drifts on): nobody breathes out while drawing in.</summary>
-        public void Hush() => _cloud?.Hush();
+        public void Hush()
+        {
+            _cloud?.Hush();
+            SmokeAudio.Fade(SmokeSound.Exhale, 0.08f);
+        }
 
         private void OnEnable() => Application.onBeforeRender += Frame;
 

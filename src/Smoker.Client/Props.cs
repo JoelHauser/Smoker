@@ -568,6 +568,7 @@ namespace Smoker.Client
             b._scorchV = _scorchV;
             b._ashU = _ashU;
             b._ashTone = _ashTone;
+            b._turn = _turn;
             b._coal = _coal;
             b._ashFrom = _ashFrom;
             b._everLit = _everLit;
@@ -579,9 +580,11 @@ namespace Smoker.Client
             return b;
         }
 
+        private float _turn;                // the print, round the cigarette (the golden stamp faces where it was authored to)
+
         /// <summary>A fresh cigarette: every part back to the template's local pose, scale and active state, the
         /// root to the template's scale, unburnt and unlit.</summary>
-        public void Reset()
+        public void Reset(uint seed, bool golden)
         {
             _cigarette.localScale = _rootScale;
             TrueLength.CigaretteScale = _rootScale;
@@ -599,7 +602,9 @@ namespace Smoker.Client
             _ashFrom = 0f;
             _everLit = false;
 
-            // this cigarette's look: how its ash builds and breaks, how unevenly it burns, its coal and char
+            var random = Random.state;
+            Random.InitState((int)seed);
+            // this cigarette's look, the same every time it is the one being smoked: how its ash builds and breaks, how unevenly it burns, its coal and char
             _ashFresh = Random.Range(0.25f, 0.45f);
             _ashGrowth = Random.Range(1.8f, 2.7f);
             _breakAt = Random.Range(1.7f, 3.0f);
@@ -617,8 +622,52 @@ namespace Smoker.Client
             _scorchV = Random.Range(-0.08f, 0.08f);
             _ashU = Random.value;
             _ashTone = Random.Range(0.86f, 1.1f);
+            var squeeze = Random.Range(0.975f, 1f);
+            var warm = Random.Range(0f, 0.022f);
+            var level = Random.Range(0.975f, 1f);
+            _turn = golden ? 0f : Random.Range(-0.045f, 0.045f);
+            var tip = Random.Range(0f, 360f);
+            var tobacco = Random.Range(0.82f, 1.08f);
+            Random.state = random;
+
+            // the filter squeezed out of round by a tenth of a millimetre at most: the fingers' hold on it doesn't change
+            foreach (var part in new[] { "Filter", "FilterStain", "Band" })
+            {
+                var t = _cigarette.Find(part);
+                if (t != null)
+                {
+                    t.localScale = new Vector3(t.localScale.x, t.localScale.y * (part == "Band" ? 1f : squeeze), t.localScale.z);
+                }
+            }
+
+            var plain = golden ? Color.white : new Color(level, level * (1f - warm * 0.4f), level * (1f - warm), 1f);
+            Tint("Paper", plain, _turn);
+            Tint("Filter", golden ? Color.white : new Color(level, level, level, 1f), _turn);
+            Tint("Tobacco", new Color(tobacco, tobacco, tobacco, 1f), 0f);
+            if (_tobacco != null)
+            {
+                _tobacco.localRotation = Quaternion.AngleAxis(tip, Vector3.forward);
+            }
+
             SetAshMesh();
             Apply();
+        }
+
+        /// <summary>Over whatever the part's shared material says, on this cigarette alone (the copies it becomes take it along).</summary>
+        private void Tint(string part, Color colour, float turn)
+        {
+            var r = _cigarette.Find(part)?.GetComponent<Renderer>();
+            if (r == null)
+            {
+                return;
+            }
+
+            _block.Clear();
+            var own = r.sharedMaterial != null && r.sharedMaterial.HasProperty(ColorId) ? r.sharedMaterial.GetColor(ColorId) : Color.white;
+            _block.SetColor(ColorId, own * colour);
+            _block.SetVector(MainTexSt, new Vector4(1f, 1f, turn, 0f));
+            _block.SetVector(BumpMapSt, new Vector4(1f, 1f, turn, 0f));
+            r.SetPropertyBlock(_block);
         }
 
         private void SetAshMesh()
@@ -797,9 +846,9 @@ namespace Smoker.Client
             if (_paperRenderer != null)
             {
                 _paperRenderer.GetPropertyBlock(_block);
-                _block.SetVector(MainTexSt, new Vector4(1f, 1f - Burnt, 0f, 0f));
+                _block.SetVector(MainTexSt, new Vector4(1f, 1f - Burnt, _turn, 0f));
                 // the golden paper's engraving is in its normal map: the game's shader may tile that on its own
-                _block.SetVector(BumpMapSt, new Vector4(1f, 1f - Burnt, 0f, 0f));
+                _block.SetVector(BumpMapSt, new Vector4(1f, 1f - Burnt, _turn, 0f));
                 _paperRenderer.SetPropertyBlock(_block);
             }
 

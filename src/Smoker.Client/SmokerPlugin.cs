@@ -42,6 +42,10 @@ namespace Smoker.Client
         internal static ConfigEntry<float> SmokeSeconds;
         internal static ConfigEntry<LightVariant> ForceLight;
         internal static ConfigEntry<ArmedGesture> ForceArmedGesture;
+        internal static ConfigEntry<bool> InspectNow;
+        internal static ConfigEntry<KeyboardShortcut> InspectKey, PutOutKey;
+        internal static ConfigEntry<float> SoundVolume;
+        internal static ConfigEntry<int> ForceWear;
         internal static ConfigEntry<SmokeCycle> ForceCycle;
         internal static ConfigEntry<GripChoice> ForceGrip;
         internal static ConfigEntry<PuffChoice> ForcePuffs;
@@ -66,6 +70,9 @@ namespace Smoker.Client
                 new ConfigDescription("How long one cigarette lasts, from use to the throw-away; the PMC fills it with drags and " +
                                       "pauses and the cigarette burns down over it. Takes effect on the next cigarette. 0 uses the " +
                                       "pack's own use time (server config smokeSeconds).", new AcceptableValueRange<float>(0f, 180f)));
+            SoundVolume = Config.Bind("General", "Smoking sounds", 1f,
+                new ConfigDescription("How loud the lighter, the drags and the exhales are (0 turns them off; the game's own volume applies too). Only heard " +
+                                      "close by; bots never hear them.", new AcceptableValueRange<float>(0f, 2f)));
             LookDown = Config.Bind("General", "Look down while smoking", true,
                 "Apply the animations' full head movement whatever your Head Bobbing setting (the game scales animation " +
                 "camera moves by Head Bobbing). The light-up is framed for a level view either way.");
@@ -73,9 +80,21 @@ namespace Smoker.Client
                 "Log hand, prop, IK and view-squash measurements during each smoke (for tuning the animation; off for normal play).");
             ForceArmedGesture = Config.Bind("Debug", "Force armed gesture", ArmedGesture.Auto,
                 "Testing, with armed smoking: what the left hand takes the cigarette for (Discard counts as Auto). Puffs with both hands on the weapon go on by themselves.");
+            InspectNow = Config.Bind("Debug", "Inspect now", false,
+                "Testing, with an armed cigarette in the lips: tick it and the left hand takes the cigarette out for a look as soon as it is " +
+                "free (it waits up to 20 s; with diagnostics on, the log says what for). Unticks itself.");
+            InspectNow.Value = false;
+            InspectKey = Config.Bind("Debug", "Inspect now key", KeyboardShortcut.Empty, "Testing: the same on a key. Unbound by default.");
+            PutOutKey = Config.Bind("General", "Throw away cigarette (weapon up)", KeyboardShortcut.Empty,
+                "While smoking with your weapon up: the left hand takes the cigarette and tosses it. Using a pack again does the same. " +
+                "In the ordinary smoke, left click throws it away. Unbound by default.");
+            // (the 2026-11-29 test tool: it showed the body inside the camera)
+            Config.Remove(Config.Bind("Debug", "Capture hand contact", false).Definition);
+            ForceWear = Config.Bind("Debug", "Force cigarette wear", -1,
+                new ConfigDescription("Testing: every cigarette shows this wear. -1: each cigarette its own.", new AcceptableValueRange<int>(-1, CigaretteArt.WearVariants - 1)));
             ForceLight = Config.Bind("Debug", "Force lighting variant", LightVariant.Auto,
-                "Testing: always light up this way (Shield: the right hand cups the flame; TwoStrike: a dud spark first; " +
-                "Open: one strike, no shield). Auto picks one at random, not the same twice in a row.");
+                "Testing: always light up this way (the free hand shields the flame in all of them. Shield: one strike; TwoStrike: a dud spark " +
+                "first; Open: one strike, the flame held for less long). Auto picks one at random, not the same twice in a row.");
             ForceGrip = Config.Bind("Debug", "Force grip", GripChoice.Auto,
                 "Testing: hold every cigarette this way (V: between index and middle; Pinch: thumb and index; Cupped: the lit end " +
                 "turned into the hand). Auto picks one per cigarette, not the same twice in a row.");
@@ -137,6 +156,12 @@ namespace Smoker.Client
 
             gameObject.AddComponent<Addiction>();
             Log.LogInfo($"Smoker {Version} loaded");
+        }
+
+        private void OnDestroy()
+        {
+            ArmedSmoke.EndAll();
+            SmokeAudio.Silence();
         }
     }
 }

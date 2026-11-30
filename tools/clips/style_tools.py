@@ -698,6 +698,123 @@ class Tools(Classic):
         self.reports.setdefault("back via", {})[self.held_grip] = (round(best[0], 1), best[2], [round(float(x)) for x in self.wrist("R", best[1])])
         return best[1]
 
+    def cup_keys(self, take, cup, s0, ember, E):
+        """The right hand's job in the Zibbo's and the SurvL's light-ups: the Crickent's shield (style_classic.start), there by
+        the first strike (s0), round the flame till it goes out at E, then back for the cigarette."""
+        open_ = with_(cup, curls=style_classic.lerp_curls(cup.curls, style_classic.SHIELD_OPEN, 0.8), move=(0.014, -0.006, 0.002))
+        rel = self.r_release_pose()
+        r_take = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0]
+        out = (0.003, 0.0, 0.0)
+        if self.held_grip == "v":
+            step = with_(rel, move=(0.08, 0.02, -0.035))
+            f, p = style_classic.turn_part(step, open_, 0.35)
+            keys = [key(1.14, with_(step, fingers=f, palmar=p), "linear"),
+                    key(s0 - 0.04, with_(open_, move=(0.024, -0.008, 0.002)), "pass"), key(s0 + 0.10, cup)]
+        else:
+            keys = [key(1.10, self.withdrawn(rel, open_), "pass"), key(s0 - 0.17, with_(open_, move=(0.050, -0.018, 0.004)), "pass"),
+                    key(s0 + 0.02, cup)]
+        keys += [key(ember, with_(cup, move=np.array([0.001, 0.002, 0.0]) + out)), key(E + 0.02, with_(cup, move=np.array([0.002, 0.001, 0.0]) + out)),
+                 key(E + 0.20, with_(open_, move=(0.034, -0.014, 0.002)), "pass")]
+        if self.held_grip != "v":
+            keys += [key(take - 0.46, self.back_via(r_take, open_), "pass")]
+        return keys
+
+    def cup_for(self, tool, grip, frames_):
+        """The Crickent's shield hand itself (shield.py, the pose Joel approved), moved and turned as little as it takes to stand
+        clear of this tool's open lid or cap and of the left hand at each of frames_: [(left hand, tool state)]. The
+        fingers are never changed."""
+        base = self.shield
+        rep = []
+        out = grasp._cached(grasp._key("cup_for v1", base, tool, np.asarray(grip[0]), np.asarray(grip[1]),
+                                       *[h for h, _ in frames_], *[sorted(st.items()) for _, st in frames_]),
+                            lambda: self._cup_for(tool, grip, frames_, base, rep))
+        h, report = out
+        self.reports.setdefault("cup", {})[tool] = report
+        print(f"  cup for the {tool}: {report}", flush=True)
+        return h
+
+    def _cup_for(self, tool, grip, frames_, base, rep):
+        from scipy.spatial import cKDTree
+        import frame_check
+        rig, probe = self.rig, self.probe
+        clouds, trees = [], []
+        for k, hm in enumerate(probe.hands):
+            side = frame_check.arm_sides(hm)
+            V = probe.verts({"R": base})[k]
+            sel = np.nonzero((side == "R") & (np.linalg.norm(V - rig.to_root(base.pos), axis=1) < 0.21))[0]
+            T, R = rig.to_root(base.pos), preview.q2m(choreo.palm_rotation(rig, base.fingers, base.palmar))
+            clouds.append((V[sel] - T) @ R)
+            import contact
+            for lh, st in frames_:
+                L = probe.verts({"L": lh})[k]
+                nl = contact.vertex_normals(L, hm.tris)
+                ls = np.nonzero((side == "L") & (np.linalg.norm(L - rig.to_root(self.tip_light_cam()), axis=1) < 0.24))[0]
+                trees.append((k, cKDTree(L[ls]), L[ls], nl[ls], 0.004))
+                if k == 0:
+                    pts = []
+                    for v, t in self.parts_root(tool, st, self.tool_pose(lh, grip), merge=True):
+                        a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+                        for i, jj in itertools.product(range(7), range(7)):
+                            if i + jj <= 6:
+                                pts.append(a + (b - a) * (i / 6) + (c - a) * (jj / 6))
+                    pts = np.concatenate(pts)
+                    trees.append((None, cKDTree(pts), None, None, 0.005))
+        tip = np.asarray(self.tip_light_cam())
+        tn = np.linalg.norm(tip)
+
+        def cost(h, full=False):
+            T, R = rig.to_root(h.pos), preview.q2m(choreo.palm_rotation(rig, h.fingers, h.palmar))
+            P = [c @ R.T + T for c in clouds]
+            worst_l = worst_t = 0.05
+            c = 0.0
+            for k, tree, pts, nl, need in trees:
+                for kk in ([k] if k is not None else range(len(P))):
+                    d, j = tree.query(P[kk], distance_upper_bound=0.04)
+                    ok = np.isfinite(d)
+                    if not ok.any():
+                        continue
+                    if k is None:
+                        g = float(d[ok].min())
+                        worst_t = min(worst_t, g)
+                    else:
+                        sgn = np.einsum("ij,ij->i", P[kk][ok] - pts[j[ok]], nl[j[ok]])
+                        g = float(np.where((sgn < 0) & (d[ok] < 0.03), -d[ok], d[ok]).min())
+                        worst_l = min(worst_l, g)
+                    c += max(0.0, need - g) * 6000
+            Pc = np.array([rig.to_cam(p) for p in P[0][::3]])
+            n = np.linalg.norm(Pc, axis=1)
+            m = (Pc[:, 2] > 0.02) & (n < tn + 0.004)
+            see = float(np.degrees(np.arccos(np.clip((Pc[m] / n[m, None]) @ (tip / tn), -1, 1))).min()) if m.any() else 90.0
+            c += 25 * max(0.0, 6.0 - see)
+            fl, dv, tw = (abs(float(x)) for x in self.wrist("R", h))
+            c += 2 * max(0.0, fl - 66) + 3 * max(0.0, dv - 26) + max(0.0, tw - 78)
+            mv = np.asarray(h.pos) - np.asarray(base.pos)
+            c += 900 * float(np.linalg.norm(mv)) + 300 * max(0.0, abs(float(mv[1])) - 0.015)
+            c += 0.9 * math.degrees(math.acos(max(-1, min(1, float(np.dot(h.palmar, base.palmar)))))) + 0.9 * math.degrees(
+                math.acos(max(-1, min(1, float(np.dot(h.fingers, base.fingers))))))
+            if full:
+                return c, dict(moved_mm=[round(float(x) * 1000) for x in mv], left_mm=round(worst_l * 1000, 1), tool_mm=round(worst_t * 1000, 1),
+                               clear_of_view_deg=round(see, 1), wrist=[round(x) for x in (fl, dv, tw)])
+            return c
+        best = (cost(base), base)
+        for dx, dy, dz in itertools.product((0.0, 0.012, 0.024, 0.036, 0.048), (-0.012, 0.0, 0.012, 0.024), (-0.012, 0.0, 0.015, 0.03, 0.045)):
+            h = with_(base, move=(dx, dy, dz))
+            c = cost(h)
+            if c < best[0]:
+                best = (c, h)
+        rng = np.random.default_rng(4)
+        c, h = best
+        for it in range(420):
+            u = 1.0 - 0.8 * it / 420
+            g = style_classic.turned(h, flex=rng.normal() * 5 * u, dev=rng.normal() * 4 * u, twist=rng.normal() * 5 * u, move=rng.normal(size=3) * 0.005 * u)
+            cg = cost(g)
+            if cg < c:
+                c, h = cg, g
+        return h, cost(h, True)[1]
+
+    def tip_light_cam(self):
+        return self.rig.to_cam(np.asarray(self.tip_light))
+
     def r_wait_keys(self, take):
         """The right hand's wait while the left works, going round the left hand on the right both ways."""
         a = self.r_aside()
@@ -800,7 +917,7 @@ class Tools(Classic):
         T_away = 2.80 + SHOW + TIP + D
         # the close is a flick (Joel: flick it shut): 0.4 s, was a 0.2 s snap that read as a soft swing
         T_close0, E = 3.067 + SHOW + TIP + D, 3.467 + SHOW + TIP + D
-        take = E + 0.42
+        take = E + self.after_cup()
         length = take + 1.25
         stowed = E + 0.62
         # flicked and struck 3.5 cm left of the tip, where the eye sees past the cigarette in the lips (struck right
@@ -907,7 +1024,12 @@ class Tools(Classic):
         T_slam = T_close0 + (E - T_close0) * U_SHUT
         E_off = next(t for t in sorted(lid) if t > T_close0 and lid[t] > -14.0)    # the lid over the chimney: out
 
-        rkeys, lips = self.right_lips(take, length, self.r_wait_keys(take), "zibbo_b" if double else "zibbo")
+        rest_a_ = thumb[-len(close)][1]
+        seen = [(rest_r, {"Lid.ry": OPEN}), (rest, {"Lid.ry": OPEN}), (rest_a_, {"Lid.ry": OPEN})]
+        seen += [(thumb[-len(close) + k][1], {"Lid.ry": lid[close[k]]}) for k in (2, 4, 6, 8) if k < len(close)]
+        seen += [(with_(rest_r, move=tuple((np.asarray(rest.pos) - np.asarray(rest_r.pos)) * u)), {"Lid.ry": OPEN}) for u in (0.33, 0.66)]
+        cup = self.cup_for("zibbo", grip, seen)
+        rkeys, lips = self.right_lips(take, length, self.cup_keys(take, cup, 1.45, ember, E_off), "zibbo_b" if double else "zibbo")
         rest_a = thumb[-len(close)][1]                       # the rest fitted lowered (the snap's first frame, 0 deg)
         lkeys = [key(0.0, self.entry_holding(rest_r)), key(0.62, self.l_up(rest_r), "pass"), key(1.0, rest_r), key(T_flick0 - 0.04, thumb[0][1])]
         for t, h, mover in thumb:
@@ -972,7 +1094,7 @@ class Tools(Classic):
         ember = 2.45 + SHOW + TIP + D
         E = 2.95 + SHOW + TIP + D    # the lever let go: the jet is out
         T_close0, T_shut = 3.10 + SHOW + TIP + D, 3.30 + SHOW + TIP + D
-        take = T_shut + 0.42
+        take = max(T_shut + 0.42, E + self.after_cup())
         length = take + 1.25
         stowed = T_shut + 0.62
         cap, thumb = {}, []
@@ -1029,7 +1151,11 @@ class Tools(Classic):
             cap[t] = OPEN * (1.0 - ease(min(1.0, u * 1.35), "in"))
         cap[T_shut] = 0.0
 
-        rkeys, lips = self.right_lips(take, length, self.r_wait_keys(take), "surv_b" if double else "surv")
+        rest_a_ = thumb[-len(close)][1]
+        seen = [(rest_r, {"Cap.ry": OPEN}), (pressed, {"Cap.ry": OPEN}), (rest_a_, {"Cap.ry": OPEN})]
+        seen += [(with_(pressed_r, move=tuple((np.asarray(pressed.pos) - np.asarray(pressed_r.pos)) * u)), {"Cap.ry": OPEN}) for u in (0.33, 0.66)]
+        cup = self.cup_for("surv", grip, seen)
+        rkeys, lips = self.right_lips(take, length, self.cup_keys(take, cup, 1.45, ember, E), "surv_b" if double else "surv")
         rest_a = thumb[-len(close)][1]
         lkeys = [key(0.0, self.entry_holding(rest_r)), key(0.62, self.l_up(rest_r), "pass"), key(1.0, rest_r), key(T_flip0 - 0.04, thumb[0][1])]
         for t, h, mover in thumb:
@@ -1779,7 +1905,7 @@ class Tools(Classic):
             self.lips_window[f"smoker_start_{name}"] = (0.92, take)
         lips_at = self.lips_track(take)
         right, left = Track(rkeys, flow=True), Track(lkeys, flow=True)
-        if self.held_grip != "v":
+        if self.held_grip != "v" or name.split("_")[0] in ("zibbo", "surv"):
             right = self.cleared(right, left, lighter_grip, take)
         self.tracks = getattr(self, "tracks", {})
         self.tracks[name] = (right, left)

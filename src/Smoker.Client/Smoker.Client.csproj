@@ -30,6 +30,8 @@
     <Reference Include="UnityEngine.AudioModule" HintPath="$(SptManagedDir)\UnityEngine.AudioModule.dll" Private="false" />
     <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(SptManagedDir)\UnityEngine.ParticleSystemModule.dll" Private="false" />
     <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(SptManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(SptManagedDir)\UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(SptManagedDir)\UnityEngine.InputLegacyModule.dll" Private="false" />
     <Reference Include="UnityEngine.PhysicsModule" HintPath="$(SptManagedDir)\UnityEngine.PhysicsModule.dll" Private="false" />
     <Reference Include="Newtonsoft.Json" HintPath="$(SptManagedDir)\Newtonsoft.Json.dll" Private="false" />
     <Reference Include="spt-common" HintPath="$(SptPluginsDir)\spt\spt-common.dll" Private="false" />
@@ -39,6 +41,11 @@
        game geometry). Without it the tools are the procedural models. -->
   <ItemGroup Condition="Exists('Generated/toolparts.bin')">
     <EmbeddedResource Include="Generated/toolparts.bin" LogicalName="Smoker.toolparts.bin" />
+  </ItemGroup>
+
+  <!-- the smoking sounds: CC0 recordings cut by tools/audio/cut.py (tools/audio/CREDITS.md) -->
+  <ItemGroup>
+    <EmbeddedResource Include="Audio/*.wav" LogicalName="Smoker.Audio.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- fail early and say why: a wrong SptRoot otherwise shows as dozens of unresolved references -->

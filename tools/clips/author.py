@@ -374,6 +374,8 @@ def main():
                     objs[t["m_Name"]].save_typetree(t)
                     kept.append(t["m_Name"])
         print(f"kept from the previous build (not re-solved): {sorted(kept)}", flush=True)
+    import strip_audio
+    strip_audio.strip(env)              # (the sounds ship in the DLL; an inherited lighter.mp3 came with the base bundle)
     data = env.file.save(packer="original")
     with open(OUT, "wb") as fh:
         fh.write(data)

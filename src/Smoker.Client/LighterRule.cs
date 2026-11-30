@@ -57,8 +57,10 @@ namespace Smoker.Client
             var canLight = !(Backend.VariantOf(foodDrink.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter) || HasLighter(__instance);
             if (ArmedSmoke.Current != null && ArmedSmoke.Current.Owns(__instance) && !(canLight && ArmedSmoke.Current.MakeWay()))
             {
-                NotificationManager.DisplayMessageNotification("Finish the cigarette in your mouth first.", ENotificationDurationType.Default,
-                    ENotificationIconType.Alert);
+                // using a pack with one still in the lips puts that one out (the left hand tosses it when it can leave the weapon)
+                NotificationManager.DisplayMessageNotification(
+                    ArmedSmoke.Current.CancelByPlayer() ? "Throwing away the cigarette in your mouth." : "Finish the cigarette in your mouth first.",
+                    ENotificationDurationType.Default, ENotificationIconType.Default);
                 callback?.Invoke(new Result<IMedsController>(null, "Already smoking"));
                 return false;
             }

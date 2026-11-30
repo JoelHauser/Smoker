@@ -13,7 +13,7 @@ namespace Smoker.Client
     {
         private const string Family = "p0/Reflective/Bumped Specular";
         private static readonly string[] Parts = { "Paper", "Filter", "FilterStain", "Band", "Tobacco", "Scorch" };
-        private static readonly Dictionary<Material, Material> Made = new Dictionary<Material, Material>();
+        private static readonly Dictionary<(Material, int), Material> Made = new Dictionary<(Material, int), Material>();
         private static Material _donor;
         private static bool _failed;
 
@@ -30,7 +30,7 @@ namespace Smoker.Client
         }
 
         /// <summary>After ApplyBrand (which has just put the smoke's own Standard materials on), before ApplyGolden.</summary>
-        public static void Apply(Transform cigarette)
+        public static void Apply(Transform cigarette, int wear)
         {
             if (cigarette == null)
             {
@@ -60,7 +60,7 @@ namespace Smoker.Client
                     var from = r != null ? r.sharedMaterial : null;
                     if (from != null && !from.name.EndsWith("_game") && from.HasProperty("_Glossiness") && from.HasProperty("_MainTex"))
                     {
-                        ready.Add((r, Make(from, donor)));
+                        ready.Add((r, Make(from, donor, part, wear)));
                     }
                 }
 
@@ -104,19 +104,23 @@ namespace Smoker.Client
             return m;
         }
 
-        private static Material Make(Material from, Material donor)
+        /// <summary>One material per part and wear, shared by the cigarettes that have both and never edited: nothing of one
+        /// cigarette's can reach another's.</summary>
+        private static Material Make(Material from, Material donor, string part, int wear)
         {
-            if (Made.TryGetValue(from, out var made) && made != null)
+            var worn = part == "Paper" || part == "Filter" || part == "FilterStain";
+            var key = (from, worn ? wear : -1);
+            if (Made.TryGetValue(key, out var made) && made != null)
             {
                 return made;
             }
 
             var gloss = Alpha(from.GetFloat("_Glossiness"), from.HasProperty("_Metallic") ? from.GetFloat("_Metallic") : 0f);
             var m = new Material(donor) { name = from.name + "_game" };
-            m.SetTexture("_MainTex", WithGloss(from.GetTexture("_MainTex") as Texture2D, gloss));
+            m.SetTexture("_MainTex", WithGloss(from.GetTexture("_MainTex") as Texture2D, gloss, worn ? part : null, wear));
             m.SetTextureScale("_MainTex", from.GetTextureScale("_MainTex"));
             m.SetTextureOffset("_MainTex", from.GetTextureOffset("_MainTex"));
-            m.SetTexture("_BumpMap", ToolLook.FlatNormal);
+            m.SetTexture("_BumpMap", part == "Paper" ? WearNormal(wear, false) : part == "Filter" ? WearNormal(wear, true) : ToolLook.FlatNormal);
             m.SetTextureScale("_BumpMap", Vector2.one);
             m.SetTextureOffset("_BumpMap", Vector2.zero);
             if (m.HasProperty("_Color"))
@@ -125,22 +129,25 @@ namespace Smoker.Client
             }
 
             UnityEngine.Object.DontDestroyOnLoad(m);
-            Made[from] = m;
+            Made[key] = m;
             return m;
         }
 
-        private static readonly Dictionary<(Texture2D, int), Texture2D> Glossed = new Dictionary<(Texture2D, int), Texture2D>();
+        internal static Texture2D WearNormal(int wear, bool filter) =>
+            CigaretteLook.Tex($"wear_{(filter ? "filter" : "paper")}_{wear}", () => CigaretteArt.WearNormal(wear, filter), false, true);
+
+        private static readonly Dictionary<(Texture2D, int, string, int), Texture2D> Glossed = new Dictionary<(Texture2D, int, string, int), Texture2D>();
 
         /// <summary>The map with `gloss` in its alpha (once per map, kept for the session). Through a render texture: ours were
         /// uploaded without a readable copy.</summary>
-        private static Texture2D WithGloss(Texture2D map, float gloss)
+        private static Texture2D WithGloss(Texture2D map, float gloss, string worn, int wear)
         {
             if (map == null)
             {
                 throw new InvalidOperationException("a cigarette part has no colour map");
             }
 
-            var key = (map, Mathf.RoundToInt(gloss * 255f));
+            var key = (map, Mathf.RoundToInt(gloss * 255f), worn, worn != null ? wear : -1);
             if (Glossed.TryGetValue(key, out var known) && known != null)
             {
                 return known;
@@ -173,6 +180,22 @@ namespace Smoker.Client
             for (var i = 0; i < pixels.Length; i++)
             {
                 pixels[i].a = (byte)key.Item2;
+            }
+
+            if (worn != null)
+            {
+                var bytes = new byte[pixels.Length * 4];
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    (bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2]) = (pixels[i].r, pixels[i].g, pixels[i].b);
+                }
+
+                // (the filter's end: three quarters of its map are its side, the rest its face)
+                CigaretteArt.LayWear(bytes, copy.width, copy.height, CigaretteArt.Wear(wear, worn != "Paper"), worn == "FilterStain" ? 0.75f : 1f);
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    pixels[i] = new Color32(bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], pixels[i].a);
+                }
             }
 
             copy.SetPixels32(pixels);
