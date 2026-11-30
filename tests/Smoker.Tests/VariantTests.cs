@@ -17,7 +17,25 @@ namespace Smoker.Tests
         private static List<string> Check(VariantConfig v, SmokerConfig config = null, HashSet<string> ids = null, HashSet<string> items = null) =>
             Variants.Validate(v, config ?? new SmokerConfig(), id => Db.Contains(id), ids ?? new HashSet<string>(), items ?? new HashSet<string>());
 
-        private static VariantConfig Example() => Variants.Defaults().Single(v => v.Id == "wilston_menthol");
+        /// <summary>The worked example of docs/variants.md: a new brand from existing assets only (the Strike pack, tinted).</summary>
+        private static VariantConfig Example() => new VariantConfig
+        {
+            Id = "strike_blue",
+            ItemId = "6c1a8e2f4b7d9035e1f2a3b4",
+            CloneFrom = "5734770f24597738025ee254",
+            Name = "Strike Blue cigarettes",
+            ShortName = "Blue",
+            Description = "Strike in a blue pack. Same smoke, harder to come by.",
+            Look = new VariantLook { Cigarette = "Strike", PackTint = "#6FA8DC" },
+            Loot = new VariantLoot { Rarity = 0.25 },
+        };
+
+        [Fact]
+        public void DefaultsAreTheFourVanillaPacks() =>
+            Assert.Equal(new[] { "apollo", "malboro", "wilston", "strike" }, Variants.Defaults().Select(v => v.Id).ToArray());
+
+        [Fact]
+        public void ExampleIsValid() => Assert.Empty(Check(Example()));
 
         [Fact]
         public void DefaultsAreValid()
@@ -32,13 +50,13 @@ namespace Smoker.Tests
         }
 
         [Fact]
-        public void ExampleSharesTheWilstonModelWithItsOwnArt()
+        public void ExampleSharesTheStrikeModelWithItsOwnArt()
         {
             var v = Example();
-            Assert.Equal("573476f124597737e04bf328", v.CloneFrom);
+            Assert.Equal("5734770f24597738025ee254", v.CloneFrom);
             Assert.DoesNotContain(v.ItemId, Db);
             Assert.False(string.IsNullOrEmpty(v.Look.PackTint));
-            Assert.Equal("Wilston", Variants.LookOf(v));
+            Assert.Equal("Strike", Variants.LookOf(v));
         }
 
         [Fact]
@@ -92,7 +110,7 @@ namespace Smoker.Tests
         public void VanillaPackMustExistAndNeedsNoName()
         {
             Assert.Empty(Check(new VariantConfig { Id = "apollo", ItemId = "573475fb24597737fb1379e1" }));
-            Assert.Contains(Check(new VariantConfig { Id = "ghost", ItemId = "6b08abfe0e966668cdd164a1" }), e => e.Contains("needs cloneFrom"));
+            Assert.Contains(Check(new VariantConfig { Id = "ghost", ItemId = "6c1a8e2f4b7d9035e1f2a3b5" }), e => e.Contains("needs cloneFrom"));
         }
 
         [Fact]
@@ -108,13 +126,13 @@ namespace Smoker.Tests
         public void CustomArtFieldsAreOptionalAndValidated()
         {
             var good = Example();
-            good.Look.PackTexture = "menthol_faces.png";
+            good.Look.PackTexture = "blue_faces.png";
             good.Look.PackLayout = "faces";
-            good.Look.PackNormal = "menthol_faces_n.png";
+            good.Look.PackNormal = "blue_faces_n.png";
             good.Look.PackGloss = 0.25;
-            good.Look.PaperTexture = "menthol_paper.png";
-            good.Look.FilterTexture = "menthol_tipping.png";
-            good.Look.FilterEndTexture = "menthol_filter_end.png";
+            good.Look.PaperTexture = "blue_paper.png";
+            good.Look.FilterTexture = "blue_tipping.png";
+            good.Look.FilterEndTexture = "blue_filter_end.png";
             good.Look.BandColor = "#2E7D5B";
             Assert.Empty(Check(good));
 

@@ -1,4 +1,4 @@
-# Handoff
+# Matches and the golden cigarette: Joel's briefs
 
 Joel's briefs and decisions for the deferred match light-ups and the golden cigarette, newest first, and how to set up a
 machine. The current state of the work is in CLAUDE.md; the superseded 2026-11-24 brief and older status are in git history.

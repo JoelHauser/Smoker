@@ -1,4 +1,4 @@
-"""The props' layout for the clip pipeline: a mirror of src/Smoker.Client/PropLayout.cs (PropLayoutTests checks they agree).
+"""The props' layout for the clip pipeline: a mirror of src/Smoker.Client/Props/PropLayout.cs (PropLayoutTests checks they agree).
 Metres; the cigarette along its local +Z from the mouth end, the flame root in the held lighter's frame."""
 import numpy as np
 

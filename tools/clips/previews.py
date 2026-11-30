@@ -1,4 +1,4 @@
-﻿"""Contact sheets of the authored clips, rendered with the game's hands mesh from the fitted game camera."""
+"""Contact sheets of the authored clips, rendered with the game's hands mesh from the fitted game camera."""
 import os
 
 

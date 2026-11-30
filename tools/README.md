@@ -1,0 +1,35 @@
+# Tools
+
+Offline tools for building and checking Smoker. Full commands and what to read in their output: `CLAUDE.md`
+("Build, install, author"). Python scripts run with `python -I`; they find their neighbours by folder, so run them by path
+from anywhere.
+
+## What to run
+
+| For | Run | Notes |
+|---|---|---|
+| The clips (rebuild `unity/Build/smoker.bundle`) | `clips/author.py` | Needs an ART folder (`art/` below). `--check` builds without writing; `--preview`, `--closeups`, `--contact`, `--audit`, `--views`, `--framing`, `--light-audit` add checks. Ends with `bundle_clean.py`. |
+| Clean or check a bundle by hand | `clips/bundle_clean.py IN OUT` | Keeps only clips, shaders and the three carrier materials. |
+| Every frame of a built bundle, every glove | `clips/frame_check.py` | ~10 min at 12 jobs. |
+| The flames, offline | `clips/flamesheet.py DIR` | `clips/flame.py` mirrors `FlameFx.cs`: change both together. |
+| Contact sheets from the game camera | `clips/preview.py` | Also used by `author.py --preview`. |
+| One-off grip fits (dated briefs) | `clips/grip_v.py`, `grip_deep.py`, `grip_fit.py`, `grip_views.py`, `mouth_probe.py`, `light_audit.py` | Their output fed the style files; kept to refit. |
+| Every hands mesh the game has | `clips/handsurvey.py` | |
+| The art the client draws (ART folder) | `dotnet run --project art -- OUT`, then `art/view.py OUT` | Compiles the client's own `CigaretteArt.cs`, `ToolArt.cs`, `PackLayout.cs`, `SmokeSim.cs`. |
+| The tools' moving parts from the game's models | `art/gameart.py` | Writes `src/Smoker.Client/Generated/toolparts.bin` (never committed). |
+| Pack and cigarette art templates | `art/packtemplates.py` | See `docs/custom-cigarettes.md`. |
+| The golden cigarette, the smoke | `art/golden_render.py`, `art/smokeview.py` | Offline looks. |
+| The smoking sounds | `audio/master.py SOURCES CURRENT OUT`, then `audio/apply_picks.py OUT ...` | Joel picks by ear on the page `master.py` writes. Credits: `audio/CREDITS.md`. |
+| A release zip | `release/pack.py` | Runtime files only. |
+
+## Support modules (`clips/`, imported by the scripts above)
+
+- **The rig and the clips:** `rigfk.py` (the snack prefab's hands rig), `cliplib.py` (read/write the bundle's clips),
+  `build.py` (timelines to curves, with checks), `timeline.py` (the light-ups' prop timelines), `overrides.py` (hand edits).
+- **Poses:** `choreo.py` (pose authoring), `style_classic.py` (cigarette, lighter, drags, discards), `style_tools.py` (Zibbo,
+  SurvL, matches), `golden.py` (the golden reveal), `shield.py` (the shield hand).
+- **Fitting on the game's gloves:** `grasp.py`, `fit.py`, `handset.py`.
+- **Checks and pictures:** `lab.py`, `contact.py`, `tool_checks.py`, `grip_audit.py`, `framing.py`, `previews.py`,
+  `closeups.py`, `gameview.py`, `toolview.py`, `raster.py`.
+- **Shared numbers:** `proplayout.py` (mirrors `PropLayout.cs`; `PropLayoutTests` checks they agree).
+- **Long runs:** `stall.py` (the watchdog `author.py` uses).
