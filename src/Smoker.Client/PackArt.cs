@@ -293,12 +293,6 @@ namespace Smoker.Client
             }
         }
 
-        public static bool TryTint(string hex, out Color color)
-        {
-            var c = ArtFiles.Hex(hex);
-            color = c ?? Color.white;
-            return c != null;
-        }
     }
 
     /// <summary>Marks a pooled model that carries a variant's art, so a vanilla pack reusing it gets its own look back.</summary>

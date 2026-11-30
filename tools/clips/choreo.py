@@ -174,10 +174,6 @@ def finger_rotations(rig, side, curls, spreads=None, thumb_y=0.0):
     return out
 
 
-def rest_curls(rig, side):
-    return {d: tuple(round(z_angle(rig.rest[rig.find(f"Base Human{side}Digit{d}{j}")][1]), 1) for j in (1, 2, 3)) for d in range(1, 6)}
-
-
 # --- whole-frame specs -> clip values -----------------------------------------------------------------
 
 PACK = "Weapon_root/Weapon_root_anim/weapon/pack_CAT/pack_root"

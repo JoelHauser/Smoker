@@ -251,10 +251,8 @@ namespace Smoker.Client
         /// is a flip cap on a hinge (the SurvL's real mechanism); the procedural fallback keeps its screw cap.</summary>
         internal sealed class Rig
         {
-            public Tool Tool;
-            public Transform Root, Lid, Cap, Tray, Wheel, Slot, Flap;
+            public Transform Lid, Cap, Tray, Wheel, Slot, Flap;
             public Vector3 Wick;
-            public float FlameHeight = 1f;
             public bool HasFlame, Game;
             public FlameKind Flame = FlameKind.Gas;
             public float LidOpen = ToolGeometry.ZibboLidOpen, CapOpen = -180f;
@@ -493,7 +491,7 @@ namespace Smoker.Client
         {
             var key = PartsKey(tool);
             var mats = GameMaterials[tool];
-            var rig = new Rig { Tool = tool, Root = root, Game = true };
+            var rig = new Rig { Game = true };
 
             Transform P(string name)
             {
@@ -554,7 +552,7 @@ namespace Smoker.Client
 
         private static Rig Build(Transform root, Tool tool, Material opaque)
         {
-            var rig = new Rig { Tool = tool, Root = root };
+            var rig = new Rig();
             var wheelMat = Mat("tool_wheel", opaque, "wheel", CigaretteArt.Wheel, new Color(0.8f, 0.8f, 0.82f), 0.5f, 0.9f);
             var chimney = Mat("tool_chimney", opaque, "chimney", CigaretteArt.Chimney, Color.white, 0.75f, 1f);
             switch (tool)
@@ -575,7 +573,6 @@ namespace Smoker.Client
                         V(ToolGeometry.ZibboWheel));
                     rig.Lid = Part(root, "Lid", M("zibbo_lid", CigaretteArt.ZibboLid), new[] { lidMat }, V(ToolGeometry.ZibboHinge));
                     rig.Wick = V(ToolGeometry.ZibboWick);
-                    rig.FlameHeight = 1.45f;           // a petrol lighter's tall, lazy flame
                     rig.HasFlame = true;
                     rig.Flame = FlameKind.Petrol;
                     break;
@@ -588,7 +585,6 @@ namespace Smoker.Client
                         V(ToolGeometry.SurvWheel));
                     rig.Cap = Part(root, "Cap", M("surv_cap", CigaretteArt.SurvCap), new[] { orange }, new Vector3(0f, 0f, ToolGeometry.SurvBodyTop));
                     rig.Wick = V(ToolGeometry.SurvWick);
-                    rig.FlameHeight = 1.25f;
                     rig.HasFlame = true;
                     break;
                 }
@@ -626,7 +622,7 @@ namespace Smoker.Client
 
         /// <summary>The match (classic or storm) the right hand takes, built once under `parent` (the right IK marker) and
         /// hidden: the match (the game's own when it has loaded) and a Flame at the head (FlameFx draws it).</summary>
-        public static Transform Match(Transform parent, bool hunt, Material opaque, Material particleTemplate)
+        public static Transform Match(Transform parent, bool hunt, Material opaque)
         {
             var name = hunt ? "SmokerMatchHunt" : "SmokerMatch";
             var tool = hunt ? Tool.HuntingMatches : Tool.Matches;

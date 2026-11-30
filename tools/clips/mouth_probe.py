@@ -78,7 +78,6 @@ def main():
     ref = rigfk.Pose(rest, parent, cliplib.channels(t, paths), cliplib.decode(t)[1].copy())
     rig = choreo.Rig(rest, parent, ref, 0)
     style = Style(rig)
-    narrow = ((-0.3, -0.15, 0.0, 0.15, 0.3, 0.45), (-0.5, -0.35, -0.2, -0.05, 0.1))
     wide = (tuple(np.linspace(-0.9, 0.9, 13)), tuple(np.linspace(-1.0, 0.5, 11)))
     views = [nrm(np.array(v)) * 0.6 for v in ((0.0, 0.0, 1.0), (-0.15, -0.12, 1.0), (0.15, -0.12, 1.0))]
     def cover(h, cone):

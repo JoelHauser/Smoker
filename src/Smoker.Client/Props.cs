@@ -64,7 +64,7 @@ namespace Smoker.Client
         /// <summary>lead: seconds between the pose `held` still has and the frame about to be drawn. A clip event runs before
         /// its frame's pose is written and this copy's first Update comes a frame later, so without it the cigarette hung
         /// still in the air for one frame at the handoff.</summary>
-        public static void Throw(Transform held, Vector3 velocity, Vector3 spinDegrees, int kind, Vector3 tipLocal, Material smoke, float lead = 0f)
+        public static void Throw(Transform held, Vector3 velocity, Vector3 spinDegrees, Vector3 tipLocal, Material smoke, float lead = 0f)
         {
             if (held == null)
             {

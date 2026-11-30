@@ -36,8 +36,8 @@ import preview
 import rigfk
 import style_classic
 from choreo import Hand
-from style_classic import (CARRY_CURLS, CARRY_THUMB_Y, CIG_GRIP, CIG_OPEN, CIG_OPEN_SPREAD, DIP_LIGHT, LIGHTER_CURLS,
-                           LIGHTER_GRIP, LIGHTER_THUMB_Y, LIP_DIR_LIGHT, RELAXED_R, Classic, Track, ease, key,
+from style_classic import (CARRY_CURLS, CARRY_THUMB_Y, CIG_OPEN, CIG_OPEN_SPREAD, DIP_LIGHT, LIGHTER_CURLS,
+                           LIGHTER_GRIP, LIGHTER_THUMB_Y, Classic, Track, ease, key,
                            nrm, rodrigues, rot_z, with_)
 from timeline import Timeline
 
@@ -103,8 +103,6 @@ PINCH = {1: (0, 20, 20), 2: (26, 40, 26), 3: (64, 82, 50), 4: (74, 86, 52), 5: (
 PINCH_OPEN = {1: (-10, 10, 8), 2: (12, 20, 12), 3: (22, 34, 20), 4: (40, 50, 30), 5: (46, 50, 30)}
 # reaching in to pick from a box in the left palm: thumb, index and middle open, ring and little tucked as in the
 # pinch (open to PINCH_OPEN's 40-50 deg, the right little tip went 10-16 mm into the left palm, 1.36-1.72 s)
-# the Crickent's grip slid in the fist (palm frame, m) searched for a natural thumb on the wheel and the lever
-CK_GRIP_SHIFTS = [tuple(float(x) for x in g.split("/")) for g in os.environ.get("CK_GRIP_SHIFTS", "0/0/0;0.006/0/0;-0.006/0/0;0/0.006/0;0/-0.006/0;0/0/0.006;0/0/-0.006;0.006/0/-0.006;-0.006/0/0.006").split(";")]
 PICK_REACH = {**PINCH_OPEN, 4: PINCH[4], 5: PINCH[5]} if os.environ.get("PICK_TUCK", "1") == "1" else PINCH_OPEN
 
 
@@ -223,12 +221,6 @@ class Tools(Classic):
                 d, best = dd, (dd, a + da, b + db, c + dc, ty + dt)
         _, a, b, c, ty = best
         return {1: (a, b, c)}, float(ty), d
-
-    def thumbed(self, side, h, target_cam, label=None):
-        curls, ty, d = self.fit_thumb(side, h, target_cam)
-        if label:
-            self.reports.setdefault("thumb bone fit cm", {})[label] = round(d * 100, 2)
-        return with_(h, curls=curls, thumb_y=ty)
 
     THUMB_PROBES = [((a, b, c), float(ty)) for a, b, c, ty in itertools.product((-30, -10, 10), (10, 30, 50), (20, 45), (0, 20, 40))]
 
@@ -526,7 +518,6 @@ class Tools(Classic):
             near = tuple(near.curls[1]) + (near.thumb_y,)
         hh, rep = grasp.touch(self.probe, self, "L", h, 1, self.tool_point(pose, spot), self.tool_dir(pose, normal), part,
                               label=label, press=press, clear=clear, near=near)
-        self._ck_last = rep
         return hh
 
     def ck_wheel(self, phi):
@@ -592,7 +583,6 @@ class Tools(Classic):
         # the shield round the hand that finally holds the lighter (shield.py), on the glove
         import shield
         self.shield, self.shield_report = shield.fit(self, light)
-        self.shield_open = with_(self.shield, curls=style_classic.lerp_curls(self.shield.curls, style_classic.SHIELD_OPEN, 0.8), move=(0.014, -0.006, 0.002))
         return self._ck_thumbs
 
     # --- the right hand's share of every light-up: cigarette to the lips and back --------------------------
@@ -614,13 +604,6 @@ class Tools(Classic):
         if name:
             self.lips_window[f"smoker_start_{name}"] = (0.92, take)
         return keys, lips
-
-    def clear_right(self, variant, right, left, take, light_end):
-        """The pinch's and cupped grip's right hand kept clear of the left hand and the lighter while it is off the cigarette
-        (golden.clear_keys: a via point for each move that comes too near); the V's way was cleared by hand, all but its shield's."""
-        if self.probe is None or (self.held_grip == "v" and variant != "shield"):
-            return right
-        return self.cleared(right, left, self.light_grip, take)
 
     def cleared(self, right, left, grip, take):
         import golden
@@ -701,31 +684,16 @@ class Tools(Classic):
     def cup_keys(self, take, cup, s0, ember, E):
         """The right hand's job in the Zibbo's and the SurvL's light-ups: the Crickent's shield (style_classic.start), there by
         the first strike (s0), round the flame till it goes out at E, then back for the cigarette."""
-        open_ = with_(cup, curls=style_classic.lerp_curls(cup.curls, style_classic.SHIELD_OPEN, 0.8), move=(0.014, -0.006, 0.002))
-        rel = self.r_release_pose()
         r_take = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0]
-        out = (0.003, 0.0, 0.0)
-        if self.held_grip == "v":
-            step = with_(rel, move=(0.08, 0.02, -0.035))
-            f, p = style_classic.turn_part(step, open_, 0.35)
-            keys = [key(1.14, with_(step, fingers=f, palmar=p), "linear"),
-                    key(s0 - 0.04, with_(open_, move=(0.024, -0.008, 0.002)), "pass"), key(s0 + 0.10, cup)]
-        else:
-            keys = [key(1.10, self.withdrawn(rel, open_), "pass"), key(s0 - 0.17, with_(open_, move=(0.050, -0.018, 0.004)), "pass"),
-                    key(s0 + 0.02, cup)]
-        keys += [key(ember, with_(cup, move=np.array([0.001, 0.002, 0.0]) + out)), key(E + 0.02, with_(cup, move=np.array([0.002, 0.001, 0.0]) + out)),
-                 key(E + 0.20, with_(open_, move=(0.034, -0.014, 0.002)), "pass")]
-        if self.held_grip != "v":
-            keys += [key(take - 0.46, self.back_via(r_take, open_), "pass")]
-        return keys
+        return self.shield_keys(cup, self.r_release_pose(), r_take, s0, ember, E, take)
 
     def cup_for(self, tool, grip, frames_):
-        """The Crickent's shield hand itself (shield.py, the pose Joel approved), moved and turned as little as it takes to stand
+        """The Crickent's shield hand itself (shield.py), moved and turned as little as it takes to stand
         clear of this tool's open lid or cap and of the left hand at each of frames_: [(left hand, tool state)]. The
         fingers are never changed."""
         base = self.shield
         rep = []
-        out = grasp._cached(grasp._key("cup_for v1", base, tool, np.asarray(grip[0]), np.asarray(grip[1]),
+        out = grasp._cached(grasp._key("cup_for v2", base, tool, np.asarray(grip[0]), np.asarray(grip[1]),
                                        *[h for h, _ in frames_], *[sorted(st.items()) for _, st in frames_]),
                             lambda: self._cup_for(tool, grip, frames_, base, rep))
         h, report = out
@@ -789,6 +757,7 @@ class Tools(Classic):
             fl, dv, tw = (abs(float(x)) for x in self.wrist("R", h))
             c += 2 * max(0.0, fl - 66) + 3 * max(0.0, dv - 26) + max(0.0, tw - 78)
             mv = np.asarray(h.pos) - np.asarray(base.pos)
+            c += 3000 * max(0.0, -float(mv[2]))                      # (never nearer the eye)
             c += 900 * float(np.linalg.norm(mv)) + 300 * max(0.0, abs(float(mv[1])) - 0.015)
             c += 0.9 * math.degrees(math.acos(max(-1, min(1, float(np.dot(h.palmar, base.palmar)))))) + 0.9 * math.degrees(
                 math.acos(max(-1, min(1, float(np.dot(h.fingers, base.fingers))))))
@@ -815,48 +784,12 @@ class Tools(Classic):
     def tip_light_cam(self):
         return self.rig.to_cam(np.asarray(self.tip_light))
 
-    def r_wait_keys(self, take):
-        """The right hand's wait while the left works, going round the left hand on the right both ways."""
-        a = self.r_aside()
-        # off to the right at once after letting go (the left hand brings the lighter up just left of the tip at 1.0-1.1 s)
-        # first a short quick step right, clear of the lighter coming up (all the way aside by 1.13 s flew 17.9 cm in a
-        # frame; aside by 1.26 s left the hands 10 mm into each other at 1.1 s), then on round to the side
-        r_rel = self.r_release_pose()
-        r_take = self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0]
-        # stage 3: the turns spread over the moves (the step aside turned the whole hand in 0.18 s, 567 deg/s, and the way
-        # back to the take ~480 deg/s): the key between carries part of the turn
-        def turned(h, toward, u):
-            f, pl = style_classic.turn_part(h, toward, u)
-            return with_(h, fingers=f, palmar=pl)
-        # sideways first, staying nearer the face than the left fingers (with the stage-3 grips they wrap round the lighter's
-        # right side at ~16-18 cm deep: stepping right-and-back went through them, 10 mm, at 1.06-1.13 s), then down and back
-        step = with_(r_rel, move=(0.08, 0.02, -0.035))
-        wide = with_(step, move=(0.07, -0.025, 0.0))          # further right before dropping back past the left fingers
-        if self.held_grip != "v":
-            # back to the filter already turned as it will take it (blending the turn there: 126 deg of forearm twist)
-            return [key(1.10, self.withdrawn(r_rel, a), "pass"), key(1.42, a, "smooth"),
-                    key(take - 0.62, with_(a, move=(0.0, 0.004, 0.0))),
-                    key(take - 0.30, self.back_via(r_take, a), "pass")]
-        return [key(1.14, turned(step, a, 0.25), "linear"), key(1.26, turned(wide, a, 0.5), "pass"),
-                key(1.40, turned(with_(a, move=(0.08, 0.05, 0.0)), r_rel, 0.2), "smooth"),
-                key(1.58, a, "smooth"),
-                key(take - 0.5, with_(a, move=(0.0, 0.004, 0.0))),
-                key(take - 0.3, turned(with_(a, move=(0.05, 0.07, 0.0)), r_take, 0.55), "pass", (0.03, 0.0, 0.0))]
-
-    def r_aside(self):
-        """The right hand out of the way while the left hand works: low and to the right (pass 2's wait sat under the
-        left hand's way up: the hands passed through each other at 1.1-1.3 s)."""
-        return self.comfortable("R", np.asarray(self.relax.pos) + np.array([0.035, -0.10, -0.05]), RELAXED_R)
-
     def left_stow(self, at, stowed, length, hold=None):
         l_stow = self.comfortable("L", self.rest_l.pos + np.array([0.01, 0.02, 0.03]), CARRY_CURLS)
         l_stow.thumb_y = CARRY_THUMB_Y
         if hold is not None:                      # still holding the tool until it's put away
             l_stow = with_(l_stow, curls=dict(hold.curls), thumb_y=hold.thumb_y)
         return [key(stowed, l_stow, "smooth", (-0.02, 0.0, 0.0)), key(stowed + 0.45, self.rest_l), key(length, self.rest_l)]
-
-    def entry_l_carry(self):
-        return with_(self.entry_l, curls=CARRY_CURLS, thumb_y=CARRY_THUMB_Y)
 
     def l_up(self, h):
         """The left hand on its way up: low and easy (moving the light pose down bent the SurvL's wrist to (-97, 114)
@@ -1716,7 +1649,7 @@ class Tools(Classic):
                 hint = nrm(np.asarray(h0.hint) + (np.asarray(h1.hint) - np.asarray(h0.hint)) * u)
                 return self.hand_from_palm("R", rig.to_root(pos), choreo.slerp(q0, q1, u), curls, h1.spreads,
                                            h0.thumb_y + (h1.thumb_y - h0.thumb_y) * u, tuple(hint))
-            (t0_, h0_, _), (t1_, h1_, w1_) = appr_keys[0][:3], appr_keys[1][:3]
+            (t0_, h0_, _), (t1_, h1_, _) = appr_keys[0][:3], appr_keys[1][:3]
             mids = [key(t0_ + (t1_ - t0_) * u_, blend(h0_, h1_, u_), "linear") for u_ in (1 / 3, 2 / 3)]
             appr_keys = appr_keys[:1] + mids + appr_keys[1:]
             wait = appr_keys + [key(T_pick, r_lie)]
@@ -1905,7 +1838,7 @@ class Tools(Classic):
             self.lips_window[f"smoker_start_{name}"] = (0.92, take)
         lips_at = self.lips_track(take)
         right, left = Track(rkeys, flow=True), Track(lkeys, flow=True)
-        if self.held_grip != "v" or name.split("_")[0] in ("zibbo", "surv"):
+        if self.held_grip != "v" and name.split("_")[0] not in ("zibbo", "surv"):
             right = self.cleared(right, left, lighter_grip, take)
         self.tracks = getattr(self, "tracks", {})
         self.tracks[name] = (right, left)
@@ -2067,44 +2000,6 @@ class Tools(Classic):
     }
     GRIP_SPREADS = {**{g: {2: 0, 3: 0, 4: 0, 5: 0} for g in ("cupped",)}, "pinch": {2: 0, 3: 0, 4: 0, 5: 0}}
 
-    def cig_grips_bone(self):
-        """FROZEN (2026-11-27): the grips as they were built from bone points before the glove-skin refit, kept ONLY for the
-        golden interlude's show/read pose (golden.py), which is re-authored in the visual pass's golden stage; nothing else
-        may use these. Original description: More ways to hold the cigarette while smoking (Joel, 2026-11-24: one V grip all smoke felt static), in the
-        right palm's frame like CIG_GRIP, each with its curls and thumb abduction, from the fingertips' real positions:
-        pinch: the filter end between the thumb and index pads, the cigarette pointing out past the fingertips;
-        cupped: pinched the same way, the lit end turned back into the hollow of the curled fingers (wind, the ember hidden)."""
-        rig = self.rig
-        out = {}
-        for name, curls in (("pinch", {1: (0, 20, 20), 2: (30, 46, 30), 3: (56, 70, 44), 4: (64, 74, 46), 5: (68, 74, 44)}),
-                            ("cupped", {1: (0, 20, 20), 2: (32, 50, 34), 3: (40, 58, 40), 4: (46, 62, 42), 5: (52, 64, 42)})):
-            h = Hand(self.relax.pos, self.relax.fingers, self.relax.palmar, self.relax.hint, dict(curls))
-            it = np.asarray(self.hand_points_cam("R", h)[1 + 8 + 7])
-            target = it + nrm(np.asarray(h.pos) - it) * 0.013
-            tcurls, ty, _ = self.fit_thumb("R", h, target)
-            curls = {**curls, **tcurls}
-            h = with_(h, curls=curls, thumb_y=ty)
-            palm_pos, palm_rot = rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar)
-            inv = choreo.qinv(palm_rot)
-            to_palm = lambda p_cam: rigfk.qrot(inv, rig.to_root(p_cam) - palm_pos)
-            index_tip = to_palm(self.finger_tip("R", h, 2))
-            index_mid = to_palm(self.hand_points_cam("R", h)[1 + 8 * 1 + 3])
-            thumb = to_palm(self.thumb_tip("R", h))
-            pinch = (index_tip + thumb) / 2
-            out_ = nrm(index_tip - index_mid)
-            palmar = nrm(rigfk.qrot(inv, rig.dir_to_root(h.palmar)))
-            if name == "pinch":
-                axis = out_
-                # held 1.8 cm from the filter (0.8 cm: the hand sat at the lips and its back filled the view)
-                origin = pinch - axis * 0.018
-            else:
-                # back into the cup and off the palm (straight back, 8 cm, would pass through it)
-                axis = nrm(-out_ * 0.75 + palmar * 0.65)
-                origin = pinch - axis * 0.012
-            x_hint = nrm(np.cross(axis, index_tip - thumb))
-            out[name] = ((origin, rot_z(axis, x_hint)), curls, ty)
-        return out
-
     def cig_grips(self):
         """More ways to hold the cigarette while smoking (Joel, 2026-11-24: one V grip all smoke felt static), in the
         right palm's frame like CIG_GRIP, each with its curls and thumb abduction:
@@ -2253,9 +2148,3 @@ class Tools(Classic):
         self.reports["box hold"] = {"palm": True, "cost": round(cst, 1), "tilt/yaw/offset": choice,
                                     "wrist": [float(x) for x in self.wrist("L", h)], "bend deg": round(self.wrist_bend("L", h))}
         return pose, h, grip
-
-
-def turned_dev(h, deg):
-    """The wrist flicking sideways (shaking a match out)."""
-    from style_classic import turned
-    return turned(h, dev=deg)

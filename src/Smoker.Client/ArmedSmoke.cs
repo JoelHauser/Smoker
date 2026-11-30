@@ -32,8 +32,8 @@ namespace Smoker.Client
     /// - The left hand: Player.IkProcess computes the left hand's weapon grip target every frame (the weapon animator's
     ///   marker, the foregrip target); a postfix there blends that LIVE target toward this gesture's pose, so the hand
     ///   always leaves from and returns to the current weapon's own grip (whatever the weapon or foregrip) and the
-    ///   game's LimbIK and elbow logic move the arm. The right hand is never touched. Fingers: a VisualPass postfix lays a
-    ///   loose V over the game's finger pose while the hand is at the cigarette.
+    ///   game's LimbIK and elbow logic move the arm. The right hand is never touched. Fingers: a VisualPass postfix lays the
+    ///   session's grip over the game's finger pose while the hand is at the cigarette.
     /// - Breathing (ArmedPuffs) is apart from all that: draws on the cigarette hanging from the lips, both hands on the
     ///   weapon; a hand at the lips asks it for its draw, so there is one draw and one exhale at a time.
     /// - Gestures only when the left hand is free to go (CanGesture: firearm idling, not aiming, firing, sprinting,
@@ -139,7 +139,7 @@ namespace Smoker.Client
         private float _takeEase;                               // 0: where the lips held it, 1: where the hand does
         private Vector3 _arm;                                  // the cigarette from the palm as drawn, camera axes (the launch)
 
-        private float _startedAt, _endsAt, _lastFrame;
+        private float _endsAt;
         private float _nextGestureAt;
         private ArmedPuffs _puffs;
         private ArmedGesture _gesture;
@@ -257,8 +257,6 @@ namespace Smoker.Client
             s._lipsEase = 0f;
             s._grip = Mathf.Clamp(grip, 0, SessionGrip.Count - 1);
             var now = Time.time;
-            s._startedAt = now;
-            s._lastFrame = now;
             s._endsAt = now + Mathf.Max(8f, seconds);
             s._schedule = new ArmedSchedule(() => UnityEngine.Random.value);
             s._nextGestureAt = now + s._schedule.First();
@@ -497,7 +495,6 @@ namespace Smoker.Client
                 }
             }
 
-            _lastFrame = now;
         }
 
         private float _deferLogged = -10f;
@@ -926,7 +923,7 @@ namespace Smoker.Client
                 spin = _head.TransformDirection(toss.LaunchSpin);
             }
 
-            ThrownCigarette.Throw(_cig, velocity, spin, 0, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
+            ThrownCigarette.Throw(_cig, velocity, spin, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
                 CigaretteLook.SmokeMaterial(_particles));
             DestroyCigarette();
         }
@@ -941,7 +938,7 @@ namespace Smoker.Client
 
             _inHand = false;
             _discarded = true;
-            ThrownCigarette.Throw(_cig, _cigVelocity, Vector3.zero, 1, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
+            ThrownCigarette.Throw(_cig, _cigVelocity, Vector3.zero, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
                 CigaretteLook.SmokeMaterial(_particles));
             DestroyCigarette();
         }

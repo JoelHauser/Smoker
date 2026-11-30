@@ -557,7 +557,6 @@ namespace Smoker.Client
         {
             var m = new Mesh();
             RoundBox(m, -0.0115f, 0.0125f, 0.0058f, 0.0014f, ToolGeometry.ZibboCaseTop + 0.001f, -0.0245f, 0f, 0f, true, false, 1f / 0.017f);
-            var from = m.Count;
             Box(m, -0.0135f, -0.0115f, -0.0035f, 0.0035f, -0.0215f, -0.012f);
             return m;
         }

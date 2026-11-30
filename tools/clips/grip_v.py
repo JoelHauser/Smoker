@@ -31,7 +31,7 @@ import preview       # noqa: E402
 import rigfk         # noqa: E402
 import UnityPy       # noqa: E402
 from author import BASE                                                                      # noqa: E402
-from grip_deep import LENGTH, RADIUS, joints, press                                          # noqa: E402
+from grip_deep import LENGTH, RADIUS, press                                          # noqa: E402
 from style_classic import CIG_CURLS, CIG_GRIP, CIG_SPREAD, CIG_THUMB_Y, Style               # noqa: E402
 
 CLEAR = 0.001

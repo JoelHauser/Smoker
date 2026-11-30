@@ -22,20 +22,20 @@ because it is the game's art: use it to paint over, never ship it.
 
 ## What the materials actually use
 
-| Map | Pack (`p0/Reflective/Bumped Specular`, the game's) | Cigarette (Unity `Standard`, Smoker's bundle) |
+| Map | Pack (`p0/Reflective/Bumped Specular`, the game's) | Cigarette (the same shader, from the game's matchbox; `Standard` until that has loaded) |
 |---|---|---|
 | Base colour / albedo | **yes**: `_MainTex` RGB, sRGB | **yes**: `_MainTex` RGB, sRGB |
-| Normal map | **yes**: `_BumpMap` (`look.packNormal`) | **no**: the bundle has no `_NORMALMAP` shader variant |
+| Normal map | **yes**: `_BumpMap` (`look.packNormal`) | **no map of yours**: the paper and tipping get the mod's own handling relief |
 | Roughness / smoothness | **yes**: `_MainTex` **alpha** = gloss and reflection strength | **no map**: one smoothness number per part, set in code |
 | Metallic / specular mask | the gloss alpha above; `_SpecColor` and `_Shininess` are fixed on the shared material | **no map**: metallic is 0 (the golden cigarette sets it in code) |
 | Ambient occlusion | no | no (Standard could sample `_OcclusionMap`, but nothing feeds it) |
 | Emission map / mask | no | only the coal and ash (procedural, shared by every variant) |
 | Opacity / alpha mask | no: alpha means gloss, not transparency | no: every part is opaque, and alpha is ignored |
 
-The cigarette's limits come from Unity stripping shader variants when the bundle was built. Its materials use plain
-Standard and Standard with `_EMISSION`, so only those two compiled variants ship. A normal map, a gloss map or a cut-out
-on the cigarette would need the bundle rebuilt in Unity 2022.3 with a material that uses those keywords (see
-[C](#c-a-different-mesh-or-uv-layout)).
+Your maps are drawn with the mod's own light wear (creases, smudges, a slightly turned print) on top, one of eight per cigarette
+(`CigaretteArt.Wear.cs`). The ash and the coal, and everything until the matchbox has loaded, use the bundle's plain Standard and
+Standard with `_EMISSION`: only those two compiled variants ship, so a normal map or a cut-out there would need the bundle rebuilt in
+Unity 2022.3 (see [C](#c-a-different-mesh-or-uv-layout)).
 
 How the pack's channels were established: the vanilla packs' material is `scrap_d` with
 `p0/Reflective/Bumped Specular`. Its properties are `_MainTex`, `_BumpMap`, `_Cube`, `_Color`, `_SpecColor`,

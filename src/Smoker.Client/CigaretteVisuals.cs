@@ -218,7 +218,6 @@ namespace Smoker.Client
 
             events.Tool = tool;
             events.ToolRig = rig;
-            events.Brand = brand;
             events.Golden = golden;
             events.OpaqueTemplate = opaque;
             events.Lighter = lighter;
@@ -230,9 +229,7 @@ namespace Smoker.Client
             events.CigaretteTemplate = _heldCigarette != null ? _heldCigarette.transform : _cigarettePrefab != null ? _cigarettePrefab.transform : null;
             events.ParticleTemplate = _particleTemplate;
             events.RightHand = player != null && player.PlayerBones != null ? player.PlayerBones.RightPalm : null;
-            events.LeftHand = player != null && player.PlayerBones != null ? player.PlayerBones.LeftPalm : null;
             events.RightMarker = Find(instance.transform, RightMarker);
-            events.LeftMarker = Find(instance.transform, LeftMarker);
             events.Head = player != null && player.ProceduralWeaponAnimation != null && player.ProceduralWeaponAnimation.HandsContainer != null
                 ? player.ProceduralWeaponAnimation.HandsContainer.CameraTransform
                 : null;
@@ -329,7 +326,7 @@ namespace Smoker.Client
             Transform match = null;
             if (Ignition.IsMatch(tool) && opaque != null)
             {
-                match = ToolLook.Match(hand, tool == Tool.HuntingMatches, opaque, _particleTemplate);
+                match = ToolLook.Match(hand, tool == Tool.HuntingMatches, opaque);
                 match.localPosition = HoldPosition + new Vector3(0.004f, -0.006f, 0.0f);
                 match.localRotation = HoldRotation * Quaternion.Euler(0f, 25f, 0f);
             }

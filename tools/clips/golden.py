@@ -38,7 +38,7 @@ import choreo
 import rigfk
 import stall
 import style_classic
-from style_classic import (CIG_OPEN, CIG_SPREAD, MOUTH, Track, ease, key, lerp_curls, nrm, rot_z, turned, with_)
+from style_classic import (CIG_OPEN, CIG_SPREAD, Track, ease, key, lerp_curls, nrm, rot_z, turned, with_)
 from timeline import Timeline
 
 # 2026-11-29 (Joel: jittery placing it in the mouth and withdrawing): the interlude starts while the hand still HOLDS the
@@ -92,10 +92,6 @@ def _qaxis(axis, deg):
     a = nrm(np.asarray(axis, float))
     h = math.radians(deg) / 2
     return np.array([a[0] * math.sin(h), a[1] * math.sin(h), a[2] * math.sin(h), math.cos(h)])
-
-
-def _same_hemi(a, b):
-    return b if float(np.dot(a, b)) >= 0.0 else -b
 
 
 class Golden:
@@ -176,33 +172,6 @@ class Golden:
                 if best is None or cost < best[0]:
                     best = (cost, h, pose, hidden)
         return best
-
-    def _at_lips(self, lips, l_pts, ref):
-        """The pinch closed on the filter where the cigarette is in the lips (the base clip's pose there): its roll about
-        its own axis and the elbow searched for an easy wrist near ref's forearm roll, the hand's bone points 2.4 cm clear
-        of the lips (no knuckle at the mouth: the grip libraries' rule) and clear of the left hand. Returns (hand, the
-        cigarette's rotation in the lips for this hand)."""
-        s = self.style
-        g, curls, spreads, ty = self.pinch
-        pos, rot = np.asarray(lips[0], float), np.asarray(lips[1], float)
-        axis = rigfk.qrot(rot, np.array([0.0, 0.0, 1.0]))
-        avoid = self._avoid(l_pts)
-        t_ref = s.wrist("R", ref)[2]
-        best = None
-        for roll in range(0, 360, 10):
-            r = rigfk.qmul(rigfk.qaxis(axis, roll), rot)
-            palm = s.palm_from_prop(pos, r, g)
-            for hint in [(0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3), (0.3, -0.9, 0.3), (0.95, 0.0, -0.3)]:
-                h = with_(s.hand_from_palm("R", *palm, curls, spreads, ty, hint), thumb_y=ty)
-                c = s.cost("R", h) + 3.0 * max(0.0, abs(float(s.wrist("R", h)[2] - t_ref)) - 45.0)
-                if best is not None and c >= best[0]:
-                    continue
-                pts = np.asarray(s.hand_points_cam("R", h))
-                c += 4000.0 * max(0.0, 0.024 - float(np.min(np.linalg.norm(pts - MOUTH, axis=1)))) + avoid(h)
-                if best is None or c < best[0]:
-                    best = (c, h, r)
-        self.report["at lips roll cost"] = round(best[0], 1)
-        return best[1], best[2]
 
     # --- poses -------------------------------------------------------------------------------------------
     def poses(self, l_low, r_let_go, lips):
@@ -339,7 +308,6 @@ class Golden:
         axis between the base clip's roll and the pinch's; the pinch from TAKE to RELEASE and from CATCH to LIPS; the air
         between RELEASE and CATCH."""
         pos, rot = np.asarray(lips[0], float), np.asarray(lips[1], float)
-        lr = _same_hemi(rot, np.asarray(lip_rot, float))
         if u < TAKE:
             return ("pose", pos, rot)
         if u >= LIPS:

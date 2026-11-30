@@ -29,7 +29,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build  # noqa: E402
 import choreo  # noqa: E402
 import lab  # noqa: E402
-import preview  # noqa: E402
 import rigfk  # noqa: E402
 import style_classic  # noqa: E402
 

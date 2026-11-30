@@ -17,7 +17,6 @@ import numpy as np
 
 import choreo
 import preview
-import rigfk
 
 FOVS = {50.0: 1.0, 65.0: 0.79, 75.0: 0.65}
 WIDE, NARROW = 21 / 9, 16 / 9

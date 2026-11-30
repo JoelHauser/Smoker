@@ -8,12 +8,6 @@ import choreo
 import preview
 
 
-def box_sd(local, lo, hi):
-    c, e = (lo + hi) / 2, (hi - lo) / 2
-    q = np.abs(local - c) - e
-    return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(axis=1), 0)
-
-
 def capsule_sd(local, radius, z0, z1):
     z = np.clip(local[:, 2], z0, z1)
     return np.hypot(local[:, 0], local[:, 1]) * (local[:, 2] == z) + \
@@ -65,23 +59,6 @@ class FingerSkin:
 
 def to_local(points, T, R):
     return (points - T) @ preview.q2m(R)
-
-
-def fit_wrap(scene, side, digit, palm_m, prop_T, prop_R, sdf, spread=0.0,
-             mcp=range(0, 96, 3), pip=range(0, 101, 4), dip_ratio=0.65, squeeze=0.0008):
-    """Curl a finger around a prop: no penetration deeper than `squeeze`, middle and tip segments touching."""
-    fs = FingerSkin(scene, side, digit)
-    best = None
-    for a, b in itertools.product(mcp, pip):
-        rots = choreo.finger_rotations(scene.rig, side, {digit: (a, b, b * dip_ratio)}, {digit: spread})
-        verts, seg = fs.skin(palm_m, [rots[p] for p in fs.paths])
-        sd = sdf(to_local(verts, prop_T, prop_R))
-        pen = max(0.0, -sd.min() - squeeze)
-        touch = [abs(sd[seg == s].min()) if (seg == s).any() else 0 for s in (1, 2)]
-        score = pen * 200 + touch[0] + touch[1] + 0.002 * (a + b) / 100
-        if best is None or score < best[0]:
-            best = (score, (a, b, round(b * dip_ratio, 1)), -sd.min(), touch)
-    return best
 
 
 def fit_thumb(scene, side, palm_m, prop_T, prop_R, sdf, target_local, squeeze=0.0008):
