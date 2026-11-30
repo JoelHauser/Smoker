@@ -722,6 +722,57 @@ def write_bin(path, tools, geo):
     return len(data)
 
 
+# --- cigarette packs ---------------------------------------------------------------------------------------------
+PACKS = "cigarettes"            # (under ITEMS) every pack bundle in it: the four vanilla packs, which variants share
+
+
+class PackBox:
+    """A pack's box as the game models it (its frame, its UVs), for the client to cut into a body and a hinged lid
+    (PackModel.cs): the vanilla packs are one sealed 24-vertex box each, no lid, no inside. Written to the part file as tool
+    "pack/<bundle name>", part "Box"."""
+
+    def __init__(self, raw):
+        self.name = "Box"
+        self.pivot = np.zeros(3)
+        self.v, self.n, self.tg, self.uv = raw.v, raw.n, raw.tg, raw.uv
+        self.mats = [0]
+        self.subs = [np.concatenate(raw.subs)]
+
+    def obj(self, path):
+        Part.obj(self, path)
+
+
+def pack_boxes(spt):
+    """{bundle name: PackBox} for every pack bundle whose visible model is the 24-vertex box (anything else is left out:
+    the client then keeps that pack out of the hands, and says so)."""
+    out = {}
+    folder = os.path.join(spt, ITEMS, PACKS)
+    for f in sorted(os.listdir(folder)):
+        if not f.endswith(".bundle"):
+            continue
+        env = UnityPy.load(os.path.join(folder, f))
+        meshes = [o for o in env.objects if o.type.name == "Mesh" and o.read().m_Name == "model"]
+        if len(meshes) != 1:
+            print(f"pack {f}: {len(meshes)} meshes named model, left out")
+            continue
+        o = meshes[0]
+        h = MeshHandler(o.read())
+        h.process()
+        v = np.array(h.m_Vertices, float).reshape(-1, 3)
+        if len(v) != 24:
+            print(f"pack {f}: {len(v)} vertices (not the plain box), left out")
+            continue
+        idx = np.array(h.m_IndexBuffer, int)
+        subs = []
+        for sm in o.read_typetree()["m_SubMeshes"]:
+            first = sm["firstByte"] // (2 if h.m_Use16BitIndices else 4)
+            subs.append(idx[first:first + sm["indexCount"]].reshape(-1, 3))
+        raw = Raw(v, np.array(h.m_Normals, float).reshape(24, -1)[:, :3], np.array(h.m_Tangents, float).reshape(24, -1)[:, :4],
+                  np.array(h.m_UV0, float).reshape(24, -1)[:, :2], subs)
+        out[f[:-len(".bundle")]] = PackBox(raw)
+    return out
+
+
 def build(spt):
     raws = {k: read_mesh(spt, k) for k in SOURCES}
     zp, zg = zibbo(raws["zibbo"])
@@ -744,9 +795,13 @@ def main():
     merged = json.load(open(path)) if os.path.exists(path) else {}
     merged.update(geo)
     tools["match"] = tools["match"] + [classic_match_part(merged)]
+    for name, box in pack_boxes(a.spt).items():
+        tools[f"pack/{name}"] = [box]
     for tool, parts in tools.items():
         for p in parts:
-            p.obj(os.path.join(a.art, f"game_{tool}_{p.name.lower()}.obj"))
+            p.obj(os.path.join(a.art, f"game_{tool.replace('/', '_')}_{p.name.lower()}.obj"))
+        if tool not in SOURCES:
+            continue
         for name, img in read_textures(a.spt, tool).items():
             img.save(os.path.join(a.art, f"game_{tool}_{name}.png"))
     merged["_game"] = 1

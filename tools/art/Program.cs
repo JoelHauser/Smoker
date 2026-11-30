@@ -76,6 +76,11 @@ internal static class Program
             Obj(v == 0 ? "ash" : $"ash{v}", CigaretteArt.AshColumn(v));
         }
         Obj("ember", CigaretteArt.EmberRing());
+        // the opening pack as the game draws it (hollow: walls, floor, cut edges, collar), for previews
+        var box = PackLayout.Box(-PackLayout.HalfWidth, PackLayout.HalfWidth, 0f, PackLayout.Thickness, -PackLayout.HalfHeight, PackLayout.HalfHeight);
+        var pack = PackShape.FromVertices(box.Vertices, box.Normals, box.Uvs).Value;
+        Obj("pack_body", PackShape.Body(pack.Box, pack.Faces));
+        Obj("pack_lid", PackShape.Lid(pack.Box, pack.Faces));
         Obj("tobacco", CigaretteArt.Disc(0.00385f));
         Obj("filter_end", CigaretteArt.Cylinder(0.0039f, 0.004f, cap0: true, capUv: new[] { 0.75f, 0f, 0.25f, 1f }, u1: 0.75f));
         Obj("lighter", CigaretteArt.LighterBody());

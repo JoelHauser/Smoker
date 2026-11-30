@@ -3,7 +3,59 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-11-29 night)
+## PICK UP HERE (2026-11-30, work laptop): THE PACK STARTUP
+
+Every light-up now starts by taking the cigarette out of the pack. Joel approved the motion from the previews ("this looks great").
+It is authored and previewed ONLY: NO bundle has been built with it, nothing was installed, nothing has run in game.
+unity/Build/smoker.bundle is unchanged (sha 22499a46...). With that bundle the new DLL keeps the old light-up and length
+(ClipLibrary.HasPack gates the longer use).
+
+NEXT, in order:
+1. At home: `dotnet run -c Release --project tools/art -- ART`, then `gameart.py --spt H:/SPT4.1.X --art ART --bin
+   src/Smoker.Client/Generated/toolparts.bin` (REQUIRED again: it now also writes the four packs' boxes; without them no pack is drawn).
+2. Full bundle build with .work/art_flap2's fitcache (author.py ... --skip-matches). Do NOT build on the work laptop's cache: a
+   full build was started there and stopped, and its fitcache had been seeded from the stale nonsmoking fork.
+3. Before installing, dump and compare: the smoking libraries, discards and lower must be byte for byte the old ones, and every
+   light-up from STOWED + join on must equal the old light-up. NEVER BUILT with the pack: Zibbo, SurvL, _b/_c variants, goldens as clips
+   (golden V and cupped were composed and seam-checked in the lab only).
+4. frame_check, then the game. First things to look at there: the pack's squash against the cigarette's true length (the pack is
+   squashed with the hands, TrueLength keeps the cigarette at 8.25 cm), the game materials on the pack, variant art, the first cancel.
+
+WHAT IT IS (clip seconds; tools/clips/pack.py, poses in pack_poses.json, fitted on the glove skin by packfit.py):
+- Left hand: pack in the palm, thumb up along its side, four fingers on the far edge (Joel's hold). Right hand: thumb on the lid's front,
+  index and middle on top, tips it open (85 deg) -> the left hand leans the pack 50 deg and the hands CLAP, the bottom of the left
+  fist into the right palm -> one cigarette pops up 44 mm -> the right hand, its fingers opening, comes straight round and takes it in
+  the grip it smokes with -> lips -> the same hand folds the lid down -> pack away. STOWED = 5.96 = Ignition.PackSeconds (tested equal).
+- V sessions take it in the pinch and put it in the lips with it; their V starts when the light-up takes it from the lips (Joel's call:
+  the V's hand overlapped the other by 20 mm in the pack).
+- The pinch's take turns the left hand 20 deg ("present" in pack_poses.json): without it the right wrist folded 71 deg, with it 23.
+- Always 20 in the pack (Joel), whatever the resource says: 19 fillers + the hands' own cigarette. Gold is the hands' own cigarette, the
+  same single 1 in 100 roll, gold from the lid's opening; a cancel puts the gold one back. The reveal starts after the pack is gone.
+- The pack model is built in code (PackShape.cs pure geometry, PackModel.cs): the game's packs are one sealed 24-vertex box each. It is
+  cut from that box with its own UVs (or the faces layout), hollow, with a collar and thumb cut-out. Works for the four vanilla packs
+  and every variant cloned from them (Joel: custom packs keep those dimensions). A pack with its own mesh is NOT drawn (the hands mime).
+- Runtime: the clip's SmokerTimeline carries pgrip (pack on the LEFT IK marker), Pack.vis, PackLid.rx, Cig.out; SmokeEvents.TickPack.
+  Cancel before Cig.out: the cigarette goes back, lid shuts, hands lower, nothing thrown. After: the usual toss, the lid shuts.
+- Sounds: SmokerPackSound 0 out, 1 lid, 2 draw, 3 close, 4 stow, 5 clap. Only 0 and 4 sound (the handle take); the rest wait for takes.
+
+CHECKED OFFLINE (V, pinch, cupped shield light-up with the disposable; V and cupped goldens' seams): two or more fingers on the
+cigarette on every frame of pull and carry; hands never overlap; no wrist past the old limits; cigarette hand-over at the lips 0.0 mm /
+0.25 deg; 169 tests. Contact left in (NOT accepted by Joel yet): thickest glove up to 4.8 mm into the lid at the lid grip, 4.2 mm left
+thumb / palm into the pack, 3.7 mm into the cigarette.
+KNOWN, OPEN:
+- True wrist bend (style.wrist_bend): left never over 28, right 23-29 at the lid, clap and take. 53 at the lips is the light-up's own
+  pose (don't change); 56 for a moment leaving the lips (4.45 s, V and pinch).
+- The cigarette moves up to 64 mm in one frame just before the lips (3.97 s, pinch and V): a little fast, look at it in game.
+- The cupped hand passes 4.9 cm from the eye leaving the lips. Not compared with the old light-up there.
+- A cancel before the cigarette is out probably still uses it up (the game floors the resource), though it is shown going back.
+- Other players see no pack. Matches keep the old light-up (kept clips): their use is lengthened with no pack to fill it.
+- The pack is drawn as plain card until its item bundle has loaded (GameModels.PreloadPacks).
+
+Working notes: Joel corrects poses fast from stills: show them BEFORE animating. Judge bend by wrist_bend, hands by hands_overlap (point
+distances lied twice). Never report a check that wasn't run as passed. The lab's scripts are in tools/clips/packlab (its README).
+Previews (game hands, so not in git): work laptop .work/packlab/pack_{v,pinch,cupped}_final2.gif and motion_pinch_present.png.
+
+## BEFORE THAT (2026-11-29 night)
 
 WHERE WE LEFT OFF: 65d4ac6 is INSTALLED in H:/SPT4.1.X (client 25323f06 + bundle f03ec511) and was raided once (.work/pass6/raid3).
 Committed and pushed since, NOT installed, NOT seen in game: a cleanup of code and docs (all 52 clips byte for byte the same after it), then

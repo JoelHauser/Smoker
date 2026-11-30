@@ -209,6 +209,54 @@ namespace Smoker.Client
             SetLayout(model, marker, faces && texture != null ? LayoutFaces : null);
         }
 
+        /// <summary>A variant's art, tint and normal map on these renderers (the pack in the hands: its UVs already in the
+        /// variant's layout), by property block; a vanilla pack (no variant, or one without a look) keeps its material's own.</summary>
+        public static void ApplyTo(IEnumerable<Renderer> renderers, VariantInfo variant)
+        {
+            var faces = variant != null && string.Equals(variant.PackLayout, "faces", StringComparison.OrdinalIgnoreCase);
+            var texture = variant != null ? ArtFiles.Colour(variant.PackTexture, variant.PackGloss, ArtFiles.VanillaPackGloss) : null;
+            var normal = variant != null ? ArtFiles.Normal(variant.PackNormal) : null;
+            var tint = variant != null ? ArtFiles.Hex(variant.PackTint) : null;
+            if (faces && texture != null && normal == null)
+            {
+                normal = ArtFiles.FlatNormal();
+            }
+
+            var property = Shader.PropertyToID(variant == null || string.IsNullOrEmpty(variant.TextureProperty) ? "_MainTex" : variant.TextureProperty);
+            foreach (var r in renderers)
+            {
+                if (r == null)
+                {
+                    continue;
+                }
+
+                Block.Clear();
+                if (texture == null && tint == null && normal == null)
+                {
+                    r.SetPropertyBlock(Block, 0);         // (a pooled pack may still carry a variant's art: back to the material's own)
+                    continue;
+                }
+
+                var material = r.sharedMaterial;
+                if (material != null && material.HasProperty(property) && texture != null)
+                {
+                    Block.SetTexture(property, texture);
+                }
+
+                if (material != null && material.HasProperty(BumpId) && normal != null)
+                {
+                    Block.SetTexture(BumpId, normal);
+                }
+
+                if (material != null && material.HasProperty(ColorId) && tint != null)
+                {
+                    Block.SetColor(ColorId, material.GetColor(ColorId) * tint.Value);
+                }
+
+                r.SetPropertyBlock(Block, 0);         // the outer walls only (submesh 1 is the plain card inside)
+            }
+        }
+
         private const string LayoutFaces = "faces";
 
         /// <summary>The layout: the pack box's mesh swapped for one with Smoker's UVs (PackLayout, "faces"), on this pooled

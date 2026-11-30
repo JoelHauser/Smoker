@@ -105,6 +105,7 @@ namespace Smoker.Client
             _health.EffectResidualEvent += OnEffectEnded;
             GameModels.PreloadLighter();
             GameModels.PreloadTools();
+            GameModels.PreloadPacks();
             SmokerPlugin.Log.LogInfo($"Smoker: raid on '{raid.LocationId}' started");
         }
 

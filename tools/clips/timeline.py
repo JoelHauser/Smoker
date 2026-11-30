@@ -14,13 +14,16 @@ Spec: sections joined by '|':
   Slot.tx/ty/rz, Flap.rx              the card's match levered out of the back (turned about +z, then moved: Unity's
                                       localRotation then localPosition) and the torn seal over it, about its hinge
   Match.drop=t                        the moment the fingers let the match fall
+  pgrip=px,py,pz,qx,qy,qz,qw          the pack (pack.py, PackModel.cs) in the LEFT IK marker's frame
+  Pack.vis, Cig.out                   0/1 steps: the pack shown; the cigarette has left it (a cancel before puts it back)
+  PackLid.rx                          the pack's lid about its hinge (deg, positive opens), smoothstep
 """
 
 import math
 
 import numpy as np
 
-STEP = ("vis", "lit")
+STEP = ("vis", "lit", "out")
 
 
 def smooth(u):
@@ -34,6 +37,7 @@ class Timeline:
         self.grip = None
         self.grip2 = None             # (pos, quat, zp, sign): the pick grip
         self.drop = None
+        self.pgrip = None             # (pos, quat): the pack in the left IK marker's frame
 
     def key(self, part, channel, t, v):
         self.channels.setdefault((part, channel), []).append((float(t), float(v)))
@@ -73,7 +77,33 @@ class Timeline:
             parts.append("grip2=" + ",".join(f"{x:.6f}" for x in list(p) + list(q) + [zp, sign]))
         if self.drop is not None:
             parts.append(f"Match.drop={self.drop:.3f}")
+        if self.pgrip is not None:
+            p, q = self.pgrip
+            parts.append("pgrip=" + ",".join(f"{x:.6f}" for x in list(p) + list(q)))
         return "|".join(parts)
+
+
+def parse(spec):
+    """A Timeline from its spec (the inverse of Timeline.spec)."""
+    tl = Timeline()
+    for section in (spec or "").split("|"):
+        if "=" not in section:
+            continue
+        name, body = section.split("=", 1)
+        if name in ("grip", "pgrip"):
+            v = [float(x) for x in body.split(",")]
+            setattr(tl, name, (np.array(v[:3]), np.array(v[3:7])))
+        elif name == "grip2":
+            v = [float(x) for x in body.split(",")]
+            tl.grip2 = (np.array(v[:3]), np.array(v[3:7]), v[7], v[8])
+        elif name == "Match.drop":
+            tl.drop = float(body)
+        else:
+            part, ch = name.split(".", 1)
+            for kv in body.split(","):
+                t, v = kv.split(":")
+                tl.key(part, ch, float(t), float(v))
+    return tl
 
 
 def _qmul(a, b):

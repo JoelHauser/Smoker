@@ -22,6 +22,10 @@ namespace Smoker.Client
         public float Grip2Pinch { get; private set; }
         public float Grip2Sign { get; private set; } = 1f;
         public bool HasMatch => _channels.ContainsKey("Match.vis");
+        /// <summary>The pack startup (tools/clips/pack.py): the pack in the left IK marker's frame.</summary>
+        public bool HasPackGrip { get; private set; }
+        public Vector3 PackGripPosition { get; private set; }
+        public Quaternion PackGripRotation { get; private set; } = Quaternion.identity;
 
         public static ToolTimeline For(AnimationClip clip)
         {
@@ -82,6 +86,25 @@ namespace Smoker.Client
                         tl.GripPosition = new Vector3(v[0], v[1], v[2]);
                         tl.GripRotation = new Quaternion(v[3], v[4], v[5], v[6]);
                         tl.HasGrip = true;
+                    }
+
+                    continue;
+                }
+
+                if (name == "pgrip")
+                {
+                    var f = body.Split(',');
+                    if (f.Length == 7)
+                    {
+                        var v = new float[7];
+                        for (var i = 0; i < 7; i++)
+                        {
+                            float.TryParse(f[i], NumberStyles.Float, inv, out v[i]);
+                        }
+
+                        tl.PackGripPosition = new Vector3(v[0], v[1], v[2]);
+                        tl.PackGripRotation = new Quaternion(v[3], v[4], v[5], v[6]);
+                        tl.HasPackGrip = true;
                     }
 
                     continue;
@@ -167,7 +190,7 @@ namespace Smoker.Client
             }
 
             if (channel.EndsWith(".vis", System.StringComparison.Ordinal) || channel.EndsWith(".lit", System.StringComparison.Ordinal) ||
-                channel.EndsWith(".on", System.StringComparison.Ordinal))
+                channel.EndsWith(".on", System.StringComparison.Ordinal) || channel.EndsWith(".out", System.StringComparison.Ordinal))
             {
                 var v = fallback;
                 foreach (var (kt, kv) in keys)

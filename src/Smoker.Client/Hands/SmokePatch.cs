@@ -152,6 +152,12 @@ namespace Smoker.Client
             {
                 __result += Ignition.GoldenExtraSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f) * n;
             }
+
+            // the pack startup (the cigarette taken from the pack) runs inside every light-up: that much longer too, armed or not
+            if (ReferenceEquals(SmokePatch.Starting, food) && ClipLibrary.HasPack)
+            {
+                __result += Ignition.PackExtraSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f) * n;
+            }
         }
     }
 }

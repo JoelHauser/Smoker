@@ -112,6 +112,54 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>Each cigarette pack's own material (its item prefab's), by bundle name (PackModel.BundleOf), for the pack in the
+        /// hands. Loaded with the tools at the raid start; until then the pack is plain card.</summary>
+        internal static readonly Dictionary<string, Material> PackMaterials = new Dictionary<string, Material>();
+        private static bool _packsLoading;
+
+        public static async void PreloadPacks()
+        {
+            foreach (var dead in PackMaterials.Where(kv => kv.Value == null).Select(kv => kv.Key).ToList())
+            {
+                PackMaterials.Remove(dead);
+            }
+
+            if (_packsLoading || !Singleton<ObjectsFactory>.Instantiated || !Singleton<IEasyAssets>.Instantiated)
+            {
+                return;
+            }
+
+            var wanted = Backend.PackPrefabs().Where(p => !PackMaterials.ContainsKey(System.IO.Path.GetFileNameWithoutExtension(p))).Distinct().ToList();
+            if (wanted.Count == 0)
+            {
+                return;
+            }
+
+            _packsLoading = true;
+            try
+            {
+                await Load(wanted);
+                foreach (var bundle in wanted)
+                {
+                    var renderer = Renderer(Singleton<IEasyAssets>.Instance.GetAsset<GameObject>(bundle));
+                    if (renderer != null && renderer.sharedMaterials.Length > 0 && renderer.sharedMaterials[0] != null)
+                    {
+                        PackMaterials[System.IO.Path.GetFileNameWithoutExtension(bundle)] = renderer.sharedMaterials[0];
+                    }
+                }
+
+                SmokerPlugin.Log.LogInfo($"Smoker: pack materials for the hands: {string.Join(", ", PackMaterials.Keys)}");
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: could not load the packs' models, the pack in the hands is plain card: {ex.Message}");
+            }
+            finally
+            {
+                _packsLoading = false;
+            }
+        }
+
         private static System.Threading.Tasks.Task Load(IEnumerable<string> bundles) =>
             Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local,
                 bundles.Select(b => new ResourceKey { path = b }).ToArray(), JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken);

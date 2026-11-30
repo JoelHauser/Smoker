@@ -31,6 +31,10 @@ namespace Smoker.Client
 
         public static bool Has(string clip) => clip != null && Clips.ContainsKey(clip);
 
+        /// <summary>Whether the loaded bundle's light-ups start with the pack (pack.py: their timeline places it). An older bundle's
+        /// don't, and a smoke then keeps its length (SmokeDurationPatch).</summary>
+        public static bool HasPack => Load() && Clips.TryGetValue(LightClips[0], out var clip) && ToolTimeline.For(clip)?.HasPackGrip == true;
+
         /// <summary>Loads the bundle and builds the props, once. False if either failed (logged once): smoking then keeps
         /// the game's snack look and animation.</summary>
         public static bool Load()

@@ -8,6 +8,24 @@ namespace Smoker.Client
 {
     internal static class Backend
     {
+        /// <summary>The prefab bundles of every pack this config knows (vanilla and variants: a variant's is its base pack's), from
+        /// the game's item templates; empty until they're loaded.</summary>
+        public static IEnumerable<string> PackPrefabs()
+        {
+            if (!Comfort.Common.Singleton<EFT.ItemFactory>.Instantiated || Comfort.Common.Singleton<EFT.ItemFactory>.Instance.ItemTemplates == null)
+            {
+                yield break;
+            }
+
+            foreach (var t in Comfort.Common.Singleton<EFT.ItemFactory>.Instance.ItemTemplates.Values)
+            {
+                if (t != null && PackIds.Contains(t.StringId) && !string.IsNullOrEmpty(t.Prefab.path))
+                {
+                    yield return t.Prefab.path;
+                }
+            }
+        }
+
         public static SmokerConfig Config { get; private set; } = new SmokerConfig();
 
         public static HashSet<string> PackIds { get; private set; } = new HashSet<string>(new SmokerConfig().Packs.Ids);
