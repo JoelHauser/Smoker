@@ -13,10 +13,7 @@ In Fika, other players see you smoke.
 
 ## What a cigarette does
 
-- **Item:** +3 energy, -0.5 hydration, 3 minutes of painkiller.
-- **Buzz:** heals 60 HP over a minute. Stress Resistance goes up 15 and Attention, Perception and Endurance go up 10 for 4 minutes, then a 1-minute comedown. Another cigarette while it lasts adds nothing to it.
-
-The pack's description in game lists the same numbers for one cigarette.
++3 energy, -0.5 hydration, 3 minutes of painkiller. The pack's item card shows them for one cigarette, in the game's own rows.
 
 ## Install
 

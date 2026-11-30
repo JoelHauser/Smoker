@@ -12,30 +12,6 @@ public sealed class SmokerConfig
 
     /// <summary>Every kind of cigarette pack (SmokerVariants.cs). Adding a brand = adding an entry here; see docs/variants.md.</summary>
     public List<VariantConfig> Variants { get; set; } = Smoker.Server.Variants.Defaults();
-
-    public Dictionary<string, EffectProfile> EffectProfiles { get; set; } = new() { ["standard"] = new EffectProfile() };
-
-    public Dictionary<string, List<BuffConfig>> BuffSets { get; set; } = DefaultBuffSets();
-
-    /// <summary>The standard buzz: 4 minutes calmer and sharper with a minute's healing at the start, then a minute's
-    /// comedown.</summary>
-    private static Dictionary<string, List<BuffConfig>> DefaultBuffSets()
-    {
-        const double buzz = 240, comedown = 60;
-        return new()
-        {
-            [PackDescription.StandardBuzz] =
-            [
-                BuffConfig.Rate("HealthRate", 1, 60),
-                BuffConfig.Skill("StressResistance", 15, buzz),
-                BuffConfig.Skill("Attention", 10, buzz),
-                BuffConfig.Skill("Perception", 10, buzz),
-                BuffConfig.Skill("Endurance", 10, buzz),
-                BuffConfig.Skill("StressResistance", -10, comedown, after: buzz),
-                BuffConfig.Rate("EnergyRate", -0.08, comedown, after: buzz),
-            ],
-        };
-    }
 }
 
 public sealed class PackConfig
@@ -78,29 +54,6 @@ public sealed class PackConfig
     public double PainReliefSeconds { get; set; } = 180;
 
     public bool Describe { get; set; } = true;
-}
-
-/// <summary>One entry of a buff set, as the game's stimulator buffs take it. Delay counts from the end of the smoke; the
-/// game starts every buff at least 1 s in.</summary>
-public sealed class BuffConfig
-{
-    /// <summary>A skill raised (or lowered) by `value` levels for `seconds`, starting `after` seconds past the first.</summary>
-    public static BuffConfig Skill(string skill, double value, double seconds, double after = 0) =>
-        new() { BuffType = "SkillRate", SkillName = skill, Value = value, Duration = seconds, Delay = 1 + after };
-
-    /// <summary>A rate (HealthRate, EnergyRate, StaminaRate...) changed by `perSecond` for `seconds`, starting `after`
-    /// seconds past the first.</summary>
-    public static BuffConfig Rate(string type, double perSecond, double seconds, double after = 0) =>
-        new() { BuffType = type, Value = perSecond, Duration = seconds, Delay = 1 + after };
-
-    public string BuffType { get; set; } = "";
-    public double Chance { get; set; } = 1;
-    public double Delay { get; set; } = 1;
-    public double Duration { get; set; }
-    public double Value { get; set; }
-    public bool AbsoluteValue { get; set; } = true;
-    public string SkillName { get; set; } = "";
-    public List<string>? AppliesTo { get; set; }
 }
 
 public static class SmokerJson

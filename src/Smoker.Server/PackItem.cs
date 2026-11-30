@@ -31,7 +31,7 @@ public static class PackItem
         p.ItemSound = packs.ItemSound;
         p.FoodUseTime = seconds * cigarettes;
         p.FoodEffectType = "afterUse";
-        // the buzz is the client's to give (RaidTracker): listed on the item there, never applied by the game as a stim
+        // no stimulant: a cigarette does only what the item's own rows say
         p.StimulatorBuffs = "";
         p.EffectsHealth = new Dictionary<HealthFactor, EffectsHealthProperties>
         {
@@ -78,16 +78,4 @@ public static class PackItem
         }
     }
 
-    /// <summary>A buff set as the game's stimulator buffs.</summary>
-    public static List<Buff> ToGame(IEnumerable<BuffConfig> buffs) => buffs.Select(b => new Buff
-    {
-        BuffType = b.BuffType,
-        Chance = b.Chance,
-        Delay = b.Delay,
-        Duration = b.Duration,
-        Value = b.Value,
-        AbsoluteValue = b.AbsoluteValue,
-        SkillName = b.SkillName ?? "",
-        AppliesTo = b.AppliesTo ?? [],
-    }).ToList();
 }

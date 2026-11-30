@@ -96,11 +96,10 @@ namespace Smoker.Tests
             v.Look.PackTexture = "../secret.png";
             v.Look.Cigarette = "Camel";
             v.Gameplay.Cigarettes = 0;
-            v.Gameplay.EffectProfile = "nope";
             v.Loot.Rarity = -1;
             v.Trade = new VariantTrade { Trader = "nobody", Price = 0, Currency = "BTC" };
             var errors = Check(v);
-            foreach (var field in new[] { "packTint", "packTexture", "look.cigarette", "cigarettes", "effectProfile", "rarity", "trade.trader", "trade.price", "trade.currency" })
+            foreach (var field in new[] { "packTint", "packTexture", "look.cigarette", "cigarettes", "rarity", "trade.trader", "trade.price", "trade.currency" })
             {
                 Assert.Contains(errors, e => e.Contains(field));
             }

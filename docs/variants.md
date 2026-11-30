@@ -40,8 +40,8 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
    - `look.paperTexture`, `look.filterTexture`, `look.filterEndTexture`, `look.bandColor`: the cigarette's own paper,
      tipping, mouth end and band, over that brand's.
 4. **Choose the effects.**
-   - `gameplay.effectProfile`: a name from `effectProfiles`.
-   - `cigarettes` and `smokeSeconds` override the shared `packs` values.
+   - `cigarettes`, `smokeSeconds`, `energyPerCigarette`, `hydrationPerCigarette` and `painReliefSeconds` override the
+     shared `packs` values.
 5. **Set rarity and how to get it.**
    - `loot.rarity`: the spawn rate relative to the base pack, wherever that pack spawns. 0.25 is a quarter as often,
      0 never. The base pack's own chances are untouched.
@@ -62,7 +62,6 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
 |---|---|
 | `gameplay.cigarettes`, `smokeSeconds` | pack size; seconds per cigarette when the client's F12 'Smoke duration' is 0 |
 | `gameplay.durationScale` | 0.25-4, x the smoke's length whichever sets it (0.8 burns 20% faster; the burn-down follows) |
-| `gameplay.effectProfile` / `gameplay.buffs` | a named profile, or the variant's own buzz (`HealthRate`, `EnergyRate`, `HydrationRate`, `SkillRate`, `MaxStamina`, `StaminaRate`; registered as `Buffs_Smoker_V_<id>`) |
 | `gameplay.requireLighter` | overrides `packs.requireLighter` |
 | `gameplay.energyPerCigarette`, `hydrationPerCigarette`, `painReliefSeconds` | override the shared `packs` values |
 | `loot.rarity`, `loot.looseLootRarity` | container / loose-loot weight relative to the base pack at the same spot (loose defaults to `rarity`) |

@@ -68,7 +68,7 @@ Props and the bundle (2026-11-30: nothing of the original Nicotine assets left)
 - The 4 base clips in smoker.base.bundle are still Nicotine's motion (the pipeline's reference pose and entry pose come from
   them). Replacing them with the game's own snack clips needs a full rebuild on the home PC (Joel chose to leave it for now).
 - Client layout (src/Smoker.Client, one namespace Smoker.Client; folders are only for finding things):
-  Core (SmokerPlugin, Backend + Models: the server's config, RaidTracker: raid start/end and the buzz, Hierarchy helpers);
+  Core (SmokerPlugin, Backend + Models: the server's config, RaidTracker: raid start/end, Hierarchy helpers);
   Hands (HandsSetup dresses the hands prefab in first and third person; ClipLibrary + ClipRoles: the bundle and which game
   state plays which clip; HandsClaim, UseClock, SnackSounds, ClipLook + BoneSnapshot, GameModels, and the game patches
   SmokePatch, LighterRule, PackEffects); Smoking (SmokeEvents, ObservedSmoke, CigaretteBurn, grips, pace, puffs, TrueLength,

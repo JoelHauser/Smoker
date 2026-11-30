@@ -82,9 +82,9 @@ public sealed class SmokerContext
     /// know breaks the profile). Retired, it no longer spawns or sells.</summary>
     private static readonly (string Id, string ItemId)[] RemovedDefaults = [("wilston_menthol", "6b08abfe0e966668cdd164a1")];
 
-    /// <summary>A config from an older version, completed: the default buff sets and profile it lacks are added, the mod's
-    /// own buff sets that are no longer defaults and that nothing refers to are dropped, and brands that stopped being
-    /// defaults are retired. What it did, for the log.</summary>
+    /// <summary>A config from an older version, completed: brands that stopped being defaults are retired. (Its old
+    /// effectProfiles and buffSets, from the buzz, are ignored when read and left out when the file is rewritten.) What it
+    /// did, for the log.</summary>
     public static List<string> Upgrade(SmokerConfig config)
     {
         var notes = new List<string>();
@@ -95,22 +95,6 @@ public sealed class SmokerContext
                 v.Retired = true;
                 notes.Add($"Variant '{v.Id}' is no longer part of the mod: retired (packs already in stashes keep working; no new ones spawn or sell).");
             }
-        }
-
-        var defaults = new SmokerConfig();
-        foreach (var (name, entries) in defaults.BuffSets)
-        {
-            config.BuffSets.TryAdd(name, entries);
-        }
-
-        config.EffectProfiles.TryAdd("standard", new EffectProfile());
-        var used = config.EffectProfiles.Values.Select(p => p.BuffSet).ToHashSet();
-        var stale = config.BuffSets.Keys.Where(k => k.StartsWith("Buffs_Smoker_", StringComparison.Ordinal) &&
-                                                   !k.StartsWith("Buffs_Smoker_V_", StringComparison.Ordinal) &&
-                                                   !defaults.BuffSets.ContainsKey(k) && !used.Contains(k)).ToList();
-        foreach (var name in stale)
-        {
-            config.BuffSets.Remove(name);
         }
 
         return notes;

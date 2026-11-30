@@ -26,7 +26,6 @@ namespace Smoker.Client
         public string FilterTexture;
         public string FilterEndTexture;
         public string BandColor;
-        public string BuffSet = "";
         public string VariantId = "";
         public float? DurationScale;                 // x the smoke's length (burn rate)
         public bool? RequireLighter;                 // overrides packs.requireLighter

@@ -13,13 +13,12 @@ namespace Smoker.Server;
 
 /// <summary>Makes every valid variant a smokable pack at server start (PackItem), cloning new brands from their base pack
 /// first (items must be added during Preload, before the database cutoff), then describes them (PackDescription),
-/// registers the buff sets the client gives, and adds the new brands to loot, bots and traders. A variant that fails
+/// and adds the new brands to loot, bots and traders. A variant that fails
 /// validation is skipped with a message saying what to fix; the rest still load.</summary>
 [Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.Preload + 80100)]
 public sealed class SmokerDatabase(
     SmokerContext context,
     TemplateTable templates,
-    GlobalTable globals,
     LocaleTable locales,
     LocationTable locations,
     TradersTable traders,
@@ -60,8 +59,6 @@ public sealed class SmokerDatabase(
             logger.Info("[Smoker] Off (config.json enabled: false): packs stay as the game has them.");
             return Task.CompletedTask;
         }
-
-        RegisterBuffSets(config);
 
         var seenIds = new HashSet<string>();
         var seenItems = new HashSet<string>();
@@ -104,9 +101,8 @@ public sealed class SmokerDatabase(
 
                 PackItem.MakeSmokable(item, v, config.Packs);
                 PackItem.ApplyStats(item, v.Item);
-                var buffSet = BuffSetOf(config, v);
                 used.Add(v);
-                Resolved.Add(Resolve(v, v.ItemId, buffSet));
+                Resolved.Add(Resolve(v, v.ItemId));
             }
             catch (Exception ex)
             {
@@ -159,21 +155,7 @@ public sealed class SmokerDatabase(
 
     private bool Exists(string id) => MongoId.IsValidMongoId(id) && templates.Items.ContainsKey(new MongoId(id));
 
-    /// <summary>A variant's own buzz (gameplay.buffs) is registered under its own name; otherwise the profile's buff set.</summary>
-    private string BuffSetOf(SmokerConfig config, VariantConfig v)
-    {
-        if (v.Gameplay?.Buffs is { Count: > 0 } own)
-        {
-            var name = "Buffs_Smoker_V_" + v.Id;
-            config.BuffSets[name] = own;
-            RegisterBuffSet(name, own);
-            return name;
-        }
-
-        return PackDescription.BuzzOf(config, v);
-    }
-
-    private static ResolvedVariant Resolve(VariantConfig v, string itemId, string buffSet) => new()
+    private static ResolvedVariant Resolve(VariantConfig v, string itemId) => new()
     {
         Id = v.Id,
         VariantId = v.Id,
@@ -190,7 +172,6 @@ public sealed class SmokerDatabase(
         FilterTexture = string.IsNullOrEmpty(v.Look?.FilterTexture) ? null : v.Look.FilterTexture,
         FilterEndTexture = string.IsNullOrEmpty(v.Look?.FilterEndTexture) ? null : v.Look.FilterEndTexture,
         BandColor = string.IsNullOrEmpty(v.Look?.BandColor) ? null : v.Look.BandColor,
-        BuffSet = buffSet,
         DurationScale = v.Gameplay?.DurationScale,
         RequireLighter = v.Gameplay?.RequireLighter,
     };
@@ -470,15 +451,4 @@ public sealed class SmokerDatabase(
         }
     }
 
-    private void RegisterBuffSets(SmokerConfig config)
-    {
-        foreach (var set in config.BuffSets)
-        {
-            RegisterBuffSet(set.Key, set.Value);
-        }
-    }
-
-    /// <summary>A buff set in the game's globals, where the client's TryDoExternalBuff looks it up by name.</summary>
-    private void RegisterBuffSet(string name, List<BuffConfig> entries) =>
-        globals.Configuration.Health.Effects.Stimulator.Buffs[name] = PackItem.ToGame(entries);
 }

@@ -10,13 +10,11 @@ using UnityEngine;
 namespace Smoker.Client
 {
     /// <summary>Follows your raids. At the start: the game's lighter and tool models are loaded (GameModels) and every
-    /// finished cigarette is watched for. Each one finished gives its buzz (the variant's buff set, else the standard one;
-    /// the item's energy, hydration and painkiller the game applies itself). At the end: an armed cigarette and any smoking
-    /// sound are cleaned up. The hideout isn't a raid.</summary>
+    /// finished cigarette is watched for (the item's energy, hydration and painkiller the game applies itself; this only
+    /// reports what is left in the pack). At the end: an armed cigarette and any smoking sound are cleaned up. The hideout
+    /// isn't a raid.</summary>
     internal sealed class RaidTracker : MonoBehaviour
     {
-        public const string StandardBuzz = "Buffs_Smoker_Calm";
-
         private GameWorld _raid;
         private ActiveHealthController _health;
         private GameWorld _reported;            // the last world the log has a line about (one line per world)
@@ -35,7 +33,7 @@ namespace Smoker.Client
                 if (!_failed)
                 {
                     _failed = true;
-                    SmokerPlugin.Log.LogError($"Smoker: raid tracker failed, buzz and raid cleanup are off until restart: {ex}");
+                    SmokerPlugin.Log.LogError($"Smoker: raid tracker failed, raid cleanup is off until restart: {ex}");
                 }
             }
         }
@@ -142,14 +140,12 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogError($"Smoker: the buzz after a cigarette failed: {ex}");
+                SmokerPlugin.Log.LogError($"Smoker: after a cigarette: {ex}");
             }
         }
 
         private void Smoked(Item pack)
         {
-            var variant = Backend.VariantOf(pack?.TemplateId.ToString());
-            _health.TryDoExternalBuff(!string.IsNullOrEmpty(variant?.BuffSet) ? variant.BuffSet : StandardBuzz);
             if (SmokerPlugin.ShowSmokeInfo.Value && pack is FoodDrink food)
             {
                 NotificationManager.DisplayMessageNotification($"{Mathf.FloorToInt(food.FoodDrinkComponent.HpPercent)} left in the pack",

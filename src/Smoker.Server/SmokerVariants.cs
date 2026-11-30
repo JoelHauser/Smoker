@@ -127,13 +127,6 @@ public sealed class VariantGameplay
     /// <summary>Seconds one cigarette lasts when the client's 'Smoke duration' is 0; empty: packs.smokeSeconds.</summary>
     public double? SmokeSeconds { get; set; }
 
-    /// <summary>Name of an entry in effectProfiles.</summary>
-    public string EffectProfile { get; set; } = "standard";
-
-    /// <summary>Optional buzz of this variant's own (replaces the profile's buff set): registered as Buffs_Smoker_V_&lt;id&gt;.
-    /// Supported types: <see cref="Variants.BuffTypes"/>.</summary>
-    public List<BuffConfig>? Buffs { get; set; }
-
     /// <summary>Multiplies the smoke's length, whichever sets it (the client's 'Smoke duration' or smokeSeconds): 0.8 burns
     /// 20% faster. The burn-down follows the length, so this is also the burn rate.</summary>
     public double? DurationScale { get; set; }
@@ -203,13 +196,6 @@ public sealed class VariantTrade
     public double? FleaPrice { get; set; }
 }
 
-/// <summary>What smoking one cigarette of a profile does. Stage 1 only names the buzz (a buff set); the effects overhaul
-/// adds the phases.</summary>
-public sealed class EffectProfile
-{
-    public string BuffSet { get; set; } = "Buffs_Smoker_Calm";
-}
-
 /// <summary>A variant that passed validation, as the client needs it.</summary>
 public sealed class ResolvedVariant
 {
@@ -227,7 +213,6 @@ public sealed class ResolvedVariant
     public string? FilterTexture { get; set; }
     public string? FilterEndTexture { get; set; }
     public string? BandColor { get; set; }
-    public string BuffSet { get; set; } = "";
 
     /// <summary>The variant this item belongs to.</summary>
     public string VariantId { get; set; } = "";
@@ -387,11 +372,6 @@ public static class Variants
             errors.Add("gameplay.smokeSeconds must be above 0 and at most 600");
         }
 
-        if (!config.EffectProfiles.ContainsKey(g.EffectProfile ?? ""))
-        {
-            errors.Add($"gameplay.effectProfile '{g.EffectProfile}' is not in effectProfiles ({string.Join(", ", config.EffectProfiles.Keys)})");
-        }
-
         if (g.DurationScale is not null && (!double.IsFinite(g.DurationScale.Value) || g.DurationScale < 0.25 || g.DurationScale > 4))
         {
             errors.Add("gameplay.durationScale must be 0.25-4 (1 = the normal length)");
@@ -413,49 +393,6 @@ public static class Variants
             errors.Add("gameplay.painReliefSeconds must be 0-1800");
         }
 
-        if (g.Buffs != null)
-        {
-            for (var i = 0; i < g.Buffs.Count; i++)
-            {
-                var b = g.Buffs[i];
-                var at = $"gameplay.buffs[{i}]";
-                if (b == null)
-                {
-                    errors.Add($"{at} is empty");
-                    continue;
-                }
-
-                if (!BuffTypes.Contains(b.BuffType ?? ""))
-                {
-                    errors.Add($"{at}.buffType '{b.BuffType}' must be one of {string.Join(", ", BuffTypes)}");
-                }
-                else if (b.BuffType == "SkillRate" && !Skills.Contains(b.SkillName ?? ""))
-                {
-                    errors.Add($"{at}.skillName '{b.SkillName}' must be one of {string.Join(", ", Skills)}");
-                }
-
-                if (!double.IsFinite(b.Duration) || b.Duration < 1 || b.Duration > 3600)
-                {
-                    errors.Add($"{at}.duration must be 1-3600 seconds");
-                }
-
-                if (!double.IsFinite(b.Delay) || b.Delay < 0 || b.Delay > 3600)
-                {
-                    errors.Add($"{at}.delay must be 0-3600 seconds");
-                }
-
-                if (!double.IsFinite(b.Value) || Math.Abs(b.Value) > 100)
-                {
-                    errors.Add($"{at}.value must be between -100 and 100");
-                }
-
-                if (!double.IsFinite(b.Chance) || b.Chance <= 0 || b.Chance > 1)
-                {
-                    errors.Add($"{at}.chance must be above 0 and at most 1");
-                }
-            }
-        }
-
         CheckLoot(v.Loot ?? new VariantLoot(), "loot", errors);
         CheckTrade(v.Trade, "trade", errors);
         CheckStats(v.Item, "item", errors);
@@ -467,18 +404,6 @@ public static class Variants
 
         return errors;
     }
-
-    /// <summary>Buff types a variant's own buzz may use: the ones the item description can explain.</summary>
-    public static readonly string[] BuffTypes = ["HealthRate", "EnergyRate", "HydrationRate", "SkillRate", "MaxStamina", "StaminaRate"];
-
-    /// <summary>EFT skill names a SkillRate buff may raise or lower.</summary>
-    public static readonly string[] Skills =
-    [
-        "Endurance", "Strength", "Vitality", "Health", "StressResistance", "Metabolism", "Immunity", "Perception", "Intellect",
-        "Attention", "Charisma", "Memory", "Surgery", "AimDrills", "CovertMovement", "Search", "Throwing", "RecoilControl",
-        "TroubleShooting", "LightVests", "HeavyVests", "WeaponTreatment", "Sniping", "ProneMovement", "FieldMedicine",
-        "FirstAid", "HideoutManagement", "Crafting",
-    ];
 
     public static readonly string[] BotSlots = ["Pockets", "Backpack", "TacticalVest", "SecuredContainer"];
 

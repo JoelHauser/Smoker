@@ -38,13 +38,5 @@ namespace Smoker.Tests
             Assert.All(config.Variants, v => Assert.False(v.Retired));
         }
 
-        [Fact]
-        public void MissingDefaultsAreAddedAndStaleSetsDropped()
-        {
-            var config = new SmokerConfig { BuffSets = new Dictionary<string, List<BuffConfig>> { ["Buffs_Smoker_W_Shakes"] = new List<BuffConfig>() } };
-            SmokerContext.Upgrade(config);
-            Assert.Contains(PackDescription.StandardBuzz, config.BuffSets.Keys);
-            Assert.DoesNotContain("Buffs_Smoker_W_Shakes", config.BuffSets.Keys);
-        }
     }
 }

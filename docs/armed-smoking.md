@@ -20,8 +20,7 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
 - **Fingers.** The game writes the finger bones every frame, so a `VisualPass` postfix lays the session's grip over them (the
   bind and swing table from Mercy's `Fingers.cs`: child along -X, flexion about +Z).
 - **Ending the use naturally.** `MedEffect.AddWorkTime(t, reset: true)` while Started sets the work time to "now +
-  t". The use then completes without `_interrupted`, so `Residue` applies the effects once (the buzz
-  through `EffectResidualEvent`). The pack's resource drops by one cigarette (`SmokePatch` amount) and
+  t". The use then completes without `_interrupted`, so `Residue` applies the effects once. The pack's resource drops by one cigarette (`SmokePatch` amount) and
   the game re-draws the weapon itself. Energy and hydration still due are rescaled into the shorter rest.
 - **The camera.** `ProceduralWeaponAnimation.HandsContainer.CameraTransform` ("Cam") is found again for each
   weapon prefab and moves toward the sight when aiming. The cigarette's lips pose lives in its frame, read every

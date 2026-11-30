@@ -23,7 +23,7 @@ namespace Smoker.Client
     /// - The item use: the light-up plays in the normal smoking hands (MedsController). At the clip's SmokerHandoff event
     ///   (0.1 s after the flame goes out, the cigarette alone in the lips) this takes the cigarette over and the use is
     ///   ended NATURALLY a moment later (MedEffect.AddWorkTime: not an interruption), so the game applies the cigarette's
-    ///   effects once (Residue: the buzz), takes exactly one cigarette off the pack and draws the weapon
+    ///   effects once (Residue), takes exactly one cigarette off the pack and draws the weapon
     ///   back itself. The energy/hydration still due are folded into the shortened use.
     /// - The cigarette: a copy of the dressed one (brand, golden look, burn state), unparented, posed every frame in
     ///   onBeforeRender from the FP camera (in the lips) or the left palm (in the hand). Each switch captures the pose
