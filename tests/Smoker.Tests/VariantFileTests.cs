@@ -30,8 +30,7 @@ namespace Smoker.Tests
   ""description"": ""Unfiltered-tasting, filtered anyway."",
   ""look"": { ""cigarette"": ""Malboro"", ""packLayout"": ""faces"", ""packTexture"": ""red_star.pack.png"", ""packGloss"": 0.2,
               ""paperTexture"": ""red_star.paper.png"", ""bandColor"": ""#C0A040"" },
-  ""gameplay"": { ""cigarettes"": 10, ""durationScale"": 0.8, ""requireLighter"": true,
-                  ""buffs"": [ { ""buffType"": ""SkillRate"", ""skillName"": ""StressResistance"", ""value"": 12, ""duration"": 180, ""delay"": 1 } ] },
+  ""gameplay"": { ""cigarettes"": 10, ""durationScale"": 0.8, ""requireLighter"": true },
   ""loot"": { ""rarity"": 0.2, ""looseLootRarity"": 0.1, ""maps"": [""bigmap"", ""factory4_day""],
               ""containerTypes"": [""578f87b7245977356274f2cd""],
               ""bots"": { ""enabled"": true, ""rarity"": 0.1, ""types"": [""assault""], ""slots"": [""Pockets""] } },
@@ -82,20 +81,12 @@ namespace Smoker.Tests
         }
 
         [Fact]
-        public void BuffAndGameplayMistakesAreNamed()
+        public void GameplayMistakesAreNamed()
         {
             var v = Parse();
             v.Gameplay.DurationScale = 10;
-            v.Gameplay.Buffs = new List<Smoker.Server.BuffConfig>
-            {
-                new Smoker.Server.BuffConfig { BuffType = "Flight", Duration = 10 },
-                new Smoker.Server.BuffConfig { BuffType = "SkillRate", SkillName = "Juggling", Duration = 0 },
-            };
             var errors = Check(v);
             Assert.Contains(errors, e => e.StartsWith("gameplay.durationScale"));
-            Assert.Contains(errors, e => e.StartsWith("gameplay.buffs[0].buffType"));
-            Assert.Contains(errors, e => e.StartsWith("gameplay.buffs[1].skillName"));
-            Assert.Contains(errors, e => e.StartsWith("gameplay.buffs[1].duration"));
         }
     }
 }

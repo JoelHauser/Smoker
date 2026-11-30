@@ -1,5 +1,4 @@
 using System;
-using Comfort.Common;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
@@ -10,8 +9,7 @@ namespace Smoker.Client
 {
     /// <summary>What a pack's inspect window and tooltips say. The server describes the whole pack (its use time, energy,
     /// hydration and painkiller are a pack's worth, spread over every cigarette), but one use smokes one cigarette: each
-    /// figure is shown for one. The buzz (a stimulator buff set the client applies itself, RaidTracker) is listed too, so
-    /// it shows with the game's own stimulant rows.</summary>
+    /// figure is shown for one.</summary>
     [HarmonyPatch(typeof(FoodDrink), MethodType.Constructor, typeof(string), typeof(FoodDrinkTemplate))]
     internal static class PackEffects
     {
@@ -31,8 +29,6 @@ namespace Smoker.Client
                     ShowOne(attribute, __instance.HealthEffectsComponent, perPack);
                 }
             }
-
-            ListBuzz(__instance);
         }
 
         /// <summary>One attribute row rewritten for a single cigarette, if it is one the pack's total scales.</summary>
@@ -70,34 +66,5 @@ namespace Smoker.Client
             row.FullStringValue = full;
         }
 
-        /// <summary>The buzz as the item's stimulator rows: the variant's own buff set, else the standard one, if the game's
-        /// globals know it (the server registers every set).</summary>
-        private static void ListBuzz(FoodDrink pack)
-        {
-            if (!string.IsNullOrEmpty(pack.HealthEffectsComponent.StimulatorBuffs) || !Singleton<GlobalConfiguration>.Instantiated)
-            {
-                return;
-            }
-
-            var set = Backend.VariantOf(pack.TemplateId.ToString())?.BuffSet;
-            if (string.IsNullOrEmpty(set))
-            {
-                set = RaidTracker.StandardBuzz;
-            }
-
-            var known = Singleton<GlobalConfiguration>.Instance.Health?.Effects?.Stimulator?.Buffs;
-            if (known != null && known.ContainsKey(set))
-            {
-                new StimulatorBuffsComponent(pack, new NamedBuffSet(set)).SetupStimulatorBuffsAttributes(pack);
-            }
-        }
-
-        /// <summary>The template the game's stimulator component reads its buff set's name from.</summary>
-        private sealed class NamedBuffSet : IStimulatorBuffsComponentTemplate
-        {
-            public NamedBuffSet(string name) => StimulatorBuffs = name;
-
-            public string StimulatorBuffs { get; }
-        }
     }
 }
