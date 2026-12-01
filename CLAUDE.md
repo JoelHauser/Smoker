@@ -37,8 +37,12 @@ author.py VARIANTS now has them, matches excluded). Audit from the bundle (.work
 the pack's turn 286 deg/s swinging to the mouth; pull R peak 168 cm/s, 522 deg/s lifting off the lid (the old draw sped up 1.18x).
 frame_check (.work/pass9/frame_check, V light-ups and goldens, 3 gloves): the pack part is clean except the taps: the right palm
 5.9-7.2 mm into the left hand / sleeve at 2.20 s on the thick and thin gloves (the clap pose). Fixed in pack.py (TAP_SHORT: the taps
-stop 6 mm short) and rebuilt 23:40 (.work/pass9/build_two_starts3.log): if the last commit's message doesn't say that bundle is in,
-the committed bundle is the one BEFORE the tap fix: rebuild. Floating 0-3.30 s = the cigarette in the pack (expected).
+stop 6 mm short) and REBUILT, IN THE REPO: unity/Build/smoker.bundle sha256 e7d57092..., 2026-12-01 00:13 (log
+.work/pass9/build_two_starts3.log). frame_check after it (.work/pass9/frame_check2): the mouth start's hands overlap 0 mm on every
+grip and glove; the pull keeps the old clap's 6.6-6.8 mm for one frame at 1.97 s (thick/thin gloves; the installed build has it
+too); cupped 3.6 mm at 7.13 s is the light-up's own. Floating 0-3.30 s = the cigarette in the pack (expected).
+NEXT: Joel's word on the previews; then install (DLL + this bundle together, back up the pair); then the pull's clap overlap and
+speed (168 cm/s), the pack sounds (need recordings he picks), the thumb 4.5 mm into the lid as it shuts.
 The DLL must be built WITH this bundle (PackSeconds 5.40): install both together, only when Joel says so (back up the pair first).
 
 ## BEFORE THAT (2026-11-30 night): THE CONTINUITY PASS, HALF DONE
