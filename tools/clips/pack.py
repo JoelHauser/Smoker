@@ -88,6 +88,7 @@ M_NEAR, M_MOUTH, M_LET, M_OFF, M_SETTLED = 2.86, 3.14, 3.32, 3.60, 3.96
 M_SHUT0, M_SHUT, M_LOWER = 4.06, 4.42, 4.48
 MOUTH_PITCH, MOUTH_ROLL, MOUTH_DIP = 45.0, 195.0, 10.0
 LENGTH = STOWED
+TAP_SHORT = 0.006                   # the taps stop this short of the clap pose (frame_check: the clap palm 7 mm into the left hand on the thin glove)
 MOUTH_OFF = 0.060                   # drawn straight off the cigarette (3.8 cm of it is in the pack)
 SOUND_OUT, SOUND_OPEN, SOUND_DRAW, SOUND_CLOSE, SOUND_STOW, SOUND_SLAP = 0, 1, 2, 3, 4, 5
 
@@ -597,7 +598,7 @@ class PackStart:
         def tap_off(d):
             return with_(clap_r, move=tuple(dn * d))
         ks = [key(0.0, with_(s.entry_r, curls=dict(sc.RELAXED_R), thumb_y=0.0)), key(0.50, r_low, "pass"), key(M_LEAN - 0.30, r_low),
-              key(M_LEAN + 0.04, tap_off(0.040)), key(M_TAP1, clap_r, "in"), key(M_TAP1 + 0.11, tap_off(0.022)), key(M_TAP2, clap_r, "in"),
+              key(M_LEAN + 0.04, tap_off(0.040)), key(M_TAP1, tap_off(TAP_SHORT), "in"), key(M_TAP1 + 0.11, tap_off(0.022)), key(M_TAP2, tap_off(TAP_SHORT), "in"),
               key(M_TAP2 + 0.14, tap_off(0.035), "away"), key(M_TAP2 + 0.85, r0), key(M_LOWER + 0.30, r0)]
 
         def bent(h):
