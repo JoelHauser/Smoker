@@ -35,6 +35,10 @@ BUNDLE BUILT 2026-11-30 23:30 (unity/Build/smoker.bundle sha256 ec4238f4..., 46.
 installed 18:09 build (flick_b end -> abort, shipped-start swap: not the pack). First build failed writing (no clip slots for _pull:
 author.py VARIANTS now has them, matches excluded). Audit from the bundle (.work/pass9/audit_two_starts.txt): mouth L peak 104 cm/s,
 the pack's turn 286 deg/s swinging to the mouth; pull R peak 168 cm/s, 522 deg/s lifting off the lid (the old draw sped up 1.18x).
+frame_check (.work/pass9/frame_check, V light-ups and goldens, 3 gloves): the pack part is clean except the taps: the right palm
+5.9-7.2 mm into the left hand / sleeve at 2.20 s on the thick and thin gloves (the clap pose). Fixed in pack.py (TAP_SHORT: the taps
+stop 6 mm short) and rebuilt 23:40 (.work/pass9/build_two_starts3.log): if the last commit's message doesn't say that bundle is in,
+the committed bundle is the one BEFORE the tap fix: rebuild. Floating 0-3.30 s = the cigarette in the pack (expected).
 The DLL must be built WITH this bundle (PackSeconds 5.40): install both together, only when Joel says so (back up the pair first).
 
 ## BEFORE THAT (2026-11-30 night): THE CONTINUITY PASS, HALF DONE
