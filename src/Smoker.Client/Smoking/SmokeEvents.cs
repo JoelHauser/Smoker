@@ -233,7 +233,7 @@ namespace Smoker.Client
             if (_lit != _wasLit)
             {
                 _wasLit = _lit;
-                if (_lit && Head != null && !_handedOff)
+                if (_lit && Head != null && !_handedOff && !_ending)
                 {
                     SmokeAudio.Play(SmokeSound.Catch, Head, true, 1f, -1f, DefaultMouth);
                 }
@@ -776,7 +776,8 @@ namespace Smoker.Client
                     _cancel = CancelStep.Retrieve;
                     at = "in the lips";
                     Douse();
-                    _animator.CrossFadeInFixedTime(LightState, 0.3f, HandsLayer, take - RetrieveLead);
+                    // (by share of the clip: a fixed-time offset counts in the state's own seconds, its speed included)
+                    _animator.CrossFade(LightState, 0.3f / Mathf.Max(state.length, 0.3f), HandsLayer, CancelTake.Offset(take - RetrieveLead, clip.length));
                 }
             }
             else
@@ -805,14 +806,16 @@ namespace Smoker.Client
             }
 
             var t = Mathf.Clamp01(_animator.GetCurrentAnimatorStateInfo(HandsLayer).normalizedTime) * clip.length;
+            var lips = new List<KeyValuePair<float, int>>();
             foreach (var e in clip.events)
             {
-                if (e.functionName == nameof(SmokerLips) && e.intParameter == 0 && e.time > t)
+                if (e.functionName == nameof(SmokerLips))
                 {
-                    take = Mathf.Min(take, e.time);
+                    lips.Add(new KeyValuePair<float, int>(e.time, e.intParameter));
                 }
             }
 
+            take = CancelTake.Next(lips, t);
             return take < float.MaxValue;
         }
 
@@ -899,6 +902,7 @@ namespace Smoker.Client
                 if (!_released)
                 {
                     // something held it up (a state the game forced): never left to vanish with the hands
+                    SmokerPlugin.Log.LogWarning($"Smoker: the cancel took over {CancelMost:0.0} s ({_cancel}): the cigarette was let fall where it was");
                     LetFall();
                     Cigarette.gameObject.SetActive(false);
                 }
@@ -917,8 +921,10 @@ namespace Smoker.Client
                 {
                     BeginToss();            // (it went on into the smoke by itself: the hand has it)
                 }
-                else if (clip != null && _lipsTarget < 0.5f && Mathf.Clamp01(state.normalizedTime) * clip.length >= _takeTime + 0.12f)
+                else if (clip != null && !_animator.IsInTransition(HandsLayer) &&
+                         Mathf.Clamp01(state.normalizedTime) * clip.length >= _takeTime + CancelTake.Settle)
                 {
+                    _lipsTarget = 0f;       // (by the clip's time: its event may lie in the part skipped)
                     BeginToss();
                 }
 

@@ -69,7 +69,7 @@ def parse_timeline(spec):
     tl = timeline.Timeline()
     for part in spec.split("|"):
         k, _, v = part.partition("=")
-        if k.startswith("grip") or k == "Match.drop" or not v:
+        if k.startswith(("grip", "pgrip")) or k == "Match.drop" or not v:
             continue
         p, ch = k.split(".")
         for kv in v.split(","):
