@@ -24,6 +24,7 @@ namespace Smoker.Client
         public const string Lower = "smoker_lower";
         public const string Abort = "smoker_abort";
         public const string GoldenSuffix = "_goldencig";
+        public const string PullSuffix = "_pull";             // the same light-up after the other pack start (pack.py PULL_SUFFIX)
 
         private static readonly System.Random Random = new System.Random();
         private static int _lastLight = -1, _lastDiscard = -1;
@@ -100,6 +101,15 @@ namespace Smoker.Client
             var two = forced == LightVariant.Auto ? !brief && !_lastDouble && Random.Next(2) == 0 : forced == LightVariant.TwoStrike;
             _lastDouble = two;
             return two ? toolClip + "_b" : toolClip;
+        }
+
+        /// <summary>The light-up after one of the two pack starts: the pack to the mouth (the clip as named) or the other hand
+        /// pulling it out (its _pull clip, when the bundle has it). Both are Ignition.PackSeconds long.</summary>
+        public static string WithPackStart(string light)
+        {
+            var forced = SmokerPlugin.ForcePackStart != null ? SmokerPlugin.ForcePackStart.Value : PackStartChoice.Auto;
+            var pull = forced == PackStartChoice.Pull || (forced == PackStartChoice.Auto && Random.Next(2) == 0);
+            return pull && Has(light + PullSuffix) ? light + PullSuffix : light;
         }
 
         public static string Discard() => Pick(DiscardClips, (int)SmokerPlugin.ForceDiscard.Value - 1, ref _lastDiscard);

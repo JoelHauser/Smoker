@@ -8,6 +8,9 @@ namespace Smoker.Client
 {
     internal enum LightVariant { Auto, Shield, TwoStrike, Open }
 
+    // how the cigarette comes out of the pack before the light-up (tools/clips/pack.py STARTS)
+    internal enum PackStartChoice { Auto, ToTheMouth, Pull }
+
     // the grip a smoke is held in (ClipLibrary.SmokeClips, in this order)
     internal enum GripChoice { Auto, V, Pinch, Cupped }
 
@@ -42,6 +45,7 @@ namespace Smoker.Client
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<float> SmokeSeconds;
         internal static ConfigEntry<LightVariant> ForceLight;
+        internal static ConfigEntry<PackStartChoice> ForcePackStart;
         internal static ConfigEntry<ArmedGesture> ForceArmedGesture;
         internal static ConfigEntry<bool> InspectNow;
         internal static ConfigEntry<KeyboardShortcut> InspectKey, PutOutKey;
@@ -98,6 +102,9 @@ namespace Smoker.Client
             ForceLight = Config.Bind("Debug", "Force lighting variant", LightVariant.Auto,
                 "Testing: always light up this way (the free hand shields the flame in all of them. Shield: one strike; TwoStrike: a dud spark " +
                 "first; Open: one strike, the flame held for less long). Auto picks one at random, not the same twice in a row.");
+            ForcePackStart = Config.Bind("Debug", "Force pack start", PackStartChoice.Auto,
+                "Testing: always take the cigarette out of the pack this way (ToTheMouth: the pack brought to the lips, they take it; Pull: " +
+                "the other hand draws it out and puts it in the lips). Auto picks one at random.");
             ForceGrip = Config.Bind("Debug", "Force grip", GripChoice.Auto,
                 "Testing: hold every cigarette this way (V: between index and middle; Pinch: thumb and index; Cupped: the lit end " +
                 "turned into the hand). Auto picks one per cigarette, not the same twice in a row.");

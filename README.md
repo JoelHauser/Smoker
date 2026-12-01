@@ -4,6 +4,7 @@ Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works wi
 
 Every pack holds 20 cigarettes: Apollo Soyuz, Malboro, Wilston and Strike. Each smoke has a full first-person animation:
 
+- **Take one out** of the pack: flip the lid, tap one up, and either bring the pack to your lips or pull it out with the other hand.
 - **Light up** with whatever lighter you carry: a disposable lighter, Zibbo, Golden Zibbo or SurvL. Each one has its own moves, flame and sound.
 - **Smoke** in one of three grips (between the fingers, pinched or cupped). Drags and idles vary, the cigarette burns down and drops ash, and you exhale real smoke.
 - **Finish** with a flick, a drop or a toss to the side. Click while you smoke to throw it away early.

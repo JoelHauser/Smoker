@@ -17,7 +17,6 @@ namespace Smoker.Client
 
         public Transform Root, Lid;
         private Transform _fillers, _spare;
-        private readonly List<Transform> _others = new List<Transform>();
         private float _lid = float.NaN;
 
         private static readonly Dictionary<string, (Mesh Body, Mesh Lid, PackShape.Box Box)> Meshes =
@@ -174,12 +173,18 @@ namespace Smoker.Client
             }
         }
 
-        /// <summary>The other nineteen (PackShape.Others: always a full pack), dressed as this brand's, unlit; and a spare in the draw slot for PutBack.</summary>
+        /// <summary>The other nineteen (PackShape.Others: always a full pack), dressed as this brand's, unlit, merged into one mesh; and a spare in the draw slot for PutBack.</summary>
         private void Fill(PackShape.Box box, Brand brand, VariantInfo variant, Material opaque, int wear)
         {
             _fillers = Root.Find("Fillers");
             if (_fillers != null)
             {
+                var oldMesh = _fillers.GetComponent<MeshFilter>()?.sharedMesh;
+                if (oldMesh != null)
+                {
+                    UnityEngine.Object.Destroy(oldMesh);
+                }
+
                 _fillers.SetParent(null, false);
                 UnityEngine.Object.Destroy(_fillers.gameObject);
             }
@@ -192,14 +197,84 @@ namespace Smoker.Client
                 return;
             }
 
-            var top = PackShape.TopZ(box);
-            foreach (var slot in PackShape.Others())
+            // the spare (the draw slot's own, for PutBack) is a whole cigarette; it is also the template of the other nineteen
+            _spare = Filler(box, PackShape.DrawSlot, PackShape.DrawTopZ(box), brand, variant, opaque, wear);
+            Merge(_spare, box, PackShape.TopZ(box));
+            _spare.gameObject.SetActive(false);
+        }
+
+        /// <summary>The other nineteen as ONE mesh on Fillers (one submesh per material), moving with the pack: the dressed
+        /// spare's parts copied to every other slot, instead of nineteen cigarette objects of five or six renderers each.</summary>
+        private void Merge(Transform template, PackShape.Box box, float top)
+        {
+            var parts = new List<(Mesh Mesh, int Sub, Material Mat, Matrix4x4 Local)>();
+            var toTemplate = template.worldToLocalMatrix;
+            MeshRenderer like = null;
+            foreach (var r in template.GetComponentsInChildren<MeshRenderer>(false))
             {
-                _others.Add(Filler(box, slot, top, brand, variant, opaque, wear));
+                var mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh == null)
+                {
+                    continue;
+                }
+
+                like = like ?? r;
+                var mats = r.sharedMaterials;
+                for (var s = 0; s < mesh.subMeshCount && s < mats.Length; s++)
+                {
+                    if (mats[s] != null)
+                    {
+                        parts.Add((mesh, s, mats[s], toTemplate * r.transform.localToWorldMatrix));
+                    }
+                }
             }
 
-            _spare = Filler(box, PackShape.DrawSlot, PackShape.DrawTopZ(box), brand, variant, opaque, wear);
-            _spare.gameObject.SetActive(false);
+            if (like == null)
+            {
+                return;
+            }
+
+            var groups = new List<(Material Mat, List<CombineInstance> Items)>();
+            foreach (var slot in PackShape.Others())
+            {
+                var (x, y) = PackShape.Slot(box, slot);
+                var at = Matrix4x4.Translate(new Vector3(x, y, top));     // standing, filter up, as Filler places one
+                foreach (var p in parts)
+                {
+                    var g = groups.FindIndex(q => q.Mat == p.Mat);
+                    if (g < 0)
+                    {
+                        groups.Add((p.Mat, new List<CombineInstance>()));
+                        g = groups.Count - 1;
+                    }
+
+                    groups[g].Items.Add(new CombineInstance { mesh = p.Mesh, subMeshIndex = p.Sub, transform = at * p.Local });
+                }
+            }
+
+            var perMaterial = new CombineInstance[groups.Count];
+            for (var i = 0; i < groups.Count; i++)
+            {
+                var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                m.CombineMeshes(groups[i].Items.ToArray(), true, true);
+                perMaterial[i] = new CombineInstance { mesh = m, transform = Matrix4x4.identity };
+            }
+
+            var all = new Mesh { name = "smoker_pack_fillers", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            all.CombineMeshes(perMaterial, false, false);
+            all.RecalculateBounds();
+            foreach (var c in perMaterial)
+            {
+                UnityEngine.Object.Destroy(c.mesh);
+            }
+
+            _fillers.gameObject.AddComponent<MeshFilter>().sharedMesh = all;
+            var mr = _fillers.gameObject.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = groups.ConvertAll(g => g.Mat).ToArray();
+            mr.shadowCastingMode = like.shadowCastingMode;
+            mr.receiveShadows = like.receiveShadows;
+            mr.lightProbeUsage = like.lightProbeUsage;
+            mr.reflectionProbeUsage = like.reflectionProbeUsage;
         }
 
         private Transform Filler(PackShape.Box box, int slot, float top, Brand brand, VariantInfo variant, Material opaque, int wear)
