@@ -29,7 +29,13 @@ missed by 7-9 mm); L true bend 32 at the draw-off; R 50 on the way down from the
 swings up to the mouth; the 4.9 cm cigarette step at 0.23 s is the old off-screen bring-up. Pull (m5, sped up): R up to 5.6
 cm/frame lifting off the lid, R true bend 56 at 4.0, thumb/fingers 4-5 mm into the lid.
 OPEN: tap / lid / draw / close sounds have no recordings (SmokerPackSound plays only 0 and 4): need new takes picked by Joel's ear.
-NOT installed, not seen in game. Bundle: see the build note at the end of this section.
+NOT installed, not seen in game.
+BUNDLE BUILT 2026-11-30 23:30 (unity/Build/smoker.bundle sha256 ec4238f4..., 46.5 MB, was 28.2): author.py --skip-matches, log
+.work/pass9/build_two_starts2.log; 36 _pull clips written, read-back 1e-6; continuity worst 94.50 cm / 22 opposite-sign = SAME as the
+installed 18:09 build (flick_b end -> abort, shipped-start swap: not the pack). First build failed writing (no clip slots for _pull:
+author.py VARIANTS now has them, matches excluded). Audit from the bundle (.work/pass9/audit_two_starts.txt): mouth L peak 104 cm/s,
+the pack's turn 286 deg/s swinging to the mouth; pull R peak 168 cm/s, 522 deg/s lifting off the lid (the old draw sped up 1.18x).
+The DLL must be built WITH this bundle (PackSeconds 5.40): install both together, only when Joel says so (back up the pair first).
 
 ## BEFORE THAT (2026-11-30 night): THE CONTINUITY PASS, HALF DONE
 
