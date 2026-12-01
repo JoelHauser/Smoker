@@ -89,7 +89,7 @@ namespace Smoker.Client
     /// root -> body -> tip through vertex colours, all moved by smooth noise (no scaling of a fixed shape). It leans
     /// away from the way it is carried, flares as it catches (each kind its own way) and goes when its Flame object does.
     /// Two point lights per flame, found by name and reused (never stacked), following the flame's brightness, no shadows:
-    /// the room's, and a close one (12 cm) for the palm cupped round it. SmokeEvents keeps the Flame object upright (its +z is the body's up) and calls Tick after.
+    /// the room's, and a close one (20 cm: the palm cupped round it is 5 to 10 cm off) for the hand. SmokeEvents keeps the Flame object upright (its +z is the body's up) and calls Tick after.
     /// tools/clips/flame.py is the same flame, for previews.</summary>
     internal sealed class FlameFx
     {
@@ -100,7 +100,7 @@ namespace Smoker.Client
         private readonly Transform _flame, _lighter, _holder;
         private Transform _wheel;
         private readonly Light _light, _glow;
-        private const float GlowRange = 0.12f, GlowStrength = 1.6f;
+        private const float GlowRange = 0.20f, GlowStrength = 4.2f;
         private readonly Renderer _ribbon;
         private readonly ParticleSystem _sparks;
         private readonly Mesh _mesh;
@@ -149,6 +149,12 @@ namespace Smoker.Client
             l.enabled = false;
             return l;
         }
+
+        /// <summary>For diagnostics: the two lights as they are now.</summary>
+        public string DescribeLights() => Describe(_light) + "; " + Describe(_glow);
+
+        private static string Describe(Light l) => l == null ? "none" :
+            $"{l.name} {(l.isActiveAndEnabled ? "on" : "off")} intensity {l.intensity:0.00} range {l.range:0.00} layer {l.gameObject.layer} mask {l.cullingMask:X} at {l.transform.position:0.000}";
 
         /// <summary>Still drawing this lighter (the pooled hands prefab gets a new lighter after serving another item).</summary>
         public bool Serves(Transform lighter) => _lighter != null && _flame != null && _lighter == lighter;

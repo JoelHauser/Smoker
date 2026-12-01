@@ -27,6 +27,9 @@ namespace Smoker.Client
     // the rare golden cigarette (1 in 100 per cigarette, Ignition.IsGolden): Auto rolls, the others force it for testing
     internal enum GoldenChoice { Auto, Normal, Golden }
 
+    // which suspect of the pack's black spots is taken away (PackModel.Test)
+    internal enum PackShadingTest { Normal, PlainWalls, FlatNormals, NoProbes, WallsOnly }
+
     [BepInPlugin(Guid, "Smoker", Version)]
     public sealed class SmokerPlugin : BaseUnityPlugin
     {
@@ -56,6 +59,7 @@ namespace Smoker.Client
         internal static ConfigEntry<bool> ArmedSmoking;
         internal static ConfigEntry<BrandChoice> ForceBrand;
         internal static ConfigEntry<GoldenChoice> ForceGolden;
+        internal static ConfigEntry<PackShadingTest> PackShading;
         internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
 
         private void Awake()
@@ -86,6 +90,9 @@ namespace Smoker.Client
                 "In the ordinary smoke, left click throws it away. Unbound by default.");
             // (the 2026-11-29 test tool: it showed the body inside the camera)
             Config.Remove(Config.Bind("Debug", "Capture hand contact", false).Definition);
+            PackShading = Config.Bind("Debug", "Pack shading test", PackShadingTest.Normal,
+                "Testing, for black spots on the pack in the hands: each choice takes one suspect away (PlainWalls: no pack art; FlatNormals: no " +
+                "bump map; NoProbes: no light or reflection probes; WallsOnly: no inside and no cigarettes). Takes effect on the next smoke.");
             ForceWear = Config.Bind("Debug", "Force cigarette wear", -1,
                 new ConfigDescription("Testing: every cigarette shows this wear. -1: each cigarette its own.", new AcceptableValueRange<int>(-1, CigaretteArt.WearVariants - 1)));
             ForceLight = Config.Bind("Debug", "Force lighting variant", LightVariant.Auto,

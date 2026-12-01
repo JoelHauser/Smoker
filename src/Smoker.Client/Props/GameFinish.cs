@@ -76,6 +76,22 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>Plain card in the game's shader (the pack's inside: it was the bundle's Standard beside walls in the game's), or null
+        /// while the matchbox isn't loaded.</summary>
+        public static Material Card(Material standard)
+        {
+            try
+            {
+                var donor = Donor();
+                return donor == null || _failed ? null : Make(standard, donor, "Card", 0);
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: the pack's inside keeps the Standard shader: {ex.Message}");
+                return null;
+            }
+        }
+
         private static Material Donor()
         {
             var m = ToolLook.GameMaterials.TryGetValue(Tool.Matches, out var mats) && mats != null && mats.Length > 0 ? mats[0] : null;

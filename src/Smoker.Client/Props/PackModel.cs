@@ -86,7 +86,7 @@ namespace Smoker.Client
             model.Lid = lidPivot;
 
             var outer = MaterialFor(bundle, opaque);
-            var card = Card(opaque);
+            var card = GameFinish.Card(Card(opaque)) ?? Card(opaque);
             foreach (var part in new[] { body, lid })
             {
                 var r = part.GetComponent<MeshRenderer>();
@@ -99,9 +99,43 @@ namespace Smoker.Client
             PackArt.ApplyTo(new[] { body.GetComponent<MeshRenderer>(), lid.GetComponent<MeshRenderer>() }, variant);
             model.Fill(meshes.Value.Box, brand, cigarettes, opaque, wear);
             ToolLook.ApplyGolden(model._spare, golden, opaque, wear);       // (put back by a cancel: the same cigarette)
+            model.Test(body, lid, card);
             model.SetLid(0f);
             root.gameObject.SetActive(false);
             return model;
+        }
+
+        /// <summary>F12 Debug "Pack shading test": one suspect of the black spots taken away at a time.</summary>
+        private void Test(Transform body, Transform lid, Material card)
+        {
+            var test = SmokerPlugin.PackShading != null ? SmokerPlugin.PackShading.Value : PackShadingTest.Normal;
+            foreach (var part in new[] { body, lid })
+            {
+                var r = part.GetComponent<MeshRenderer>();
+                r.lightProbeUsage = test == PackShadingTest.NoProbes ? UnityEngine.Rendering.LightProbeUsage.Off : UnityEngine.Rendering.LightProbeUsage.BlendProbes;
+                r.reflectionProbeUsage = test == PackShadingTest.NoProbes ? UnityEngine.Rendering.ReflectionProbeUsage.Off : UnityEngine.Rendering.ReflectionProbeUsage.BlendProbesAndSkybox;
+                if (test == PackShadingTest.PlainWalls)
+                {
+                    r.SetPropertyBlock(null, 0);
+                    r.sharedMaterials = new[] { card, card };
+                }
+                else if (test == PackShadingTest.FlatNormals)
+                {
+                    var block = new MaterialPropertyBlock();
+                    r.GetPropertyBlock(block, 0);
+                    block.SetTexture("_BumpMap", ToolLook.FlatNormal);
+                    r.SetPropertyBlock(block, 0);
+                }
+                else if (test == PackShadingTest.WallsOnly)
+                {
+                    r.sharedMaterials = new[] { r.sharedMaterials[0] };
+                }
+            }
+
+            if (_fillers != null)
+            {
+                _fillers.gameObject.SetActive(test != PackShadingTest.WallsOnly);
+            }
         }
 
         /// <summary>Where the timeline puts it on the marker.</summary>
@@ -269,11 +303,23 @@ namespace Smoker.Client
             return Card(opaque);
         }
 
+        /// <summary>A plain white map (the game's shader reads its gloss from the colour map's alpha, so it needs one).</summary>
+        private static CigaretteArt.Image White()
+        {
+            var img = new CigaretteArt.Image(4, 4);
+            for (var i = 0; i < 16; i++)
+            {
+                img.Set(i % 4, i / 4, 1f, 1f, 1f);
+            }
+
+            return img;
+        }
+
         private static Material Card(Material opaque)
         {
             if (_card == null)
             {
-                _card = CigaretteLook.Clone(opaque, "pack_card", null, new Color(0.86f, 0.84f, 0.79f), 0.08f);
+                _card = CigaretteLook.Clone(opaque, "pack_card", CigaretteLook.Tex("card_white", White), new Color(0.86f, 0.84f, 0.79f), 0.08f);
             }
 
             return _card;

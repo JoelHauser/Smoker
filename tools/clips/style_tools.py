@@ -1855,7 +1855,8 @@ class Tools(Classic):
         self.tool_grips[name] = lighter_grip
 
         def frame(t):
-            hands = {"R": right.at(t), "L": with_(left.at(t), move=style_classic.life(t, length))}
+            hands = {"R": with_(right.at(t), move=style_classic.life(t + 0.7, length + 1.4, 0.0014) * (style_classic.plateau(t, F - 0.1, E) if F is not None and E is not None else 0.0)),
+                     "L": with_(left.at(t), move=style_classic.life(t, length, 0.0016))}
             props = {"cigarette": ("hand", "R", cig_grip) if (t < 0.92 or t >= take) else lips_at(t),
                      "lighter": ("hand", "L", lighter_grip)}
             if tl.grip is not None:

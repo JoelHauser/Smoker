@@ -209,6 +209,36 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>F12 diagnostics, 0.4 s after the flame is lit: do the flame's lights reach the hands? What they are, and every
+        /// renderer near the flame with its layer, shader and colour.</summary>
+        private System.Collections.IEnumerator LogLight()
+        {
+            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForEndOfFrame();
+            if (_flameFx == null || Flame == null || !Flame.gameObject.activeInHierarchy)
+            {
+                yield break;
+            }
+
+            SmokerPlugin.Log.LogInfo($"Smoker: flame at {Flame.position:0.000}, {_flameFx.DescribeLights()}; camera {(Head != null ? Head.position.ToString("0.000") : "?")}");
+            if (Owner == null)
+            {
+                yield break;
+            }
+
+            foreach (var r in Owner.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!r.enabled || !r.isVisible || r.bounds.SqrDistance(Flame.position) > 0.04f)
+                {
+                    continue;
+                }
+
+                var m = r.sharedMaterial;
+                SmokerPlugin.Log.LogInfo($"Smoker:   near it: {r.name} layer {r.gameObject.layer}, {(m != null ? m.shader.name : "no material")}, queue {(m != null ? m.renderQueue : 0)}, " +
+                                         $"colour {(m != null && m.HasProperty("_Color") ? m.GetColor("_Color").ToString() : "-")}, rendering layers {r.renderingLayerMask:X}, shadows {r.shadowCastingMode}");
+            }
+        }
+
         private bool _flameOn, _wasLit, _handled;
         private float _handleAt = -1f;
 
@@ -222,6 +252,11 @@ namespace Smoker.Client
                 _flameOn = flame;
                 if (flame)
                 {
+                    if (SmokerPlugin.DebugLog.Value && isActiveAndEnabled)
+                    {
+                        StartCoroutine(LogLight());
+                    }
+
                     SmokeAudio.Play(Tool == Tool.Disposable ? SmokeSound.Ignite : SmokeSound.MetalIgnite, Lighter, true);
                 }
                 else if (Tool == Tool.Disposable && Lighter != null && Lighter.gameObject.activeInHierarchy && !_ending)

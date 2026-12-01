@@ -3,7 +3,52 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-11-30, work laptop): THE PACK STARTUP
+## PICK UP HERE (2026-11-30 night): THE CONTINUITY PASS, HALF DONE
+
+Brief: H:/SPTMods/_briefs/smoker-2026-11-30-continuity-pass.md (Joel's, plus what he added during the pass). Lab scripts, poses and the
+audit tool: tools/clips/packlab/pass9 (lab.py session, `cmd.py` scripts; see packlab/README.md; the pictures stay in .work/pass9 on the home PC).
+
+INSTALLED in H:/SPT4.1.X and committed as 75b006f: the pack startup + the golden cancel fix (client 8c46dd7a, bundle b4476911, server b4a4fdb5,
+MD5; rebuilt from 75b006f byte for byte). Raided once: no Smoker errors; cancels in the pack 3/3, in the hand 2/2, in the lips 1/1 plain; the 2
+golden in-lips cancels dropped the cigarette (the fix). Joel: "the pack did look really good". Rollback: _backups/smoker-f9c62ac0-installed-2026-11-30.
+
+THIS COMMIT IS NOT BUILT. Source and bundle disagree (Ignition.PackSeconds 6.40 here, the bundle's light-ups 5.96): never install a DLL from it
+without the bundle built with it.
+
+1. SHIELD: SETTLED (Joel: "thats it"; don't change it without asking). tools/clips/shield.py: from his photo (packlab/pass9: the hand beside
+   the flame, fingers stacked round its front, thumb along the top), rolled forward and down over the lighter hand, fingers opened a little.
+   Wrist true bend 15, twist 8 (he said "make sure the wrist is not tweaking": keep bend <= 24, sideways <= 18, twist <= 38). Clear of the left
+   hand on all 7 gloves, also nudged 1.2 mm any way. Left hand untouched.
+   TO DO: shield_keys (style_classic: the way in and out, fitted for the old pose; it must come from the taps now, not past the lips),
+   SHIELD_OPEN, the Zibbo lid and SurvL cap (Tools.cup_for may move it), then the frame check's real cover number.
+2. NEW PACK START (Joel's GIF, his motion reference; our poses and timing). Replaces pack.py's right-hand draw, hand-to-lips placement and the
+   two-handed closing (and the closing overlap he saw: the hand went for the lips before the lid was shut). One motion for all grips:
+   left hand alone brings the pack up, its thumb flips the lid; the right hand taps the bottom twice, one cigarette rises on the second;
+   the left hand brings the PACK TO THE MOUTH and the lips take it; pack drawn straight off, the thumb shuts the lid, pack away; the right
+   hand goes from the taps straight to the shield. No grip until lit ("once we have the cig we can use whatever grip").
+   Stills done (pass9/p1-p4.py, poses in pack_new.pkl): hold and clap reused, the thumb fitted on the lid's left edge (flip, 0-60 deg) and its
+   top (close), misses its spot by 7-9 mm at the ends (tighten). Joel OK'd 1-6 and 9-11 by silence; he asked for 7-8 (pack at the mouth) to be
+   the hand UNDER the pack, as in the GIF: the over-the-top hold put the arm across the view at eye height.
+   IN PROGRESS: p5.py, the hand under the pack (pack_under.pkl): best so far roll 300 bend 8 but 8 mm into the pack, roll 120 bend 23 at
+   2.4 mm: needs a proper skin fit (packfit.solve with pads on the face the palm is under), then Joel's look, then animate.
+   Still to design for it: golden (the right hand takes it from the lips for the reveal: unchanged), cancels (before the lips have it: back in
+   the pack; after: tossed), the pack sounds (tap, lid).
+3. KEPT FROM EARLIER IN THE PASS (in this commit, unbuilt): style_classic Track "away" leaves at 1.2x the move's mean speed, not 2x; V light-ups
+   LIGHT_DELAY 0.24 (the lighter hand's approach and ready keys were 0.06 s apart: 104-137 cm/s then a dead stop); AFTER_CUP cupped 1.24 (590-610
+   deg/s out of the shield) with the clip lengthened to match, V 0.82; small living motion on both hands through the flame (style_classic.plateau)
+   and the Zibbo/SurvL left hand. pack.py: slower lips and lid timing and the support hand giving to the lid, pull and close: mostly REPLACED by 2.
+   Measured offline only (audit.py, lab m1.py); the Zibbo / SurvL / golden recheck never ran to the end.
+4. CLIENT (unbuilt): FlameFx close light 20 cm / 4.2 (the palm sits 5-10 cm off; 12 cm gave 0.19 against the room light's 0.9), a log of the
+   flame's lights and the renderers near it (F12 diagnostics); the pack's inside in the game's shader; F12 Debug "Pack shading test" (removes one
+   suspect of the pack's BLACK SPOTS at a time: cause NOT known; asked Joel which pack and where, no answer yet).
+5. Preview only, not the game: pack_items drew the 19 others as plain tubes; p5.py's fillers() draws them as the real cigarette (Joel asked why the
+   taken one looked different).
+
+ORDER from here: finish 2 (stills of the under-hand mouth pose -> Joel -> animate, with sounds and cancels), shield_keys from the taps, Zibbo / SurvL,
+the motion recheck on every grip and lighter and golden, the bundle build (author.py ... --skip-matches, watched), audit.py, frame_check (one job:
+EFT is often open; 14 jobs beside it ran Windows out of memory once), previews, install only when Joel says so.
+
+## BEFORE THAT (2026-11-30, work laptop): THE PACK STARTUP (built + installed since: 75b006f)
 
 Every light-up now starts by taking the cigarette out of the pack. Joel approved the motion from the previews ("this looks great").
 It is authored and previewed ONLY: NO bundle has been built with it, nothing was installed, nothing has run in game.
