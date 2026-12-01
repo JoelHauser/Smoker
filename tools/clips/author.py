@@ -57,6 +57,9 @@ for _g in ("_pinch", "_cupped"):
         VARIANTS[_n + _g] = "smoker_flick"
     VARIANTS["smoker_lower" + _g] = "smoker_abort"
 
+# the second pack start (pack.py STARTS, Joel 2026-11-30): every light-up and golden again, as <name>_pull (not the matches)
+for _n in [n for n in list(VARIANTS) + ["smoker_start"] if n.startswith("smoker_start") and "_match" not in n and "_hunt" not in n]:
+    VARIANTS[_n + "_pull"] = "smoker_start"
 
 # the match light-ups: held back from release (Ignition.Supported, F12 "Experimental: matches"); --skip-matches keeps the
 # bundle's current curves for these instead of re-solving them (the slowest part of a build)
@@ -279,18 +282,20 @@ def main():
                 gclip = golden.golden_clip(style, gold, clip, n + suf + "_goldencig", n + suf)
                 if packer is not None:
                     gname = n + suf + "_goldencig"
-                    copy_tables(gname, gname + pack.PULL_SUFFIX)
-                    plan[gname + pack.PULL_SUFFIX] = ("smoker_start", packer.build(gclip, gname + pack.PULL_SUFFIX, golden=True, start="draw"))
-                    pack.register(style, gname + pack.PULL_SUFFIX, golden=True, start="draw")
+                    if gname + pack.PULL_SUFFIX in VARIANTS:
+                        copy_tables(gname, gname + pack.PULL_SUFFIX)
+                        plan[gname + pack.PULL_SUFFIX] = ("smoker_start", packer.build(gclip, gname + pack.PULL_SUFFIX, golden=True, start="draw"))
+                        pack.register(style, gname + pack.PULL_SUFFIX, golden=True, start="draw")
                     gclip = packer.build(gclip, gname, golden=True)
                     pack.register(style, gname, golden=True)
                 plan[n + suf + "_goldencig"] = ("smoker_start", gclip)
             # the pack startup in front of every light-up (after the golden one is made from the plain clip)
             if packer is not None:
                 print(f"  pack {n + suf} (+{pack.PULL_SUFFIX})", flush=True)
-                copy_tables(n + suf, n + suf + pack.PULL_SUFFIX)
-                plan[n + suf + pack.PULL_SUFFIX] = (base, packer.build(clip, n + suf + pack.PULL_SUFFIX, start="draw"))
-                pack.register(style, n + suf + pack.PULL_SUFFIX, start="draw")
+                if n + suf + pack.PULL_SUFFIX in VARIANTS:
+                    copy_tables(n + suf, n + suf + pack.PULL_SUFFIX)
+                    plan[n + suf + pack.PULL_SUFFIX] = (base, packer.build(clip, n + suf + pack.PULL_SUFFIX, start="draw"))
+                    pack.register(style, n + suf + pack.PULL_SUFFIX, start="draw")
                 clip = packer.build(clip, n + suf)
                 pack.register(style, n + suf)
             plan[n + suf] = (base, clip)
