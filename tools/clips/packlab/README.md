@@ -21,3 +21,8 @@ Same session (`lab.py`, paths in it pointed at H:/SPT4.1.X and .work/art_flap2).
 `w1`..`w4` the first shield fits; `y1`..`y4`, `z1`, `z3` the shield from Joel's photo (with the hard wrist limits); `z4`, `z5` write and check it
 in shield.py. `p1` the thumb on the lid, `p2`..`p4` the new pack start's stills, `p5` the hand under the pack at the mouth (in progress) and the
 fillers drawn as the real cigarette. `audit.py BUNDLE [clips]` measures every light-up's motion straight from a bundle.
+
+## reach (2026-12-01, work laptop: the right hand after the pack, the bump)
+
+Same session (`lab.py`, paths pointed at C:/HUH and .work/reach). `trace.py BUNDLE` measures the palm against the cigarette from a bundle;
+`full.py` draws the whole starts as GIFs; `chk.py` checks joins, contact and clearance (set GRIPS_ and WHAT first).

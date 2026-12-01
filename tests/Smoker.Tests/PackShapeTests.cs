@@ -55,6 +55,8 @@ namespace Smoker.Tests
         {
             // the use is lengthened by exactly the clip seconds the pack startup adds in front of every light-up
             Assert.Equal(Ignition.PackSeconds, Number("STOWED"), 3);
+            Assert.Equal(Ignition.PullSeconds, Number("PULL_STOWED"), 3);
+            Assert.Equal(Ignition.GoldenCut, Number("GOLD_CUT"), 3);
             Assert.True(Ignition.PackExtraSeconds(0.9f) > Ignition.PackSeconds);
         }
 

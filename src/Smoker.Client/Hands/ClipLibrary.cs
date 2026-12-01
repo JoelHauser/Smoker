@@ -104,12 +104,21 @@ namespace Smoker.Client
         }
 
         /// <summary>The light-up after one of the two pack starts: the pack to the mouth (the clip as named) or the other hand
-        /// pulling it out (its _pull clip, when the bundle has it). Both are Ignition.PackSeconds long.</summary>
+        /// pulling it out (its _pull clip, when the bundle has it). The choice is
+        /// RollPackStart's: the use time needs it before the clip is picked (Ignition.PackSeconds / PullSeconds).</summary>
         public static string WithPackStart(string light)
         {
+            return Pull && Has(light + PullSuffix) ? light + PullSuffix : light;
+        }
+
+        /// <summary>Which pack start the smoke now beginning plays.</summary>
+        public static bool Pull { get; private set; }
+
+        /// <summary>Rolled once, as a smoke starts, before the game reads its use time.</summary>
+        public static void RollPackStart()
+        {
             var forced = SmokerPlugin.ForcePackStart != null ? SmokerPlugin.ForcePackStart.Value : PackStartChoice.Auto;
-            var pull = forced == PackStartChoice.Pull || (forced == PackStartChoice.Auto && Random.Next(2) == 0);
-            return pull && Has(light + PullSuffix) ? light + PullSuffix : light;
+            Pull = (forced == PackStartChoice.Pull || (forced == PackStartChoice.Auto && Random.Next(2) == 0)) && Has(LightClips[0] + PullSuffix);
         }
 
         public static string Discard() => Pick(DiscardClips, (int)SmokerPlugin.ForceDiscard.Value - 1, ref _lastDiscard);
