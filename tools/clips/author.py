@@ -263,6 +263,13 @@ def main():
         style.using(grip)
         starts = {"smoker_start": ("smoker_start", style.start("shield")), "smoker_start_b": ("smoker_start", style.start("twostrike")),
                   "smoker_start_c": ("smoker_start", style.start("open")), **tool_plan(style, args, grip == "v")}
+        def copy_tables(src, dst):
+            """The per-clip tables the checks read, for a second wrapping of the same light-up (pack.register then shifts each)."""
+            for table in ("lips_window", "contact_times", "moments", "timelines", "tracks"):
+                tab = getattr(style, table, None)
+                if tab is not None and src in tab:
+                    tab[dst] = list(tab[src]) if isinstance(tab[src], list) else tab[src]
+
         for n, (base, clip) in starts.items():
             clip = style.rolled(clip, grip)
             if suf and n + suf not in style.lips_window and n in style.lips_window:
@@ -271,12 +278,19 @@ def main():
                 print(f"  golden {n + suf}", flush=True)
                 gclip = golden.golden_clip(style, gold, clip, n + suf + "_goldencig", n + suf)
                 if packer is not None:
-                    gclip = packer.build(gclip, n + suf + "_goldencig", golden=True)
-                    pack.register(style, n + suf + "_goldencig", golden=True)
+                    gname = n + suf + "_goldencig"
+                    copy_tables(gname, gname + pack.PULL_SUFFIX)
+                    plan[gname + pack.PULL_SUFFIX] = ("smoker_start", packer.build(gclip, gname + pack.PULL_SUFFIX, golden=True, start="draw"))
+                    pack.register(style, gname + pack.PULL_SUFFIX, golden=True, start="draw")
+                    gclip = packer.build(gclip, gname, golden=True)
+                    pack.register(style, gname, golden=True)
                 plan[n + suf + "_goldencig"] = ("smoker_start", gclip)
             # the pack startup in front of every light-up (after the golden one is made from the plain clip)
             if packer is not None:
-                print(f"  pack {n + suf}", flush=True)
+                print(f"  pack {n + suf} (+{pack.PULL_SUFFIX})", flush=True)
+                copy_tables(n + suf, n + suf + pack.PULL_SUFFIX)
+                plan[n + suf + pack.PULL_SUFFIX] = (base, packer.build(clip, n + suf + pack.PULL_SUFFIX, start="draw"))
+                pack.register(style, n + suf + pack.PULL_SUFFIX, start="draw")
                 clip = packer.build(clip, n + suf)
                 pack.register(style, n + suf)
             plan[n + suf] = (base, clip)

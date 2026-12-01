@@ -3,7 +3,35 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-11-30 night): THE CONTINUITY PASS, HALF DONE
+## PICK UP HERE (2026-12-01 early): TWO PACK STARTS BUILT IN SOURCE, BUNDLE BUILD IN PROGRESS / SEE BELOW
+
+Joel (2026-11-30 late): wants BOTH pack starts; "do not ask what I think of an animation, I will sort that out tomorrow". Previews for him
+(committed): docs/previews/2026-11-30/ (mouth_v.gif, pull_v.gif, contact sheets per grip, pack_holdmouth_dip.png = the approved still).
+
+1. "mouth" (candy bar): pack.py build_mouth, START = "mouth". Left hand brings the pack up, thumb flips the lid (thumb_open poses in
+   pack_poses.json), right hand taps twice under it (clap_r poses), the left hand brings the pack to the mouth in the APPROVED C hold
+   (ps.grip) with the pack tipped MOUTH_PITCH 45 down from the cigarette's smoking line, roll 195 (lid up, logo down), the arrangement
+   turned with a MOUTH_DIP 10 head dip (style.mouth turns the lips with the dip); lips take it at M_LET, pack straight off MOUTH_OFF,
+   the cigarette tips 48-58 deg into the lips' line about its filter (pre-rolled in the pack: no spin), thumb shuts the lid
+   (thumb_close), pack away off screen. Right hand: taps, rests at the light-up's first pose, then straight to where the light-up
+   takes the cigarette (D + join), as the old draw did. Joel saw the light-up's own first second ("the right hand doing weird
+   things") when it followed the light-up from D: don't do that again.
+2. "draw" (pull): build_draw = 75b006f's right-hand draw (still the old clap and right-hand lid), authored D_DRAW 6.40 and played
+   sped up to STOWED 5.40 (build(..., start="draw") remaps frames, events and the timeline). Clips named <light-up>_pull
+   (PULL_SUFFIX), goldens <..>_goldencig_pull. author.py builds both for every light-up (copy_tables copies the check tables).
+3. Client: Ignition.PackSeconds 5.40 (= STOWED; one constant fits both starts). ClipLibrary.WithPackStart appends _pull at random
+   (F12 Debug "Force pack start": Auto / ToTheMouth / Pull), HandsSetup applies it after the golden suffix. PackModel.Merge: the 19
+   other cigarettes are ONE mesh on Fillers (Joel), the spare separate for PutBack. 176 tests pass.
+4. Lab (pass9, scripts copied to tools/clips/packlab/pass9): m2.py checks a start on all grips, m5.py the pull, m6.py the GIFs.
+   Preview bug fixed: scene0.items(show=['cigarette']) includes the arms (cig_only in dbg2.py).
+Measured (m2, mouth): left wrist at the mouth bend 18 (v, pinch) / 8 (cupped); thumb 4.5 mm into the lid as it shuts (its stills
+missed by 7-9 mm); L true bend 32 at the draw-off; R 50 on the way down from the taps (v); cigarette 9.6 deg/frame as the pack
+swings up to the mouth; the 4.9 cm cigarette step at 0.23 s is the old off-screen bring-up. Pull (m5, sped up): R up to 5.6
+cm/frame lifting off the lid, R true bend 56 at 4.0, thumb/fingers 4-5 mm into the lid.
+OPEN: tap / lid / draw / close sounds have no recordings (SmokerPackSound plays only 0 and 4): need new takes picked by Joel's ear.
+NOT installed, not seen in game. Bundle: see the build note at the end of this section.
+
+## BEFORE THAT (2026-11-30 night): THE CONTINUITY PASS, HALF DONE
 
 Brief: H:/SPTMods/_briefs/smoker-2026-11-30-continuity-pass.md (Joel's, plus what he added during the pass). Lab scripts, poses and the
 audit tool: tools/clips/packlab/pass9 (lab.py session, `cmd.py` scripts; see packlab/README.md; the pictures stay in .work/pass9 on the home PC).

@@ -232,6 +232,8 @@ namespace Smoker.Client
                 light += ClipLibrary.GoldenSuffix;
             }
 
+            light = ClipLibrary.WithPackStart(light);
+
             var discard = SessionGrip.Clip(ClipLibrary.Discard(), grip);
             if (SmokerPlugin.DebugLog.Value)
             {
