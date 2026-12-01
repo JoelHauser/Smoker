@@ -15,6 +15,7 @@ import math
 import os
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation, Slerp
 
 import choreo
@@ -57,12 +58,12 @@ T_POPPED = 0.10
 POP = 0.044                         # above the others
 T_OPEN, T_PINCH = 2.94, 3.08
 T_PULL0, T_PULL1 = 3.14, 3.48
-T_MOUTH = 4.20
-T_LET = 4.28
-T_REGRIP = 4.88                     # on the lid again
-T_SHUT = 5.28
-T_LOWER = 5.36
-STOWED = 5.96
+T_MOUTH = 4.44
+T_LET = 4.52
+T_REGRIP = 5.26                     # on the lid again
+T_SHUT = 5.66
+T_LOWER = 5.74
+STOWED = 6.40                       # a whole number of frames: the light-up behind it keeps its own
 JOIN_R = 0.86
 LENGTH = STOWED
 HINT = (0.55, -0.82, 0.15)
@@ -259,8 +260,8 @@ class PackStart:
         mid = min((with_(clear, pos=(np.asarray(clear.pos) + np.asarray(near0.pos)) / 2 + np.array(d), hint=nrm(np.asarray(clear.hint) + np.asarray(near0.hint)),
                          **dict(zip(("fingers", "palmar"), sc.turn_part(clear, near0, u))))
                    for u in (0.35, 0.5, 0.65) for d in ((0.03, 0.0, 0.015), (0.015, -0.02, 0.02), (0.045, -0.01, 0.0))), key=bent)
-        re = Track([key(T_PULL1, h_out), key(T_PULL1 + 0.16, clear, "pass"), key((T_PULL1 + T_MOUTH) / 2 + 0.05, mid, "pass"),
-                    key(T_MOUTH - 0.15, near0, "pass"), key(T_MOUTH, r_mouth)], flow=True)
+        re = Track([key(T_PULL1, h_out), key(T_PULL1 + 0.16, clear, "pass"), key(T_PULL1 + 0.44, mid, "pass"),
+                    key(T_MOUTH - 0.20, near0, "pass"), key(T_MOUTH, r_mouth)], flow=True)
         open_c = {**take0.curls, 1: tuple(np.array(take0.curls[1]) + (-16, -4, -6)), 2: tuple(np.maximum(np.array(take0.curls[2]) + (-18, -8, -4), 0))}
         # it comes to the cigarette from the right, open, and closes on it
         p_open = with_(take0, curls=open_c, move=tuple(rgt2 * 0.012))
@@ -316,7 +317,7 @@ class PackStart:
         apart = with_(slap, move=tuple(dn * 0.052 + np.array([0.012, 0.0, -0.006])))
         lift = with_(off(back, 0.0, 0.0), move=tuple(rig.dir_to_cam(preview.q2m(PP[1]) @ lid_turn(LID_OPEN) @ np.array([0.0, -0.25, -1.0])) * 0.020 + rgt * 0.004))
         away = with_(away, move=tuple(rgt * 0.03 + up * 0.012))
-        ks = [key(T_OPENED, back), key(T_OPENED + 0.07, lift, "away"), key(T_OPENED + 0.18, away, "pass"), key(T_OPENED + 0.38, apart, "pass"),
+        ks = [key(T_OPENED, back), key(T_OPENED + 0.11, lift, "away"), key(T_OPENED + 0.27, away, "pass"), key(T_OPENED + 0.46, apart, "pass"),
               key(T_PALM + 0.05, apart)]
         ks = way(ks, 3, [turned(away, apart, u, np.asarray(apart.pos) + rgt * a + up * b + fwd * c, sc.lerp_curls(away.curls, apart.curls, 0.6))
                          for u in (0.3, 0.5, 0.7) for a in (0.04, 0.09, 0.14) for b in (-0.01, 0.03, 0.07) for c in (0.01, 0.05, 0.09)])
@@ -340,9 +341,9 @@ class PackStart:
         off_lips = min((with_(r_release, pos=np.asarray(r_release.pos) + np.array(d), **dict(zip(("fingers", "palmar"), sc.turn_part(r_release, on_way, u))))
                         for u in (0.0, 0.2, 0.4, 0.6, 0.8) for d in ((0.03, -0.02, 0.06), (0.03, -0.05, 0.05), (0.05, -0.03, 0.07), (0.02, 0.0, 0.07))),
                        key=lambda h: bent(h))
-        rc = Track([key(T_MOUTH, r_mouth), key(T_LET, r_mouth), key(T_LET + 0.06, r_open), key(T_LET + 0.15, r_release, "away"),
-                    key(T_LET + 0.25, off_lips, "pass"),
-                    key(T_LET + 0.38, on_way, "pass"),
+        rc = Track([key(T_MOUTH, r_mouth), key(T_LET, r_mouth), key(T_LET + 0.10, r_open), key(T_LET + 0.24, r_release, "away"),
+                    key(T_LET + 0.38, off_lips, "pass"),
+                    key(T_LET + 0.53, on_way, "pass"),
                     key(T_REGRIP - 0.10, off(back, 0.026, 0.012), "pass"), key(T_REGRIP, back)], flow=True)
         out = [key(T_SHUT, shut), key(T_SHUT + 0.12, off(shut, 0.028, 0.012), "pass")]
         if golden:
@@ -386,6 +387,38 @@ class PackStart:
                 return {"R": right(t), "L": lh}, props, {"cigarette": True, "lighter": False, "flame": False, "ember": False}, DIP_LIGHT
             _, props, flags, dip = frame0(t - D)
             return {"R": right(t), "L": lh}, dict(props, cigarette=cig), dict(flags, cigarette=True), dip
+
+        # The support hand gives to what the other does to the pack (2026-11-30: it was dead still 0.8, 1.3 and 0.6 s): down under the
+        # thumb and back as the lid tips, against the pull, low while the eyes are on the lips, down under the closing fingers. The
+        # other hand goes with it exactly while it touches the pack (the contacts stay the solved ones).
+        G_ = np.array([(T_UP - 0.05, 0, 0, 0), (T_GRIP, 1, -4, 2), (T_GRIP + 0.24, -1, -8, 7), (T_OPENED + 0.07, -2, 2, 2), (T_PALM - 0.40, 0, 0, 0),
+                       (T_SLAP + 0.44, 0, 0, 0), (T_PINCH, 2, -2, 0), (T_PULL0 + 0.17, -1, -10, 2), (T_PULL1 + 0.10, -4, -5, 3),
+                       (T_MOUTH - 0.10, -11, -15, 6), (T_LET + 0.25, -9, -13, 5), (T_REGRIP - 0.06, 0, -1, 0), (T_REGRIP + 0.10, 1, -5, 3),
+                       (T_SHUT - 0.02, 0, -9, 5), (T_LOWER + 0.02, 0, 0, 0)], float)
+        give_ = PchipInterpolator(G_[:, 0], G_[:, 1:] / 1000.0)
+
+        def give(t):
+            return (give_(t) if G_[0, 0] < t < G_[-1, 0] else np.zeros(3)) + sc.life(t, T_LOWER + 0.3, 0.0011)
+
+        def touching(t):
+            """1 while the right hand is on the pack (or the cigarette in it), eased in and out."""
+            return max(sc.ease((t - (a - 0.22)) / 0.18) * (1.0 - sc.ease((t - b) / o))
+                       for a, b, o in ((T_GRIP, T_OPENED, 0.30), (T_PALM - 0.20, T_SLAP + 0.05, 0.20), (T_PINCH, T_PULL1, 0.30), (T_REGRIP, T_SHUT, 0.25)))
+
+        inner = frame
+
+        def frame(t):
+            hands, props, flags, dip = inner(t)
+            if t >= T_LOWER + 0.3:
+                return hands, props, flags, dip
+            g, w = give(t), touching(t)
+            R = with_(hands["R"], move=tuple(g * w))
+            # ring and little finger a moment behind the hand (they touch nothing in the pack)
+            lag = (1.0 - w) * (1.0 - sc.ease((t - T_PINCH) / 0.1) * (1.0 - sc.ease((t - T_LET - 0.2) / 0.2)))
+            if lag > 0.0 and t > 0.1:
+                late = inner(t - 0.06)[0]["R"].curls
+                R = with_(R, curls={**R.curls, **{d: tuple(np.array(R.curls[d]) * (1 - lag) + np.array(late[d]) * lag) for d in (4, 5)}})
+            return {"R": R, "L": with_(hands["L"], move=tuple(g))}, props, flags, dip
 
         spec = next((e for e in events0 if e[1] == "SmokerTimeline"), None)
         tl = shift(tlm.parse(spec[2]) if spec is not None else tlm.Timeline(), D)

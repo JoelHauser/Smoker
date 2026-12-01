@@ -14,12 +14,17 @@ import choreo
 import preview
 import style_classic as sc
 
+# 2026-11-30: Joel's photo (.work/pass9/ref/shield_ref2.png: a hand beside the flame, its fingers stacked and closing round the front, the thumb
+# along the top) and his arrow (rolled forward and down over the lighter hand), then the fingers opened a little. Fitted with the wrist as a hard
+# limit (true bend 15 deg, forearm twist 8: "make sure the wrist is not tweaking"). Rejected before it: fingers closed into each other, a flat hand
+# above the lighter hand, an upright palm beside it, a 75 deg wrist.
 # where the palm bone stands from the middle of flame and tip (camera frame, m), the way it faces, its elbow
-OFFSET = (0.0786, -0.0126, 0.0631)
-FINGERS, PALMAR, HINT = (-0.7766, 0.5960, -0.2043), (-0.0795, -0.4143, -0.9066), (0.9, -0.3, -0.1)
-# fingers together, gently curled; the thumb alongside the index
-CURLS = {1: (24, 26, 16), 2: (32, 42, 24), 3: (34, 44, 26), 4: (36, 46, 26), 5: (38, 46, 28)}
-SPREADS = {1: -10, 2: 5, 3: 1, 4: -4, 5: -9}
+OFFSET = (0.1089, -0.0402, 0.0733)
+FINGERS, PALMAR, HINT = (-0.8084, 0.5881, 0.0248), (-0.453, -0.5947, -0.6642), (0.874, -0.389, -0.291)
+# each finger a finger's width from the next (19 to 23 mm joint to joint), the thumb along the top of the index
+CURLS = {1: (28.2, 26.4, 8.9), 2: (45.2, 43.0, 21.0), 3: (45.0, 45.0, 21.0), 4: (46.4, 47.0, 21.0), 5: (43.1, 47.0, 23.0)}
+SPREADS = {1: -5.9, 2: 18.6, 3: 20.0, 4: 3.0, 5: -16.3}
+THUMB_Y = -8.4
 
 
 def fit(style, left):
@@ -30,7 +35,7 @@ def fit(style, left):
     flame = rig.to_cam(pose[0] + preview.q2m(pose[1]) @ sc.NOZZLE + style.up * 0.010)
     mid = 0.5 * (flame + rig.to_cam(np.asarray(style.tip_light)))
     f, p = sc.nrm(np.array(FINGERS)), sc.nrm(np.array(PALMAR))
-    h = sc.Hand(mid + np.array(OFFSET), f, p, HINT, dict(CURLS), dict(SPREADS))
+    h = sc.Hand(mid + np.array(OFFSET), f, p, HINT, dict(CURLS), dict(SPREADS), THUMB_Y)
     d = mid - h.pos
     cross = []
     for k, hm in enumerate(probe.hands):

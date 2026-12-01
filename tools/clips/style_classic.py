@@ -229,7 +229,7 @@ class Track:
                     T = t1 - t0
                     m0, m1 = self.tangents[i] * T, self.tangents[i + 1] * T
                     uu = min(max(u, 0.0), 1.0)
-                    e = uu if (m0.any() or m1.any()) else ease(uu, kind if kind in ("in", "away") else "smooth")
+                    e = uu if (m0.any() or m1.any()) else hermite(uu, 1.2, 0.0) if kind == "away" else ease(uu, kind if kind == "in" else "smooth")
                     # the turn and the fingers keep moving through a "pass" key too (eased to a stop there, the hand's
                     # turn ran 1.5x faster either side: 756 deg/s bringing the cigarette up, 2026-11-27 audit)
                     # (at the rate of the slower side: a turn finished at the key stopped in one frame there, 8.6 deg a
@@ -295,6 +295,11 @@ def life(t, length, amp=0.0011, edge=0.45):
     w = ramp(t - 0.3) * ramp(length - 0.3 - t)
     return np.array([math.sin(2 * math.pi * t / 1.7), 0.8 * math.sin(2 * math.pi * t / 2.3 + 1.0),
                      0.5 * math.sin(2 * math.pi * t / 3.1 + 2.0)]) * amp * w
+
+
+def plateau(t, a, b, edge=0.3):
+    """1 between a and b, eased in and out over `edge` s inside them."""
+    return ease((t - a) / edge) * (1.0 - ease((t - (b - edge)) / edge))
 
 
 class Style:
@@ -812,7 +817,7 @@ class Classic(Style):
 
     # The lighter hand comes up this much later for a grip whose open fingers would meet it under the mouth (the pinch's ring
     # and little fingers met the left thumb, 13 mm at 0.9-1.07 s): s, the whole light-up after the release with it.
-    LIGHT_DELAY = {"v": 0.0, "pinch": 0.30, "cupped": 0.30}
+    LIGHT_DELAY = {"v": 0.24, "pinch": 0.30, "cupped": 0.30}
     RELEASED = 1.06                                  # the right hand is off the cigarette from here (golden.GOLD_AT)
 
     def later(self, keys, after=None):
@@ -989,9 +994,11 @@ class Classic(Style):
         into the lips, instead of arriving at full speed and stopping dead at the mouth."""
         return with_(h, move=(0.004, -back, -back * 0.7))
 
+    AFTER_CUP = {"v": 0.82, "pinch": 0.94, "cupped": 1.24}
+
     def after_cup(self):
         """From the flame going out to the cupping hand taking the cigarette."""
-        return 0.66 if self.held_grip == "v" else 0.94
+        return self.AFTER_CUP[self.held_grip]
 
     def shield_keys(self, cup, rel, r_take, s0, ember, E, take):
         """The right hand's job while the cigarette is alone in the lips, in every light-up: from just off it (rel) out to the
@@ -1012,7 +1019,7 @@ class Classic(Style):
                 key(E + 0.17, with_(opened, move=(0.055, 0.012, 0.0)), "pass")]
         if v:
             near = np.asarray(r_take.pos) - np.asarray(cup.pos)
-            keys += [key(take - 0.30, at(r_take, 0.12, near[0] + 0.085, near[1] + 0.005, float(r_take.pos[2]) + 0.005), "pass")]
+            keys += [key(take - 0.38, at(r_take, 0.12, near[0] + 0.085, near[1] + 0.005, float(r_take.pos[2]) + 0.005), "pass")]
         else:
             # beside the lips, turned as it will take it (left to the last 0.1 s: 59 mm in a frame)
             keys += [key(take - 0.62, at(r_take, 0.55, 0.095, -0.01, 0.13), "pass"), key(take - 0.36, self.back_via(r_take, opened), "pass")]
@@ -1020,7 +1027,9 @@ class Classic(Style):
 
     def start(self, variant="shield"):
         v = self.LIGHTS[variant]
-        length, F, E, ember = v["length"], v["flame_on"], v["light_end"], v["ember"]
+        # (the clip runs on from the take as long as it did: the table's lengths are for 0.66 / 0.94 s after the flame)
+        length = v["length"] + self.after_cup() - (0.66 if self.held_grip == "v" else 0.94)
+        F, E, ember = v["flame_on"], v["light_end"], v["ember"]
         strikes = v["strikes"]
         cig_grip = self.hold()[0]
         # the lighter's grip first: Tools re-solves the left hand for a natural thumb and then fits the shield to that hand (the
@@ -1080,7 +1089,7 @@ class Classic(Style):
         stowed = E + 0.85                                         # lighter well below the frame: hide it
         near = lighter(with_(l_light, move=np.array([-0.012, -0.045, -0.012])), {**fist, 1: l_ready.curls[1]}, l_ready.thumb_y)
         # up beside the tip only once the right hand has stepped out of the way (1.08: its thumb in the right ring finger)
-        approach = [key(1.18 if self.held_grip == "v" else 1.12, with_(near, move=(-0.026, -0.012, 0.0)), "pass")]
+        approach = [key(0.98, with_(near, move=(-0.026, -0.012, 0.0)), "pass")]
         entry_l = with_(self.entry_l, curls=carry, thumb_y=carry_y)
         lkeys = [key(0.0, entry_l), key(0.62, with_(l_low, move=(0.0, 0.004, 0.0)))] + approach
         strike = lambda s0, last: [key(s0 + dt, h, *k) for dt, h, *k in th["roll"](last)]
@@ -1100,7 +1109,8 @@ class Classic(Style):
 
         def frame(t):
             dip = DIP_LIGHT
-            hands = {"R": right.at(t), "L": with_(left.at(t), move=life(t, length))}
+            hands = {"R": with_(right.at(t), move=life(t + 0.7, length + 1.4, 0.0014) * plateau(t, strikes[0] + 0.1, E)),
+                     "L": with_(left.at(t), move=life(t, length, 0.0016))}
             props = {}
             if t < 0.92 or t >= take:
                 props["cigarette"] = ("hand", "R", cig_grip)

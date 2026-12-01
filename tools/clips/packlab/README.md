@@ -14,3 +14,10 @@ To use: copy the folder to `.work/packlab`, fix the paths (`SPT`, `ART`, `D_`, `
 
 Traps met here: `motion.py` once overwrote the lab's `Q` (fits against a pack that wasn't there); point-to-point distance does not
 see one hand inside another (use `style.hands_overlap`); the flex/sideways/twist check passes a folded hand (use `wrist_bend`).
+
+## pass9 (2026-11-30 night, home PC: the continuity pass)
+
+Same session (`lab.py`, paths in it pointed at H:/SPT4.1.X and .work/art_flap2). Run in order, each needs the names the ones before left:
+`w1`..`w4` the first shield fits; `y1`..`y4`, `z1`, `z3` the shield from Joel's photo (with the hard wrist limits); `z4`, `z5` write and check it
+in shield.py. `p1` the thumb on the lid, `p2`..`p4` the new pack start's stills, `p5` the hand under the pack at the mouth (in progress) and the
+fillers drawn as the real cigarette. `audit.py BUNDLE [clips]` measures every light-up's motion straight from a bundle.
