@@ -3,7 +3,40 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-12-01 early): TWO PACK STARTS BUILT IN SOURCE, BUNDLE BUILD IN PROGRESS / SEE BELOW
+## PICK UP HERE (2026-12-01, work laptop): STRAIGHT TO THE SHIELD, THE BUMP, NO HANG TIME, THE PULL'S OWN LENGTH
+
+SOURCE AND PREVIEWS COMMITTED AND PUSHED 2026-12-01. NO bundle built with it, not installed, not seen in game.
+DLL AND BUNDLE MUST GO TOGETHER: unity/Build/smoker.bundle (e7d57092) still has the old clips (both starts 5.40).
+1. Once the cigarette is in the mouth the hand does NOT touch it before it is lit (Joel, 2026-11-30 and 12-01; a hold built from a pasted brief "looks so
+   weird": removed, don't build it again). PackStart.reach(): the right hand rests, then straight to the shield: Joel on the GIFs: "PERFECT".
+   Cause of the old look: join_out() aimed at the light-up's pose at 1.22 s, on its way out of a grip never taken.
+2. Hang time (Joel: "weird hangtime"): the light-up starts at STOWED 4.30, under the pack's last second; the left hand goes from the pack's pocket to the
+   lighter (L_JOIN). No hand in view for about 0.5-0.6 clip s (0.4 s in game; was ~1.7).
+3. The bump (Joel: "more physics", then "thump *THUMP*"): HIT1 0.42, HIT2 1.18, the B_* springs: wind-up, hit, both hands give, recoil, ring; the lid
+   flaps (PackLid keys), the cigarette is thrown, overshoots, settles. The pull's one clap has the ring, lid and throw, not the wind-up. Not heard:
+   SmokerPackSound 5 (the taps) has no recording.
+4. The pull (Joel: "too quick ... the hands dont go fully down"): it was sped up 1.19x so one PackSeconds fitted both. Now at its authored speed
+   (PULL_END 6.40) with its own PULL_STOWED 5.40 = Ignition.PullSeconds. ClipLibrary.RollPackStart rolls the start in SmokePatch (Starting), before the game
+   reads the use time; WithPackStart only reads it.
+5. Golden: straight to the reveal's open pinch (golden.TAKE_OPEN); its opening (the V letting go of a cigarette it never held, the same touch) is skipped and the
+   light-up begins GOLD_CUT 0.60 sooner (Ignition.GoldenCut, off GoldenExtraSeconds). Found only by LOOKING at the render: the numbers had passed it.
+CHECKED OFFLINE with the code as it is (packlab/reach/chk.py): the pull (disposable) and every golden (disposable; both starts) on the 3 grips; the mouth start's
+   V and cupped disposable and the 4 other light-ups (b, c, Zibbo, SurvL; 3 grips) with the same pack code (only the pull and the golden changed since).
+   The light-up after the join is identical to the plain one, seams <= 0.25 mm, hands overlap <= 0.25 mm (pull's clap 1.0), hand >= 17 mm off the cigarette
+   before it is lit (golden >= 2.4 until its pinch takes it), left skin <= 2.6 mm into the pack, 3.7 into the lid. 176 tests.
+   Zibbo / SurvL on the new pull, 3 grips: clean (left hand up to 136 cm/s). Not run: two-flick Zibbo / SurvL, goldens with those lighters, two-strike and short on the new pull.
+OPEN: the golden's hand waits about 0.8 s at the shield before the lighter comes (as before). Peaks: pull's right hand 113 cm/s going down, golden's left 122.
+WHERE WE LEFT OFF, next in order:
+a. Joel's word on docs/previews/2026-12-01/ (full_* = the whole start, golden_*, bump_mouth_v). Said so far: straight to the shield "PERFECT". Not yet judged: the
+   thump, the new pull, the goldens (Claude looked at golden_mouth_v and golden_pull_cupped only; they draw the cigarette in plain colours).
+b. At home: the bundle build (author.py ... --skip-matches, .work/art_flap2's fitcache; NOT the work laptop's), audit.py, frame_check, then install DLL + bundle
+   together (back up the pair; only when Joel says so).
+c. In game: the pull's use time (RollPackStart runs in SmokePatch; nothing has run it), the golden's shorter one, cancels in the pack / in the lips, TrueLength.
+d. Asked, no answer yet: an audition page of thump sounds (the taps are silent); cutting the golden's ~0.8 s wait at the shield after its reveal.
+LAB: packlab/reach/chk.py and full.py (paths are the work laptop's .work/reach; a lab restart costs ~6 min of thumb fits there, Windows throttles it). Write helper
+scripts as files, never shell one-liners; faulthandler's repeating dump crashed Python 3.13.
+
+## BEFORE THAT (2026-12-01 early): TWO PACK STARTS, BUILT (the bundle in the repo)
 
 Joel (2026-11-30 late): wants BOTH pack starts; "do not ask what I think of an animation, I will sort that out tomorrow". Previews for him
 (committed): docs/previews/2026-11-30/ (mouth_v.gif, pull_v.gif, contact sheets per grip, pack_holdmouth_dip.png = the approved still).
