@@ -34,7 +34,24 @@ EVENTS = {
     "matchstrike": (MATCH, -24, .08, [(522166, .0, 1.5, .01, .7), (382653, 7.20, 1.4, .01, .7), (462111, 0, 1.6, .01, .8), (437548, 5.42, 1.1, .01, .5)]),
     "matchbox": (PAPER, -32, .05, [(386771, .0, .9, .02, .3), (386771, 1.2, .9, .02, .3), (382653, 1.48, .35, .02, .15)]),
 }
+# the cigarette pack (2026-12-01): pack.py SOUND_SLAP (the taps; the mouth start's first is played softer), SOUND_OPEN, SOUND_CLOSE.
+# Card and cellophane, not metal. Only on the page when asked for: master.py SOURCES CURRENT OUT packtap,packopen,packclose
+CARD = (6, 42, 38, 14)
+PACK_EVENTS = {
+    "packtap": (CARD, -26, .05, [(383857, 2.06, .30, .002, .16), (383857, 2.77, .30, .002, .16), (383857, 3.85, .30, .002, .16), (383857, 4.54, .30, .002, .16),
+                                 (383857, 6.47, .30, .002, .16), (383857, 6.81, .30, .002, .16), (364932, .01, .28, .002, .15), (364932, 2.42, .28, .002, .15),
+                                 (716591, .89, .26, .002, .14), (716591, 2.98, .26, .002, .14), (658608, 7.25, .26, .002, .14)]),
+    "packopen": (PAPER, -32, .05, [(383857, 12.26, .50, .01, .22), (383857, 13.28, .55, .005, .25), (125376, .32, .45, .01, .20), (320246, .72, .40, .01, .20),
+                                   (550844, .80, .40, .01, .20), (550844, 3.13, .45, .01, .22), (495914, 1.04, .45, .01, .22), (495914, 6.30, .55, .01, .25),
+                                   (135014, .24, .20, .005, .08)]),
+    "packclose": (PAPER, -30, .05, [(495914, 5.86, .30, .003, .15), (495914, 11.37, .32, .003, .16), (495914, 13.03, .32, .003, .16), (495914, 17.09, .30, .003, .15),
+                                    (135014, .34, .07, .002, .03), (383857, 13.58, .35, .003, .16), (550844, 5.76, .30, .003, .15), (550844, 9.42, .30, .003, .15),
+                                    (170773, 1.30, .32, .003, .16)]),
+}
+EVENTS.update(PACK_EVENTS)
 src, cur, out = sys.argv[1:4]
+ONLY = sys.argv[4].split(",") if len(sys.argv) > 4 else [e for e in EVENTS if e not in PACK_EVENTS]
+EVENTS = {k: v for k, v in EVENTS.items() if k in ONLY}
 os.makedirs(out, exist_ok=True)
 rng = np.random.default_rng(7)
 _cache = {}
@@ -164,12 +181,19 @@ def line(parts, length):
 
 
 def pick(ev, j):
-    c = made[ev]
+    c = made.get(ev) or [(None, np.zeros(1), 0)]
     return c[min(j, len(c) - 1)][1]
 
 
 seq = {}
-for j, nm in enumerate(("Set 1", "Set 2", "Set 3")):
+PACK = any(e in PACK_EVENTS for e in EVENTS)
+for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if PACK else ()):
+    # pack.py's event times: the mouth start (M_OPEN0 + .04, M_TAP1, M_TAP2, M_SHUT - .02) and the pull (T_GRIP + .08, T_SLAP, T_SHUT - .02)
+    seq[f"To the mouth, {nm}"] = line([(1.02, pick("packopen", j), 1), (1.97, pick("packtap", j), .6), (2.44, pick("packtap", j + 1), 1),
+                                       (4.56, pick("packclose", j), 1)], 5.4)
+    seq[f"The pull, {nm}"] = line([(1.08, pick("packopen", j), 1), (2.30, pick("packtap", j), 1), (5.64, pick("packclose", j), 1)], 6.4)
+    seq[f"Both taps only, {nm}"] = line([(.3, pick("packtap", j), .6), (.77, pick("packtap", j + 1), 1)], 1.6)
+for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if not PACK else ()):
     seq[f"Zibbo light-up, {nm}"] = line([(.7, pick("handle", j), 1), (1.13, pick("lidopen", j), 1), (1.50, pick("zwheel", j), 1), (1.55, pick("ignite", j), 1),
                                          (3.1, pick("catch", j), 1), (3.15, pick("draw", j), .8), (4.0, pick("lidclose", j), 1), (5.2, pick("exhale", j), 1)], 7)
     seq[f"Disposable, two strikes, {nm}"] = line([(.9, pick("handle", j), 1), (1.42, pick("wheel", j), 1), (2.32, pick("wheel", j + 1), 1), (2.36, pick("ignite", j), 1),
@@ -177,7 +201,8 @@ for j, nm in enumerate(("Set 1", "Set 2", "Set 3")):
     seq[f"A drag, {nm}"] = line([(.3, pick("draw", j), 1), (2.6, pick("exhale", j), 1)], 4.6)
 LABEL = dict(release="Gas lever released", lidopen="Zibbo lid opens", lidclose="Zibbo lid shuts", zwheel="Zibbo / SurvL wheel (also the failed flick)", wheel="Disposable wheel (also the failed flick)",
              ignite="Flame catches", capopen="SurvL cap opens", capclose="SurvL cap shuts", handle="Lighter handled", draw="Inhale", exhale="Exhale", catch="Tobacco catches",
-             matchstrike="Match strike (debug only)", matchbox="Matchbox (debug only)")
+             matchstrike="Match strike (debug only)", matchbox="Matchbox (debug only)",
+             packtap="Pack tapped on the hand (the mouth start plays the first one softer)", packopen="Pack lid flipped open", packclose="Pack lid shut")
 h = ['<!doctype html><meta charset="utf-8"><title>Smoker sounds</title><style>body{background:#16181a;color:#ddd;font:15px/1.5 Segoe UI,sans-serif;max-width:980px;margin:24px auto;padding:0 16px}'
      'h2{font-size:17px;margin:26px 0 6px}.r{display:flex;flex-wrap:wrap;gap:8px}button{background:#2a2e32;color:#eee;border:1px solid #3c4248;border-radius:5px;padding:7px 12px;font:inherit;cursor:pointer}'
      'button:hover{background:#363c42}.c{display:flex;align-items:center;gap:6px;border:1px solid #2e3338;border-radius:6px;padding:4px 8px}.c.on{border-color:#d9a441;background:#2b2619}'

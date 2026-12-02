@@ -3,7 +3,85 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-12-01, work laptop): STRAIGHT TO THE SHIELD, THE BUMP, NO HANG TIME, THE PULL'S OWN LENGTH
+## PICK UP HERE (2026-12-01 night, home PC): IN-GAME FIXES + HUMAN-MOTION PASS, PART 1
+
+STATE: committed and pushed at the end of the 2026-12-01 night run (Joel's shutdown timer; he asked for the commit + push no matter what).
+Local tag `human-pass-baseline` = afcc0bf (before any of this).
+INSTALLED (2026-12-01 23:30, EFT closed) = BUILD 5 = this commit: bundle e20625b5 (unity/Build/smoker.bundle, = .work/human/
+smoker.bundle.build5), client 8dc41150. frame_check5 = frame_check4 on every measure (every tool-in-hand <= 2.8 mm). Rollback:
+H:/SPTMods/_backups/smoker-installed-build4-2026-12-01 (build 4), smoker-installed-afcc0bf-sounds-tempo-2026-12-01 (what Joel tested
+in game this evening), smoker-installed-before-afcc0bf-2026-12-01 (75b006f). NOT YET RUN IN GAME.
+NEXT, in order:
+a. Joel's word in game on: the smoother bump, the pack raised while tapping, the pack held in front of the mouth (MOUTH_PITCH 0), the pack
+   sounds, the segment tempo, the drags (quicker lift, relaxed ring/little at the lips), the idles (arm-led), the golden's settle.
+   Previews: docs/previews/2026-12-01-ingame-fixes (full_mouth_v / full_pull_v; before_after_v_* = old | new).
+b. The light-up higher (Joel: "everything higher"): LIP_DIR_LIGHT 0.46 needs the SurvL refitted first. What failed at 0.46 (build3.log):
+   "surv rest" skin to part 38 mm (no thumb rest), "on the lever at the tip" -2.7 mm, the cap 10 mm in the left index 5.77-8.50
+   (frame_check3). Look at style_tools.start_surv: the grip-height loop (dz), thumb_grip's spots / rolls (-20, 0, 20), seat().
+c. The left wrist bends 42 deg for ~0.1 s at the mouth draw-off (MOUTH_PITCH 0; was 32): a draw-off path that turns the pack as it
+   comes off, or a hold a little lower at the hand-over.
+d. Motion pass, the rest: "reach"/"leave" on real contacts (pack, lighter), finger pressure/release on the pack and lighter, the discards'
+   return ("arm"), the golden flourish; several cigarettes in a row in game for repetition.
+e. Still open from before: the thumb ~4 mm into the lid during the bump / as it shuts; the pack's draw sound (SOUND_DRAW) has no take.
+
+Joel approved every 2026-12-01 preview GIF. Then (on top of afcc0bf; baseline tag `human-pass-baseline` = afcc0bf):
+1. Bundle for afcc0bf built at home (log .work/reach_home/build.log; the previous bundle saved as .work/reach_home/smoker.bundle.e7d57092).
+   Installed pair before it backed up: H:/SPTMods/_backups/smoker-installed-before-afcc0bf-2026-12-01 (75b006f). Joel wants it in game.
+2. Pack sounds picked by Joel's ear (page .work/packsnd/page/sounds.html, master.py ... packtap,packopen,packclose): packtap BCEFK,
+   packopen I, packclose CH (apply_picks.py PACK_PICKS; CREDITS.md has the 5 new freesound CC0 sources). SmokeSound PackTap/Open/Close;
+   SmokerPackSound plays 1 open, 3 close, 5 tap (the mouth start's first tap at 0.6: "thump ... THUMP"); 2 (draw) still silent.
+3. Human-motion pass (Joel's brief: H:/SPTMods/_briefs/smoker-2026-12-01-human-motion-pass.md; its "reach back toward the mouth-held
+   cigarette" is read as the CURRENT straight-to-the-shield: never rebuild a hold on the cigarette before it is lit).
+   - Client: SegmentTempo: each drag/idle plays at 0.95-1.05 of the pace, picked once per segment (ChooseNext), only while the smoke
+     clip plays; budgets use the slowest tempo; _speed stays the pace (_appliedTempo). 179 tests.
+   - Clips: style_classic.intent(): opt-in key kinds "reach" / "leave" / "arm" (INTENTS; ends exact, monotone). "arm" is on every idle's
+     way out and back in smoke_library and grip_library (22 keys); drags, the light-up, the pack, the golden: untouched so far.
+     Lab .work/human/lab (lab.py; c1.py = before/after with INTENTS toggled per frame call): V contact identical before/after on every
+     segment, wrist trail up to 19 deg (inspect) / 15 (across); GIFs .work/human/lab/gifs. Pinch/cupped idles turn little (<1 deg change).
+4. INSTALLED 2026-12-01 18:30 (afcc0bf bundle b1f69baa + client 227165f2 with 2 and the tempo; copy in _backups/smoker-installed-afcc0bf-
+   sounds-tempo-2026-12-01). Its frame_check (.work/reach_home/frame_check) found a NEW clip: Lring3 4.8-5.2 mm in the lighter at 5.20-5.37 s
+   on every V start and golden (was 1.6): the left hand's pack-to-lighter blend (afcc0bf's earlier L_JOIN) carried the pack hold's fingers onto
+   the lighter. FIX (pack.py L_SHAPED 0.45): the left fingers close on the lighter by 45% of the way, the lighter shown once they have.
+   Lab (c3.py, frame_check.measure): 1.2 / 0.4 mm (default / thickest), pull 1.3 / 0.5. Bundle with it + the arm idles: building
+   (.work/human/build1.log), then frame_check, then install when EFT is closed.
+5. Full pass, step 2 (after Joel: "continue with the full pass"), NOT in any bundle yet:
+   - Measured the V smoking clip (lab c4.py): fingers never moved in any drag or idle; the lift to the lips started arm and wrist at the
+     same instant and peaked at 50-58%; the way down was already human (the hand leads, the wrist 0.13 s later). So drag_keys (V, pinch,
+     cupped, gated on "arm" in INTENTS): "pass_arm" near-lips key (wrist trails on the lift), near the lips at 64% of the lift (was 72%),
+     the free ring/little fingers ease open while at the lips (V and pinch only: the cupped wraps them round it), back as it leaves.
+   - Armed gestures (client): HumanEase (Reach/Leave/Turn, the same curves in C#) on ArmedPhase.Out / In. 181 tests.
+   LAB TRAP: lab.py reloads only pack/packfit: after editing style_classic RESTART the lab (its `style` keeps the old class). The first
+   c5 run said "identical" on the old drags for this reason.
+6. Joel IN GAME on the installed afcc0bf build (2026-12-01 evening): "the bumping of the pack ... needs to be smoother"; "the pack needs to be
+   higher when ... brought to the mouth"; "everything needs to be higher up so the player can see what is going on, not too high but not
+   too low". Done (pack.py):
+   - Bump: B_PACK/B_TILT/B_LID/B_FINGERS: shorter wind-up, ~40% smaller give and ring over 17-19 frames (RING); same hit frames. Pack peak
+     92 -> 62 cm/s, accel 98 -> 52 m/s2; lid 760 -> 180 deg/s (.work/human/bump_cmp.py). Old curves in the comment.
+   - PACK_LIFT (0, 4.5 cm, 0): both hands raised together through the pack's part (lift() in build(), per-hand weights; out before the
+     lips). Pack while tapping 0.24-0.37 -> 0.35-0.49 of the screen's height (lab c7.py, NO dip: the game mostly drops a clip's dip).
+   - MOUTH_PITCH 45 -> 0: the pack along the cigarette's line in front of the mouth (the lips take it straight). Hand-over, no dip: 62% ->
+     88% of the pack in view (c6.py; the lips are below the undipped view, 0 is the most there is). Cost: left wrist bend 42 for ~0.1 s at
+     the draw-off (3.77; was 32): MOUTH_OFF 0.046 only gave 38.6, not taken.
+   - LIP_DIR_LIGHT 0.34 -> 0.46 TRIED (tip 0.33 -> 0.37) and REVERTED: the SurvL's fits broke (frame_check3: cap 10 mm in the left index
+     5.77-8.50). Raising the light-up needs the SurvL refitted for a steeper cigarette.
+   - Lighter shown only once the left fingers are closed on it (gone + L_SHAPED * (join - gone)); frame_check3 had 4.5 mm on the thick
+     glove at 5.17 (its first frame shown).
+   Build 3 (.work/human/smoker.bundle.build3, with the 0.46 tilt) NOT for install. Build 4 (.work/human/build4.log) = all the above with
+   0.34. INSTALLED 2026-12-01 22:33 (bundle a0c017d7, client 8dc41150 = sounds + tempo + HumanEase; copy .work/human/smoker.bundle.build4)
+   -- WHILE EFT WAS RUNNING (my mistake: the gate only printed a count; Joel must restart EFT to load it). frame_check4 vs the installed
+   afcc0bf build: 44 measures better, 0 worse; every tool-in-hand <= 2.8 mm (was 5.3).
+7. Golden shield wait (golden.py golden_clip): the right hand now settles into the shield slowly after the reveal (its last key at
+   LENGTH + join instead of R_THERE; it was there 0.93 s before the lighter). Lab c8.py: R and the lighter arrive together (14.11), flame
+   14.24; chk golden all grips: seams / overlap / join unchanged. Tried a rest + "reach" over the last 0.55 s: clear_keys put a waypoint
+   0.1 s after the rest (a 3.7 cm jolt); not taken. LENGTH unchanged (no client change).
+8. The pull's clap: PULL_SHORT 3 mm (as TAP_SHORT): hands overlap 0.8-1.2 -> 0.0 mm (lab chk).
+   7 + 8 are in build 5 (.work/human/build5.log), INSTALLED.
+9. Measured, not changed: the discards' return (after the release) is lock-step (place and turn together, peak at the middle) but goes
+   down out of view; "arm" on it would be cheap.
+OPEN: the golden's ~0.8 s wait at the shield (Joel said go ahead with it, not done yet); the pull's clap / speed; thumb 4.5 mm in the lid;
+the light-up higher (SurvL refit); the left wrist 42 at the mouth draw-off.
+
+## BEFORE THAT (2026-12-01, work laptop): STRAIGHT TO THE SHIELD, THE BUMP, NO HANG TIME, THE PULL'S OWN LENGTH
 
 SOURCE AND PREVIEWS COMMITTED AND PUSHED 2026-12-01. NO bundle built with it, not installed, not seen in game.
 DLL AND BUNDLE MUST GO TOGETHER: unity/Build/smoker.bundle (e7d57092) still has the old clips (both starts 5.40).
@@ -27,8 +105,8 @@ CHECKED OFFLINE with the code as it is (packlab/reach/chk.py): the pull (disposa
    Zibbo / SurvL on the new pull, 3 grips: clean (left hand up to 136 cm/s). Not run: two-flick Zibbo / SurvL, goldens with those lighters, two-strike and short on the new pull.
 OPEN: the golden's hand waits about 0.8 s at the shield before the lighter comes (as before). Peaks: pull's right hand 113 cm/s going down, golden's left 122.
 WHERE WE LEFT OFF, next in order:
-a. Joel's word on docs/previews/2026-12-01/ (full_* = the whole start, golden_*, bump_mouth_v). Said so far: straight to the shield "PERFECT". Not yet judged: the
-   thump, the new pull, the goldens (Claude looked at golden_mouth_v and golden_pull_cupped only; they draw the cigarette in plain colours).
+a. Joel's word on docs/previews/2026-12-01/ (full_* = the whole start, golden_*, bump_mouth_v). APPROVED 2026-12-01: "all of the gifs look really good right now"
+   (straight to the shield "PERFECT"; the thump, the new pull and the goldens approved as GIFs). Keep these motions; next judgement is in game.
 b. At home: the bundle build (author.py ... --skip-matches, .work/art_flap2's fitcache; NOT the work laptop's), audit.py, frame_check, then install DLL + bundle
    together (back up the pair; only when Joel says so).
 c. In game: the pull's use time (RollPackStart runs in SmokePatch; nothing has run it), the golden's shorter one, cancels in the pack / in the lips, TrueLength.

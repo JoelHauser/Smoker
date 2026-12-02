@@ -26,3 +26,13 @@ fillers drawn as the real cigarette. `audit.py BUNDLE [clips]` measures every li
 
 Same session (`lab.py`, paths pointed at C:/HUH and .work/reach). `trace.py BUNDLE` measures the palm against the cigarette from a bundle;
 `full.py` draws the whole starts as GIFs; `chk.py` checks joins, contact and clearance (set GRIPS_ and WHAT first).
+
+## human (2026-12-01 evening, home PC: the human-motion pass and Joel's in-game fixes)
+
+Same session (`lab.py`, paths at H:/SPT4.1.X and .work/art_flap2; it reloads only pack/packfit: RESTART it after editing style_classic,
+reload golden with `reload_golden.py`). `c1` smoking-library idles before/after (INTENTS toggled per frame call) + GIFs; `c4` every move
+of the V smoking clip (peak share, place/turn/finger onsets); `c5` frame_check's measure on the smoking clips before/after; `c6` the pack's
+share of the view at the mouth per MOUTH_PITCH (no dip); `c7` screen height of pack/palms/tip through the starts; `c3` frame_check's
+measure on the pack-to-lighter join; `c8` the golden's shield wait (R / lighter arrival, flame); `c10` the discards' moves; `chk` /
+`full` = reach/chk.py and full.py with GRIPS_ / WHAT / SEGS_ switches; `old_consts` the pre-fix bump and tip for a baseline;
+`bump_cmp.py` the bump's speed / accel old vs new (standalone).

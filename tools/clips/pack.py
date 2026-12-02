@@ -91,11 +91,27 @@ PACKED = 5.56                       # the mouth start's own end
 GOLD_CUT = 0.60                     # a golden light-up begins this much sooner: its reveal opens with the hand letting go of the cigarette it had
                                     # put in the lips; behind a pack that hand was never there (Ignition.GoldenExtraSeconds is less by it)
 L_JOIN = 1.16                       # the left hand is the light-up's own again from here (light-up s)
+L_SHAPED = 0.45                     # share of the way from the pack's pocket to the lighter by which the left fingers hold the lighter (the
+                                    # human pass: fingers shape the grip on the way; in step with the arm, the ring finger was 5 mm in the
+                                    # lighter at 5.2-5.37 s on the V starts, frame_check 2026-12-01)
 M_THUMB, M_OPEN0, M_OPENED = 0.90, 0.98, 1.34
 M_LEAN, M_TAP1, M_TAP2 = 1.76, 1.97, 1.97 + 14 / 30
 M_NEAR, M_MOUTH, M_LET, M_OFF, M_SETTLED = 3.02, 3.30, 3.48, 3.76, 4.12
 M_SHUT0, M_SHUT, M_LOWER = 4.22, 4.58, 4.64
-MOUTH_PITCH, MOUTH_ROLL, MOUTH_DIP = 45.0, 195.0, 10.0
+# MOUTH_PITCH 45 -> 0 (Joel in game, 2026-12-01: "the pack goes under where i can see without freelooking ... raise it up to where the lips
+# are"): the lips sit below the undipped view (the game mostly drops the dip), so the pack is held along the cigarette's own line, in front
+# of the mouth instead of under it; the lips take the cigarette straight out (no swing). Lab c6.py, no dip, at the hand-over: 45 -> 62% of
+# the pack in view, centre at -0.06 of the screen's height; 0 -> 88%, 0.15 (the most there is: +-5 lower). Left wrist bend 27 (was 18).
+MOUTH_PITCH, MOUTH_ROLL, MOUTH_DIP = 0.0, 195.0, 10.0
+# Joel in game, 2026-12-01: "everything needs to be higher up so the player can see what is going on, not too high but not too low". The
+# head dip can't do it (the game mostly drops a clip's dip: Head Bobbing, see style_classic.DIP_LIGHT): through the pack's part both hands
+# are raised together by this much (camera frame, m), so every touch between them, the pack and the cigarette is as it was; it eases out
+# before anything meets the lips. Lab c7.py measured the pack at 0.24-0.37 of the screen's height, the left hand ~0.1 (0 the bottom edge).
+PACK_LIFT = (0.0, 0.045, 0.0)
+
+
+def _ramp(t, a, b):
+    return sc.ease((t - a) / (b - a))
 LENGTH = STOWED
 
 # --- the right hand after the pack (light-up seconds). 2026-12-01, Joel: once the cigarette is in the mouth the hand does not touch it: it
@@ -105,6 +121,7 @@ R_REST = 0.15                       # at rest, out of sight, by here
 R_GO = 0.84                         # s on the way from there to the shield (or the reveal's place)
 R_EYE = 0.145                       # the hand's bones stay this far from the eye on the way
 TAP_SHORT = 0.006                   # the taps stop this short of the clap pose (frame_check: the clap palm 7 mm into the left hand on the thin glove)
+PULL_SHORT = 0.003                  # the pull's one clap, the same (lab chk 2026-12-01: hands 0.8-1.2 mm into each other at 2.37 s)
 MOUTH_OFF = 0.060                   # drawn straight off the cigarette (3.8 cm of it is in the pack)
 SOUND_OUT, SOUND_OPEN, SOUND_DRAW, SOUND_CLOSE, SOUND_STOW, SOUND_SLAP = 0, 1, 2, 3, 4, 5
 
@@ -122,10 +139,16 @@ def _spring(pairs):
     return lambda x: float(f(x)) if t[0] * F_ < x < t[-1] * F_ else 0.0
 
 
-B_PACK = _spring([(-8, 0), (-3, -46), (-1, -22), (0, 0), (1, 7), (2, 6), (4, -20), (6, 8), (8, -4.5), (10, 1.6), (12, 0)])  # mm toward the palm
-B_TILT = _spring([(-8, 0), (-3, 12.5), (-1, 5), (0, 0), (1, -2), (2, -1.5), (4, 10.5), (6, -4.5), (8, 2.4), (10, -1), (12, 0)])  # deg, in the picture
-B_LID = _spring([(0, 0), (1, 8), (2, 24), (4, 4), (6, 12), (8, 2), (10, 4), (12, 0)])                                # deg, closing
-B_FINGERS = _spring([(0, 0), (1, -7), (3, 2), (5, -1.5), (8, 0)])                                                      # deg, the palm's fingers give
+# 2026-12-01 in game, Joel: "the bumping ... needs to be smoother". Was (12 frames of ringing, +7 -20 +8 -4.5 mm; the lid 8 24 4 12 deg):
+#   B_PACK [(-8, 0), (-3, -46), (-1, -22), (0, 0), (1, 7), (2, 6), (4, -20), (6, 8), (8, -4.5), (10, 1.6), (12, 0)]
+#   B_TILT [(-8, 0), (-3, 12.5), (-1, 5), (0, 0), (1, -2), (2, -1.5), (4, 10.5), (6, -4.5), (8, 2.4), (10, -1), (12, 0)]
+#   B_LID [(0, 0), (1, 8), (2, 24), (4, 4), (6, 12), (8, 2), (10, 4), (12, 0)]   B_FINGERS [(0, 0), (1, -7), (3, 2), (5, -1.5), (8, 0)]
+# Now: the same hits on the same frames, a shorter wind-up, the give and ring ~40% smaller and over half as long again, dying away.
+B_PACK = _spring([(-9, 0), (-4, -34), (-1, -14), (0, 0), (2, 5), (5, -11), (8, 4), (11, -1.5), (14, 0.5), (17, 0)])  # mm toward the palm
+B_TILT = _spring([(-9, 0), (-4, 9), (-1, 3.5), (0, 0), (2, -1.5), (5, 6), (8, -2.5), (11, 1), (14, -0.3), (17, 0)])  # deg, in the picture
+B_LID = _spring([(0, 0), (2, 7), (4, 15), (7, 5), (10, 8), (13, 2), (16, 2.5), (19, 0)])                            # deg, closing
+B_FINGERS = _spring([(0, 0), (2, -5), (4, 1.5), (7, -0.8), (10, 0)])                                               # deg, the palm's fingers give
+RING = 19 * F_                                                                                                    # the longest of them
 B_PALM = PchipInterpolator(np.array([-6, -3, 0, 1, 2, 4, 6]) * F_, [40.0, 58.0, 0.0, 7.5, 9.0, 28.0, 40.0])             # mm off the pack
 
 
@@ -261,12 +284,36 @@ class PackStart:
         """How far the cigarette stands above the others: level until the slap, then a quick jump that settles."""
         return thrown(t - T_SLAP, RAISE)
 
+    @staticmethod
+    def lift(clip, w_l, w_r):
+        """Both hands raised PACK_LIFT (camera frame) by their weights at t: everything they hold and touch rides with them."""
+        L, fr, ev, a, b = clip
+
+        def frame(t):
+            hands, props, flags, dip = fr(t)
+            wl, wr = w_l(t), w_r(t)
+            if wl == 0.0 and wr == 0.0:
+                return hands, props, flags, dip
+            up = np.asarray(PACK_LIFT)
+            return dict(hands, L=with_(hands["L"], move=tuple(up * wl)), R=with_(hands["R"], move=tuple(up * wr))), props, flags, dip
+        return L, frame, ev, a, b
+
     def build(self, base, name, golden=False, start=None):
         start = start or START
         if start == "mouth":
-            return self.reach(self.build_mouth(base, name, golden), base, name, golden, M_TAP2 + 0.90, M_LOWER + 0.36, STOWED)
+            # (the lift: up as the pack comes up; the right hand down as it goes to rest after the taps, the left on its way to the
+            # lips, which it reaches where it always did)
+            clip = self.lift(self.build_mouth(base, name, golden),
+                             lambda t: _ramp(t, 0.25, 0.85) * (1.0 - _ramp(t, M_NEAR - 0.55, M_NEAR)),
+                             lambda t: _ramp(t, 0.25, 0.85) * (1.0 - _ramp(t, M_TAP2 + 0.40, M_TAP2 + 0.85)))
+            return self.reach(clip, base, name, golden, M_TAP2 + 0.90, M_LOWER + 0.36, STOWED)
         # the draw, authored D_DRAW long, played in PULL_END
-        L, fr, ev, a, b = self.build_draw(base, name, golden)
+        # (the lift: the right hand down while it takes the cigarette to the lips and up again for the lid, the pack still up; both
+        # down as it goes away)
+        L, fr, ev, a, b = self.lift(self.build_draw(base, name, golden),
+                                    lambda t: _ramp(t, 0.25, 0.85) * (1.0 - _ramp(t, T_LOWER, T_LOWER + 0.40)),
+                                    lambda t: _ramp(t, 0.25, 0.85) * (1.0 - _ramp(t, T_PULL1, T_MOUTH - 0.12) * (1.0 - _ramp(t, T_LET + 0.08, T_REGRIP - 0.08)))
+                                    * (1.0 - _ramp(t, T_LOWER, T_LOWER + 0.40)))
         k = D_DRAW / PULL_END
 
         def tmap(tau):
@@ -306,10 +353,15 @@ class PackStart:
             if t < join:
                 # (out of sight: from the pack's pocket to the lighter's, already moving as the light-up has it)
                 u = sc.ease((t - gone) / (join - gone))
-                hands = dict(hands, L=blend(packed(t)[0]["L"], hands["L"], u))
+                a, b = packed(t)[0]["L"], hands["L"]
+                uf = sc.ease((t - gone) / (L_SHAPED * (join - gone)))
+                h = blend(a, b, u)
+                hands = dict(hands, L=with_(h, curls=sc.lerp_curls(a.curls, b.curls, uf), thumb_y=a.thumb_y + (b.thumb_y - a.thumb_y) * uf,
+                                            spreads={k: a.spreads.get(k, 0.0) + (b.spreads.get(k, 0.0) - a.spreads.get(k, 0.0)) * uf
+                                                     for k in set(a.spreads) | set(b.spreads)}))
             if t < D + JOIN_R + 0.07:
                 props = dict(props, cigarette=lips)
-            return hands, props, dict(flags, cigarette=True, lighter=bool(flags.get("lighter")) and t > gone + 0.05), dip
+            return hands, props, dict(flags, cigarette=True, lighter=bool(flags.get("lighter")) and t > gone + L_SHAPED * (join - gone)), dip
         back = self.join_back(name, golden)
         lips = frame0(JOIN_R + 0.07)[1]["cigarette"]
         first, end = frame(start)[0]["R"], frame0(back)[0]["R"]
@@ -497,7 +549,7 @@ class PackStart:
         r_low = with_(shut, move=(0.07, -0.12, -0.04))
         ra = Track([key(0.0, with_(s.entry_r, curls=dict(sc.RELAXED_R), thumb_y=0.0)), key(0.46, r_low, "pass"),
                     key(T_GRIP - 0.16, off(shut, 0.030, 0.012), "pass"), key(T_GRIP, shut)], flow=True)
-        slap = clap_r
+        slap = with_(clap_r, move=tuple(dn * PULL_SHORT))   # (stops short of the clap pose, as the mouth start's taps: TAP_SHORT)
 
         # the ways round: not through the pack or the left hand (bones against bones and the pack's box, the gloves' thickness off),
         # an easy wrist, the pack where the left hand has it at that moment
@@ -642,7 +694,7 @@ class PackStart:
         tl.pgrip = self.grip
         tl.keys("Pack", "vis", [(0.0, 1.0), (D - 0.06, 0.0)])
         tl.keys("Cig", "out", [(0.0, 0.0), (T_PULL0 + 0.5 * (T_PULL1 - T_PULL0), 1.0)])
-        tl.keys("PackLid", "rx", [(0.0, 0.0), (T_GRIP, 0.0), (T_OPENED, LID_OPEN)] + wobble(((T_SLAP, HIT2),), T_SLAP, T_SLAP + 0.4) + [(T_REGRIP, LID_OPEN), (T_SHUT, 0.0)])
+        tl.keys("PackLid", "rx", [(0.0, 0.0), (T_GRIP, 0.0), (T_OPENED, LID_OPEN)] + wobble(((T_SLAP, HIT2),), T_SLAP, T_SLAP + RING) + [(T_REGRIP, LID_OPEN), (T_SHUT, 0.0)])
         events = [(e[0] + D,) + tuple(e[1:]) for e in events0 if e[1] != "SmokerTimeline"]
         events += [(0.12, "SmokerPackSound", "", SOUND_OUT), (T_GRIP + 0.08, "SmokerPackSound", "", SOUND_OPEN),
                    (T_SLAP, "SmokerPackSound", "", SOUND_SLAP), (T_PULL0, "SmokerPackSound", "", SOUND_DRAW), (T_SHUT - 0.02, "SmokerPackSound", "", SOUND_CLOSE),
@@ -854,7 +906,7 @@ class PackStart:
         tl.pgrip = self.grip
         tl.keys("Pack", "vis", [(0.0, 1.0), (D - 0.06, 0.0)])
         tl.keys("Cig", "out", [(0.0, 0.0), (M_LET, 1.0)])
-        tl.keys("PackLid", "rx", [(0.0, 0.0), (M_OPEN0, 0.0), (M_OPENED, LID_OPEN)] + wobble(hits, M_TAP1, M_TAP2 + 0.4) + [(M_SHUT0, LID_OPEN), (M_SHUT, 0.0)])
+        tl.keys("PackLid", "rx", [(0.0, 0.0), (M_OPEN0, 0.0), (M_OPENED, LID_OPEN)] + wobble(hits, M_TAP1, M_TAP2 + RING) + [(M_SHUT0, LID_OPEN), (M_SHUT, 0.0)])
         events = [(e[0] + D,) + tuple(e[1:]) for e in events0 if e[1] != "SmokerTimeline"]
         events += [(0.12, "SmokerPackSound", "", SOUND_OUT), (M_OPEN0 + 0.04, "SmokerPackSound", "", SOUND_OPEN),
                    (M_TAP1, "SmokerPackSound", "", SOUND_SLAP), (M_TAP2, "SmokerPackSound", "", SOUND_SLAP),

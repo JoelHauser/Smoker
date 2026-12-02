@@ -63,7 +63,9 @@ namespace Smoker.Client
         private const float CancelBlend = 0.3f;
         private const float SegmentMargin = 0.2f;         // real seconds spare after a segment before the discard is due
         private const float NaturalSlack = 0.6f;          // the use ending this close to its expected end is not a cancel
-        private float _speed = 1.4f;
+        private float _speed = 1.4f;              // the pace the smoke plays at (without the segment's tempo)
+        private float _tempo = 1f, _tempo1, _tempo2;  // the current drag's or idle's own tempo (SegmentTempo) and the two before
+        private float _appliedTempo = 1f;            // the tempo ApplyPace last put into Animator.speed
         private bool _sawActive, _ending;
         private float _lastLeft = -1f, _lastLeftAt = -1f;
         private int _current = -1;
@@ -121,16 +123,38 @@ namespace Smoker.Client
         private bool _cigOut;               // the cigarette has left the pack (the timeline's Cig.out)
         private float _packAway = -1f;      // since when the pack is being put away outside the light-up's own timeline
 
+        private int _taps;                  // taps heard since the pack came out: the mouth start's first is the soft one
+
         /// <summary>Clip event: the pack handled (pack.py SOUND_*: 0 taken out, 1 lid opened, 2 cigarette drawn, 3 lid shut, 4 put
-        /// away). The cloth handling take for taking it out and putting it away; the card's own sounds (lid, draw) have no
-        /// recording yet and stay silent.</summary>
+        /// away, 5 tapped on the other hand). The cloth handling take for taking it out and putting it away; the lid and the taps
+        /// their own (picked by Joel 2026-12-01). The draw has no recording and stays silent. The mouth start taps twice,
+        /// "thump ... THUMP": its first plays softer; the pull's one clap is a full one.</summary>
         public void SmokerPackSound(int kind)
         {
-            if (kind == 0 || kind == 4)
+            var at = Pack != null && Pack.Root != null ? Pack.Root : Lighter;
+            switch (kind)
             {
-                SmokeAudio.Play(SmokeSound.Handle, Pack != null && Pack.Root != null ? Pack.Root : Lighter, true, 0.8f);
+                case 0:
+                    _taps = 0;
+                    SmokeAudio.Play(SmokeSound.Handle, at, true, 0.8f);
+                    break;
+                case 4:
+                    SmokeAudio.Play(SmokeSound.Handle, at, true, 0.8f);
+                    break;
+                case 1:
+                    SmokeAudio.Play(SmokeSound.PackOpen, at, true);
+                    break;
+                case 3:
+                    SmokeAudio.Play(SmokeSound.PackClose, at, true);
+                    break;
+                case 5:
+                    SmokeAudio.Play(SmokeSound.PackTap, at, true, TapLevel(_taps++, ClipLibrary.Pull));
+                    break;
             }
         }
+
+        /// <summary>How loud the n-th tap since the pack came out plays: the mouth start's first is the soft wind-up.</summary>
+        internal static float TapLevel(int n, bool pull) => !pull && n == 0 ? 0.6f : 1f;
 
         /// <summary>The pack each frame: during the light-up as its timeline says; any other time (a cancel, the end) its lid
         /// closes and it is hidden once off screen (or after a moment).</summary>
@@ -411,6 +435,8 @@ namespace Smoker.Client
             _palmKnown = false;
             _burnAt = -1f;
             _smokeEntered = false;
+            _tempo = _appliedTempo = 1f;
+            _tempo1 = _tempo2 = 0f;
             _jumpedAt = -10f;
             _sawActive = false;
             _ending = false;
@@ -619,7 +645,9 @@ namespace Smoker.Client
                 return;                         // a paused state: nothing to scale
             }
 
-            var want = SmokerPlugin.Pace.Value / stateSpeed;
+            var tempo = _smokeEntered && !_ending && PlayingSmoke(out _) ? _tempo : 1f;
+            var want = SmokerPlugin.Pace.Value * tempo / stateSpeed;
+            _appliedTempo = tempo;
             if (Mathf.Abs(_animator.speed - want) > 1e-4f)
             {
                 _animator.speed = want;
@@ -1124,7 +1152,8 @@ namespace Smoker.Client
 
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
             var speed = Mathf.Abs(state.speed * state.speedMultiplier * _animator.speed);
-            _speed = speed > 0.01f ? speed : 1f;
+            _speed = speed > 0.01f ? speed / _appliedTempo : 1f;    // the pace: the measured speed carries the applied tempo
+            _tempo = 1f;
 
             if (ended >= 0 && ended == _gripOut)
             {
@@ -1148,7 +1177,7 @@ namespace Smoker.Client
             for (var i = 0; i < _segments.Length; i++)
             {
                 var s = _segments[i];
-                var length = (s.End - s.Start) / _speed;
+                var length = (s.End - s.Start) / (_speed * SegmentTempo.Min);    // it must fit at the slowest tempo
                 if (s.Hold)
                 {
                     hold = i;
@@ -1184,7 +1213,7 @@ namespace Smoker.Client
             }
 
             // an idle that would leave no room for another drag is only worth it when no drag fits at all
-            var roomy = idles.FindAll(i => (_segments[i].End - _segments[i].Start) / _speed + minDragLength <= budget);
+            var roomy = idles.FindAll(i => (_segments[i].End - _segments[i].Start) / (_speed * SegmentTempo.Min) + minDragLength <= budget);
 
             int next;
             var gripIn = Array.FindIndex(_segments, x => x.GripIn);
@@ -1196,7 +1225,7 @@ namespace Smoker.Client
             {
                 next = gripIn;          // the light-up handed over in the V: into this smoke's grip first
             }
-            else if (forcedIndex >= 0 && (_segments[forcedIndex].End - _segments[forcedIndex].Start) / _speed <= budget)
+            else if (forcedIndex >= 0 && (_segments[forcedIndex].End - _segments[forcedIndex].Start) / (_speed * SegmentTempo.Min) <= budget)
             {
                 next = forcedIndex;
             }
@@ -1210,6 +1239,14 @@ namespace Smoker.Client
             }
 
             var chosen = _segments[next];
+            _tempo = SegmentTempo.Pick(UnityEngine.Random.value, chosen.Drag || chosen.Idle, _tempo1, _tempo2);
+            if (_tempo != 1f)
+            {
+                _tempo2 = _tempo1;
+                _tempo1 = _tempo;
+            }
+
+            ApplyPace();
             _prevIdle = chosen.Idle;
             if (chosen.Idle)
             {
@@ -1231,7 +1268,7 @@ namespace Smoker.Client
             _history.Add(chosen.Name);
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: smoking {chosen.Name} ({(known ? $"{left:0.0}s" : "unknown time")} of the cigarette left, " +
+                SmokerPlugin.Log.LogInfo($"Smoker: smoking {chosen.Name} at tempo {_tempo:0.00} ({(known ? $"{left:0.0}s" : "unknown time")} of the cigarette left, " +
                                            $"clips at {_speed:0.00}x, the discard starts {Lead():0.0}s before the end)");
             }
 

@@ -502,6 +502,13 @@ def golden_clip(style, gold, base, name=None, base_name=None):
     r_join = frame(GOLD_AT + join)[0]["R"]
     r_open = style.r_at_mouth(style_classic.DIP_LIGHT, style.placed_dir(), CIG_OPEN, style_classic.CIG_OPEN_SPREAD)[0]
     keys = gold.right_keys(hands0["R"], r_open, r_join, P)
+    # (human pass, 2026-12-01: the hand was at the shield R_THERE, 0.9 s before the lighter came (the left hand only comes back up at the
+    # interlude's end, then makes the base's own way to the tip): it takes its time instead, a slower relaxed return that ends where the
+    # base's own replay lets it go (LENGTH + join), the lighter arriving with it. The clip's length is unchanged.)
+    if keys[-1][0] == LENGTH and keys[-2][0] == R_THERE:
+        # (it decelerates out of letting go and settles into the shield over ~1.4 s, arriving with the lighter. Tried: rest, then one
+        # "reach" over the last 0.55 s: clear_keys put a waypoint 0.1 s after the rest, a 3.7 cm jolt; not taken)
+        keys = keys[:-2] + [key(LENGTH + join, r_join, "smooth")]
     lighter0 = props0.get("lighter")
 
     def obstacles(u):
@@ -556,7 +563,7 @@ def golden_clip(style, gold, base, name=None, base_name=None):
             out = frame(t - LENGTH)
             if t < GOLD_AT + LENGTH + join:
                 hands = dict(out[0])
-                hands["R"] = r_join
+                hands["R"] = right.at(t - GOLD_AT)
                 out = (hands,) + tuple(out[1:])
             if style_grip == "cupped" and t - LENGTH < 1.6 and out[1]["cigarette"][0] == "pose":
                 props = dict(out[1])
