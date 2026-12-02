@@ -17,7 +17,12 @@ a. Joel's word in game on: the smoother bump, the pack raised while tapping, the
    Previews: docs/previews/2026-12-01-ingame-fixes (full_mouth_v / full_pull_v; before_after_v_* = old | new).
 b. The light-up higher (Joel: "everything higher"): LIP_DIR_LIGHT 0.46 needs the SurvL refitted first. What failed at 0.46 (build3.log):
    "surv rest" skin to part 38 mm (no thumb rest), "on the lever at the tip" -2.7 mm, the cap 10 mm in the left index 5.77-8.50
-   (frame_check3). Look at style_tools.start_surv: the grip-height loop (dz), thumb_grip's spots / rolls (-20, 0, 20), seat().
+   (frame_check3). INVESTIGATED 2026-12-02 00:00 (lab c13.py: a style BUILT at 0.46: Tools.__init__ fits the lighter pose, tip and shield
+   from LIP_DIR_LIGHT, so overriding lip_light at run time (c12.py) changes nothing): reproduced exactly (rest 38 mm, "cup for the surv"
+   moved 35 mm, wrist 56/26/65). thumb_grip rolls -40..40 (c13 ROLLS_): the lever fits better (-0.8 mm at the tip, was -2.7) but the rest
+   is still 39 mm off and the cup moves 42 mm, wrist 55/26/54: at the steeper cigarette the SurvL's tall body and cap sit where the
+   shield hand goes. Not a search-width problem: the SurvL needs its own lighting pose (held lower / turned, or a per-tool lips angle
+   with its golden and pack hand-over following). Even at 0.34 its thumb_grip misses 19-31 mm (the touch() fits rescue the thumb).
 c. The left wrist bends 42 deg for ~0.1 s at the mouth draw-off (MOUTH_PITCH 0; was 32): a draw-off path that turns the pack as it
    comes off, or a hold a little lower at the hand-over.
 d. Motion pass, the rest: "reach"/"leave" on real contacts (pack, lighter), finger pressure/release on the pack and lighter, the discards'
