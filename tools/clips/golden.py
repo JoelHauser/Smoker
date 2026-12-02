@@ -189,7 +189,7 @@ class Golden:
         # same way round in the lips (Style.canon_roll), so nothing turns it to show the stamp (Joel, 2026-11-28)
         was = s.held_grip
         s.using("pinch")
-        take, _, (_, lip_rot) = s.grip_mouth(0.0, style_classic.LIP_DIR_LIGHT)
+        take, _, (_, lip_rot) = s.grip_mouth(0.0, s.lip_dir_light)
         s.using(was)
         dirs = []
         for az in (-60, -40, -20, 0, 20, 40, 60):

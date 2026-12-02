@@ -168,19 +168,68 @@ def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
     print(f"   continuity worst {worst:.2f} cm; opposite-sign curves at boundaries {flipped}")
 
 
-def tool_plan(style, args, matches=True):
-    """The tool light-ups to build: all of them, or (checking only) just the ones asked for."""
+# the SurvL's light-ups (and their goldens) are built by a second style made at style_classic.LIP_DIR_SURV (Joel, 2026-12-02:
+# the others' cigarette lies steeper, LIP_DIR_LIGHT; the SurvL's fits break there)
+SURV_STARTS = ("smoker_start_surv", "smoker_start_surv_b")
+STYLE_TABLES = ("reports", "lips_window", "contact_times", "moments", "timelines", "tracks", "tool_grips")
+
+
+def style_for(name, style, surv_style):
+    return surv_style if surv_style is not None and name.startswith(SURV_STARTS) else style
+
+
+ROLL_OVER = 0.6
+
+
+def rolled_onto(clip, deg):
+    """The clip with the cigarette in the hand turned deg about itself over its last ROLL_OVER s. The two styles' canon_roll differ by
+    ~5 deg (V, cupped), and the smoking clips have the main one's: the SurvL's cigarette snapped by that at the end (2026-12-02)."""
+    from style_classic import ease
+    length, frame, events, bi, bo = clip
+
+    def rframe(t):
+        hands, props, flags, dip = frame(t)
+        c = props.get("cigarette")
+        u = ease((t - (length - ROLL_OVER)) / ROLL_OVER)
+        if u > 0.0 and c is not None and c[0] == "hand":
+            q = rigfk.qmul(np.asarray(c[2][1], float), rigfk.qaxis((0.0, 0.0, 1.0), deg * u))
+            props = dict(props, cigarette=("hand", c[1], (c[2][0], q)))
+        return hands, props, flags, dip
+    return length, rframe, events, bi, bo
+
+
+def merge_tables(style, surv_style):
+    """The per-clip tables the checks and pack.register read, for the clips surv_style built (every key naming the SurvL)."""
+    if surv_style is None:
+        return
+    for table in STYLE_TABLES:
+        src = getattr(surv_style, table, None)
+        if not src:
+            continue
+        dst = getattr(style, table, None)
+        if dst is None:
+            dst = {}
+            setattr(style, table, dst)
+        for k, v in src.items():
+            if "surv" in k:
+                dst[k] = v
+
+
+def tool_plan(style, args, matches=True, surv_style=None):
+    """The tool light-ups to build: all of them, or (checking only) just the ones asked for. The SurvL's by surv_style."""
+    surv = surv_style if surv_style is not None else style
     want = {n[:-10] if n.endswith("_goldencig") else n for n in args.only.split(",")} if (args.only and args.check) else set(TOOL_STARTS)
     if getattr(args, "skip_matches", False) or not matches:
         want -= set(MATCH_CLIPS)
-    makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": style.start_surv,
-              "smoker_start_zibbo_b": lambda: style.start_zibbo(double=True), "smoker_start_surv_b": lambda: style.start_surv(double=True),
+    makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": surv.start_surv,
+              "smoker_start_zibbo_b": lambda: style.start_zibbo(double=True), "smoker_start_surv_b": lambda: surv.start_surv(double=True),
               "smoker_start_match": style.start_match, "smoker_start_hunt": lambda: style.start_match(hunt=True)}
     out = {}
     for name in TOOL_STARTS:
         if name in want:
             print(f"building {name}", flush=True)
             out[name] = ("smoker_start", makers[name]())
+    merge_tables(style, surv_style)
     return out
 
 
@@ -238,18 +287,25 @@ def main():
     ref_name = "smoker_smoke_1"
     ref = rigfk.Pose(rest, parent, chans[ref_name], decoded[ref_name][1].copy())
     rig = choreo.Rig(rest, parent, ref, 0)
-    style = style_tools.Tools(rig, args.art)
-    # the hands where the game first shows them (the shipped light-up's frame 0; the shipped abort holds the same pose)
-    style.set_entry(rigfk.Pose(rest, parent, chans["smoker_start"], decoded["smoker_start"][1]))
     # the tools' grips and contacts are fitted on the game's glove meshes (the thickest tops': handset.FIT)
     import grasp
     import handset
     import lab
+    import style_classic
     scene0 = lab.Scene(args.spt, BASE, rig, chans["smoker_start"])
     grasp.CACHE = os.path.join(args.art, "fitcache")
-    style.probe = grasp.Probe(scene0, rig, chans["smoker_start"], build.base_row(rig, chans["smoker_start"]),
-                              handset.load(args.spt, handset.FIT + [handset.DEFAULT]))
-    style.fit_match_grip()
+    probe = grasp.Probe(scene0, rig, chans["smoker_start"], build.base_row(rig, chans["smoker_start"]),
+                        handset.load(args.spt, handset.FIT + [handset.DEFAULT]))
+
+    def make_style(lip_dir=None):
+        st = style_tools.Tools(rig, args.art, lip_dir)
+        # the hands where the game first shows them (the shipped light-up's frame 0; the shipped abort holds the same pose)
+        st.set_entry(rigfk.Pose(rest, parent, chans["smoker_start"], decoded["smoker_start"][1]))
+        st.probe = probe
+        st.fit_match_grip()
+        return st
+    style = make_style()
+    surv_style = make_style(style_classic.LIP_DIR_SURV) if tuple(style_classic.LIP_DIR_SURV) != tuple(style.lip_dir_light) else None
     import pack
     packer = None if args.no_pack else pack.PackStart(style)
     if packer is not None:
@@ -260,12 +316,15 @@ def main():
     # clip name -> (the base clip it is built on: bindings, blend-in/out source; the clip)
     import golden
     gold = golden.Golden(style)
+    surv_gold = golden.Golden(surv_style) if surv_style is not None else gold
     plan = {"smoker_abort": ("smoker_abort", style.abort())}
     for grip, suf in GRIPS.items():
         print(f"grip {grip}", flush=True)
         style.using(grip)
+        if surv_style is not None:
+            surv_style.using(grip)
         starts = {"smoker_start": ("smoker_start", style.start("shield")), "smoker_start_b": ("smoker_start", style.start("twostrike")),
-                  "smoker_start_c": ("smoker_start", style.start("open")), **tool_plan(style, args, grip == "v")}
+                  "smoker_start_c": ("smoker_start", style.start("open")), **tool_plan(style, args, grip == "v", surv_style)}
         def copy_tables(src, dst):
             """The per-clip tables the checks read, for a second wrapping of the same light-up (pack.register then shifts each)."""
             for table in ("lips_window", "contact_times", "moments", "timelines", "tracks"):
@@ -274,12 +333,17 @@ def main():
                     tab[dst] = list(tab[src]) if isinstance(tab[src], list) else tab[src]
 
         for n, (base, clip) in starts.items():
-            clip = style.rolled(clip, grip)
-            if suf and n + suf not in style.lips_window and n in style.lips_window:
-                style.lips_window[n + suf] = style.lips_window[n]
+            st = style_for(n, style, surv_style)
+            clip = st.rolled(clip, grip)
+            if st is not style:
+                clip = rolled_onto(clip, (style.canon_roll()[grip] - st.canon_roll()[grip] + 180.0) % 360.0 - 180.0)
+            for s_ in {id(style): style, id(st): st}.values():
+                if suf and n + suf not in s_.lips_window and n in s_.lips_window:
+                    s_.lips_window[n + suf] = s_.lips_window[n]
             if not args.lightups_only and n + suf + "_goldencig" in GOLD:
                 print(f"  golden {n + suf}", flush=True)
-                gclip = golden.golden_clip(style, gold, clip, n + suf + "_goldencig", n + suf)
+                gclip = golden.golden_clip(st, surv_gold if st is surv_style else gold, clip, n + suf + "_goldencig", n + suf)
+                merge_tables(style, surv_style)
                 if packer is not None:
                     gname = n + suf + "_goldencig"
                     if gname + pack.PULL_SUFFIX in VARIANTS:
@@ -306,6 +370,8 @@ def main():
             plan[n + suf] = ("smoker_flick", style.rolled(style.flick(k), grip))
         plan["smoker_lower" + suf] = ("smoker_abort", style.rolled(style.lower(), grip))
     style.using("v")
+    if surv_style is not None:
+        surv_style.using("v")
     if args.lightups_only:
         if not args.check:
             sys.exit("--lightups-only is for checks (--check): a written bundle needs every clip")

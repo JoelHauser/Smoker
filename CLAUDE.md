@@ -3,7 +3,44 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
-## PICK UP HERE (2026-12-01 night, home PC): IN-GAME FIXES + HUMAN-MOTION PASS, PART 1
+## PICK UP HERE (2026-12-02, work laptop): PER-LIGHTER ANGLE, THUMB ON THE LID, TOSS RETURN
+
+STATE: source only. NO bundle built, not installed, not seen in game. Build 5 (below) is still what is installed and Joel has NOT run it yet:
+he judges build 5 first. Client unchanged (181 tests pass), clip lengths unchanged.
+1. Light-up higher, PER LIGHTER (Joel chose it): LIP_DIR_LIGHT 0.34 -> 0.46 for everything but the SurvL, which keeps 0.34 (LIP_DIR_SURV).
+   The angle is the style's own (style.lip_dir_light). author.py makes a second Tools at LIP_DIR_SURV for the SurvL's clips and goldens
+   (SURV_STARTS, style_for, merge_tables). Lit tip, no dip: 0.334 -> 0.369 of the screen, V and cupped, disposable and Zibbo (lab h1.py).
+   Two traps fixed on the way: the shield is fitted in light_thumbs, so cup_for calls it first (a style that never built a disposable
+   cupped from Classic's old shield: 61 mm, wrist 69); _match_grip edits PINCH in place, so it now starts from PINCH_START.
+   Proof: the SurvL's plain light-ups (1 and 2 presses, 3 grips) equal 43b4750 exactly, fingers too (dumpsurv / cmpsurv).
+2. Thumb on the lid (mouth start): THUMB_OPEN_EASE 1.5, THUMB_CLOSE_EASE 2.0: in the lid 4.5 -> 2.3 mm at most in the flip and close, gaps
+   up to 1.8 mm at moments, every glove touching (lab g1/g2.py). 4 and 6 floated it 1-7 mm off every glove: depth alone had called
+   that better. Measure the gap too.
+3. Discards: the way back down is "arm" (both hands). Same path exactly, only the turn and fingers trail; slight.
+4. TRIED AND UNDONE: the left wrist at the mouth draw-off (still 42 / 32). Rolling and turning the pack once 4 cm off put the cigarette
+   through its walls: it needs ~5.6 cm to be out. Joel never complained about this wrist: leave it unless he does.
+PREVIEW TRAP: a plain light-up (no pack) opens with the V at the lips and the hand swinging past the eye: not in game, the pack replaces it.
+   Always render with the pack (full.py). The quick turn of the hand off the shield after the flame (V 402 deg/s peak) IS in the clips; not judged.
+JOEL on docs/previews/2026-12-02/old_new_mouth_v.gif and old_new_pull_v.gif (V, disposable): "both of those gifs look great". Next judgement is in game.
+CHECKED (lab chk_full.py: 60 clips, 3 grips, every lighter but matches, goldens, both pack starts; .work/reach/chk_full.txt): no hands overlap, seams <=
+   0.23 mm, light-up after the pack identical, SurvL R wrist no longer 69. It stops 3 s into the light-up and does not check fingers on the tools.
+FOUND by author.py --check: the SurvL's end -> smoking clip turned the cigarette 5 deg (V, cupped): the styles' canon_roll differ. author.py
+   rolled_onto spreads it over the clip's last 0.6 s (so the SurvL's last 0.6 s is no longer identical to 43b4750: the roll only).
+   Re-run with the fix: V 5.0 -> 0.0 deg, cupped 4.9 -> 0.4 (as every other lighter), no crash (author.py --check --skip-matches --only
+   smoker_start_surv). That run built only the SurvL of the tool lighters and wrote no bundle; chk_full ran before rolled_onto.
+COMPARED with 43b4750 (sumchk.py, 60 clips): nothing worse by more than 0.3 mm / 3 deg of bend / 10 cm/s; only the left hand's turn in the mouth start,
+   V and pinch: taps 410 -> 423, mid 363 -> 375 deg/s (the pack at the mouth follows the higher cigarette). The golden Zibbo pinch's left
+   wrist 81 was there before.
+STOPPED HERE (2026-12-02 15:50): everything coded today is checked as far as it can be without a bundle. Nothing half-edited.
+NEXT:
+a. Joel tries build 5 in game (installed at home; its list is in the section below).
+b. Home: pull, build the bundle (author.py --skip-matches, .work/art_flap2), audit.py, frame_check (fingers on the Zibbo / disposable at 0.46 and the
+   SurvL have NOT been checked from a bundle; build 3 is the only 0.46 bundle there has been). Install only when Joel says so, EFT closed, pair backed up.
+c. Then in game: the light-up's height, the thumb on the lid, the SurvL, the toss.
+d. Not started: reach / leave on real contacts, finger pressure, the golden flourish, a page of takes for the take-out sound (SOUND_DRAW).
+Scripts: tools/clips/packlab/reach2 (lab2.py = the lab with surv_style; g1 / g2 thumb gap, h1 height, dumpsurv_new + cmpsurv, chk_full, sumchk); work laptop paths.
+
+## BEFORE THAT (2026-12-01 night, home PC): IN-GAME FIXES + HUMAN-MOTION PASS, PART 1
 
 STATE: committed and pushed at the end of the 2026-12-01 night run (Joel's shutdown timer; he asked for the commit + push no matter what).
 Local tag `human-pass-baseline` = afcc0bf (before any of this).
