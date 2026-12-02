@@ -3,6 +3,39 @@
 Repo: JoelHauser/Smoker (git remote `smoker`). Work on `fp-animation-polish`; push it to `smoker` `main`
 (`git push smoker fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
+## HOW TO WORK: FASTER, SAME QUALITY (Joel, 2026-12-02: "how can we get this to go faster" / "i dont want to lose quality")
+
+Rules, from now on:
+1. Work on what Joel would notice in game: his reports first, then clipping, snapping, floating. Don't chase a number he never complained about
+   (2026-12-02: a wrist bend nobody saw cost hours and was undone).
+2. Know what a check can't see BEFORE trusting it. Don't call a thing done, unchanged or clear until that exact thing was measured. Contact is both ways:
+   depth AND gap, on every glove in the probe. A prop in another prop: measure it against the walls, not only once it is out.
+3. After each change the QUICK check (one grip, one lighter, the part touched; minutes). The FULL check once, at the end, before every push, on the final
+   code: every grip, every lighter but matches, goldens, both pack starts. Any edit to the clips after it: rerun what the edit touches.
+4. Baseline first: take the old code's numbers before editing (a worktree of the last commit), so new and old problems are told apart at once.
+5. Never idle beside a long run: start the next item. A run uses a FROZEN copy of the code (a worktree or copy at that state), never the tree being edited
+   (the lab reloads pack / packfit on every command). One script at a time per lab: two run.sh waiting overwrite each other's cmd.py / out.txt.
+6. Long checks print as they go (flush) and say how far they are. Give Joel an ETA only from a measured run, or say it is a guess.
+7. An edit to author.py is run through author.py --check before a push. A second style or lab object in one process: look for state shared through module
+   globals or filled in lazily (PINCH and the shield, 2026-12-02).
+8. Previews: always with the pack, whole (not cut off mid-move), old | new, and looked at from start to end before Joel sees them.
+9. Bundle builds, frame_check: unattended on the home PC where possible (audit.py, frame_check and the game stay the judges). Never from saved clips.
+10. Updates to Joel: short, plain, what is done / running / left. No questions he can only answer from the game before he has seen it.
+
+Checks every full pass must include (each one missed something on 2026-12-02):
+- thumb / fingers on a part they should touch: deepest and widest gap per glove (reach2/g1.py); the cigarette inside the pack's walls until it is really out;
+- every join a clip crosses, the cigarette's roll too (author.py's continuity lines: every light-up's end -> its smoking clip <= 0.5 deg);
+- what should NOT have changed: dump and compare, fingers and roll included (dumpsurv_new.py + cmpsurv.py are the pattern).
+
+TO BUILD FIRST (NOT DONE; the rules above need no code, these do):
+a. The full check split over several processes by grip and lighter. Prove it: run it once both ways, every number equal, else keep the slow one. Start with
+   3-4 jobs and watch the memory (14 jobs beside EFT ran Windows out of it; each lab is its own process).
+b. Built light-ups saved and reused by the LAB only, keyed by a hash of every tools/clips source, the ART inputs, the base bundle and the grip /
+   lighter / variant: any difference rebuilds. Prove it: a reused clip equals a rebuilt one exactly. Never read by author.py's real builds. (A lab restart
+   now re-solves each grip's light-up: ~12 min.)
+c. A quick-check script for rule 3.
+Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
+
 ## PICK UP HERE (2026-12-02, work laptop): PER-LIGHTER ANGLE, THUMB ON THE LID, TOSS RETURN
 
 STATE: source only. NO bundle built, not installed, not seen in game. Build 5 (below) is still what is installed and Joel has NOT run it yet:
