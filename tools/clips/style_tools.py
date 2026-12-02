@@ -100,6 +100,7 @@ ZIBBO_RAISE = float(os.environ.get("ZIBBO_RAISE", "0.014"))
 
 PINCH_GAP = float(os.environ.get("PINCH_GAP", "0.0185"))   # thumb tip to index tip, pinching a match (m)
 PINCH = {1: (0, 20, 20), 2: (26, 40, 26), 3: (64, 82, 50), 4: (74, 86, 52), 5: (80, 84, 50)}
+PINCH_START = dict(PINCH)
 PINCH_OPEN = {1: (-10, 10, 8), 2: (12, 20, 12), 3: (22, 34, 20), 4: (40, 50, 30), 5: (46, 50, 30)}
 # reaching in to pick from a box in the left palm: thumb, index and middle open, ring and little tucked as in the
 # pinch (open to PINCH_OPEN's 40-50 deg, the right little tip went 10-16 mm into the left palm, 1.36-1.72 s)
@@ -146,8 +147,8 @@ def _once(fit):
 
 
 class Tools(Classic):
-    def __init__(self, rig, art_dir):
-        super().__init__(rig)
+    def __init__(self, rig, art_dir, lip_dir=None):
+        super().__init__(rig, lip_dir)
         with open(os.path.join(art_dir, "tools.json")) as fh:
             self.G = {k: (np.array(v, float) if isinstance(v, list) else v) for k, v in json.load(fh).items()}
         if not self.G.get("_game"):
@@ -691,6 +692,11 @@ class Tools(Classic):
         """The Crickent's shield hand itself (shield.py), moved and turned as little as it takes to stand
         clear of this tool's open lid or cap and of the left hand at each of frames_: [(left hand, tool state)]. The
         fingers are never changed."""
+        if self.probe is not None and not hasattr(self, "_ck_thumbs"):
+            # the shield is fitted round the disposable's final left hand (light_thumbs); a style that builds only tool light-ups
+            # (the SurvL's, made at LIP_DIR_SURV) must fit it too, or it cups from Classic's first, unfitted shield
+            # (2026-12-02: the SurvL's cup moved 61 mm, right wrist 69 deg, against 7 mm / 50 when the disposable came first)
+            self.light_thumbs(self.l_light)
         base = self.shield
         rep = []
         out = grasp._cached(grasp._key("cup_for v2", base, tool, np.asarray(grip[0]), np.asarray(grip[1]),
@@ -1876,6 +1882,9 @@ class Tools(Classic):
     def _match_grip(self):
         """The match in the right palm's frame: held near its tail between the thumb and index pads, pointing out
         past the fingertips. From the pinch curls' fingertip positions in the palm frame (rig FK)."""
+        # PINCH is fitted in place below: start from the pose as written, or a second Tools in one run (the SurvL's) refits the first's
+        PINCH.clear()
+        PINCH.update(PINCH_START)
         rig = self.rig
         h = Hand((0.1, -0.15, 0.3), (-0.35, 0.72, 0.58), (-0.62, -0.05, 0.78), (0.75, -0.65, 0.05), PINCH)
         pts = self.hand_points_cam("R", h)

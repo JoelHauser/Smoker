@@ -123,6 +123,10 @@ R_EYE = 0.145                       # the hand's bones stay this far from the ey
 TAP_SHORT = 0.006                   # the taps stop this short of the clap pose (frame_check: the clap palm 7 mm into the left hand on the thin glove)
 PULL_SHORT = 0.003                  # the pull's one clap, the same (lab chk 2026-12-01: hands 0.8-1.2 mm into each other at 2.37 s)
 MOUTH_OFF = 0.060                   # drawn straight off the cigarette (3.8 cm of it is in the pack)
+# the left thumb opened this much (deg on its joints, a third at the base) from the approved stills, shutting / flipping the lid: a little
+# only. 4 and 6 took it right off the lid on every glove (lab g1, 2026-12-02)
+THUMB_CLOSE_EASE = 2.0
+THUMB_OPEN_EASE = 1.5
 SOUND_OUT, SOUND_OPEN, SOUND_DRAW, SOUND_CLOSE, SOUND_STOW, SOUND_SLAP = 0, 1, 2, 3, 4, 5
 
 
@@ -819,9 +823,13 @@ class PackStart:
         def left_at(t):
             h = left.at(t)
             if M_THUMB - 0.12 < t < M_OPENED + 0.14:
-                h = self.with_thumb(h, self.thumb_table("open", min(self.lid_m(t), 60.0)), thumb_w(t, M_THUMB, M_OPENED))
+                x = np.array(self.thumb_table("open", min(self.lid_m(t), 60.0)), float)
+                x[:3] -= THUMB_OPEN_EASE * np.array([0.3, 1.0, 1.0])
+                h = self.with_thumb(h, x, thumb_w(t, M_THUMB, M_OPENED))
             elif M_SHUT0 - 0.12 < t < M_SHUT + 0.14:
-                h = self.with_thumb(h, self.thumb_table("close", self.lid_m(t)), thumb_w(t, M_SHUT0, M_SHUT))
+                x = np.array(self.thumb_table("close", self.lid_m(t)), float)
+                x[:3] -= THUMB_CLOSE_EASE * np.array([0.3, 1.0, 1.0])
+                h = self.with_thumb(h, x, thumb_w(t, M_SHUT0, M_SHUT))
             return self.rung(with_(h, move=tuple(sc.life(t, D, 0.0009))), t, hits, dn)
 
         # the right hand: down out of the way, up under the pack for the two taps, back down to rest, then straight to the lips

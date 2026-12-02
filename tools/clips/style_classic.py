@@ -583,7 +583,10 @@ DIP_LIGHT = 0.0
 # (2026-12-01: tried 0.46 (24.5 deg) for Joel's "everything higher": the tip rose 0.33 -> 0.37 of the screen, the disposable and Zibbo
 # fitted better, but the SurvL's fits broke (its thumb rest 38 mm off the tool, the cap 10 mm in the left index for the whole flame,
 # frame_check3). Back to 0.34 until the SurvL is refitted for a steeper cigarette.)
-LIP_DIR_LIGHT = (0.12, 0.34, 1.0)
+# 2026-12-02 (Joel: "per-lighter angle"): 0.46 for every light-up but the SurvL's, which keeps 0.34 (LIP_DIR_SURV): author.py builds
+# the SurvL's clips (and their goldens) with a second Tools made at that angle, so they are exactly the ones fitted before.
+LIP_DIR_LIGHT = (0.12, 0.46, 1.0)
+LIP_DIR_SURV = (0.12, 0.34, 1.0)
 LIP_DIR_DRAG = (0.30, -0.12, 0.95)     # taken to the lips from the right hand
 GRIP_LIP_DIR = {"pinch": (0.17, -0.04, 1.0), "cupped": (0.10, -0.36, 1.0)}     # the drags of the pinch and cupped grips
 # (cupped, 2026-11-29: was (0.20, -0.12, 1.0): wrist 74 / 23 / 74 deg at the lips)
@@ -593,12 +596,14 @@ LIP_DIR_SIDE = (0.48, -0.06, 0.87)     # the side drag: more across the mouth, f
 class Classic(Style):
     name = "classic"
 
-    def __init__(self, rig):
+    def __init__(self, rig, lip_dir=None):
         super().__init__(rig)
         self._mouth_roll = {}
+        # the cigarette's line in the lips while lighting (LIP_DIR_LIGHT; the SurvL's style is made at LIP_DIR_SURV)
+        self.lip_dir_light = tuple(lip_dir) if lip_dir is not None else LIP_DIR_LIGHT
         # the light: the tip in the upper flame; the lighter's yaw/tilt/lean picked for an easy left wrist with the
         # thumb, cocked or on the wheel, off the eye's line of sight to the tip and the flame
-        self.lip_light = self.mouth(DIP_LIGHT, LIP_DIR_LIGHT)
+        self.lip_light = self.mouth(DIP_LIGHT, self.lip_dir_light)
         tip = choreo.cig_point(*self.lip_light, (0, 0, LIT))
         best = None
         # The flame burns upright whatever the lighter's tilt (SmokeEvents keeps it world-up), so the lighter
@@ -892,7 +897,7 @@ class Classic(Style):
     # forearm twist): it brings it to the lips as for a drag, and the lips raise it as the hand leaves, lower it again before
     # the hand is back. A turn about the filter's end, which stays where it is.
     def placed_dir(self):
-        return GRIP_LIP_DIR["cupped"] if self.held_grip == "cupped" else LIP_DIR_LIGHT
+        return GRIP_LIP_DIR["cupped"] if self.held_grip == "cupped" else self.lip_dir_light
 
     def lips_track(self, take):
         """t -> the cigarette's pose while the lips alone hold it."""
@@ -901,13 +906,13 @@ class Classic(Style):
             return lambda t: ("pose", pos, rot)
         rig = self.rig
         axis = rigfk.qrot(rot, np.array([0.0, 0.0, 1.0]))
-        want = rig.dir_to_root(nrm(LIP_DIR_LIGHT))
+        want = rig.dir_to_root(nrm(self.lip_dir_light))
         ax = np.cross(axis, want)
         ang = math.degrees(math.atan2(float(np.linalg.norm(ax)), float(np.dot(axis, want))))
         # it turns about the lips: raised, its filter lies exactly where every other grip's does (turned about the filter's end it
         # was 3.3 mm off, and the golden pinch that takes it there jumped by that: 2026-11-29)
         end = lambda p, q: p + rigfk.qrot(q, preview.cig_local(q, (0.0, 0.0, 0.0)))
-        low, high = end(pos, rot), end(*self.mouth(DIP_LIGHT, LIP_DIR_LIGHT))
+        low, high = end(pos, rot), end(*self.mouth(DIP_LIGHT, self.lip_dir_light))
 
         def at(t):
             u = ease((t - 0.98) / 0.35) * (1.0 - ease((t - (take - 0.42)) / 0.3))
@@ -1514,7 +1519,7 @@ class Classic(Style):
             follow = turned(relax, flex=52 * k, dev=dv, twist=-16 * k, move=(0.03, -0.085, 0.065))
             ease_off = with_(follow, move=(0.004, 0.012, -0.012))
             keys = [key(0.0, relax), key(0.18, relax), key(0.54, cock, "out", (0.0, 0.008, 0.0)), key(0.70, with_(cock, move=(0.0, 0.002, -0.002))),
-                    key(0.88, snap, "in"), key(1.08, follow, "out"), key(1.26, ease_off), key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
+                    key(0.88, snap, "in"), key(1.08, follow, "out"), key(1.26, ease_off), key(down, self.entry_r, "arm"), key(length, self.entry_r)]
             right = Track(keys)
             release = self.release_at(right, 0.70, 1.08)
         elif kind == 1:
@@ -1527,7 +1532,7 @@ class Classic(Style):
             follow = turned(up, flex=-26 * k, dev=dv, move=(0.004, 0.05, 0.026))
             keys = [key(0.0, relax), key(0.15, relax), key(0.45, up, "smooth", (0.0, 0.006, 0.0)), key(0.86, with_(up, move=(0.0, 0.002, 0.0))),
                     key(1.0, low, "smooth"), key(1.14, flip, "in"), key(1.30, follow, "out"), key(1.42, with_(follow, move=(0.004, -0.01, 0.0))),
-                    key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
+                    key(down, self.entry_r, "arm"), key(length, self.entry_r)]
             right = Track(keys)
             release = self.release_at(right, 1.0, 1.28)
         else:
@@ -1540,10 +1545,12 @@ class Classic(Style):
             follow = turned(relax, dev=-28 * k, twist=-38, flex=15 * k, move=(0.115, -0.015, 0.03))
             keys = [key(0.0, relax), key(0.16, relax), key(0.60, cock, "smooth"), key(0.76, with_(cock, move=(-0.004, 0.002, 0.0))),
                     key(0.98, sweep, "in", (0.0, 0.014, 0.01)), key(1.20, follow, "out"), key(1.40, with_(follow, move=(0.0, -0.006, 0.0))),
-                    key(down, self.entry_r, "smooth"), key(length, self.entry_r)]
+                    key(down, self.entry_r, "arm"), key(length, self.entry_r)]
             right = Track(keys)
             release = self.release_at(right, 0.76, 1.20)
-        left = Track([key(1.0, self.rest_l), key(down, self.entry_l, "smooth"), key(length, self.entry_l)])
+        # (the human pass, 2026-12-02: the way back down after the release is an "arm" move, the arm leading and the wrist trailing;
+        # it was lock-step, place and turn together)
+        left = Track([key(1.0, self.rest_l), key(down, self.entry_l, "arm"), key(length, self.entry_l)])
         self_grip = self.held_grip
         opening = release - 1.0 / 30.0             # the fingers start to part one frame before the cigarette leaves
         rig = self.rig
