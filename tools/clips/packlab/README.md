@@ -36,3 +36,4 @@ share of the view at the mouth per MOUTH_PITCH (no dip); `c7` screen height of p
 measure on the pack-to-lighter join; `c8` the golden's shield wait (R / lighter arrival, flame); `c10` the discards' moves; `chk` /
 `full` = reach/chk.py and full.py with GRIPS_ / WHAT / SEGS_ switches; `old_consts` the pre-fix bump and tip for a baseline;
 `bump_cmp.py` the bump's speed / accel old vs new (standalone).
+`c11` the golden settle GIF; `c12` / `c13` the SurvL at a steeper cigarette (c13 builds a fresh Tools at that angle; see CLAUDE.md b.).
