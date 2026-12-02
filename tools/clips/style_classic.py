@@ -172,6 +172,49 @@ def hermite(u, m0, m1):
     return (u ** 3 - 2 * u * u + u) * m0 + (-2 * u ** 3 + 3 * u * u) + (u ** 3 - u * u) * m1
 
 
+# --- intent (the human-motion pass, Joel's brief 2026-12-01: H:/SPTMods/_briefs/smoker-2026-12-01-human-motion-pass.md) ---
+# Every move used one symmetric smoothstep for the hand's place, its turn and its fingers at once: peak speed exactly halfway,
+# everything starting and stopping together. Two opt-in key kinds, put only on moves that are one of these:
+#   "reach"  into a contact (lips, lighter, pack, filter): quicker through open space (peak speed at 38% of the move, 8% higher),
+#            a longer controlled arrival; the wrist's turn trails the arm a little and has caught up before the contact; the
+#            fingers shape the grip on the way and are set by 80% of the move.
+#   "leave"  off a contact, the mirror: a careful first part, quicker once clear; the turn trails; the fingers follow late.
+#   "arm"    through open space between two holds, nothing touched (an idle's way out and back): the arm leads, the wrist's turn
+#            trails, the fingers settle last (they start 15% into the move).
+# Both start and end at rest (zero speed), so keys either side keep their poses and their contacts exactly.
+REACH_W, TURN_LAG, SHAPE_BY = 0.6, 0.10, 0.8
+INTENTS = ("reach", "leave", "arm")
+# "pass_arm": a "pass" key (moved through at speed) whose move in has the arm leading and the wrist's turn trailing, caught up at the key
+PASSES = ("pass", "pass_arm")
+
+
+def reach_ease(u):
+    u = min(max(u, 0.0), 1.0)
+    return (1 - REACH_W) * u * u * (3 - 2 * u) + REACH_W * (6 * u * u - 8 * u ** 3 + 3 * u ** 4)
+
+
+def intent(u, kind):
+    """(place, turn, fingers) shares of a move of this kind at u."""
+    u = min(max(u, 0.0), 1.0)
+    if kind == "reach":
+        e = reach_ease(u)
+        return e, e * (1 - TURN_LAG * math.sin(math.pi * u) ** 2), reach_ease(u / SHAPE_BY)
+    if kind == "arm":
+        e = ease(u)
+        return e, e * (1 - TURN_LAG * math.sin(math.pi * u) ** 2), ease((u - 0.15) / 0.85)
+    e = 1 - reach_ease(1 - u)
+    return e, e * (1 - TURN_LAG * math.sin(math.pi * u) ** 2), reach_ease((u - (1 - SHAPE_BY)) / SHAPE_BY)
+
+
+def blend_hand(h0, h1, ep, eo, ef):
+    """A hand ep of the way in place, eo in its turn (at a constant rate, turn_part), ef in its fingers."""
+    out = lerp_hand(h0, h1, ef)
+    out.pos = h0.pos + (h1.pos - h0.pos) * ep
+    out.fingers, out.palmar = turn_part(h0, h1, eo)
+    out.hint = nrm(h0.hint + (h1.hint - h0.hint) * eo)
+    return out
+
+
 class Track:
     """keys: (time, Hand, ease into this key, arc into this key). A key of kind "pass" is moved through without
     stopping: the hand keeps the average speed of the moves either side (so a reach decelerates into its last
@@ -192,14 +235,14 @@ class Track:
         self.tangents = []
         for i, (t, h, kind, arc) in enumerate(self.keys):
             m = np.zeros(3)
-            if kind == "pass" and 0 < i < len(self.keys) - 1:
+            if kind in PASSES and 0 < i < len(self.keys) - 1:
                 m = (self.keys[i + 1][1].pos - self.keys[i - 1][1].pos) / (self.keys[i + 1][0] - self.keys[i - 1][0])
             self.tangents.append(m)
         self.slopes = []
         k = self.keys
         for i, (t, h, kind, arc) in enumerate(k):
             speed = 0.0
-            if kind == "pass" and 0 < i < len(k) - 1:
+            if kind in PASSES and 0 < i < len(k) - 1:
                 d = np.linalg.norm(h.pos - k[i - 1][1].pos) + np.linalg.norm(k[i + 1][1].pos - h.pos)
                 speed = d / (k[i + 1][0] - k[i - 1][0])
             self.slopes.append(speed)
@@ -207,7 +250,7 @@ class Track:
     def turn_slope(self, i, end):
         """The turn's slope (shares of the move's turn per move) at the start / end of move i (key i to i + 1)."""
         j = i + end
-        if not 0 < j < len(self.keys) - 1 or self.keys[j][2] != "pass":
+        if not 0 < j < len(self.keys) - 1 or self.keys[j][2] not in PASSES:
             return 0.0
         turns = self.__dict__.setdefault("_turns", {})
 
@@ -229,6 +272,11 @@ class Track:
                     T = t1 - t0
                     m0, m1 = self.tangents[i] * T, self.tangents[i + 1] * T
                     uu = min(max(u, 0.0), 1.0)
+                    if kind in INTENTS and not (m0.any() or m1.any()):
+                        out = blend_hand(h0, h1, *intent(uu, kind))
+                        if arc is not None:
+                            out.pos = out.pos + np.asarray(arc) * math.sin(math.pi * uu) ** 2
+                        return out
                     e = uu if (m0.any() or m1.any()) else hermite(uu, 1.2, 0.0) if kind == "away" else ease(uu, kind if kind == "in" else "smooth")
                     # the turn and the fingers keep moving through a "pass" key too (eased to a stop there, the hand's
                     # turn ran 1.5x faster either side: 756 deg/s bringing the cigarette up, 2026-11-27 audit)
@@ -246,12 +294,22 @@ class Track:
                         out.pos = out.pos + np.asarray(arc) * math.sin(math.pi * uu) ** 2
                     return out
                 s0, s1 = self.slopes[i], self.slopes[i + 1]
+                if kind in INTENTS and not (s0 or s1):
+                    ep, eo, ef = intent(u, kind)
+                    out = blend_hand(h0, h1, ep, eo, ef)
+                    if arc is not None:
+                        out.pos = out.pos + np.asarray(arc) * math.sin(math.pi * ep)
+                    return out
                 if s0 or s1:
                     dist = max(np.linalg.norm(h1.pos - h0.pos), 1e-4)
                     e = hermite(u, s0 * (t1 - t0) / dist, s1 * (t1 - t0) / dist)
                 else:
-                    e = ease(u, "smooth" if kind == "pass" else kind)
-                return lerp_hand(h0, h1, e, arc)
+                    e = ease(u, "smooth" if kind in PASSES else kind)
+                out = lerp_hand(h0, h1, e, arc)
+                if kind == "pass_arm" and "arm" in INTENTS:
+                    lag = lerp_hand(h0, h1, e * (1 - TURN_LAG * math.sin(math.pi * min(max(u, 0.0), 1.0)) ** 2))
+                    out.fingers, out.palmar, out.hint = lag.fingers, lag.palmar, lag.hint
+                return out
         return k[-1][1]
 
 
@@ -522,6 +580,9 @@ DIP_LIGHT = 0.0
 # cigarette in the lips while lighting, camera frame. Joel 2026-11-27 ("still too low, I have to freelook"): tilted up
 # 6 deg more (0.22 -> 0.34: 12 -> 19 deg) so the tip, the flame and the tool meet higher on the screen; the filter's place
 # in the lips is unchanged (mouth() keeps it), every light-up's lighter, shield and golden seam re-solve from it
+# (2026-12-01: tried 0.46 (24.5 deg) for Joel's "everything higher": the tip rose 0.33 -> 0.37 of the screen, the disposable and Zibbo
+# fitted better, but the SurvL's fits broke (its thumb rest 38 mm off the tool, the cap 10 mm in the left index for the whole flame,
+# frame_check3). Back to 0.34 until the SurvL is refitted for a steeper cigarette.)
 LIP_DIR_LIGHT = (0.12, 0.34, 1.0)
 LIP_DIR_DRAG = (0.30, -0.12, 0.95)     # taken to the lips from the right hand
 GRIP_LIP_DIR = {"pinch": (0.17, -0.04, 1.0), "cupped": (0.10, -0.36, 1.0)}     # the drags of the pinch and cupped grips
@@ -1148,10 +1209,16 @@ class Classic(Style):
     def drag_keys(self, at, up, lips, leave, down, rest, r_mouth, inhale, arc_up, arc_down=(0.04, -0.02, 0.0)):
         """Rest -> (fast, then settling into) the lips -> the inhale keys -> off the lips gently -> rest."""
         near = self.near_lips(r_mouth)
-        out = [key(at + up, rest), key(at + up + 0.72 * (lips - up), near, "pass", arc_up), key(at + lips, r_mouth)]
-        out += [key(at + t, h) for t, h in inhale]
+        human = "arm" in INTENTS
+        # (human pass) the lift: the arm starts it, the wrist's turn trails and has caught up near the lips (pass_arm), and it is quicker
+        # (near the lips at 64% of the lift, was 72%), leaving a longer, gentler settle onto them. At the lips the free fingers (ring,
+        # little: the V holds with index and middle) ease open while the lips carry the cigarette, and curl back as the hand leaves.
+        out = [key(at + up, rest), key(at + up + (0.64 if human else 0.72) * (lips - up), near, "pass_arm" if human else "pass", arc_up),
+               key(at + lips, r_mouth)]
+        soft = (lambda h: with_(h, curls={d: tuple(np.subtract(h.curls[d], o)) for d, o in ((4, (6, 4, 2)), (5, (8, 5, 3)))}))             if human and getattr(self, "held_grip", "v") in ("v", "pinch") else (lambda h: h)     # (the cupped wraps them round it)
+        out += [key(at + t, soft(h)) for t, h in inhale]
         away = with_(r_mouth, move=(0.006, -0.018, -0.008))
-        out += [key(at + leave, r_mouth), key(at + leave + 0.32 * (down - leave), away, "pass"),
+        out += [key(at + leave, soft(r_mouth)), key(at + leave + 0.32 * (down - leave), away, "pass"),
                 key(at + down, rest, "smooth", arc_down)]
         return out
 
@@ -1204,10 +1271,10 @@ class Classic(Style):
         cycles = [
             ("classic", 4.2, lambda a: drag(a, 0.45, 1.15, 2.15, 2.95, 2.55)
              + [key(a + 3.6, with_(relax, move=(0.0, 0.003, 0.0))), key(a + 4.2, relax)]),
-            ("long", 5.8, lambda a: [key(a + 0.7, self.relax_high)]
+            ("long", 5.8, lambda a: [key(a + 0.7, self.relax_high, "arm")]
              + drag(a, 1.1, 1.95, 3.35, 4.2, 3.75, rest=self.relax_high,
                     inhale=[(2.35, r_inhale), (2.95, r_deep)], arc_up=(0.02, 0.015, -0.01))
-             + [key(a + 5.0, self.relax_high), key(a + 5.8, relax, "smooth", (0.01, -0.01, 0.0))]),
+             + [key(a + 5.0, self.relax_high), key(a + 5.8, relax, "arm", (0.01, -0.01, 0.0))]),
             ("double", 4.8, lambda a: [key(a + 0.3, relax), key(a + 0.66, self.near_lips(r_mouth), "pass", (0.035, 0.03, -0.01)),
                                        key(a + 0.9, r_mouth),
                                        key(a + 1.08, r_inhale), key(a + 1.25, with_(r_mouth, move=(0.004, -0.004, 0.004))),
@@ -1215,45 +1282,45 @@ class Classic(Style):
                                        key(a + 1.92, with_(r_mouth, move=(0.006, -0.018, -0.008)), "pass"),
                                        key(a + 2.4, relax, "smooth", (0.04, -0.02, 0.0))]
              + tap(a + 3.2) + [key(a + 4.8, relax)]),
-            ("low", 6.2, lambda a: [key(a + 0.9, self.relax_low, "smooth", (0.01, -0.01, 0.0)),
+            ("low", 6.2, lambda a: [key(a + 0.9, self.relax_low, "arm", (0.01, -0.01, 0.0)),
                                     key(a + 2.0, with_(self.relax_low, move=(0.0, -0.004, 0.002))), key(a + 2.7, self.relax_low)]
              + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=self.relax_low, arc_up=(0.045, 0.02, -0.01))
-             + [key(a + 5.7, relax, "smooth"), key(a + 6.2, relax)]),
+             + [key(a + 5.7, relax, "arm"), key(a + 6.2, relax)]),
             # quick: a short puff, straight up and straight back down
             ("quick", 2.8, lambda a: drag(a, 0.3, 0.78, 1.18, 1.8, 1.55, arc_up=(0.03, 0.025, -0.01), arc_down=(0.03, -0.015, 0.0))
              + [key(a + 2.25, with_(relax, move=(0.001, 0.003, 0.0))), key(a + 2.8, relax)]),
             # side: the hand eases out to the right first, then comes to the lips side-on, elbow out
-            ("side", 5.4, lambda a: [key(a + 0.25, relax), key(a + 1.2, out_hold, "smooth", (0.01, 0.008, 0.0))]
+            ("side", 5.4, lambda a: [key(a + 0.25, relax), key(a + 1.2, out_hold, "arm", (0.01, 0.008, 0.0))]
              + drag(a, 1.5, 2.3, 3.1, 3.95, 3.55, rest=out_hold, mouth=r_side, inhale=[(2.7, r_side_in)],
                     arc_up=(0.03, 0.015, -0.01), arc_down=(0.03, -0.01, 0.0))
-             + [key(a + 4.55, with_(out_hold, move=(0.0, -0.003, 0.0))), key(a + 5.4, relax, "smooth", (0.005, -0.008, 0.0))]),
+             + [key(a + 4.55, with_(out_hold, move=(0.0, -0.003, 0.0))), key(a + 5.4, relax, "arm", (0.005, -0.008, 0.0))]),
             # deep: a slow approach, a long pull, the breath held at rest before the exhale
             ("deep", 6.4, lambda a: drag(a, 0.45, 1.5, 3.05, 3.95, 5.15, inhale=[(1.95, r_inhale), (2.6, r_deep)],
                                          arc_up=(0.025, 0.02, -0.01), arc_down=(0.03, -0.025, 0.0))
              + [key(a + 4.6, with_(relax, move=(0.0, 0.004, 0.0))), key(a + 5.6, with_(relax, move=(0.0, 0.002, 0.0))),
                 key(a + 6.4, relax)]),
             # across: the forearm drops across the body for a while, a drag from there, back to the usual hold
-            ("across", 6.6, lambda a: [key(a + 0.2, relax), key(a + 1.1, across, "smooth", (-0.01, -0.012, 0.0)),
+            ("across", 6.6, lambda a: [key(a + 0.2, relax), key(a + 1.1, across, "arm", (-0.01, -0.012, 0.0)),
                                        key(a + 2.3, with_(across, move=(0.0, -0.003, 0.002)))]
              + drag(a, 2.4, 3.3, 4.05, 4.9, 4.6, rest=across, arc_up=(0.0, 0.035, -0.01), arc_down=(0.02, 0.03, 0.0))
-             + [key(a + 5.9, relax, "smooth", (0.0, -0.01, 0.0)), key(a + 6.6, relax)]),
+             + [key(a + 5.9, relax, "arm", (0.0, -0.01, 0.0)), key(a + 6.6, relax)]),
             ("tap", 2.6, lambda a: [key(a + 0.5, with_(relax, move=(0.002, 0.004, 0.0)))] + tap(a + 0.9)
              + [key(a + 1.9, with_(relax, move=(-0.002, 0.002, 0.0))), key(a + 2.6, relax)]),
-            ("inspect", 3.6, lambda a: [key(a + 0.25, relax), key(a + 1.15, look, "smooth", (-0.01, 0.015, 0.0)),
+            ("inspect", 3.6, lambda a: [key(a + 0.25, relax), key(a + 1.15, look, "arm", (-0.01, 0.015, 0.0)),
                                         key(a + 2.05, look2), key(a + 2.35, look2),
-                                        key(a + 3.3, relax, "smooth", (0.01, -0.012, 0.0)), key(a + 3.6, relax)]),
-            ("rest", 3.8, lambda a: [key(a + 0.2, relax), key(a + 1.2, slack), key(a + 2.3, with_(slack, move=(0.0, -0.003, 0.002))),
-                                     key(a + 3.4, relax), key(a + 3.8, relax)]),
+                                        key(a + 3.3, relax, "arm", (0.01, -0.012, 0.0)), key(a + 3.6, relax)]),
+            ("rest", 3.8, lambda a: [key(a + 0.2, relax), key(a + 1.2, slack, "arm"), key(a + 2.3, with_(slack, move=(0.0, -0.003, 0.002))),
+                                     key(a + 3.4, relax, "arm"), key(a + 3.8, relax)]),
             ("adjust", 2.6, lambda a: [key(a + 0.2, relax), key(a + 0.6, rub), key(a + 1.0, relax), key(a + 1.3, resettle),
                                        key(a + 1.75, with_(rub, curls={4: (42, 52, 30), 5: (50, 52, 30)})), key(a + 2.2, relax),
                                        key(a + 2.6, relax)]),
             # still: nothing but the breath, so the idles aren't all fidgeting
             ("still", 3.0, lambda a: [key(a + 1.5, with_(relax, move=(0.0, 0.002, 0.0))), key(a + 3.0, relax)]),
-            ("glance", 2.6, lambda a: [key(a + 0.3, relax), key(a + 1.0, glance, "smooth", (-0.004, 0.006, 0.0)),
-                                       key(a + 1.5, glance), key(a + 2.3, relax, "smooth"), key(a + 2.6, relax)]),
-            ("out", 4.2, lambda a: [key(a + 0.3, relax), key(a + 1.3, out_hold, "smooth", (0.01, 0.01, 0.0)),
+            ("glance", 2.6, lambda a: [key(a + 0.3, relax), key(a + 1.0, glance, "arm", (-0.004, 0.006, 0.0)),
+                                       key(a + 1.5, glance), key(a + 2.3, relax, "arm"), key(a + 2.6, relax)]),
+            ("out", 4.2, lambda a: [key(a + 0.3, relax), key(a + 1.3, out_hold, "arm", (0.01, 0.01, 0.0)),
                                     key(a + 2.8, with_(out_hold, move=(0.002, -0.003, 0.0))),
-                                    key(a + 3.9, relax, "smooth", (0.005, -0.008, 0.0)), key(a + 4.2, relax)]),
+                                    key(a + 3.9, relax, "arm", (0.005, -0.008, 0.0)), key(a + 4.2, relax)]),
             ("hold", 3.0, lambda a: [key(a + 3.0, relax)]),
         ]
         t0 = 0.0
@@ -1358,23 +1425,23 @@ class Classic(Style):
 
         cycles = [
             ("classic", 4.4, lambda a: drag(a, 0.45, 1.25, 2.25, 3.05, 2.65) + [key(a + 3.7, with_(rest_g, move=(0.0, 0.003, 0.0))), key(a + 4.4, rest_g)]),
-            ("long", 6.0, lambda a: [key(a + 0.8, high_g)] + drag(a, 1.2, 2.05, 3.45, 4.3, 3.85, rest=high_g, inhale_=[(2.45, inhale), (3.05, deep)])
-             + [key(a + 5.1, high_g), key(a + 6.0, rest_g, "smooth", (0.01, -0.01, 0.0))]),
+            ("long", 6.0, lambda a: [key(a + 0.8, high_g, "arm")] + drag(a, 1.2, 2.05, 3.45, 4.3, 3.85, rest=high_g, inhale_=[(2.45, inhale), (3.05, deep)])
+             + [key(a + 5.1, high_g), key(a + 6.0, rest_g, "arm", (0.01, -0.01, 0.0))]),
             ("quick", 3.0, lambda a: drag(a, 0.3, 0.85, 1.25, 1.9, 1.65) + [key(a + 2.4, with_(rest_g, move=(0.001, 0.003, 0.0))), key(a + 3.0, rest_g)]),
             ("deep", 6.4, lambda a: drag(a, 0.45, 1.55, 3.05, 3.95, 5.15, inhale_=[(1.95, inhale), (2.6, deep)])
              + [key(a + 4.6, with_(rest_g, move=(0.0, 0.004, 0.0))), key(a + 5.6, with_(rest_g, move=(0.0, 0.002, 0.0))), key(a + 6.4, rest_g)]),
-            ("low", 6.2, lambda a: [key(a + 0.9, low_g, "smooth", (0.01, -0.01, 0.0)), key(a + 2.0, with_(low_g, move=(0.0, -0.004, 0.002))), key(a + 2.7, low_g)]
-             + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=low_g) + [key(a + 5.7, rest_g, "smooth"), key(a + 6.2, rest_g)]),
+            ("low", 6.2, lambda a: [key(a + 0.9, low_g, "arm", (0.01, -0.01, 0.0)), key(a + 2.0, with_(low_g, move=(0.0, -0.004, 0.002))), key(a + 2.7, low_g)]
+             + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=low_g) + [key(a + 5.7, rest_g, "arm"), key(a + 6.2, rest_g)]),
             # roll: the thumb works at the cigarette, between two poses that both hold it (GRIP_ROCK); the pinch has none (of
             # 225 tried every one loosened it or dug in): its wrist rolls a little instead
             ("roll", 2.8, lambda a: [key(a + 0.3, rest_g), key(a + 0.9, rock[0]), key(a + 1.5, rock[1]), key(a + 2.1, rest_g),
                                      key(a + 2.8, rest_g)]),
-            ("rest", 3.8, lambda a: [key(a + 0.2, rest_g), key(a + 1.2, low_g), key(a + 2.3, with_(low_g, move=(0.0, -0.003, 0.002))),
-                                     key(a + 3.4, rest_g), key(a + 3.8, rest_g)]),
+            ("rest", 3.8, lambda a: [key(a + 0.2, rest_g), key(a + 1.2, low_g, "arm"), key(a + 2.3, with_(low_g, move=(0.0, -0.003, 0.002))),
+                                     key(a + 3.4, rest_g, "arm"), key(a + 3.8, rest_g)]),
             ("still", 3.0, lambda a: [key(a + 1.5, with_(rest_g, move=(0.0, 0.002, 0.0))), key(a + 3.0, rest_g)]),
-            ("out", 4.2, lambda a: [key(a + 0.3, rest_g), key(a + 1.3, with_(turned(rest_g, flex=-12, dev=-6), move=(0.05, 0.01, -0.01)), "smooth", (0.01, 0.01, 0.0)),
+            ("out", 4.2, lambda a: [key(a + 0.3, rest_g), key(a + 1.3, with_(turned(rest_g, flex=-12, dev=-6), move=(0.05, 0.01, -0.01)), "arm", (0.01, 0.01, 0.0)),
                                     key(a + 2.8, with_(turned(rest_g, flex=-12, dev=-6), move=(0.052, 0.007, -0.01))),
-                                    key(a + 3.9, rest_g, "smooth", (0.005, -0.008, 0.0)), key(a + 4.2, rest_g)]),
+                                    key(a + 3.9, rest_g, "arm", (0.005, -0.008, 0.0)), key(a + 4.2, rest_g)]),
             ("hold", 3.0, lambda a: [key(a + 3.0, rest_g)]),
         ]
         t0 = 0.0

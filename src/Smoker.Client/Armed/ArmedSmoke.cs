@@ -685,8 +685,9 @@ namespace Smoker.Client
                 case ArmedPhase.Out:
                     _w = 1f;
                     _fingers = 1f;
-                    pos = Vector3.Lerp(lipsPalm.Item1, away.Item1, Ease(u));
-                    rot = Quaternion.Slerp(lipsPalm.Item2, away.Item2, Ease(u));
+                    // off the lips: careful first, quicker once clear, the wrist trailing (HumanEase)
+                    pos = Vector3.Lerp(lipsPalm.Item1, away.Item1, HumanEase.Leave(u));
+                    rot = Quaternion.Slerp(lipsPalm.Item2, away.Item2, HumanEase.Turn(HumanEase.Leave(u), u));
                     if (u >= 1f)
                     {
                         if (_gesture == ArmedGesture.Inspect)
@@ -713,8 +714,9 @@ namespace Smoker.Client
                 case ArmedPhase.In:
                     _w = 1f;
                     _fingers = 1f;
-                    pos = Vector3.Lerp(away.Item1, lipsPalm.Item1, Ease(u));
-                    rot = Quaternion.Slerp(away.Item2, lipsPalm.Item2, Ease(u));
+                    // back to the lips: quicker through the open, a longer settle onto them, the wrist trailing (HumanEase)
+                    pos = Vector3.Lerp(away.Item1, lipsPalm.Item1, HumanEase.Reach(u));
+                    rot = Quaternion.Slerp(away.Item2, lipsPalm.Item2, HumanEase.Turn(HumanEase.Reach(u), u));
                     if (u >= 1f)
                     {
                         BackToLips();
