@@ -104,6 +104,10 @@ def clone_clips(env, objs, wanted):
     bundle.save_typetree(bt)
 
 
+# what a light-up's name can end with after its grip: every one hands over to that grip's smoking clip
+JOIN_ENDS = ("", "_goldencig", "_pull", "_goldencig_pull", "_last", "_goldencig_last")
+
+
 def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
     """Every place the game or SmokeEvents moves from one clip frame to another without a blend (or with a short
     one), compared on the IK markers, the elbow goals and the prop carriers (cm) and every bone rotation (deg)."""
@@ -158,13 +162,16 @@ def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
             continue
         grip_rest = snap(clip, 0)
         pairs += [(f"{n} end -> {clip} f0", snap(n, -1), grip_rest) for n in built
-                  if n.startswith("smoker_start") and (n.endswith("_" + g) or n.endswith(f"_{g}_goldencig"))]
+                  if n.startswith("smoker_start") and n.endswith(tuple(f"_{g}{e}" for e in JOIN_ENDS))]
         pairs += [(f"{clip} f0 -> {n}_{g} f0", grip_rest, snap(f"{n}_{g}", 0)) for n in ("smoker_flick", "smoker_flick_b", "smoker_flick_c", "smoker_lower")
                   if f"{n}_{g}" in built]
         for name, a_, b_ in table:
             if name != "pad" and grip_rest is not None:
                 pairs += [(f"{g}: segment {name} start", snap(clip, int(round(a_ * rate))), grip_rest),
                           (f"{g}: segment {name} jump-off", snap(clip, int(round(b_ * rate)) - 1), grip_rest)]
+    # the V's goldens and second / last pack starts (the loop above has the plain ones only)
+    pairs += [(f"{n} end -> smoke f0", snap(n, -1), smoke0) for n in built if n.startswith("smoker_start") and n.endswith(JOIN_ENDS[1:])
+              and "_pinch" not in n and "_cupped" not in n]
     worst, flipped = 0.0, 0
     for label, a, b in pairs:
         cm, deg = diff(a, b)

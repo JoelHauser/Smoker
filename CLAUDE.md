@@ -40,15 +40,43 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## PICK UP HERE (2026-12-03 night, work laptop): PACK DEPLETION + LAST-CIGARETTE CRUMPLE AND THROW: COMMITTED + PUSHED, NO BUNDLE, NEVER IN GAME
+## START HERE AT HOME (2026-12-03 15:20, work laptop stopped here on Joel's word)
+
+No clip, client or sound file changed since a597a2f: this commit is these notes + one check in author.py. No bundle built, nothing seen in game.
+DONE: all 18 "_last" clips built and measured once, no crash (two runs, both exit 0: disposable + Zippo, then SurvL). Arms never overreach.
+STOPPED UNFINISHED: one full run (--check --skip-matches --dump, every lighter), killed at 62 min during the per-clip lines, at surv_pinch. No dump was
+   written and its join lines never printed. Logs stay on the laptop (.work/lastpack/author_check{,_surv,_full}.log, git-ignored).
+CHANGED, NEVER RUN: author.py continuity() now also prints the joins of every _last / _pull / golden light-up to its smoking clip (JOIN_ENDS). It only
+   compiles so far. The opposite-sign total is expected to rise just because more joins are listed: compare line by line, not the total.
+OPEN, not judged (nothing fixed):
+ 1. The 18 joins: not measured yet. The old list never had them.
+ 2. Cigarette turn at the join: 12 opposite signs on pack_cover001 (the CIGARETTE's carrier, not the lid) at plain / golden light-up ends; an older log has
+    13, so probably not new. Our own rule says 0. Position matches (0.00 cm). Whether it shows in game is unknown.
+ 3. Golden _last: min |q| 0.969, regular golden 0.983 (build refuses under 0.9). Same on every lighter measured. Where it happens is unknown: find it in the dump.
+ 4. Throw: left hand peaks at 6.84 cm/frame at 5.00 s (regular starts about 3.5-4.4), the same on all 18. A throw should be fast: judge by eye.
+ 5. Left wrist past comfort 5.10-5.30 s (7 frames, worst 53 / 65 / 54 at 5.20), same on every plain _last. The hand should be out of view by 5.20: look.
+FIRST STEPS: (1) build 7 in game, before anything new is installed. (2) author.py --check --skip-matches --dump FILE from a frozen copy: read the new join
+   lines, look up 2 and 3. (3) bundle build, frame_check, audit, install DLL + bundle together on Joel's word. (4) crumple sounds (c below). (5) game list (d).
+
+## THE DETAILS (2026-12-03 night, work laptop): PACK DEPLETION + LAST-CIGARETTE CRUMPLE AND THROW: COMMITTED + PUSHED, NO BUNDLE, NEVER IN GAME
 
 Joel's brief (pasted 2026-12-03): the pack shows what it really has; the last cigarette's pack is crumpled and thrown. It reverses Joel's 2026-11-30 "always full".
 Committed and pushed on Joel's word BEFORE the full check finished (rule 3/7 not met): author.py --check was still on its first grip.
 NEXT (home PC), in order:
 a. author.py --check --skip-matches (the "_last" clips: 3 starts x 3 grips x golden = 18 new clips; author.py's LAST_STARTS). Its first run here (frozen copy
    .work/lastpack/frozen, log .work/lastpack/author_check.log) may still be going or finished: read the log first.
+   That run has --only smoker_start_zibbo: it covers the disposable + Zippo (12 of the 18), NOT the SurvL. The SurvL's run (same frozen code, own art copy):
+   log .work/lastpack/author_check_surv.log, started 2026-12-03 13:51.
+   RESULT (finished after the push, exit 0, --only smoker_start_zibbo): 12 of the 18 built (disposable, Zibbo; every grip, golden); all 12 carry the throw.
+   (The 6 SurvL ones: built in the second run.) NOT checked: the join of a _last (or _pull) light-up to its smoking clip (the continuity list has no such line).
+   The 12 opposite signs are on pack_cover001 at plain / golden light-up ends, none listed for a _last; 13 in the older reach logs.
+   TO FIX / JUDGE: the throw (all 12): L peak 6.84 cm/frame at 5.00 s (other starts 3.5-4.3), jerk 3.95 at 4.97; L wrist past comfort 5.10-5.30
+   (53 / 65 / 54 at 5.20). Little finger 14-20 mm off the pack. White patches on the crushed pack in the previews = the inner card drawn through
+   the folds; the client hides the card with the lid shut (not seen in game).
 b. bundle build (art_flap2), frame_check on all clips + the 18 new ones vs build 7, audit; install DLL + bundle together on Joel's word.
-c. Real crumple sound takes (packcrush_1..3 are noise-made stand-ins), master.py + Joel's ear.
+c. Real crumple sound takes (packcrush_1..3 are noise-made stand-ins), master.py + Joel's ear. Joel: at home (no ffmpeg on the laptop; don't install it there).
+   12 downloaded 2026-12-03, each one's freesound page says CC0, not listened to: 840238 330242 563736 334215 82562 151231 270364 367682 508598 334201 345569 235617
+   (.work/lastpack/crush_src, git-ignored; by name the likeliest are 840238 crushing a box, 330242 Carton crush, 563736 BoxCrunch).
 d. Game list: 20 / 10 / 2 / 1 left (F12 "Force cigarettes left"), two packs of one brand at different counts, the lone last cigarette leaning, the taps
    straightening it; last cigarette: the look, the crumple, the throw's flight and landing (walls, slopes, looking up/down, walking); cancel before the
    take (pack put away, not crumpled), after the take, mid-crumple, mid-throw (dropped where it is, once); death mid-crumple; golden last; armed last;
