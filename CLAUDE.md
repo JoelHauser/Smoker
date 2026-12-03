@@ -40,10 +40,20 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## PICK UP HERE (2026-12-02 night, home PC): POLISH PASS (Joel's 13 points), UNCOMMITTED, NOT INSTALLED, NOT SEEN IN GAME
+## PICK UP HERE (2026-12-02 night, home PC): POLISH PASS (Joel's 13 points), BUILD 7 INSTALLED, NOT SEEN IN GAME
 
-Build 7 bundle: log .work/pass10/build7.log; build 6's is .work/pass10/smoker.bundle.build6. Memory guard (20 GB, Joel): .work/pass10/memguard.ps1 (tested: it stops a check,
-never the build). Raid log of build 6: .work/pass10/raid_build6.log. DLL and bundle go together only as usual (no length changed).
+STATE: BUILD 7 installed 2026-12-02 22:15 (EFT and server closed): bundle 4ca18654 (unity/Build/smoker.bundle), client 4d2f1afa, server 388e1ce8 (SHA256). 185 tests.
+Rollback (all three files): H:/SPTMods/_backups/smoker-installed-build6-2026-12-02.
+CHECKED: chk_full 60 clips (9 jobs, 28 min): no hands overlap, seams <= 0.23 mm; frame_check 216 clip/glove pairs, 1 worse of 1296 (pinch smoke, default glove, 24.73 s, hands 2.9 mm,
+   left); audit: L peak +5 cm/s at most in the lines read (not every line read). Left hand turns 4-12% faster to the lighter in the mouth start (off screen at its
+   fastest in the plain lighting; not checked on the others).
+NEXT:
+a. Joel's game test of build 7: flame light, pack flash, cancel, armed adjust (aim before the hand has moved it: can clip a sight), armed looks (cupped is 21 cm, pitch
+   fit), ash, inspect, pack closing. Dark places: is the light now too weak?
+b. Joel's AO test (TraceSix "Ambient Occlusion" ScreenSpace -> Off, later, his call): decides the black spots.
+c. Not done: fingers shaping their grip early on pack and lighter (point 7); "across" idle's 68 deg wrist; black spots.
+d. Pack white flash: no flash in Joel's 19:24 video (pack scenes scanned frame by frame): the fix is a guess until he sees it.
+Memory guard (20 GB, Joel; tested): .work/pass10/memguard.ps1. Logs: .work/pass10 (raid_build6.log, build7.log, split2, fc_build7.txt).
 4 LIGHT: log: the flame's lights were on 18 of 18; strength 3.8 SurvL, 7-8 disposable, 8-10 Zibbo at 1-2 cm from skin = burnt out / black. Now FlameGlow is 3 cm toward the eye,
   1.15 strong, 34 cm, the same for every lighter, flicker smoothed (FlameFx.Even / Steady); FlameLight 0.85 -> 0.5 too (video 2026-12-02: it alone burns skin out). Mouth end (last 4 mm) was near black with a sharp edge in the 2026-11-29
   captures, arm hidden: its own fault, cause not proven; it is now drawn as the filter is (wear normal map + tint block). Soft darkness beside the hand: screen occlusion
@@ -60,7 +70,6 @@ never the build). Raid log of build 6: .work/pass10/raid_build6.log. DLL and bun
 12 CigaretteArt.Burn.cs + BurnTip.cs: one irregular burn line shared by char, coal and ash, layered ash bent along its length, crumbs after a drag. Meshes rebuilt at most every
   0.12 s; copies own theirs (BurnTip.Freeze). Old AshColumn / EmberRing are only the template's placeholders.
 Also: look.tobaccoTexture, look.cigaretteGloss. 185 tests.
-NEXT: build 7 -> audit.py, frame_check (build 6 vs 7) -> Joel's word on installing (EFT closed, pair backed up) -> his game.
 
 ## BEFORE THAT (2026-12-02, work laptop): PER-LIGHTER ANGLE, THUMB ON THE LID, TOSS RETURN
 
