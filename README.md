@@ -29,7 +29,8 @@ bundle with a new plugin shows no cigarette or lighter.
 ## Settings
 
 - **In game (F12):** smoke duration, animation pace, how loud smoking sounds, how bright the ember, flame and smoke are, whether to show what's left in the pack after each cigarette, and whether the camera follows the animation's full head movement (on by default; off lets your Head Bobbing setting scale it).
-- **Experimental (F12, off by default):** smoke with your weapon up. The cigarette stays in your lips after you light it, the weapon comes back, and your left hand takes the odd drag, or a look at it, when it's free. Use a pack again (or bind "Throw away cigarette") to throw it away. Only you see it. Works with Fontaine's Stance Overhaul, which it doesn't need.
+- **How you smoke (F12):** by default you light up and the cigarette stays in your lips while your weapon comes back; your left hand takes the odd drag, or a look at it, when it's free, and throws the butt away. Set "Default smoking mode" to WeaponLowered to smoke with the weapon away instead. Two keys, unbound until you set them, start either kind straight from your pockets, rig or backpack: "Smoke with weapon ready" and "Smoke with weapon lowered". To throw an armed cigarette away early, use a pack again or bind "Throw away cigarette". Others in Fika don't see it while your weapon is up. Works with Fontaine's Stance Overhaul, which it doesn't need.
+- **Masks and face shields:** you can't smoke with your mouth covered. Raise the shield or take the mask off. Modded gear: [docs/mouth-gear.md](docs/mouth-gear.md).
 - **Server:** `SPT_Runtime/user/mods/Smoker/config.json` holds every number above, whether a lighter is required, and the pack types. SPT creates it on first start and brings it up to date after an update (your values are kept; the previous file is saved as `config.json.bak`). Restart SPT after you change it.
 
 ## Your own brands

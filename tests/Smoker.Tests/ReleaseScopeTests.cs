@@ -3,9 +3,8 @@ using Xunit;
 
 namespace Smoker.Tests
 {
-    /// <summary>Release scope (Joel, 2026-11-27): both match light-ups are held back and armed smoking is experimental.
-    /// The F12 entries bind these defaults (Ignition.MatchesDefault, ArmedSmoke.DefaultOn), so a fresh install has both
-    /// off; with matches off, neither match id counts as something to light with and neither match tool is supported,
+    /// <summary>Release scope (Joel, 2026-11-27): both match light-ups are held back (Ignition.MatchesDefault). Smoking with the weapon
+    /// ready is the default mode since 2026-12-03; with matches off, neither match id counts as something to light with and neither match tool is supported,
     /// so Ignition.Choose and LighterRule.HasLighter skip them and nothing can pick a match clip. The lighters are
     /// unaffected. (BepInEx isn't loadable here: the tests drive the same gate with the setting passed in.)</summary>
     public class ReleaseScopeTests
@@ -17,7 +16,7 @@ namespace Smoker.Tests
         public void ReleaseDefaultsAreOff()
         {
             Assert.False(Ignition.MatchesDefault);
-            Assert.False(ArmedSmoke.DefaultOn);
+            Assert.Equal(SmokingMode.WeaponReady, default(SmokingMode));       // the F12 default
         }
 
         [Fact]

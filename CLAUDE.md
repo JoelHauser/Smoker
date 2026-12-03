@@ -40,7 +40,56 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## PICK UP HERE (2026-12-03, work laptop): CLEANUP PASS, CODE ONLY, NOT INSTALLED, NOT SEEN IN GAME
+## PICK UP HERE (2026-12-03 evening, work laptop): DISCARDS, START FLOW, SHORTCUTS, MOUTH GEAR, ARMED GESTURES, V TILT: COMMITTED + PUSHED, NO BUNDLE, NEVER IN GAME
+
+Joel approved: the discard GIFs, the armed GIFs' V tilt at 32 deg ("looks good at 32"), packs from the backpack allowed. Committed and pushed 2026-12-03 on his word.
+NOT RUN before the push (the full-check rule): author.py --check, frame_check, audit. The clips changed (discards, dedicated V tilt): bundle unity/Build/smoker.bundle is
+   still build 7's: the new DLL and the old bundle together give the old discard clips (no launch string: old path) and the old V.
+NEXT (home PC): author.py --check then the bundle build (--skip-matches, art_flap2), frame_check on all 72 clips vs build 7, audit; then install DLL + bundle together (Joel's word),
+   build 7 tested first. Game list: both keys while walking, Use, backpack pack, shield down mid-smoke (both modes), armed V drag / inspect / 3 throws per grip, aiming mid-throw,
+   Fontaine high ready, dedicated V drags and light-up (the 32/24/40 tilt), throws on walls / slopes, 5 in a row.
+
+### What is in it
+
+On top of the discards pass below (Joel on its GIFs: "the gifs look really good actually": the nine right-hand throws stay as they are). No clip changed here.
+START (src/Smoker.Client/Start): every start ends in Player.Proceed(FoodDrink) -> LighterRule -> SmokeStart.Refusal (alive, not smoking, pack, lighter, mouth) -> ArmedSmoke.Plan
+   (SmokeStart.Mode: the shortcut's, else F12 "Default smoking mode" = WeaponReady). Shortcuts run from RaidTracker (raids only), check UI / hands, then ApplyItem as the inventory's Use.
+   The old "Smoke with your weapon up" setting is removed from the file. SmokeStart.Remember: after DoMedEffect returned an effect (last pack; memory only, not saved over a restart).
+PACKS: last used, else pockets > rig > backpack (Joel: allowed) > fewest left > template > id; not the secure container.
+KEYS: KeyPress, not KeyboardShortcut.IsDown: BepInEx's fails while ANY other key is held (so "Throw away cigarette" never worked while walking; now it does).
+MOUTH: MouthRules (tests) + MouthAccess; docs/mouth-gear.md. Watched 5x a second: armed -> MouthCovered (falls, hand back in 0.15 s); dedicated -> WatchMouth (in/at the lips it falls,
+   in the hand it is tossed, in the pack it goes back). TogglableComponent.On = shield DOWN (Player.SetupSoundsFromFaceShieldComponent).
+ARMED: discards made out at OutAt (TossPose) after a 0.46 s carry, home 0.62 s (was 0.95), pinch 0.16 (0.30); drags bow off the lips (Arc), the held-out hand breathes (OutPose), reach times vary;
+   aiming during a discard's carry puts it back (Rescue) and it tries again.
+CHECKED: 205 tests (pure logic); rules against 73 measured items of the game's files (.work/armed: mouth.py, cover.py). NOT CHECKED: anything in game; the armed poses were not rendered
+   and not measured against weapons (the discards' new place is the drags' own OutAt; .work/lab is on the home PC: run path_final.py there); Fontaine; Fika.
+V OVERHAUL (Joel: "twist the V like >, maybe not completely sideways"): armed V palm turned 32 deg about the cigarette (past ~35 the elbow flips over mid-reach), its own elbow
+   target (ArmedGrip.Elbow + SteerElbow on IKSolverLimb.bendGoal, given back after), Approach/Bow/OutTurn/LookTurn refitted; wrist <= 61 (was 75-125 in tests). Dedicated V: style_classic
+   V_TILT 32 / SIDE 24 / LIGHT 40 + V_ELBOWS search in r_at_mouth: drag bend <= 43, wrist deviation 50-54 (was ~30). BUNDLE NOT BUILT; lowered previews docs/previews/2026-12-03-v.
+   Throws: per-grip pushes (ArmedToss) fitted so the thrown cigarette doesn't enter the hand: all 0 except V flick 1.1-1.2 mm for 1-2 frames. V side now goes mostly up, little left.
+ARMED GIFS: docs/previews/2026-12-03-armed (18; .work/armedgif/arm.py + seq.py read the numbers from the C#; AK-74 + Glock in their rest pose, straight camera, elbow from the prefab's bend goal:
+   approximate). Hand to gun >= 3.7 cm except V roll 0.9. V at the lips: the two fingers stand tall in the view, wrist 75 (here). Awaiting Joel. 206 tests. The preview's finger opening on the way
+   home after a throw is its own, not the game's.
+JOEL'S GAME TEST: docs list in the chat report; first: both keys while walking, Use, shield down mid-smoke (both modes), armed discards x3 x 3 grips, aim during a discard.
+
+## BEFORE THAT (2026-12-03 later, work laptop): DISCARDS PASS, SOURCE ONLY, UNCOMMITTED, NO BUNDLE BUILT, NEVER IN GAME
+
+DLL AND BUNDLE GO TOGETHER (new DLL + old bundle still works: no launch string = the old measured path; OLD DLL + new bundle: weak throws, no push).
+CAUSES (renders + numbers of the old clips, .work/discard/old_*): stopped dead 0.16-0.4 s before the throw; the hand dropped out of view as it let go; fingers two thirds open
+   with the cigarette still between them; pinch went through the index; the roll turned with no finger moving; 650-1500 deg/s; 0.1 s carried in the CAMERA's frame
+   (swung with a turning player); spin over two frames wraps past 180 deg at low fps; landing snapped flat in one frame; armed wrist stopped dead at the release.
+CLIPS (style_classic.flick): DISCARD_TIMES / DISCARD_POSES / DISCARD_PUSH(_G) per grip; gather, snap, let go at 0.53-0.60, run on, settle, down by 1.95. V: index + middle flick with the
+   cigarette about the knuckle line. SmokerRelease is ON the release frame (no DISCARD_FLY, no SmokerLips), its string = launch (hand v / w in clip s, fingers' push / spin).
+CLIENT: DiscardLaunch (parse), CigaretteFlight (rod, 120 Hz steps, world casts, bounce / friction / rest; no rigidbody, no collider), ThrownCigarette uses it; launch is of the MIDDLE of what is
+   left; camera's own move + turn added once (the launch holds none); lit flag; wall between eye and hand. DiscardReleaseClip 1.0 -> 0.6; cancel blend 0.28 @ 0.25 -> 0.25 @ 0.12.
+   ArmedToss: lower spins on the wrist's own axis, wrist runs on, a cancelled toss plays at its own speed, fingers part in 0.11 s (was 0.33).
+CHECKED: 197 tests; contact every frame to the release, 3 gloves, 9 clips: 2.6 mm in at most (rest 2.2), never off it by more than 0.0; min |q| 0.998; starts on the rest, ends on the entry.
+NOT CHECKED: author.py --check (cut off at 10 min, only got to "grip v"), frame_check, audit, hands overlap. Armed throws: math tests only, never rendered.
+NEXT: Joel on docs/previews/2026-12-03-discards (old | new); home: bundle build, frame_check, install the pair; game list: each variant x grip, walking / turning / looking up and down,
+   cancel in the hand / lips / before the light, armed toss x3 and cancelled mid-look, FOV 50 / 75, wall / slope / stairs, 5 in a row, 30 and 144 fps; F12 diagnostics logs "release:" and "thrown #n".
+Lab: .work/discard (lab.py, new.py, gloves.py, keys.py, run.sh).
+
+## BEFORE THAT (2026-12-03, work laptop): CLEANUP PASS, CODE ONLY, NOT INSTALLED, NOT SEEN IN GAME
 
 No clip, bundle, timing or sound file changed (bundle still 4ca18654). Committed and pushed 2026-12-03 (Joel's word). 186 tests. No in-game profile was possible here.
 MEASURED (offline, .NET, not Mono): the burning end's rebuild 0.55-0.61 -> 0.31-0.34 ms and 285 -> 0.5 KB of garbage (up to 8 a second); 27 MB of output over 325 cases bit-identical.
@@ -295,8 +344,8 @@ Light-ups, golden, discards
   or golden poses. Tosses assume pace 0.9. The gold clones the Gold Zibbo's p0 material (deferred; alpha = gloss; DXT5nm: R 1, Y in G and B, X
   in A), rebuilt per raid; the stamp is engraved in the paper's maps; Standard fallback until the Zibbo loads. 1 in 100 per cigarette, from
   pack id + number, stable through re-lights and reloads; the inspect USE TIME must not show it (SmokePatch.Starting).
-- Discards: each has its own launch (DISCARD_PUSH); the clip carries the cigarette DISCARD_FLY frames, SmokerRelease hands over, the thrown
-  copy goes on from the measured speed and spin, no multiplier or randomness.
+- Discards: each has its own launch (DISCARD_PUSH), written into SmokerRelease's string by the clip; SmokerRelease is on the frame the fingers let go
+  (2026-12-03); no multiplier or randomness.
 - Cigarette materials: GameFinish clones the matchbox's p0 material (ash and coal stay Standard: they glow); Standard until it has loaded. This
   bundle's Standard has NO _NORMALMAP / _METALLICGLOSSMAP variants. The paper's texture is cropped as it burns (_MainTex_ST, _BumpMap_ST).
 - Smoke light: max(light probes, ambient) + sun by raycast; readings under 0.02 count as unknown (lit Factory reads 0.002).

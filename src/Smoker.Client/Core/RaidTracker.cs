@@ -62,6 +62,8 @@ namespace Smoker.Client
             {
                 Begin(raid, player);
             }
+
+            SmokeStart.Keys(player);
         }
 
         /// <summary>Your own player in this world: the main player, or (before it is set, or in Fika) the live player that is yours.</summary>
@@ -133,6 +135,7 @@ namespace Smoker.Client
             }
 
             ArmedSmoke.EndAll();
+            SmokeStart.Reset();
             SmokeAudio.Silence();
         }
 
