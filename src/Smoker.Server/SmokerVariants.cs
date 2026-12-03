@@ -117,6 +117,13 @@ public sealed class VariantLook
 
     /// <summary>Optional colour of the thin band where the tipping meets the paper, "#RRGGBB".</summary>
     public string? BandColor { get; set; }
+
+    /// <summary>Optional cut tobacco in the unlit open end (PNG, a square; the disc inside it shows).</summary>
+    public string? TobaccoTexture { get; set; }
+
+    /// <summary>The paper, tipping and mouth end carry their gloss in their alpha (shiny print on matte paper). Off: alpha
+    /// is ignored and each part has one gloss.</summary>
+    public bool CigaretteGloss { get; set; }
 }
 
 public sealed class VariantGameplay
@@ -213,6 +220,8 @@ public sealed class ResolvedVariant
     public string? FilterTexture { get; set; }
     public string? FilterEndTexture { get; set; }
     public string? BandColor { get; set; }
+    public string? TobaccoTexture { get; set; }
+    public bool CigaretteGloss { get; set; }
 
     /// <summary>The variant this item belongs to.</summary>
     public string VariantId { get; set; } = "";
@@ -334,6 +343,7 @@ public static class Variants
                  {
                      ("packTexture", look.PackTexture), ("packNormal", look.PackNormal), ("paperTexture", look.PaperTexture),
                      ("filterTexture", look.FilterTexture), ("filterEndTexture", look.FilterEndTexture),
+                     ("tobaccoTexture", look.TobaccoTexture),
                  })
         {
             if (!string.IsNullOrEmpty(file) && !IsArtFile(file))

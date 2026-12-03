@@ -151,9 +151,10 @@ resolution freely.
   [templates/cigarette_filter_end_guide.png](templates/cigarette_filter_end_guide.png).
 - **Starters:** `templates/starters/paper.png`, `filter_<brand>.png` and `filter_end_<brand>.png` are Smoker's own
   defaults for every brand.
-- **Format:** PNG or JPG, sRGB, opaque. Alpha is ignored, and no normal or gloss map is read. Smoothness is fixed per
-  part (paper 0.14, tipping 0.15, end 0.14) and metallic is 0, which keeps paper matte. A shiny look needs a code
-  change (`ToolLook.ArtMaterial`).
+- **Tobacco:** `tobaccoTexture` is the cut tobacco in the unlit open end, a square (128 × 128); the disc inside it shows.
+- **Format:** PNG or JPG, sRGB, opaque. No normal map is read. Alpha is ignored unless `"cigaretteGloss": true`, which
+  reads it as gloss in the paper, tipping and mouth end (matte paper about 8, foil about 100 of 255; anything over 120
+  is held to 120).
 
 ```json
 "look": {

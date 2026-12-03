@@ -97,7 +97,9 @@ L_SHAPED = 0.45                     # share of the way from the pack's pocket to
 M_THUMB, M_OPEN0, M_OPENED = 0.90, 0.98, 1.34
 M_LEAN, M_TAP1, M_TAP2 = 1.76, 1.97, 1.97 + 14 / 30
 M_NEAR, M_MOUTH, M_LET, M_OFF, M_SETTLED = 3.02, 3.30, 3.48, 3.76, 4.12
-M_SHUT0, M_SHUT, M_LOWER = 4.22, 4.58, 4.64
+# (2026-12-02, Joel: "one pack-closing animation ends slightly too early": the hand left 0.04 s after the lid met, the thumb still on it. Now the
+# thumb comes off a shut lid first, and the pack is held shut a moment. Not later than 4.70: past it the pack runs into the golden reveal (1.65 mm) and the left hand rushes to the lighter (130 cm/s))
+M_SHUT0, M_SHUT, M_LOWER = 4.22, 4.58, 4.70
 # MOUTH_PITCH 45 -> 0 (Joel in game, 2026-12-01: "the pack goes under where i can see without freelooking ... raise it up to where the lips
 # are"): the lips sit below the undipped view (the game mostly drops the dip), so the pack is held along the cigarette's own line, in front
 # of the mouth instead of under it; the lips take the cigarette straight out (no swing). Lab c6.py, no dip, at the hand-over: 45 -> 62% of
@@ -812,7 +814,7 @@ class PackStart:
         left = Track([key(0.0, as_held(l_entry)), key(0.42, low(-0.03), "pass"), key(T_UP, hold), key(M_LEAN - 0.34, hold),
                       key(M_LEAN, clap_l), key(M_TAP2 + 0.16, clap_l),
                       key(M_NEAR, near, "pass"), key(M_MOUTH, M, "in"), key(M_LET, M), key(M_OFF, drawn_off, "away"),
-                      key(M_SHUT0, hold), key(M_SHUT + 0.04, hold), key(M_LOWER + 0.34, low(-0.05), "pass"),
+                      key(M_SHUT0, hold), key(M_LOWER, hold), key(M_LOWER + 0.34, low(-0.05), "pass"),
                       key(D - 0.04, as_held(l_entry)), key(D, l_entry)], flow=True)
 
         hits = ((M_TAP1, HIT1), (M_TAP2, HIT2))

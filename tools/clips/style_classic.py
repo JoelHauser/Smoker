@@ -1218,13 +1218,17 @@ class Classic(Style):
         # (human pass) the lift: the arm starts it, the wrist's turn trails and has caught up near the lips (pass_arm), and it is quicker
         # (near the lips at 64% of the lift, was 72%), leaving a longer, gentler settle onto them. At the lips the free fingers (ring,
         # little: the V holds with index and middle) ease open while the lips carry the cigarette, and curl back as the hand leaves.
-        out = [key(at + up, rest), key(at + up + (0.64 if human else 0.72) * (lips - up), near, "pass_arm" if human else "pass", arc_up),
+        # the arm gathers itself (5 mm down, the elbow in) before it lifts, and settles onto its rest at the end
+        gather = with_(rest, move=(0.001, -0.005, 0.002)) if human else rest
+        out = [key(at + up, gather), key(at + up + (0.64 if human else 0.72) * (lips - up), near, "pass_arm" if human else "pass", arc_up),
                key(at + lips, r_mouth)]
         soft = (lambda h: with_(h, curls={d: tuple(np.subtract(h.curls[d], o)) for d, o in ((4, (6, 4, 2)), (5, (8, 5, 3)))}))             if human and getattr(self, "held_grip", "v") in ("v", "pinch") else (lambda h: h)     # (the cupped wraps them round it)
         out += [key(at + t, soft(h)) for t, h in inhale]
         away = with_(r_mouth, move=(0.006, -0.018, -0.008))
         out += [key(at + leave, soft(r_mouth)), key(at + leave + 0.32 * (down - leave), away, "pass"),
-                key(at + down, rest, "smooth", arc_down)]
+                key(at + down, with_(rest, move=(0.0, -0.0035, 0.001)) if human else rest, "smooth", arc_down)]
+        if human:
+            out.append(key(at + down + 0.30, rest))
         return out
 
     def smoke_library(self):
@@ -1251,8 +1255,12 @@ class Classic(Style):
 
         # inspect: the wrist turns the lit end up and toward the eye, a slow roll to look along the ash, back down
         # (raised a little and drawn in; the tip leans left and back toward the eye so the ash shows end-on)
-        look = self.cig_pose((-0.012, 0.028, -0.05), (-0.55, 0.72, -0.3))
-        look2 = self.cig_pose((-0.014, 0.03, -0.052), (-0.42, 0.8, -0.38), ref=look)
+        # (2026-12-02, Joel: "some inspection poses bend the wrists far too sharply": aiming the cigarette at the eye folded the wrist
+        # 67 deg forward and 30 sideways. Now the forearm lifts it and turns over, the cigarette shown side on: wrist 13 / 11, true bend 24;
+        # .work/pass10/lab/w2.tmp)
+        shown = nrm(np.array([0.44, -0.88, 0.15]))
+        look = with_(turned(relax, flex=-19.7, dev=8.6, twist=-40.5, move=(-0.021, 0.053, -0.012)), hint=shown)
+        look2 = with_(turned(relax, flex=-17.0, dev=6.0, twist=-31.0, move=(-0.023, 0.056, -0.010)), hint=shown)
         self.inspect_wrist = (self.wrist("R", look), self.wrist("R", look2))
         # rest: the hand eases lower, the wrist going slack (the tip dips), then comes back up
         slack = with_(relax, move=(0.02, -0.045, -0.015), fingers=nrm(relax.fingers + np.array([0.08, -0.35, 0.05])),
@@ -1263,7 +1271,7 @@ class Classic(Style):
         rub = with_(relax, curls={1: tuple(x + d for x, d in zip(CIG_CURLS[1], (-5, -7, 0)))}, thumb_y=CIG_THUMB_Y - 3.0)
         resettle = with_(relax, curls={4: (42, 52, 30), 5: (50, 52, 30)}, palmar=nrm(relax.palmar + np.array([0.0, -0.08, 0.06])))
         # glance: a smaller, quicker look at the ash than inspect: the wrist turns the tip a little toward the eye
-        glance = self.cig_pose((-0.004, 0.012, -0.02), (-0.3, 0.85, -0.12))
+        glance = with_(turned(relax, flex=-11.0, dev=4.0, twist=-22.0, move=(-0.009, 0.024, -0.005)), hint=shown)
         # out: the forearm eases out to the right, the wrist bent back, the cigarette held up and away from the face
         out_hold = turned(relax, flex=-18, dev=-6, move=(0.055, 0.012, -0.012))
         # across: the forearm across the body, low, the cigarette pointing left and forward (a tired, guarded hold)
@@ -1316,7 +1324,7 @@ class Classic(Style):
                                         key(a + 3.3, relax, "arm", (0.01, -0.012, 0.0)), key(a + 3.6, relax)]),
             ("rest", 3.8, lambda a: [key(a + 0.2, relax), key(a + 1.2, slack, "arm"), key(a + 2.3, with_(slack, move=(0.0, -0.003, 0.002))),
                                      key(a + 3.4, relax, "arm"), key(a + 3.8, relax)]),
-            ("adjust", 2.6, lambda a: [key(a + 0.2, relax), key(a + 0.6, rub), key(a + 1.0, relax), key(a + 1.3, resettle),
+            ("adjust", 2.6, lambda a: [key(a + 0.2, relax), key(a + 0.6, rub), key(a + 1.0, relax), key(a + 1.18, with_(relax, curls={4: (42, 52, 30)})), key(a + 1.36, resettle),
                                        key(a + 1.75, with_(rub, curls={4: (42, 52, 30), 5: (50, 52, 30)})), key(a + 2.2, relax),
                                        key(a + 2.6, relax)]),
             # still: nothing but the breath, so the idles aren't all fidgeting
@@ -1530,7 +1538,7 @@ class Classic(Style):
             low = turned(up, flex=10 * k, move=(0.004, -0.022, 0.006))
             flip = turned(up, flex=-18 * k, dev=dv, move=(0.0, 0.03, 0.02))
             follow = turned(up, flex=-26 * k, dev=dv, move=(0.004, 0.05, 0.026))
-            keys = [key(0.0, relax), key(0.15, relax), key(0.45, up, "smooth", (0.0, 0.006, 0.0)), key(0.86, with_(up, move=(0.0, 0.002, 0.0))),
+            keys = [key(0.0, relax), key(0.15, relax), key(0.45, up, "arm", (0.0, 0.006, 0.0)), key(0.86, with_(up, move=(0.0, 0.002, 0.0))),
                     key(1.0, low, "smooth"), key(1.14, flip, "in"), key(1.30, follow, "out"), key(1.42, with_(follow, move=(0.004, -0.01, 0.0))),
                     key(down, self.entry_r, "arm"), key(length, self.entry_r)]
             right = Track(keys)
@@ -1543,7 +1551,7 @@ class Classic(Style):
             cock = turned(relax, dev=22 * k, move=(-0.045, 0.028, -0.014))
             sweep = turned(relax, dev=-24 * k, twist=-30, move=(0.07, 0.008, 0.024))
             follow = turned(relax, dev=-28 * k, twist=-38, flex=15 * k, move=(0.115, -0.015, 0.03))
-            keys = [key(0.0, relax), key(0.16, relax), key(0.60, cock, "smooth"), key(0.76, with_(cock, move=(-0.004, 0.002, 0.0))),
+            keys = [key(0.0, relax), key(0.16, relax), key(0.60, cock, "arm"), key(0.76, with_(cock, move=(-0.004, 0.002, 0.0))),
                     key(0.98, sweep, "in", (0.0, 0.014, 0.01)), key(1.20, follow, "out"), key(1.40, with_(follow, move=(0.0, -0.006, 0.0))),
                     key(down, self.entry_r, "arm"), key(length, self.entry_r)]
             right = Track(keys)

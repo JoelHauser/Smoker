@@ -206,8 +206,8 @@ namespace Smoker.Client
         /// tan, brown and black along an irregular burn line, with char flecks.</summary>
         public static Image Scorch() => Make(256, 32, (u, v) =>
         {
-            var edge = (Fbm(u, 0.3f, 14, 1, 3, 41) - 0.5f) * 0.55f;
-            var t = v + edge;
+            var edge = (Fbm(u, 0.3f, 5, 1, 2, 43) - 0.5f) * 0.30f + (Fbm(u, v, 22, 3, 3, 41) - 0.5f) * 0.30f;
+            var t = v + edge * Step(0.04f, 0.25f, v);
             float r = 0.955f, g = 0.948f, b = 0.925f;
             void Mix(float a0, float a1, float cr, float cg, float cb)
             {
@@ -217,9 +217,10 @@ namespace Smoker.Client
                 b = Lerp(b, cb, w);
             }
 
-            Mix(0.12f, 0.28f, 0.84f, 0.72f, 0.50f);
-            Mix(0.30f, 0.45f, 0.46f, 0.28f, 0.13f);
-            Mix(0.45f, 0.62f, 0.09f, 0.07f, 0.06f);
+            Mix(0.10f, 0.34f, 0.87f, 0.78f, 0.58f);
+            Mix(0.28f, 0.46f, 0.62f, 0.43f, 0.23f);
+            Mix(0.40f, 0.56f, 0.27f, 0.17f, 0.10f);
+            Mix(0.50f, 0.72f, 0.07f, 0.06f, 0.055f);
             var fleck = Fbm(u, v, 80, 10, 1, 42);
             var grey = Step(0.78f, 0.86f, fleck) * Step(0.5f, 0.7f, t);
             return new[] { Lerp(r, 0.42f, grey), Lerp(g, 0.41f, grey), Lerp(b, 0.40f, grey) };
@@ -233,9 +234,11 @@ namespace Smoker.Client
         {
             // dark right at the coal, through charcoal grey (the ring covers the first quarter), paling toward the end; the
             // pale-out point wanders round the ash so the change is a ragged line, not a ring
-            var dark = 0.30f + 0.10f * (Fbm(u, 0.5f, 6, 1, 2, 158) - 0.5f);
-            var baseL = Lerp(0.10f, 0.50f, Step(0.05f, dark + 0.12f, v));
-            baseL = Lerp(baseL, 0.80f, Step(dark, 0.9f, v));
+            // (the map is laid at its real size, 9 mm long: the dark foot is the first millimetre, ragged)
+            var dark = 0.10f + 0.16f * (Fbm(u, 0.5f, 5, 1, 3, 158) - 0.35f);
+            var baseL = Lerp(0.10f, 0.50f, Step(0.0f, dark, v));
+            baseL = Lerp(baseL, 0.80f, Step(dark * 0.5f, dark + 0.16f, v));
+            baseL *= 0.86f + 0.28f * Fbm(u, v, 4, 5, 3, 159);
             // the layers: wavy bands round the ash, each a slightly different grey
             var wave = (Fbm(u, v, 5, 2, 2, 152) - 0.5f) * 0.08f;
             var layer = (float)Math.Floor((v + wave) * 14f);
@@ -246,10 +249,13 @@ namespace Smoker.Client
             var cracks = Step(0.9f, 0.97f, split) * (0.5f + 0.5f * (1f - Step(0.2f, 0.7f, v)));
             var powder = Fbm(u, v, 140, 40, 2, 155) - 0.5f;
             var fleck = Fbm(u, v, 200, 60, 1, 156);
-            var l = baseL * (1f + band + powder * 0.22f) - seam * 0.06f - cracks * 0.14f;
+            var pores = Step(0.66f, 0.80f, Fbm(u, v, 70, 44, 2, 160));
+            var l = baseL * (1f + band * 1.3f + powder * 0.30f) - seam * 0.09f - cracks * 0.12f - pores * 0.10f;
             l = Lerp(l, Math.Min(1f, l + 0.14f), Step(0.78f, 0.86f, fleck) * Step(0.25f, 0.5f, v));
             l = Lerp(l, l * 0.55f, (1f - Step(0.08f, 0.14f, fleck)) * 0.7f);
-            return new[] { l, l * 0.985f, l * 0.965f };
+            // some layers a little warm, some a little blue, as real ash is
+            var hue = (Fbm(u, v, 3, 6, 2, 161) - 0.5f) * 0.06f;
+            return new[] { l * (1f + hue), l * 0.985f, l * (0.965f - hue) };
         });
 
         /// <summary>Where the coal glows through the ash (the emission map, scaled up on a drag): the split lines near
@@ -258,8 +264,9 @@ namespace Smoker.Client
         {
             var split = 1f - Math.Abs(Fbm(u, v, 18, 6, 3, 154) - 0.5f) * 2f;
             var lines = Step(0.86f, 0.96f, split);
-            var near = 1f - Step(0.0f, 0.32f, v);
-            var embers = Step(0.72f, 0.9f, Fbm(u, v, 30, 10, 2, 157)) * (1f - Step(0.05f, 0.25f, v));
+            // (at the map's real size: the first millimetre or so)
+            var near = (1f - Step(0.0f, 0.13f, v)) * (0.45f + 0.9f * Fbm(u, 0.2f, 6, 1, 2, 162));
+            var embers = Step(0.72f, 0.9f, Fbm(u, v, 30, 10, 2, 157)) * (1f - Step(0.03f, 0.12f, v));
             var m = Clamp01(lines * near * 1.1f + near * near * near * 0.55f + embers * 0.6f);
             return new[] { m, m * 0.40f, m * 0.08f };
         });
@@ -276,14 +283,16 @@ namespace Smoker.Client
         /// dark base without a hard edge. (Was hottest across the whole ring's middle: a crisp orange band.)</summary>
         public static float EmberHeat(float u, float v)
         {
-            var front = 0.45f + 0.34f * (Fbm(u, 0.37f, 7, 1, 3, 63) - 0.5f);
-            var across = (v - front) / 0.2f;
+            var front = 0.46f + 0.22f * (Fbm(u, 0.37f, 7, 1, 3, 63) - 0.5f);
+            var across = (v - front) / 0.27f;
             var line = (float)Math.Exp(-across * across);
             var heat = Fbm(u, v, 16, 4, 3, 61);
             var crust = Step(0.58f, 0.78f, Fbm(u, v, 26, 6, 2, 62));
             var core = Step(0.62f, 0.85f, heat);
             var edges = Step(0f, 0.18f, v) * (1f - Step(0.82f, 1f, v));
-            return Clamp01((0.25f + heat * 0.85f + core * 0.5f) * (1f - crust * 0.7f) * line * edges);
+            // crust over whole stretches of it: never an unbroken ring
+            var asleep = 1f - 0.85f * Step(0.52f, 0.70f, Fbm(u, 0.7f, 5, 1, 2, 65));
+            return Clamp01((0.25f + heat * 0.85f + core * 0.5f) * (1f - crust * 0.8f) * asleep * line * edges);
         }
 
         /// <summary>The burning ring at the coal, unlit by itself: charcoal crust, dull red where it is hottest. The

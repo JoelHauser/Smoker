@@ -250,20 +250,6 @@ namespace Smoker.Client
         }
 
         private static Material _puff;
-        private static readonly Mesh[] AshMeshes = new Mesh[CigaretteArt.AshVariants];
-
-        /// <summary>One of the ash shapes (built on first use, kept for the session).</summary>
-        public static Mesh AshMesh(int variant)
-        {
-            var v = ((variant % AshMeshes.Length) + AshMeshes.Length) % AshMeshes.Length;
-            if (AshMeshes[v] == null)
-            {
-                AshMeshes[v] = ToMesh(CigaretteArt.AshColumn(v), "ash" + v);
-            }
-
-            return AshMeshes[v];
-        }
-
         /// <summary>The exhaled cloud's puffs, same shader as the smoke.</summary>
         public static Material PuffMaterial(Material template)
         {

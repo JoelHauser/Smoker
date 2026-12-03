@@ -100,7 +100,22 @@ namespace Smoker.Client
         private readonly Transform _flame, _lighter, _holder;
         private Transform _wheel;
         private readonly Light _light, _glow;
-        private const float GlowRange = 0.20f, GlowStrength = 4.2f;
+        private const float GlowRange = 0.34f, GlowStrength = 1.15f;
+
+        // the hands' light stands off the flame toward the eye and up: at the flame itself it was 1-2 cm from the nearest finger
+        // (7-10 strong there: burnt-out patches beside black ones) and lit only what faces the flame, not the side the eye sees
+        private const float GlowToEye = 0.030f, GlowUp = 0.012f;
+
+        /// <summary>The hands' light is the same for every lighter but for this much of its own strength (2026-12-02 raid log:
+        /// 3.8 with the SurvL, 7-8 the disposable, 8-10 the Zibbo: "sometimes it lights the hand, sometimes not").</summary>
+        internal static float Even(float light) => 1f + 0.25f * (Mathf.Clamp(light, 0.4f, 1.3f) - 0.9f);
+
+        /// <summary>The flame's energy as its lights follow it: the catch and the dying at once, the flicker mostly smoothed away
+        /// (a light 3 cm from the skin that follows every lick crawls over it).</summary>
+        internal static float Steady(float light, float energy, float dt) =>
+            energy < 0.35f || light <= 0f ? energy : Mathf.Lerp(light, 1f + (energy - 1f) * 0.45f, 1f - Mathf.Exp(-dt / 0.09f));
+
+        private float _lightEnergy;
         private readonly Renderer _ribbon;
         private readonly ParticleSystem _sparks;
         private readonly Mesh _mesh;
@@ -413,6 +428,7 @@ namespace Smoker.Client
             var on = _flame.gameObject.activeInHierarchy;
             if (on && !_wasOn)
             {
+                _lightEnergy = 0f;
                 _litAt = t;
                 _outAt = -10f;
                 _hasLast = false;
@@ -502,18 +518,19 @@ namespace Smoker.Client
             if (_light != null)
             {
                 var strength = SmokerPlugin.LighterLight;
+                _lightEnergy = Steady(_lightEnergy, energy, dt);
                 _light.enabled = strength > 0f;
                 _light.color = _style.LightColor;
                 _light.range = _style.LightRange;
                 _light.transform.position = root.position + root.forward * _style.Height * HeightScale * 0.35f;
-                _light.intensity = 0.85f * strength * LightScale * _style.Light * energy;
+                _light.intensity = 0.5f * strength * LightScale * Even(_style.Light) * _lightEnergy;
                 if (_glow != null)
                 {
                     _glow.enabled = _light.enabled;
                     _glow.color = _style.LightColor;
                     _glow.range = GlowRange;
-                    _glow.transform.position = _light.transform.position;
-                    _glow.intensity = GlowStrength * strength * LightScale * _style.Light * energy;
+                    _glow.transform.position = _light.transform.position + toCam.normalized * GlowToEye + root.forward * GlowUp;
+                    _glow.intensity = GlowStrength * strength * LightScale * Even(_style.Light) * _lightEnergy;
                 }
             }
         }

@@ -47,12 +47,14 @@ namespace Smoker.Client
 
         /// <summary>The inspection: the palm's place from its hold at the lips (head frame, m) and the wrist's turn there. Refitted
         /// 2026-11-29 evening (.work/pass5/inspect_fit2.py) with the whole cigarette and the fingers holding it in the lower
-        /// foreground: before, the V's filter and hand were below the screen and the cupped filter off its left edge.</summary>
-        public static readonly Vector3[] LookAt = { new Vector3(-0.0074f, 0.0070f, 0.1480f), new Vector3(-0.0039f, 0.0000f, 0.1214f), new Vector3(0.0195f, 0.0352f, 0.1227f) };
-        public static readonly Quaternion[] LookTurn = { new Quaternion(-0.38119f, 0.04798f, -0.03241f, 0.92268f), new Quaternion(0.01249f, 0.47230f, -0.00787f, 0.88131f), new Quaternion(0.11634f, 0.54115f, -0.02338f, 0.83251f) };
+        /// foreground: before, the V's filter and hand were below the screen and the cupped filter off its left edge.
+        /// Refitted 2026-12-02 (.work/pass10/inspect_fit3.py): further from the face (21-24 cm from the eye) with the wrist near rest
+        /// (28 / 14 deg at most), clear of 152 firearms' own meshes but for what the fit's log names.</summary>
+        public static readonly Vector3[] LookAt = { new Vector3(-0.0220f, -0.0125f, 0.2033f), new Vector3(0.0385f, -0.0715f, 0.1749f), new Vector3(-0.0640f, -0.0467f, 0.1475f) };
+        public static readonly Quaternion[] LookTurn = { new Quaternion(-0.23440f, -0.41915f, -0.11452f, 0.86963f), new Quaternion(0.11445f, 0.28008f, 0.30212f, 0.90398f), new Quaternion(0.34351f, 0.27710f, 0.24804f, 0.86238f) };
 
         /// <summary>The drag taken out of the lips for the exhale (it was played wholly below the screen in every grip).</summary>
-        public static readonly Vector3[] OutAt = { new Vector3(-0.0066f, -0.0148f, 0.1110f), new Vector3(-0.0168f, -0.0014f, 0.1354f), new Vector3(0.0187f, 0.0189f, 0.1279f) };
-        public static readonly Quaternion[] OutTurn = { new Quaternion(-0.16800f, -0.51495f, -0.20360f, 0.81557f), new Quaternion(-0.00265f, 0.45741f, 0.00135f, 0.88925f), new Quaternion(0.15728f, 0.57168f, -0.01698f, 0.80508f) };
+        public static readonly Vector3[] OutAt = { new Vector3(-0.0151f, -0.0319f, 0.1918f), new Vector3(0.0306f, -0.1042f, 0.1548f), new Vector3(-0.0562f, -0.0581f, 0.1306f) };
+        public static readonly Quaternion[] OutTurn = { new Quaternion(-0.23981f, -0.53402f, -0.17462f, 0.79172f), new Quaternion(0.15298f, 0.28691f, 0.33948f, 0.88263f), new Quaternion(0.39585f, 0.33555f, 0.18608f, 0.83432f) };
     }
 }
