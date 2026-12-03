@@ -5,10 +5,10 @@ using UnityEngine;
 
 namespace Smoker.Client
 {
-    /// <summary>The discarded cigarette: a world-space copy released on the clip's SmokerRelease frame. It leaves with
-    /// the speed and spin measured over the frames the clip carried it in the air (each discard's own launch), so the
-    /// path continues the gesture exactly; lands on terrain/high-poly collision and smoulders a while, smoking
-    /// from its tip, then goes out.</summary>
+    /// <summary>The discarded cigarette: a world-space copy made on the frame the fingers let go, exactly as it was held (place,
+    /// turn, length, burn, brand), going on from the gesture's launch. CigaretteFlight moves it (fixed steps, its own
+    /// contact with terrain and high-poly collision); it smoulders a while, smoking from its tip, then goes out. It has no collider
+    /// and no rigidbody: the player, the weapon and the hands can't push it.</summary>
     internal sealed class ThrownCigarette : MonoBehaviour
     {
         private const int MaxAlive = 6;
@@ -17,11 +17,11 @@ namespace Smoker.Client
         private static readonly Queue<ThrownCigarette> Alive = new Queue<ThrownCigarette>();
         private static int _mask = -1;
 
-        /// <summary>The point a flying cigarette turns about (m from the filter end): style_classic.flick's PIV.</summary>
+        /// <summary>Where the hand's speed is measured on it (m from the filter end): style_classic.flick's PIV.</summary>
         internal const float FlightPivot = 0.042f;
 
-        private Vector3 _velocity;        // of that point
-        private Vector3 _spin;            // world angular velocity, deg/s
+        private CigaretteFlight _flight;
+        private float _middle;            // of what is left of it (m from the filter end)
         private float _bornAt;
         private float _landedAt = -1f;
         private float _startY;
@@ -31,10 +31,16 @@ namespace Smoker.Client
         private CigaretteSmoke _smoke;
         private bool _out;
 
-        /// <summary>lead: seconds between the pose `held` still has and the frame about to be drawn. A clip event runs before
-        /// its frame's pose is written and this copy's first Update comes a frame later, so without it the cigarette hung
-        /// still in the air for one frame at the handoff.</summary>
-        public static void Throw(Transform held, Vector3 velocity, Vector3 spinDegrees, Vector3 tipLocal, Material smoke, float lead = 0f)
+        /// <summary>From the filter end to the middle of what is left of a cigarette whose lit end is at tipLocal.</summary>
+        internal static float Middle(Vector3 tipLocal) => Mathf.Clamp(tipLocal.z, 0.03f, PropLayout.TipZ) * 0.5f;
+
+        /// <summary>velocity: of its middle (Middle), world. lead: seconds between the pose `held` still has and the frame about to be
+        /// drawn. A clip event runs before its frame's pose is written and this copy's first Update comes a frame later, so
+        /// without it the cigarette hung still in the air for one frame at the handoff. lit: false keeps an ember the clip has
+        /// just switched on from lighting one that never caught. eye: the camera, so a hand poked through a wall doesn't let it
+        /// go on the far side.</summary>
+        public static void Throw(Transform held, Vector3 velocity, Vector3 spinDegrees, Vector3 tipLocal, Material smoke, float lead = 0f,
+            bool lit = true, Transform eye = null)
         {
             if (held == null)
             {
@@ -64,27 +70,35 @@ namespace Smoker.Client
             copy.SetActive(true);
 
             var thrown = copy.AddComponent<ThrownCigarette>();
-            // the flight the clip animated: each discard carries the cigarette a few frames in the air on its own launch
-            // (the hand's speed plus that gesture's finger push and spin, tools/clips style_classic DISCARD_PUSH), and the
-            // copy goes on from the speed and spin measured over those frames. (Every toss used to get the same push: the
-            // measured speed x1.5 plus a random push, lift and spin.)
-            thrown._velocity = Vector3.ClampMagnitude(velocity, 8f);
-            thrown._spin = Vector3.ClampMagnitude(spinDegrees, 2000f);
-            lead = Mathf.Clamp(lead, 0f, 0.05f);
-            if (lead > 0f)
+            thrown._middle = Middle(tipLocal);
+            var start = copy.transform.position + copy.transform.rotation * new Vector3(0f, 0f, thrown._middle);
+            if (eye != null && World.Line(eye.position, start, out var wall, out var away) &&
+                Vector3.Dot(start - eye.position, away) < 0f)
             {
-                var pivot = copy.transform.TransformPoint(new Vector3(0f, 0f, FlightPivot));
-                var turn = Quaternion.AngleAxis(thrown._spin.magnitude * lead, thrown._spin.normalized);
-                var arm = copy.transform.position - pivot;
-                copy.transform.SetPositionAndRotation(pivot + thrown._velocity * lead + Physics.gravity * (0.5f * lead * lead) + turn * arm,
-                    turn * copy.transform.rotation);
-                thrown._velocity += Physics.gravity * lead;
+                start = wall + away * (CigaretteFlight.Radius + 0.002f);
+            }
+
+            thrown._flight = new CigaretteFlight(start, copy.transform.rotation, thrown._middle * 2f, velocity, spinDegrees);
+            thrown._flight.Advance(Mathf.Clamp(lead, 0f, 0.05f), World);
+            thrown.Place();
+            thrown._skipFrame = Time.frameCount;
+            _count++;
+            if (SmokerPlugin.DebugLog.Value)
+            {
+                var v = thrown._flight.Velocity;
+                SmokerPlugin.Log.LogInfo($"Smoker: thrown #{_count} at {start:F3}, {v.magnitude:0.00} m/s {v:F2}, " +
+                    $"{spinDegrees.magnitude:0} deg/s {spinDegrees:F0}, {thrown._middle * 200f:0.0} cm left, {(lit ? "lit" : "unlit")}, lead {lead * 1000f:0} ms");
             }
 
             thrown._bornAt = Time.time;
             thrown._startY = held.position.y;
             var ember = copy.transform.Find("Ember");
             thrown._ember = ember != null ? ember.gameObject : null;
+            if (!lit && thrown._ember != null)
+            {
+                thrown._ember.SetActive(false);
+            }
+
             thrown._ash = copy.transform.Find("Ash")?.GetComponent<Renderer>();
             thrown._tip = tipLocal;
             thrown._smoke = CigaretteSmoke.Create("SmokerThrownSmoke", smoke);
@@ -119,6 +133,7 @@ namespace Smoker.Client
 
             var now = Time.time;
             var dt = Mathf.Min(Time.deltaTime, 0.05f);
+            Move();
             var lit = !_out && _ember != null && _ember.activeInHierarchy;
             if (_smoke != null && lit && !NearCamera())
             {
@@ -129,7 +144,7 @@ namespace Smoker.Client
                 var tip = transform.TransformPoint(_tip);
                 // smouldering on the ground: a thinner strand than in the hand, thinning further as it dies down
                 var dying = _landedAt >= 0f ? Mathf.Clamp01(1f - (now - _landedAt) / Smoulder) : 1f;
-                _smoke.Feed(tip, _landedAt >= 0f ? Vector3.zero : _velocity, dt, _landedAt >= 0f ? 30f : 24f,
+                _smoke.Feed(tip, _flight.Resting ? Vector3.zero : _flight.Velocity, dt, _landedAt >= 0f ? 30f : 24f,
                     _landedAt >= 0f ? 0.5f + 0.4f * dying : 0.6f);
             }
 
@@ -160,46 +175,58 @@ namespace Smoker.Client
                 return;
             }
 
-            _velocity += Physics.gravity * dt;
-            _velocity *= 1f - 0.25f * dt;
-            // it flies and turns about the point its speed was measured at (its middle): turned about the filter's end, the
-            // middle swung round that at the spin's rate, off the path the clip had shown
-            var from = transform.TransformPoint(new Vector3(0f, 0f, FlightPivot));
-            var step = _velocity * dt;
-            if (Physics.Raycast(from, step.normalized, out var hit, step.magnitude + 0.01f, _mask, QueryTriggerInteraction.Ignore))
-            {
-                Land(hit);
-                return;
-            }
-
-            var offset = transform.position - from;
-            var spun = _spin.sqrMagnitude > 1e-4f ? Quaternion.AngleAxis(_spin.magnitude * dt, _spin.normalized) : Quaternion.identity;
-            transform.SetPositionAndRotation(from + step + spun * offset, spun * transform.rotation);
-
-            _spin *= 1f - 0.6f * dt;
             if (now - _bornAt > 10f || transform.position.y < _startY - 50f)
             {
                 Destroy(gameObject);
             }
         }
 
-        private void Land(RaycastHit hit)
+        private static int _count;
+        private int _skipFrame = -1;        // the frame it was made: its lead is that frame's motion
+
+        private void Move()
         {
-            _landedAt = Time.time;
-            var along = Vector3.ProjectOnPlane(transform.forward, hit.normal);
-            if (along.sqrMagnitude < 1e-4f)
+            if (_flight == null || _flight.Resting || Time.frameCount == _skipFrame)
             {
-                along = Vector3.ProjectOnPlane(_velocity, hit.normal);
+                return;
             }
 
-            if (along.sqrMagnitude < 1e-6f)
+            _flight.Advance(Time.deltaTime, World);
+            Place();
+            if (_flight.Touched && _landedAt < 0f)
             {
-                along = Vector3.ProjectOnPlane(transform.right, hit.normal);      // upright and straight down: any way it falls
+                _landedAt = Time.time;
             }
 
-            // the cigarette's long axis is its local +Z; lay it on the surface, paper radius (3.9 mm) above it
-            transform.SetPositionAndRotation(hit.point + hit.normal * 0.004f, Quaternion.LookRotation(along.normalized, hit.normal));
-            _smoke?.Break();
+            if (_flight.Resting && SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: thrown cigarette at rest {Time.time - _landedAt:0.00} s after touching down, " +
+                    $"{Time.time - _bornAt:0.00} s after the release");
+            }
+        }
+
+        private void Place()
+        {
+            _flight.Drawn(out var centre, out var rotation);
+            transform.SetPositionAndRotation(centre - rotation * new Vector3(0f, 0f, _middle), rotation);
+        }
+
+        private static readonly WorldCast World = new WorldCast();
+
+        private sealed class WorldCast : CigaretteFlight.ICast
+        {
+            public bool Line(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal)
+            {
+                if (Physics.Linecast(from, to, out var hit, _mask, QueryTriggerInteraction.Ignore))
+                {
+                    point = hit.point;
+                    normal = hit.normal;
+                    return true;
+                }
+
+                point = normal = Vector3.zero;
+                return false;
+            }
         }
     }
 }

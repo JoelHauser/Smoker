@@ -47,6 +47,13 @@ namespace Smoker.Tests
             Assert.Equal(endTurn.w, afterTurn.w, 5);
             t.After(dt, 0.045f, out var next, out _);
             Assert.True(Len((next - start) / dt - t.PalmVelocity) < 0.08f, t.Name);
+            // the wrist runs on too, from the speed it turns at, and settles within a comfortable way
+            t.After(dt, 0.045f, out _, out var turned);
+            var dot = System.Math.Min(1.0, System.Math.Abs(turned.x * endTurn.x + turned.y * endTurn.y + turned.z * endTurn.z + turned.w * endTurn.w));
+            Assert.InRange(2.0 * System.Math.Acos(dot) * 57.29578 / dt, Len(t.TurnRate) * 0.7, Len(t.TurnRate) * 1.2);
+            t.After(1f, 0.045f, out _, out var last);
+            dot = System.Math.Min(1.0, System.Math.Abs(last.x * endTurn.x + last.y * endTurn.y + last.z * endTurn.z + last.w * endTurn.w));
+            Assert.True(2.0 * System.Math.Acos(dot) * 57.29578 < 35.0, t.Name);
         }
 
         [Fact]
@@ -58,7 +65,11 @@ namespace Smoker.Tests
                 {
                     var a = ArmedToss.All[i];
                     var b = ArmedToss.All[j];
-                    Assert.True(Len(a.LaunchVelocity(Vector3.zero) - b.LaunchVelocity(Vector3.zero)) > 0.6f, $"{a.Name} / {b.Name}");
+                    for (var g = 0; g < 3; g++)
+                    {
+                        Assert.True(Len(a.LaunchVelocity(Vector3.zero, g) - b.LaunchVelocity(Vector3.zero, g)) > 0.5f, $"{a.Name} / {b.Name}, grip {g}");
+                    }
+
                     Assert.True(System.Math.Abs(a.Seconds - b.Seconds) > 0.05f, $"{a.Name} / {b.Name}");
                 }
             }

@@ -60,7 +60,9 @@ namespace Smoker.Client
         internal static ConfigEntry<float> Pace;
         internal static ConfigEntry<ToolChoice> ForceTool;
         internal static ConfigEntry<bool> ExperimentalMatches;
-        internal static ConfigEntry<bool> ArmedSmoking;
+        internal static ConfigEntry<SmokingMode> DefaultMode;
+        internal static ConfigEntry<KeyboardShortcut> ReadyKey, LoweredKey;
+        internal static ConfigEntry<string> MouthOpen, MouthCovering;
         internal static ConfigEntry<BrandChoice> ForceBrand;
         internal static ConfigEntry<GoldenChoice> ForceGolden;
         internal static ConfigEntry<PackShadingTest> PackShading;
@@ -136,11 +138,23 @@ namespace Smoker.Client
             ForceDiscard = Config.Bind("Debug", "Force discard variant", DiscardVariant.Auto,
                 "Testing: always get rid of the cigarette this way. Auto picks one at random, not the same twice in a row.");
 
-            ArmedSmoking = Config.Bind("Experimental", "Smoke with your weapon up", ArmedSmoke.DefaultOn,
-                "Prototype, off by default. Light up from a rifle or pistol held normally: the cigarette stays in your lips, the " +
-                "weapon comes straight back and you can move and fight while it burns. Now and then, when your left hand is free " +
-                "(not aiming, firing, reloading, sprinting, leaning or busy), it leaves the weapon for a drag, and at the end it " +
-                "tosses the butt. Only you see it (not other players in Fika).");
+            DefaultMode = Config.Bind("General", "Default smoking mode", SmokingMode.WeaponReady,
+                "What using a pack does. WeaponReady: light up, then the cigarette stays in your lips and the weapon comes back; your left " +
+                "hand takes it when it's free, and tosses the butt. WeaponLowered: the whole smoke with the weapon away. A cigarette keeps " +
+                "the mode it was started in. Without a gun in your hands, or left-shouldered or mounted, it is always WeaponLowered. " +
+                "Other players in Fika don't see the cigarette while your weapon is up.");
+            ReadyKey = Config.Bind("General", "Smoke with weapon ready", KeyboardShortcut.Empty,
+                "Light a cigarette from your pockets, rig or backpack, then smoke it with the weapon up. Takes the pack you used last; otherwise " +
+                "pockets, then rig, then backpack, the fullest pack last. Does nothing to a cigarette already lit. Unbound by default.");
+            LoweredKey = Config.Bind("General", "Smoke with weapon lowered", KeyboardShortcut.Empty,
+                "The same, smoking with the weapon away for the whole cigarette. Unbound by default.");
+            MouthOpen = Config.Bind("Compatibility", "Gear that leaves the mouth free", "",
+                "Item ids (template ids), separated by commas: worn items you can smoke in although the mod thinks they cover the mouth. " +
+                "For modded masks and helmets. See docs/mouth-gear.md.");
+            MouthCovering = Config.Bind("Compatibility", "Gear that covers the mouth", "",
+                "Item ids, separated by commas: worn items you can't smoke in although the mod thinks they leave the mouth free. One with a " +
+                "hinge still opens when it's raised.");
+            Config.Remove(Config.Bind("Experimental", "Smoke with your weapon up", false).Definition);
             EmberBrightness = Config.Bind("Visuals", "Ember brightness", 1f,
                 new ConfigDescription("How brightly the coal glows, at rest and on a drag (1 = as made).", new AcceptableValueRange<float>(0.25f, 2f)));
             FlameBrightness = Config.Bind("Visuals", "Flame brightness", 1f,

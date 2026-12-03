@@ -1,0 +1,260 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Comfort.Common;
+using EFT;
+using EFT.Communications;
+using EFT.InventoryLogic;
+using EFT.UI;
+using EFT.UI.Screens;
+using UnityEngine;
+using BepInEx.Configuration;
+
+namespace Smoker.Client
+{
+    internal enum SmokingMode { WeaponReady, WeaponLowered }
+
+    /// <summary>The one way a smoke starts. The pack's Use, a quick slot and both shortcuts all end in Player.Proceed(FoodDrink), where
+    /// LighterRule asks Refusal() and then plans the mode: the shortcuts only choose a pack, ask the same question first (so
+    /// a refusal never touches the hands) and then use that pack as the inventory's Use does. Nothing is taken from a pack
+    /// before the game itself applies it (SmokePatch).</summary>
+    internal static class SmokeStart
+    {
+        private const float Again = 1.5f;               // a start takes this long to show in the hands: no second one meanwhile
+        private static SmokingMode? _asked;             // set only while a shortcut's own call runs
+        private static string _lastPack;
+        private static float _startedAt = -10f;
+
+        public static SmokingMode Mode =>
+            _asked ?? (SmokerPlugin.DefaultMode != null ? SmokerPlugin.DefaultMode.Value : SmokingMode.WeaponReady);
+
+        /// <summary>A pack whose cigarette was really begun (SmokePatch).</summary>
+        public static void Remember(Item pack) => _lastPack = pack?.Id;
+
+        /// <summary>Why your player can't smoke this pack now; null when they can. (An armed cigarette in the lips is asked about first,
+        /// by LighterRule: using a pack then throws that one away.)</summary>
+        public static string Refusal(Player player, FoodDrink pack)
+        {
+            if (player.HealthController == null || !player.HealthController.IsAlive)
+            {
+                return "You can't smoke now.";
+            }
+
+            var live = SmokeEvents.Live;
+            if (live != null && ReferenceEquals(live.Owner, player))
+            {
+                return "Already smoking.";
+            }
+
+            if (pack.FoodDrinkComponent == null || pack.FoodDrinkComponent.HpPercent <= 0f)
+            {
+                return "This pack is empty.";
+            }
+
+            if (LighterRule.NeedsLighter(pack) && !LighterRule.HasLighter(player))
+            {
+                return "You need a lighter to smoke.";
+            }
+
+            return MouthAccess.Blocked(player);
+        }
+
+        // --- the shortcuts ----------------------------------------------------------------------------------------
+        /// <summary>Every frame of a raid.</summary>
+        public static void Keys(Player player)
+        {
+            var ready = SmokerPlugin.ReadyKey.Value;
+            var lowered = SmokerPlugin.LoweredKey.Value;
+            var r = KeyPress.Down(ready);
+            var l = KeyPress.Down(lowered);
+            if (!r && !l)
+            {
+                return;
+            }
+
+            // both on one key: the one with more modifiers (Ctrl+K over K)
+            var mode = r && (!l || ready.Modifiers.Count() >= lowered.Modifiers.Count()) ? SmokingMode.WeaponReady : SmokingMode.WeaponLowered;
+            if (!Playing(player))
+            {
+                return;                                 // typing, a menu, the inventory: not for us, and nothing to say
+            }
+
+            Start(player, mode);
+        }
+
+        /// <summary>The player is in control of the body: no screen, console, dialog or other window (they all show the cursor).</summary>
+        private static bool Playing(Player player)
+        {
+            if (Cursor.visible || player.IsInventoryOpened || GamePlayerOwner.IgnoreInputInNPCDialog || GamePlayerOwner.IgnoreInputWithKeepResetLook)
+            {
+                return false;
+            }
+
+            var screen = EftScreenManager.Instance.CurrentBaseScreenController;
+            if (screen == null || screen.ScreenType != EEftScreenType.BattleUI)
+            {
+                return false;
+            }
+
+            return !MonoBehaviourSingleton<PreloaderUI>.Instantiated || MonoBehaviourSingleton<PreloaderUI>.Instance.Console == null ||
+                   !MonoBehaviourSingleton<PreloaderUI>.Instance.Console.IsConsoleVisible;
+        }
+
+        private static void Start(Player player, SmokingMode mode)
+        {
+            if (Time.time - _startedAt < Again)
+            {
+                return;
+            }
+
+            var armed = ArmedSmoke.Current;
+            if (armed != null && !armed.CanMakeWay)
+            {
+                Say("Already smoking.");
+                return;
+            }
+
+            var pack = Choose(player, out var why);
+            if (pack == null)
+            {
+                Say(why);
+                return;
+            }
+
+            why = Refusal(player, pack) ?? Busy(player);
+            if (why == null && !player.HealthController.CanApplyItem(pack, EBodyPart.Common))
+            {
+                why = "You can't smoke now.";
+            }
+
+            if (why != null)
+            {
+                Say(why);
+                return;
+            }
+
+            if (mode == SmokingMode.WeaponReady && !ArmedSmoke.SupportedWeapon(player, out var weapon))
+            {
+                Say(weapon == ArmedSmoke.NoFirearm ? "No gun in your hands: smoking with both hands." : "You can't keep the weapon up like this: smoking with both hands.", false);
+            }
+
+            _startedAt = Time.time;
+            SmokerPlugin.Log.LogInfo($"Smoker: shortcut, {mode}: pack {pack.Id} ({pack.FoodDrinkComponent.HpPercent:0.0} left)");
+            _asked = mode;
+            try
+            {
+                // the inventory's own "Use" of one cigarette (OneCigarettePatch)
+                player.HealthController.ApplyItem(pack, EBodyPart.Common, 1f / Mathf.Max(1f, pack.FoodDrinkComponent.MaxResource));
+            }
+            finally
+            {
+                _asked = null;
+            }
+        }
+
+        /// <summary>What the hands or the body are in the middle of (the game would queue the pack behind it, or drop it unsaid).</summary>
+        private static string Busy(Player player)
+        {
+            var hands = player.HandsController;
+            var mc = player.MovementContext;
+            if (hands == null || mc == null || player.InventoryController.IsChangingWeapon || hands is Player.MedsController ||
+                hands is Player.BaseGrenadeHandsController || hands is Player.FirearmController gun && (gun.IsInReloadOperation() || gun.IsTriggerPressed) ||
+                mc.IsStationaryWeaponInHands || mc.IsInMountedState || player.IsInBufferZone && !player.CanManipulateWithHandsInBufferZone)
+            {
+                return "Your hands are busy.";
+            }
+
+            return null;
+        }
+
+        private static readonly List<FoodDrink> Found = new List<FoodDrink>();
+        private static readonly List<PackChoice.Candidate> Candidates = new List<PackChoice.Candidate>();
+
+        /// <summary>Only packs on your own body: pockets, rig or backpack (Joel, 2026-12-03), bags inside them included; examined, and not
+        /// being moved right now. The inventory's Use works from all three; the secure container is left out.</summary>
+        private static FoodDrink Choose(Player player, out string why)
+        {
+            Found.Clear();
+            Candidates.Clear();
+            var inventory = player.InventoryController;
+            var elsewhere = false;
+            foreach (var item in inventory.Inventory.GetPlayerItems(EPlayerItems.Equipment).ToList())
+            {
+                if (!SmokePatch.IsPack(item) || !(item is FoodDrink pack) || pack.FoodDrinkComponent == null || pack.FoodDrinkComponent.HpPercent <= 0f)
+                {
+                    continue;
+                }
+
+                var place = Place(inventory, pack);
+                if (place < 0 || !inventory.Examined(item) || !item.CheckAction(null).Succeeded)
+                {
+                    elsewhere = true;
+                    continue;
+                }
+
+                Found.Add(pack);
+                Candidates.Add(new PackChoice.Candidate
+                {
+                    Id = pack.Id, Template = pack.TemplateId.ToString(), Left = pack.FoodDrinkComponent.HpPercent,
+                    Place = place,
+                });
+            }
+
+            var i = PackChoice.Pick(Candidates, _lastPack);
+            var picked = i >= 0 ? Found[i] : null;
+            Found.Clear();
+            why = picked != null ? null : elsewhere ? "Put a cigarette pack in your pockets, rig or backpack." : "You have no cigarettes.";
+            return picked;
+        }
+
+        private static readonly EquipmentSlot[] Places = { EquipmentSlot.Pockets, EquipmentSlot.TacticalVest, EquipmentSlot.Backpack };
+
+        private static int Place(InventoryController inventory, Item pack)
+        {
+            for (var i = 0; i < Places.Length; i++)
+            {
+                var root = inventory.Inventory.Equipment.GetSlot(Places[i]).ContainedItem;
+                if (root != null && root.GetAllItems().Contains(pack))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        public static void Say(string text, bool alert = true) =>
+            NotificationManager.DisplayMessageNotification(text, ENotificationDurationType.Default, alert ? ENotificationIconType.Alert : ENotificationIconType.Default);
+
+        /// <summary>The raid is over.</summary>
+        public static void Reset()
+        {
+            _asked = null;
+            _startedAt = -10f;
+            MouthAccess.Forget();
+        }
+    }
+
+    /// <summary>A shortcut pressed this frame. Not KeyboardShortcut.IsDown: that one fails while another key is held, and the player
+    /// is usually walking.</summary>
+    internal static class KeyPress
+    {
+        public static bool Down(KeyboardShortcut s)
+        {
+            if (s.MainKey == KeyCode.None || !Input.GetKeyDown(s.MainKey))
+            {
+                return false;
+            }
+
+            foreach (var m in s.Modifiers)
+            {
+                if (!Input.GetKey(m))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+}

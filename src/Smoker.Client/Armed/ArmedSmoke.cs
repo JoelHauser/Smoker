@@ -15,7 +15,7 @@ namespace Smoker.Client
     /// <summary>What the left hand comes up for (F12 Debug "Force armed gesture": all but Discard and Adjust).</summary>
     internal enum ArmedGesture { Auto, Drag, DragOut, Inspect, Discard, Adjust }
 
-    /// <summary>EXPERIMENTAL (F12 Experimental "Smoke with your weapon up", off by default): the PMC lights up as usual,
+    /// <summary>Smoking with the weapon ready (F12 "Default smoking mode", "Smoke with weapon ready"): the PMC lights up as usual,
     /// leaves the cigarette in the lips and gets the weapon back; it burns on while they move, the left hand now and then
     /// leaves the weapon for a drag, and at the end takes it out of the lips and tosses it.
     ///
@@ -49,11 +49,6 @@ namespace Smoker.Client
         /// <summary>The pack whose smoke started armed (planned in Player.Proceed while the weapon was in hand).</summary>
         private static Item _planned;
 
-        public static bool Enabled => SmokerPlugin.ArmedSmoking != null && SmokerPlugin.ArmedSmoking.Value;
-
-        /// <summary>The release default of the F12 entry (it binds this): off until the weapon interactions are validated.</summary>
-        public const bool DefaultOn = false;
-
         // the light-up's use, armed: long enough for the slowest light-up to reach its handoff (6.5 clip s at the slowest
         // pace, plus the hands' spawn), then shortened at the handoff to the lowering
         public const float LightUpClipSeconds = 6.5f;
@@ -67,7 +62,7 @@ namespace Smoker.Client
         public static void Plan(Player player, Item pack)
         {
             _planned = null;
-            if (!Enabled || player == null || !player.IsYourPlayer)
+            if (SmokeStart.Mode != SmokingMode.WeaponReady || player == null || !player.IsYourPlayer)
             {
                 return;
             }
@@ -82,14 +77,16 @@ namespace Smoker.Client
             SmokerPlugin.Log.LogInfo("Smoker: armed smoking planned for this cigarette");
         }
 
-        /// <summary>The weapon states the prototype supports (anything else smokes the normal way): a firearm in the
+        public const string NoFirearm = "no firearm in the hands";
+
+        /// <summary>The weapon states armed smoking supports (anything else smokes the normal way): a firearm in the
         /// hands, held on the right shoulder, not mounted, not on a stationary weapon.</summary>
         public static bool SupportedWeapon(Player player, out string why)
         {
             why = null;
             if (!(player.HandsController is Player.FirearmController))
             {
-                why = "no firearm in the hands";
+                why = NoFirearm;
             }
             else if (player.MovementContext == null)
             {
@@ -170,6 +167,9 @@ namespace Smoker.Client
         private Vector3 _lastCigPos;
         private Vector3 _cigVelocity, _headVelocity, _lastHeadPos;
         private bool _headKnown;
+        private Vector3 _headTurn;                             // deg/s (world)
+        private Quaternion _lastHeadRot = Quaternion.identity;
+        private bool LitNow => !_out && _ember != null && _ember.gameObject.activeSelf;
         private int _toss;                           // which discard (ArmedToss.All)
         private static int _lastToss = -1;
 
@@ -445,6 +445,13 @@ namespace Smoker.Client
             _freeSince = !settled ? -1f : _freeSince < 0f ? now : _freeSince;
             WatchCamera();
             TakeRequest(now);
+            var covered = _cig != null ? MouthAccess.BlockedNow(_player) : null;
+            if (covered != null)
+            {
+                MouthCovered(covered);
+                return;
+            }
+
             if (_phase == ArmedPhase.Rescue)
             {
                 if (NeedsHandNow(_player))
@@ -521,14 +528,14 @@ namespace Smoker.Client
         private void TakeRequest(float now)
         {
             var key = SmokerPlugin.InspectKey.Value;
-            var pressed = key.MainKey != KeyCode.None && key.IsDown();
+            var pressed = KeyPress.Down(key);
             if (SmokerPlugin.InspectNow.Value)
             {
                 SmokerPlugin.InspectNow.Value = false;
                 pressed = true;
             }
 
-            if (SmokerPlugin.PutOutKey.Value.MainKey != KeyCode.None && SmokerPlugin.PutOutKey.Value.IsDown())
+            if (KeyPress.Down(SmokerPlugin.PutOutKey.Value) && !Cursor.visible)
             {
                 CancelByPlayer();
             }
@@ -565,6 +572,7 @@ namespace Smoker.Client
             if (_isDiscard)
             {
                 _toss = PickToss();
+                ReachOfToss();
             }
 
             if (gesture == ArmedGesture.Inspect)
@@ -577,7 +585,7 @@ namespace Smoker.Client
             _cameraTurn = _head.localRotation;
             _cameraMoved = _cameraTurned = 0f;
             _poseLevel = _player.MovementContext != null ? _player.MovementContext.PoseLevel : 0f;
-            SetPhase(ArmedPhase.Reach, ReachSeconds);
+            SetPhase(ArmedPhase.Reach, gesture == ArmedGesture.Discard ? ReachSeconds * 0.92f : About(ReachSeconds));
             Note(gesture == ArmedGesture.Adjust ? "the left hand comes up to move it to the side of the mouth"
                 : _isDiscard ? $"discard ({ArmedToss.All[_toss].Name}): the left hand comes up for it"
                 : gesture == ArmedGesture.Inspect ? "inspecting: the left hand takes it out for a look"
@@ -592,6 +600,11 @@ namespace Smoker.Client
         }
 
         private const float ReachSeconds = 0.95f, HomeSeconds = 0.95f, ShiftSeconds = 0.6f, RescueSeconds = 0.26f;
+        private const float CarrySeconds = 0.46f;              // off the lips to where a discard starts
+        private const float TossHomeSeconds = 0.62f;           // the empty hand, back to the weapon
+
+        /// <summary>No two reaches take exactly as long.</summary>
+        private static float About(float seconds) => seconds * UnityEngine.Random.Range(0.93f, 1.1f);
 
         private float U => _phaseLength > 0f ? Mathf.Clamp01((Time.time - _phaseAt) / _phaseLength) : 1f;
 
@@ -612,7 +625,7 @@ namespace Smoker.Client
                 _homeRot = _drawnRot;
                 BackToLips();
             }
-            else if (_inHand && !now && _phase != ArmedPhase.Toss && !_isDiscard)
+            else if (_inHand && !now && _phase != ArmedPhase.Toss && !(_isDiscard && (_phase == ArmedPhase.Reach || _phase == ArmedPhase.Draw)))
             {
                 SetPhase(ArmedPhase.Rescue, RescueSeconds);
                 return;
@@ -641,7 +654,7 @@ namespace Smoker.Client
             // at the lips (standing off them by _off while the fingers are open), and out for the exhale or a look
             var lipsPalm = PalmAt(Vector3.zero, Quaternion.identity);
             var away = _gesture == ArmedGesture.Inspect ? LookPose(_phase == ArmedPhase.Away ? Time.time - _phaseAt : 0f)
-                : PalmAt(ArmedGrip.OutAt[_grip], ArmedGrip.OutTurn[_grip]);
+                : OutPose(_phase == ArmedPhase.Away ? Time.time - _phaseAt : 0f);
             pos = lipsPalm.Item1;
             rot = lipsPalm.Item2;
             var u = U;
@@ -658,7 +671,7 @@ namespace Smoker.Client
                         }
 
                         // (a short pinch before it is taken for a look or thrown away)
-                        var draw = _gesture == ArmedGesture.Drag || _gesture == ArmedGesture.DragOut ? UnityEngine.Random.Range(1.0f, 1.4f) : 0.3f;
+                        var draw = _gesture == ArmedGesture.Drag || _gesture == ArmedGesture.DragOut ? UnityEngine.Random.Range(1.0f, 1.4f) : _isDiscard ? 0.16f : 0.3f;
                         if (draw > 0.5f)
                         {
                             _puffs.Draw(Time.time, draw, _withExhaleTrip ? 0.55f : 0.65f, 0.75f);
@@ -682,7 +695,7 @@ namespace Smoker.Client
                                 TakeInHand();           // (a drag at the lips turned into the toss)
                             }
 
-                            SetPhase(ArmedPhase.Toss, ArmedToss.All[_toss].Seconds);
+                            SetPhase(ArmedPhase.Out, CarrySeconds);
                         }
                         else if (_gesture == ArmedGesture.Adjust)
                         {
@@ -725,9 +738,18 @@ namespace Smoker.Client
                     _w = 1f;
                     _fingers = 1f;
                     // off the lips: careful first, quicker once clear, the wrist trailing (HumanEase)
-                    pos = Vector3.Lerp(lipsPalm.Item1, away.Item1, HumanEase.Leave(u));
+                    if (_isDiscard)
+                    {
+                        away = TossPose(Vector3.zero, Quaternion.identity);
+                    }
+
+                    pos = Vector3.Lerp(lipsPalm.Item1, away.Item1, HumanEase.Leave(u)) + Arc(u);
                     rot = Quaternion.Slerp(lipsPalm.Item2, away.Item2, HumanEase.Turn(HumanEase.Leave(u), u));
-                    if (u >= 1f)
+                    if (u >= 1f && _isDiscard)
+                    {
+                        SetPhase(ArmedPhase.Toss, ArmedToss.All[_toss].Seconds);
+                    }
+                    else if (u >= 1f)
                     {
                         if (_gesture == ArmedGesture.Inspect)
                         {
@@ -754,7 +776,7 @@ namespace Smoker.Client
                     _w = 1f;
                     _fingers = 1f;
                     // back to the lips: quicker through the open, a longer settle onto them, the wrist trailing (HumanEase)
-                    pos = Vector3.Lerp(away.Item1, lipsPalm.Item1, HumanEase.Reach(u));
+                    pos = Vector3.Lerp(away.Item1, lipsPalm.Item1, HumanEase.Reach(u)) + Arc(u);
                     rot = Quaternion.Slerp(away.Item2, lipsPalm.Item2, HumanEase.Turn(HumanEase.Reach(u), u));
                     if (u >= 1f)
                     {
@@ -779,8 +801,11 @@ namespace Smoker.Client
                 case ArmedPhase.Toss:
                     _w = 1f;
                     _fingers = 1f;
-                    ArmedToss.All[_toss].At(u, out var offset, out var turn);
-                    (pos, rot) = PalmAt(offset, turn);
+                    // (put out on its way: the hand comes into the gesture first, which then plays at its own speed: the one the
+                    // cigarette leaves with)
+                    var tossSeconds = ArmedToss.All[_toss].Seconds;
+                    ArmedToss.All[_toss].At(Mathf.Clamp01((u * _phaseLength - (_phaseLength - tossSeconds)) / tossSeconds), out var offset, out var turn);
+                    (pos, rot) = TossPose(offset, turn);
                     if (_tossBlend)
                     {
                         // from where the hand was holding it, into the toss's own path
@@ -794,7 +819,7 @@ namespace Smoker.Client
                     {
                         _tossBlend = false;
                         Release();
-                        SetPhase(ArmedPhase.Home, HomeSeconds);
+                        SetPhase(ArmedPhase.Home, TossHomeSeconds);
                     }
 
                     break;
@@ -805,9 +830,9 @@ namespace Smoker.Client
                     {
                         // the hand follows through from the speed it let go at (it stopped dead at the release)
                         ArmedToss.All[_toss].After(u * _phaseLength, 0.045f, out var run, out var last);
-                        (pos, rot) = PalmAt(run, last);
+                        (pos, rot) = TossPose(run, last);
                         _w = 1f - Ease(u);          // nothing left to keep clear of: straight back
-                        _hold = 1f - Ease(Mathf.InverseLerp(0f, 0.35f, u));
+                        _hold = 1f - Ease(Mathf.InverseLerp(0f, 0.12f, u));      // the fingers part at once
                     }
 
                     if (u >= 1f)
@@ -892,6 +917,30 @@ namespace Smoker.Client
                 Quaternion.Euler(2.5f * w * w, 13f * sway, 5f * sway) * ArmedGrip.LookTurn[_grip]);
         }
 
+        /// <summary>Held out between a drag and the way back: the hand breathes, it isn't nailed to the view.</summary>
+        private (Vector3, Quaternion) OutPose(float t)
+        {
+            var ease = Ease(Mathf.Clamp01(t / 0.5f));
+            var life = new Vector3(0.0012f * Mathf.Sin(1.7f * t), 0.0020f * Mathf.Sin(2.3f * t + 0.6f), 0.0010f * Mathf.Sin(1.3f * t)) * ease;
+            return PalmAt(ArmedGrip.OutAt[_grip] + life, Quaternion.Euler(0.9f * ease * Mathf.Sin(1.9f * t), 0.7f * ease * Mathf.Sin(1.5f * t), 0f) * ArmedGrip.OutTurn[_grip]);
+        }
+
+        /// <summary>Where a discard is made: out in front, where the hand holds the cigarette after a drag (its wrist is at ease there,
+        /// ArmedGrip.OutAt). With the weapon raised in front of the face it stays near the lips.</summary>
+        private (Vector3, Quaternion) TossPose(Vector3 offset, Quaternion turn) =>
+            PalmAt(ArmedGrip.OutAt[_grip] * _tossReach + offset, turn * Quaternion.Slerp(Quaternion.identity, ArmedGrip.OutTurn[_grip], _tossReach));
+
+        private float _tossReach = 1f;
+
+        private void ReachOfToss() => _tossReach = StanceMod.ShowsCigarette(StanceMod.Current) ? 1f : 0.35f;
+
+        /// <summary>Off the lips and back to them in a shallow bow below the straight line, not along it (still at both ends).</summary>
+        private Vector3 Arc(float u)
+        {
+            var s = Mathf.Sin(Mathf.PI * Mathf.Clamp01(u));
+            return ArmedGrip.Unsquash(_head.rotation * new Vector3(-0.006f, -0.012f, 0f) * (s * s), SquashAxis, SquashK);
+        }
+
         private void FinishGesture()
         {
             _phase = ArmedPhase.None;
@@ -954,18 +1003,23 @@ namespace Smoker.Client
             _inHand = false;
             _discarded = true;
             Note($"released: {_burn?.Describe() ?? "?"}; moving {_cigVelocity.magnitude:0.00} m/s");
-            // what the gesture shows at its end (palm, wrist, fingers: ArmedToss), the body's motion on top
+            // what the gesture shows at its end (palm, wrist, fingers: ArmedToss), the body's motion on top, once: the gesture is in
+            // the head's frame, so nothing else has it
             var velocity = _cigVelocity;
             var spin = Vector3.zero;
+            var tip = _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd);
             if (_head != null)
             {
                 var toss = ArmedToss.All[_toss];
-                velocity = _headVelocity + _head.TransformDirection(toss.LaunchVelocity(_arm));
-                spin = _head.TransformDirection(toss.LaunchSpin);
+                var middle = _cig.rotation * new Vector3(0f, 0f, ThrownCigarette.Middle(tip));
+                // (_arm runs from the palm to the filter end: the launch is the middle's)
+                var arm = _arm + Quaternion.Inverse(_head.rotation) * middle;
+                velocity = _headVelocity + Vector3.Cross(_headTurn * Mathf.Deg2Rad, _cig.position + middle - _head.position) +
+                    _head.rotation * toss.LaunchVelocity(arm, _grip);
+                spin = _head.rotation * toss.LaunchSpin + _headTurn;
             }
 
-            ThrownCigarette.Throw(_cig, velocity, spin, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
-                CigaretteLook.SmokeMaterial(_particles));
+            ThrownCigarette.Throw(_cig, velocity, spin, tip, CigaretteLook.SmokeMaterial(_particles), Time.deltaTime, LitNow, _head);
             DestroyCigarette();
         }
 
@@ -980,15 +1034,41 @@ namespace Smoker.Client
             _inHand = false;
             _discarded = true;
             ThrownCigarette.Throw(_cig, _cigVelocity, Vector3.zero, _burn?.TipLocal ?? new Vector3(0f, 0f, CigaretteBurn.PaperEnd),
-                CigaretteLook.SmokeMaterial(_particles));
+                CigaretteLook.SmokeMaterial(_particles), 0f, LitNow, _head);
             DestroyCigarette();
         }
+
+        /// <summary>A shield came down, or something was put on over the mouth: no more breaths through it, the cigarette falls from where it
+        /// is (never taken back through what covers it), and a hand that was up goes back to the weapon at once. Nothing is
+        /// started again when the mouth is free.</summary>
+        private void MouthCovered(string why)
+        {
+            Note($"the mouth is covered ({why}) in {_phase}: it falls");
+            _puffs?.Cut(Time.time);
+            _exhale?.Hush();
+            SmokeAudio.Breathless();
+            SmokeStart.Say("Your mouth is covered: the cigarette fell.", false);
+            var resting = _phase == ArmedPhase.None;
+            if (_phase != ArmedPhase.None && _phase != ArmedPhase.Abort)
+            {
+                Abort("the mouth is covered", true);
+            }
+
+            Drop();                     // (nothing left of it if the hand dropped it already)
+            if (resting)
+            {
+                End();
+            }
+        }
+
+        /// <summary>Only a burnt-out butt is left in the lips and no hand has it.</summary>
+        public bool CanMakeWay => _discardDue && _phase == ArmedPhase.None;
 
         /// <summary>A burnt-out butt still in the lips (the left hand never came free: a destroyed arm, a knife out) makes way
         /// for a new cigarette: it falls. False while it still burns or a hand has it.</summary>
         public bool MakeWay()
         {
-            if (!_discardDue || _phase != ArmedPhase.None)
+            if (!CanMakeWay)
             {
                 return false;
             }
@@ -1024,7 +1104,8 @@ namespace Smoker.Client
                     _gesture = ArmedGesture.Discard;
                     _isDiscard = true;
                     _toss = PickToss();
-                    SetPhase(ArmedPhase.Toss, ArmedToss.All[_toss].Seconds);
+                    ReachOfToss();
+                    SetPhase(ArmedPhase.Out, CarrySeconds);
                     break;
                 case ArmedPhase.Reach:
                 case ArmedPhase.Draw:
@@ -1032,12 +1113,14 @@ namespace Smoker.Client
                     _isDiscard = true;
                     _withExhaleTrip = false;
                     _toss = PickToss();
+                    ReachOfToss();
                     break;
                 case ArmedPhase.Out:
                 case ArmedPhase.Away:
                 case ArmedPhase.In:
                     _isDiscard = true;
                     _toss = PickToss();
+                    ReachOfToss();
                     _tossFrom = _poseAtAbortPos;
                     _tossFromRot = _poseAtAbortRot;
                     _tossBlend = true;
@@ -1138,7 +1221,15 @@ namespace Smoker.Client
                 _headVelocity = Vector3.Lerp(_headVelocity, (_head.position - _lastHeadPos) / dt, 0.5f);
             }
 
+            if (dt > 1e-4f && _headKnown)
+            {
+                (camera * Quaternion.Inverse(_lastHeadRot)).ToAngleAxis(out var angle, out var axis);
+                var rate = float.IsNaN(axis.x) || float.IsInfinity(axis.x) ? Vector3.zero : axis * ((angle > 180f ? angle - 360f : angle) / dt);
+                _headTurn = Vector3.Lerp(_headTurn, Vector3.ClampMagnitude(rate, 360f), 0.5f);
+            }
+
             _lastHeadPos = _head.position;
+            _lastHeadRot = camera;
             _headKnown = true;
 
             var now = Time.time;
@@ -1201,6 +1292,7 @@ namespace Smoker.Client
         {
             if (_phase == ArmedPhase.None || _head == null)
             {
+                GiveBackElbow();
                 return;
             }
 
@@ -1218,8 +1310,11 @@ namespace Smoker.Client
 
             if (!GesturePose(out var pos, out var rot) || _w <= 0f)
             {
+                GiveBackElbow();
                 return;
             }
+
+            SteerElbow(solver);
 
             // off the weapon along the back of the hand, round it, then to the mouth; back the same way, to its grip as it is now
             var live = solver.IKRotation;
@@ -1227,6 +1322,58 @@ namespace Smoker.Client
             solver.SetIKRotation(Quaternion.Slerp(live, rot, ArmedGrip.Turn(_w)));
             _steered = solver.IKPosition - _head.position;
             _steeredFrame = Time.frameCount;
+        }
+
+        // the elbow: the game bends the arm toward the weapon's own marker (IKSolverLimb.bendGoal); while the hand is off the weapon a
+        // marker of ours stands in for it, on the way from there to ArmedGrip.Elbow. The weapon's is put back with the hand, or as
+        // soon as the game has set another.
+        private IKSolverLimb _elbowOf;
+        private Transform _elbowTheirs, _elbowOurs;
+
+        private void SteerElbow(IKSolverLimb solver)
+        {
+            var want = ArmedGrip.Elbow[_grip];
+            if (want == Vector3.zero || solver.bendModifier != IKSolverLimb.BendModifier.Goal || solver.bone1 == null || solver.bone1.transform == null)
+            {
+                GiveBackElbow();
+                return;
+            }
+
+            if (!ReferenceEquals(solver, _elbowOf) || !ReferenceEquals(solver.bendGoal, _elbowOurs))
+            {
+                GiveBackElbow();
+                if (solver.bendGoal == null)
+                {
+                    return;
+                }
+
+                if (_elbowOurs == null)
+                {
+                    _elbowOurs = new GameObject("SmokerElbow").transform;
+                }
+
+                _elbowOf = solver;
+                _elbowTheirs = solver.bendGoal;
+                solver.bendGoal = _elbowOurs;
+            }
+
+            if (_elbowTheirs == null)
+            {
+                return;                 // (their weapon is gone: ours stays where it was until the game sets the next)
+            }
+
+            _elbowOurs.position = Vector3.Lerp(_elbowTheirs.position, solver.bone1.transform.position + _head.rotation * want, _w);
+        }
+
+        private void GiveBackElbow()
+        {
+            if (_elbowOf != null && _elbowOurs != null && ReferenceEquals(_elbowOf.bendGoal, _elbowOurs))
+            {
+                _elbowOf.bendGoal = _elbowTheirs;
+            }
+
+            _elbowOf = null;
+            _elbowTheirs = null;
         }
 
         private readonly Transform[,] _digits = new Transform[5, 3];
@@ -1310,6 +1457,13 @@ namespace Smoker.Client
             }
 
             _cleaned = true;
+            GiveBackElbow();
+            if (_elbowOurs != null)
+            {
+                Destroy(_elbowOurs.gameObject);
+                _elbowOurs = null;
+            }
+
             _phase = ArmedPhase.None;
             _w = 0f;
             _fingers = 0f;

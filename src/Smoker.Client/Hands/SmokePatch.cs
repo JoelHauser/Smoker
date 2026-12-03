@@ -48,6 +48,15 @@ namespace Smoker.Client
             return (cigarette > Margin * 2f ? cigarette - Margin : cigarette) / perPack;
         }
 
+        [HarmonyPostfix]
+        private static void Postfix(object __result)
+        {
+            if (Starting != null && __result != null)
+            {
+                SmokeStart.Remember(Starting);
+            }
+        }
+
         [HarmonyFinalizer]
         private static void Finalizer() => Starting = null;
     }

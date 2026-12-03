@@ -1,8 +1,9 @@
-# Armed smoking (experimental prototype)
+# Armed smoking ("weapon ready")
 
-F12 → Experimental → "Smoke with your weapon up", **off by default**. Code: `src/Smoker.Client/Armed/ArmedSmoke.cs`, with hooks
+The default since 2026-12-03 (F12 General "Default smoking mode"; keys "Smoke with weapon ready" / "Smoke with weapon lowered",
+unbound; `src/Smoker.Client/Start`). Code: `src/Smoker.Client/Armed/ArmedSmoke.cs`, with hooks
 in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDurationPatch` (use time), and the
-`SmokerHandoff` clip event written by `tools/clips/build.py`. Nothing here runs unless the setting is on.
+`SmokerHandoff` clip event written by `tools/clips/build.py`.
 
 ## What the game gives us (EFT 0.16.9, decompiled 2026-11-27)
 
@@ -28,7 +29,7 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
 
 ## Flow
 
-1. `Player.Proceed(FoodDrink)` prefix (`LighterRule`): the weapon is still in hand. If the setting is on and the
+1. `Player.Proceed(FoodDrink)` prefix (`LighterRule`): the weapon is still in hand. If the mode is weapon ready and the
    state is supported (a firearm, right shoulder, not mounted), the pack is planned armed. If one is already in the
    lips, the new smoke is refused ("Finish the cigarette in your mouth first.").
 2. `SmokeDurationPatch`: an armed use only needs to outlast the light-up (6.5 clip s at the pace, plus 1.5 s).
@@ -50,8 +51,7 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
    Stances (Fontaine's Stance Overhaul, optional, `StanceMod`): drags and inspections only in none, low ready and patrol; a change
    of stance puts the cigarette back. The final toss isn't held back.
 5. Burnt down: the discard waits for a safe moment. The ember dies 4 s after the end (no burning on). If there's no
-   safe moment it stays in the lips until there is one. The discard is reach, pinch, toss (thrown with the hand's measured
-   velocity, the existing `ThrownCigarette`), then the hand back to the weapon. It happens once, and the session
+   safe moment it stays in the lips until there is one. See Discards. It happens once, and the session
    ends when the hand is home.
 6. Interruptions: any gate failure (or a stance change) mid-gesture sends the hand back to the live grip in 0.15 s. With the
    cigarette in the hand: aiming, firing, a lean or a step leave it 0.26 s to go back in the lips first (no input waits for
@@ -61,7 +61,10 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
 ## Discards
 
 Three, matching the ordinary ones (`ArmedToss`: flick, roll, side), never the same one twice running; F12 "Force discard
-variant" picks one. The hand goes left or ahead of the lips, never toward the weapon. The cigarette leaves with the palm's
+variant" picks one. Reach, a short pinch (0.16 s), carried out to where a drag is held (0.46 s; `ArmedGrip.OutAt`), thrown there
+with a few centimetres of hand, then home in 0.62 s. With the weapon raised in front of the face (`StanceMod.ShowsCigarette`)
+it is made nearer the lips (0.35 of the way). The hand goes left or ahead, never toward the weapon.
+The mouth covered meanwhile (docs/mouth-gear.md): it falls from where it is, the hand goes back in 0.15 s. The cigarette leaves with the palm's
 speed, what the wrist's turn adds at the cigarette, and the fingers' push.
 
 ## Weapon states

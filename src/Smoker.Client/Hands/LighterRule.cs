@@ -11,7 +11,7 @@ using HarmonyLib;
 namespace Smoker.Client
 {
     /// <summary>What happens when your player uses a pack, before the game takes the hands: no lighter (when the pack
-    /// needs one) and nothing happens; with an armed cigarette still in the lips, that one is thrown away first; otherwise
+    /// needs one), the mouth covered, already smoking (SmokeStart.Refusal) and nothing happens; with an armed cigarette still in the lips, that one is thrown away first; otherwise
     /// the smoke goes ahead (and armed smoking is planned while the hands still hold the weapon).
     ///
     /// The check sits on Player.Proceed(FoodDrink, ...), in Player and in every subclass that overrides it (Fika's
@@ -87,9 +87,9 @@ namespace Smoker.Client
                 return true;
             }
 
-            var canLight = !NeedsLighter(foodDrink) || HasLighter(__instance);
+            var why = SmokeStart.Refusal(__instance, foodDrink);
             var armed = ArmedSmoke.Current;
-            if (armed != null && armed.Owns(__instance) && !(canLight && armed.MakeWay()))
+            if (armed != null && armed.Owns(__instance) && !(why == null && armed.MakeWay()))
             {
                 // one cigarette at a time: using a pack with one in the lips throws that one away (the left hand tosses it
                 // when it can leave the weapon)
@@ -98,9 +98,9 @@ namespace Smoker.Client
                 return false;
             }
 
-            if (!canLight)
+            if (why != null)
             {
-                Refuse(callback, "No lighter", "You need a lighter to smoke.", true);
+                Refuse(callback, "Can't smoke", why, true);
                 return false;
             }
 
@@ -108,7 +108,7 @@ namespace Smoker.Client
             return true;
         }
 
-        private static bool NeedsLighter(FoodDrink pack) =>
+        internal static bool NeedsLighter(FoodDrink pack) =>
             Backend.VariantOf(pack.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter;
 
         /// <summary>Carrying something to light it with: the first of the config's lighter ids the player has on them that
