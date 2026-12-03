@@ -193,6 +193,35 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>Out this instant, nothing left to die down (the start of a new smoke).</summary>
+        public void Out()
+        {
+            _wasOn = false;
+            _outAt = -10f;
+            _lightEnergy = 0f;
+            Dark();
+        }
+
+        private void Dark()
+        {
+            if (_ribbon != null && _ribbon.enabled)
+            {
+                _ribbon.enabled = false;
+            }
+
+            if (_light != null && _light.enabled)
+            {
+                _light.enabled = false;       // out with the flame, never lingering (cancel, discard, pooled reuse)
+                _light.intensity = 0f;
+            }
+
+            if (_glow != null && _glow.enabled)
+            {
+                _glow.enabled = false;
+                _glow.intensity = 0f;
+            }
+        }
+
         public void SetWheel(Transform wheel) => _wheel = wheel;
 
         /// <summary>For a flame whose carrier is going away for good (a dropped match): its ribbon mesh is its own, free it.</summary>
@@ -246,6 +275,7 @@ namespace Smoker.Client
                     m.uv = RibbonUv();
                     m.triangles = RibbonTriangles();
                     ribbon.gameObject.AddComponent<MeshFilter>().sharedMesh = m;
+                    ribbon.gameObject.AddComponent<OwnedMeshes>().Meshes.Add(m);      // it goes with the lighter
                     var mr = ribbon.gameObject.AddComponent<MeshRenderer>();
                     mr.sharedMaterial = flameMat;
                     mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -443,23 +473,7 @@ namespace Smoker.Client
             var dying = on ? 0f : Mathf.Clamp01((t - _outAt) / Mathf.Max(_style.OutTime, 0.01f));
             if (!on && (dying >= 1f || _holder == null || !_holder.gameObject.activeInHierarchy))
             {
-                if (_ribbon != null && _ribbon.enabled)
-                {
-                    _ribbon.enabled = false;
-                }
-
-                if (_light != null && _light.enabled)
-                {
-                    _light.enabled = false;       // out with the flame, never lingering (cancel, discard, pooled reuse)
-                    _light.intensity = 0f;
-                }
-
-                if (_glow != null && _glow.enabled)
-                {
-                    _glow.enabled = false;
-                    _glow.intensity = 0f;
-                }
-
+                Dark();
                 return;
             }
 
@@ -489,9 +503,10 @@ namespace Smoker.Client
             {
                 // world -> the ribbon's frame (the holder's child at identity)
                 var finite = true;
+                var toRoot = root.worldToLocalMatrix;
                 for (var i = 0; i < _verts.Length; i++)
                 {
-                    _verts[i] = root.InverseTransformPoint(root.position + _verts[i]);
+                    _verts[i] = toRoot.MultiplyVector(_verts[i]);
                     finite &= !(float.IsNaN(_verts[i].x) || float.IsNaN(_verts[i].y) || float.IsNaN(_verts[i].z) ||
                                 float.IsInfinity(_verts[i].x) || float.IsInfinity(_verts[i].y) || float.IsInfinity(_verts[i].z));
                 }

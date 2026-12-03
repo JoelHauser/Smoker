@@ -36,11 +36,12 @@ namespace Smoker.Client
 
             (_burnt, _length, _bend, _down, _seed, _shape, _stale, _next) = (burnt, length, bend, down, seed, shape, false, now + Every);
             var at = Mathf.Atan2(down.y, down.x) / (2f * Mathf.PI);
-            Fill(ref _char, CigaretteArt.BurnChar(burnt, seed), "Scorch");
-            Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed), "Ember");
-            Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape), "Ash");
+            Fill(ref _char, CigaretteArt.BurnChar(burnt, seed, Scratch, _char == null), "Scorch");
+            Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed, Scratch, _coal == null), "Ember");
+            Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape, Scratch, _ash == null), "Ash");
         }
 
+        private static readonly CigaretteArt.Mesh Scratch = new CigaretteArt.Mesh();      // (the main thread's alone)
         private static readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
         private static readonly List<Vector2> Uv = new List<Vector2>();
 
@@ -124,7 +125,8 @@ namespace Smoker.Client
     /// <summary>Meshes that go when this object does.</summary>
     internal sealed class OwnedMeshes : MonoBehaviour
     {
-        public List<Mesh> Meshes = new List<Mesh>();
+        // (not serialized: a copy of this object must not take the original's meshes for its own)
+        [System.NonSerialized] public List<Mesh> Meshes = new List<Mesh>();
 
         private void OnDestroy()
         {

@@ -67,8 +67,11 @@ public sealed class SmokerContext
             {
                 File.Copy(path, path + ".bak", overwrite: true);
             }
-            catch (IOException)
+            catch (Exception ex)
             {
+                // (a read-only or locked file: without the copy the player's own file isn't overwritten)
+                Notes.Add((true, $"config.json needs this version's options but could not be backed up first, left as it is: {ex.Message}"));
+                return config;
             }
 
             TryWrite(path, upgraded, "Updated config.json to this version's options (your values are kept; the previous file is config.json.bak).");

@@ -87,12 +87,12 @@ namespace Smoker.Client
             }
         }
 
-        /// <summary>The icon cache is keyed by the item's template, and saved to disk: the art file's size and date go into the
-        /// key, so a changed PNG draws a new icon instead of the cached one.</summary>
         /// <summary>Bumped when Smoker draws the same art files differently (2: the faces layout's front moved to the icon's
         /// side), so the game's icon cache makes new icons.</summary>
         private const int ArtRevision = 2;
 
+        /// <summary>The icon cache is keyed by the item's template, and saved to disk: the art file's size and date go into the
+        /// key, so a changed PNG draws a new icon instead of the cached one.</summary>
         private static void HashPostfix(Item item, ref int __result)
         {
             var v = item != null ? Backend.VariantOf(item.TemplateId.ToString()) : null;

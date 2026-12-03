@@ -48,6 +48,28 @@ namespace Smoker.Tests
         }
 
         [Fact]
+        public void AMeshRefilledInPlaceIsTheFreshOne()
+        {
+            var scratch = new CigaretteArt.Mesh();
+            for (var burnt = 0f; burnt < 0.64f; burnt += 0.09f)
+            {
+                var length = 1f + 5f * burnt;
+                Same(CigaretteArt.BurnChar(burnt, 611), CigaretteArt.BurnChar(burnt, 611, scratch, true), true);
+                Same(CigaretteArt.BurnCoal(burnt, 611), CigaretteArt.BurnCoal(burnt, 611, scratch, false), false);
+                Same(CigaretteArt.BurnAsh(burnt, length, 0.2f, 0.6f, 611, 2), CigaretteArt.BurnAsh(burnt, length, 0.2f, 0.6f, 611, 2, scratch, true), true);
+            }
+
+            void Same(CigaretteArt.Mesh fresh, CigaretteArt.Mesh refilled, bool faces)
+            {
+                Assert.Equal(fresh.Vertices, refilled.Vertices);
+                Assert.Equal(fresh.Normals, refilled.Normals);
+                Assert.Equal(fresh.Uvs, refilled.Uvs);
+                Assert.Single(refilled.Submeshes);
+                Assert.Equal(faces ? fresh.Submeshes[0] : new System.Collections.Generic.List<int>(), refilled.Submeshes[0]);
+            }
+        }
+
+        [Fact]
         public void ItNeverPops()
         {
             // one rebuild's worth of a 12 s smoke (the quickest): 0.12 s of it

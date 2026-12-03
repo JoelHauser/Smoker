@@ -172,12 +172,19 @@ namespace Smoker.Client
 
         private readonly List<MeshRenderer> _walls = new List<MeshRenderer>();
         private Material _outer, _inner;
+        private bool? _insideShown;
 
         /// <summary>The white card inside and the cigarettes are only drawn while the lid is open: shut, they lie half a
         /// millimetre behind the printed walls, and at 30 cm from the eye the two flickered through each other.</summary>
         private void ShowInside(float lid)
         {
             var open = lid > 0.5f;
+            if (_insideShown == open)
+            {
+                return;         // (asked every frame the lid moves; reading sharedMaterials copies the list)
+            }
+
+            _insideShown = open;
             foreach (var r in _walls)
             {
                 if (r != null && r.sharedMaterials.Length != (open ? 2 : 1))
@@ -314,6 +321,7 @@ namespace Smoker.Client
             }
 
             _fillers.gameObject.AddComponent<MeshFilter>().sharedMesh = all;
+            _fillers.gameObject.AddComponent<OwnedMeshes>().Meshes.Add(all);      // it goes with the pack
             var mr = _fillers.gameObject.AddComponent<MeshRenderer>();
             mr.sharedMaterials = groups.ConvertAll(g => g.Mat).ToArray();
             mr.shadowCastingMode = like.shadowCastingMode;

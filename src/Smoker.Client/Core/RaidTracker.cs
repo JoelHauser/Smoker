@@ -45,7 +45,9 @@ namespace Smoker.Client
             var world = Singleton<GameWorld>.Instantiated ? Singleton<GameWorld>.Instance : null;
             var player = YourPlayer(world);
             var raid = player != null && player.ActiveHealthController != null && IsRaid(world) ? world : null;
-            if (_raid != null && !ReferenceEquals(raid, _raid))
+            // (by reference: the game destroys the world as it lets it go, and a destroyed object counts as null to Unity's ==, so
+            // the end of a raid went unseen)
+            if (!(_raid is null) && !ReferenceEquals(raid, _raid))
             {
                 End();
             }
@@ -86,7 +88,13 @@ namespace Smoker.Client
         /// <summary>Once per world, why it isn't followed (no player of yours yet, or not a raid).</summary>
         private void Explain(GameWorld world, Player player)
         {
-            if (world == null || ReferenceEquals(world, _reported))
+            if (world == null)
+            {
+                _reported = null;           // (a world that is gone isn't kept hold of)
+                return;
+            }
+
+            if (ReferenceEquals(world, _reported))
             {
                 return;
             }
@@ -111,20 +119,21 @@ namespace Smoker.Client
 
         private void End()
         {
-            if (_raid == null)
+            if (_raid is null)
             {
                 return;
             }
 
-            ArmedSmoke.EndAll();
-            SmokeAudio.Silence();
-            if (_health != null)
-            {
-                _health.EffectResidualEvent -= OnEffectEnded;
-            }
-
+            var health = _health;
             _raid = null;
             _health = null;
+            if (health != null)
+            {
+                health.EffectResidualEvent -= OnEffectEnded;
+            }
+
+            ArmedSmoke.EndAll();
+            SmokeAudio.Silence();
         }
 
         /// <summary>An effect on your player ended: a pack's use that ran its course (not cancelled) is a cigarette smoked.</summary>

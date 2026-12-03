@@ -255,8 +255,14 @@ namespace Smoker.Client
             var now = Time.time;
             foreach (var v in _voices)
             {
-                if (v == null || !v.Source.isPlaying)
+                if (v == null)
                 {
+                    continue;
+                }
+
+                if (!v.Source.isPlaying)
+                {
+                    v.Follow = null;            // (nothing held on to once it has played)
                     continue;
                 }
 

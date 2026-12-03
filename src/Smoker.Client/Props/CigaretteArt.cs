@@ -444,6 +444,17 @@ namespace Smoker.Client
 
             public int Count => Vertices.Count / 3;
 
+            /// <summary>Empty again, its lists' room kept (a mesh rebuilt over and over).</summary>
+            public void Clear()
+            {
+                Vertices.Clear();
+                Normals.Clear();
+                Uvs.Clear();
+                Submeshes.Clear();
+                Submeshes.Add(new List<int>());
+                Submesh = 0;
+            }
+
             public int Add(V3 p, V3 n, float u, float v)
             {
                 Vertices.Add(p.X);
