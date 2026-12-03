@@ -32,7 +32,7 @@ namespace Smoker.Client
             }
 
             Starting = pack;
-            ClipLibrary.RollPackStart();
+            ClipLibrary.RollPackStart(pack);
             var resource = pack.FoodDrinkComponent;
             if (resource.MaxResource > 0f && resource.HpPercent > 0f)
             {
@@ -166,7 +166,7 @@ namespace Smoker.Client
             // the pack startup (the cigarette taken from the pack) runs inside every light-up: that much longer too, armed or not
             if (ReferenceEquals(SmokePatch.Starting, food) && ClipLibrary.HasPack)
             {
-                __result += Ignition.PackExtraSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f, ClipLibrary.Pull) * n;
+                __result += Ignition.PackExtraSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f, ClipLibrary.Pull, ClipLibrary.Last) * n;
             }
         }
     }

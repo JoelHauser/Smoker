@@ -51,6 +51,7 @@ namespace Smoker.Client
         internal static ConfigEntry<KeyboardShortcut> InspectKey, PutOutKey;
         internal static ConfigEntry<float> SoundVolume;
         internal static ConfigEntry<int> ForceWear;
+        internal static ConfigEntry<int> ForceLeft;
         internal static ConfigEntry<SmokeCycle> ForceCycle;
         internal static ConfigEntry<GripChoice> ForceGrip;
         internal static ConfigEntry<PuffChoice> ForcePuffs;
@@ -101,6 +102,10 @@ namespace Smoker.Client
                 "bump map; NoProbes: no light or reflection probes; WallsOnly: no inside and no cigarettes). Takes effect on the next smoke.");
             ForceWear = Config.Bind("Debug", "Force cigarette wear", -1,
                 new ConfigDescription("Testing: every cigarette shows this wear. -1: each cigarette its own.", new AcceptableValueRange<int>(-1, CigaretteArt.WearVariants - 1)));
+            ForceLeft = Config.Bind("Debug", "Force cigarettes left", -1,
+                new ConfigDescription("Testing: the pack you open shows this many cigarettes, the one you take counted (1: the last one, the " +
+                                      "empty pack is crumpled and thrown away). Looks only: the pack's real count is used as always. -1: the real count.",
+                                      new AcceptableValueRange<int>(-1, PackShape.Capacity)));
             ForceLight = Config.Bind("Debug", "Force lighting variant", LightVariant.Auto,
                 "Testing: always light up this way (the free hand shields the flame in all of them. Shield: one strike; TwoStrike: a dud spark " +
                 "first; Open: one strike, the flame held for less long). Auto picks one at random, not the same twice in a row.");

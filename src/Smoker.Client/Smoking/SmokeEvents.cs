@@ -125,6 +125,10 @@ namespace Smoker.Client
         private bool _packBack;             // cancelled before the cigarette left the pack: it went back in, nothing is thrown
         private bool _cigOut;               // the cigarette has left the pack (the timeline's Cig.out)
         private float _packAway = -1f;      // since when the pack is being put away outside the light-up's own timeline
+        private bool _packTossed;           // the last cigarette's empty pack has left the hand (thrown or dropped): once per smoke
+        private float _settle;              // the one to be taken: 1 resting as it lies in the pack (PackFill.Taken), 0 the clip's (Cig.settle)
+        private Vector3 _packPos, _packVelocity;
+        private float _packPosAt = -1f;
 
         private int _taps;                  // taps heard since the pack came out: the mouth start's first is the soft one
 
@@ -153,7 +157,81 @@ namespace Smoker.Client
                 case 5:
                     SmokeAudio.Play(SmokeSound.PackTap, at, true, TapLevel(_taps++, ClipLibrary.Pull));
                     break;
+                case 6:
+                    SmokeAudio.Play(SmokeSound.PackCrush, at, true);
+                    break;
             }
+        }
+
+        /// <summary>Clip event in the last cigarette's start, on the frame the hand lets go of the crumpled pack: the world copy takes
+        /// over (PackModel.Toss), going on from the throw in its string (DiscardLaunch's form, of the pack's middle) with the body's own
+        /// motion on top. Once per smoke, whatever repeats it.</summary>
+        public void SmokerPackToss(AnimationEvent e) => TossPack(DiscardLaunch.Parse(e.stringParameter), "thrown");
+
+        private void TossPack(DiscardLaunch launch, string how)
+        {
+            if (_packTossed || Pack == null || !Pack.Shown)
+            {
+                return;
+            }
+
+            _packTossed = true;
+            var velocity = _packVelocity;
+            var spin = Vector3.zero;
+            if (launch != null && Head != null)
+            {
+                var pace = Mathf.Clamp(_speed, 0.1f, 3f);
+                var squash = Mathf.Clamp(SquashNow(), 0.4f, 1.2f) / TrueLength.AuthoredSquash;
+                var body = _headVelocity + Vector3.Cross(_headTurn * Mathf.Deg2Rad, Pack.Root.position - Head.position);
+                velocity = Head.rotation * launch.Velocity(pace, squash, Vector3.zero) + body;
+                spin = Head.rotation * launch.SpinAt(pace) + _headTurn;
+            }
+
+            if (SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: the empty pack {how}: {velocity.magnitude:0.00} m/s, {spin.magnitude:0} deg/s, crushed {Pack.Crush:0.00}" +
+                                         (launch == null ? " (no launch in the clip: the pack's own measured speed)" : ""));
+            }
+
+            Pack.Toss(velocity, spin, _handsGone ? 0f : Time.deltaTime, Head);
+        }
+
+        /// <summary>Before the taps knock it up, the one to be taken lies as it really would in this pack (leaning into the room about
+        /// it, alone in a corner when it is the last): the clip's pose of it moved by the change from the clip's rest to its own,
+        /// faded out by the clip's Cig.settle as the taps pop it. Nothing touches it until after that. A bundle without the channel:
+        /// straight up as before.</summary>
+        private void Settle()
+        {
+            if (_settle <= 0f || _cigOut || Pack == null || !Pack.Shown || Cigarette == null)
+            {
+                return;
+            }
+
+            var root = Pack.Root;
+            var clip = Pack.TakenClip;
+            var now = PackFill.Between(Pack.TakenRest, clip, _settle);
+            var turn = Quaternion.FromToRotation(root.TransformDirection(PackModel.V(clip.Axis)), root.TransformDirection(PackModel.V(now.Axis)));
+            // (about its filter end: the cigarette's own origin)
+            Cigarette.position += root.TransformPoint(PackModel.V(now.Filter)) - root.TransformPoint(PackModel.V(clip.Filter));
+            Cigarette.rotation = turn * Cigarette.rotation;
+        }
+
+        /// <summary>The pack's own speed while the timeline moves it (a dropped pack goes on with it).</summary>
+        private void TrackPack()
+        {
+            var now = Time.time;
+            var p = Pack.Root.position;
+            if (_packPosAt >= 0f && now - _packPosAt > 1e-4f && now - _packPosAt < 0.2f)
+            {
+                _packVelocity = Vector3.ClampMagnitude((p - _packPos) / (now - _packPosAt), 4f);
+            }
+            else if (_packPosAt < 0f || now - _packPosAt >= 0.2f)
+            {
+                _packVelocity = Vector3.zero;
+            }
+
+            _packPos = p;
+            _packPosAt = now;
         }
 
         /// <summary>How loud the n-th tap since the pack came out plays: the mouth start's first is the soft wind-up.</summary>
@@ -168,22 +246,43 @@ namespace Smoker.Client
                 return;
             }
 
+            _settle = 0f;
             if (lighting && tl != null && tl.HasPackGrip && _packAway < 0f)
             {
+                _cigOut = tl.At("Cig.out", t) > 0.5f;
+                _settle = !_cigOut && tl.Has("Cig.settle") ? tl.At("Cig.settle", t) : 0f;
+                if (_packTossed)
+                {
+                    return;         // (thrown: the timeline may still have it shown for a frame)
+                }
+
                 Pack.Place(tl.PackGripPosition, tl.PackGripRotation);
                 var shown = tl.At("Pack.vis", t) > 0.5f;
                 Pack.Show(shown);
                 if (shown)
                 {
                     Pack.SetLid(tl.At("PackLid.rx", t));
+                    if (Pack.Crushable && tl.Has("Pack.crush"))
+                    {
+                        Pack.SetCrush(tl.At("Pack.crush", t));
+                    }
+
+                    TrackPack();
                 }
 
-                _cigOut = tl.At("Cig.out", t) > 0.5f;
                 return;
             }
 
             if (!Pack.Shown)
             {
+                return;
+            }
+
+            // the last cigarette is out and the light-up was cut short: the empty pack is let go of where it is, never put back
+            // in a pocket (once: a pack already thrown isn't shown)
+            if (Pack.Crushable && _cigOut && !_packTossed)
+            {
+                TossPack(null, "dropped (the light-up was cut short)");
                 return;
             }
 
@@ -418,6 +517,8 @@ namespace Smoker.Client
             _released = false;
             _fell = false;
             _packBack = _cigOut = false;
+            _packTossed = false;
+            _packPosAt = -1f;
             _unseen = 0;
             _seenParts = null;
             _packAway = -1f;
@@ -1527,6 +1628,14 @@ namespace Smoker.Client
                 Live = null;
             }
 
+            // the hands gone with the empty pack still in them (death, the raid's end, the game taking the hands): no throw is made
+            // up, it goes with them
+            if (Pack != null && Pack.Crushable && !_packTossed)
+            {
+                _packTossed = true;
+                Pack.Show(false);
+            }
+
             FinishFlight();
             if (ArmedSmoke.Current == null && pooled)
             {
@@ -1610,6 +1719,7 @@ namespace Smoker.Client
                 _drawnMax = Mathf.Max(_drawnMax, cm);
             }
 
+            Settle();
             TrueLength.Remember(Cigarette, Head);
             LookForHands();
             TrackVelocity();

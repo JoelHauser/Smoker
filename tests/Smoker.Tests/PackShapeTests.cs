@@ -57,6 +57,8 @@ namespace Smoker.Tests
             Assert.Equal(Ignition.PackSeconds, Number("STOWED"), 3);
             Assert.Equal(Ignition.PullSeconds, Number("PULL_STOWED"), 3);
             Assert.Equal(Ignition.GoldenCut, Number("GOLD_CUT"), 3);
+            Assert.Equal(Ignition.LastSeconds, Number("LAST_STOWED"), 3);
+            Assert.Contains($"LAST_SUFFIX = \"{ClipLibrary.LastSuffix}\"", Python);
             Assert.True(Ignition.PackExtraSeconds(0.9f) > Ignition.PackSeconds);
         }
 
@@ -96,11 +98,11 @@ namespace Smoker.Tests
         }
 
         [Fact]
-        public void ThePackIsAlwaysFull()
+        public void TwentyFitAndTheyAreCigarettesLong()
         {
             Assert.Equal(20, PackShape.Capacity);
             Assert.Equal(PropLayout.TipZ, PackShape.CigaretteLength, 6);
-            Assert.Equal(Enumerable.Range(0, 20), PackShape.Others().Append(PackShape.DrawSlot).OrderBy(s => s));
+            Assert.Equal(Enumerable.Range(0, 20), PackFill.KeepOrder(VanillaBox()).Append(PackShape.DrawSlot).OrderBy(s => s));
         }
 
         private static (PackShape.Box, PackShape.Face[]) FacesBox()

@@ -182,8 +182,13 @@ namespace Smoker.Client
         /// <summary>The same for the other pack start, the hand pulling it out (pack.py PULL_STOWED).</summary>
         public const float PullSeconds = 5.40f;
 
+        /// <summary>The same for the last cigarette's start (pack.py LAST_STOWED): the mouth start, then the empty pack crumpled and
+        /// thrown before the light-up.</summary>
+        public const float LastSeconds = 4.44f;
+
         /// <summary>How much longer a smoke's use runs for the pack startup (game seconds at this pace).</summary>
-        public static float PackExtraSeconds(float pace, bool pull = false) => (pull ? PullSeconds : PackSeconds) / Math.Max(pace, 0.6f);
+        public static float PackExtraSeconds(float pace, bool pull = false, bool last = false) =>
+            (last ? LastSeconds : pull ? PullSeconds : PackSeconds) / Math.Max(pace, 0.6f);
 
         public static string LightClip(Tool tool) => tool switch
         {

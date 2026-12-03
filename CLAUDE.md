@@ -40,7 +40,55 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## PICK UP HERE (2026-12-03 evening, work laptop): DISCARDS, START FLOW, SHORTCUTS, MOUTH GEAR, ARMED GESTURES, V TILT: COMMITTED + PUSHED, NO BUNDLE, NEVER IN GAME
+## PICK UP HERE (2026-12-03 night, work laptop): PACK DEPLETION + LAST-CIGARETTE CRUMPLE AND THROW: COMMITTED + PUSHED, NO BUNDLE, NEVER IN GAME
+
+Joel's brief (pasted 2026-12-03): the pack shows what it really has; the last cigarette's pack is crumpled and thrown. It reverses Joel's 2026-11-30 "always full".
+Committed and pushed on Joel's word BEFORE the full check finished (rule 3/7 not met): author.py --check was still on its first grip.
+NEXT (home PC), in order:
+a. author.py --check --skip-matches (the "_last" clips: 3 starts x 3 grips x golden = 18 new clips; author.py's LAST_STARTS). Its first run here (frozen copy
+   .work/lastpack/frozen, log .work/lastpack/author_check.log) may still be going or finished: read the log first.
+b. bundle build (art_flap2), frame_check on all clips + the 18 new ones vs build 7, audit; install DLL + bundle together on Joel's word.
+c. Real crumple sound takes (packcrush_1..3 are noise-made stand-ins), master.py + Joel's ear.
+d. Game list: 20 / 10 / 2 / 1 left (F12 "Force cigarettes left"), two packs of one brand at different counts, the lone last cigarette leaning, the taps
+   straightening it; last cigarette: the look, the crumple, the throw's flight and landing (walls, slopes, looking up/down, walking); cancel before the
+   take (pack put away, not crumpled), after the take, mid-crumple, mid-throw (dropped where it is, once); death mid-crumple; golden last; armed last;
+   pinch / cupped (not rendered: only the right hand's way to the shield differs).
+DONE (client, 236 tests, builds):
+- COUNT: PackFill.Left(hp) = Ignition.GoldenKey (k all through the smoke, k-1 after; a part cigarette counts as one: SmokePatch.OneCigarette smokes it).
+  Others = min(k, 20) - 1 (box holds 20; packs are 1-100). Read from the item at every dressing (HandsSetup -> ClipLibrary.LeftOf), so a remade model is right.
+- ARRANGEMENT: PackFill.KeepOrder (nearest the draw slot empties first, fixed), Arrange: lean into gaps until the filter rests on a neighbour / wall,
+  segment-distance pass so nothing crosses. PackModel.Merge places them (TRS). Stills: docs/previews/2026-12-03-lastpack/fill.png.
+- THE ONE TAKEN rests as it would too (Joel: "if there is one cig left ... itll be leaning on the inside of the pack"): PackFill.Taken (alone: into a corner,
+  side from the seed), Upright = the clips' pose, Between = the client's blend. pack.py Cig.settle (settle_keys: mouth taps 0.45 then 1, the pull's clap 1;
+  SETTLE_FRAMES 4) fades it into the clip's pose as the taps pop it, BEFORE anything touches it: no hand motion changed. SmokeEvents.Settle (onBeforeRender,
+  after TrueLength). The spare (PutBack) rests there too. Others are kept clear of its whole way (tests sweep it). Old bundle (no channel): straight up as before.
+- CRUMPLE: PackCrush.Fine (each triangle cut in 4, outer x4 levels, card x2; same UVs) + PackCrush.Crushed(p, c, box, seed): side folds, bows, folds (triangle
+  waves), twist, bend, lid end pinched; one field of position so seams stay shut. PackModel.SetCrush / BendLid (per-model dynamic meshes, ForgetCrush on reuse).
+  Stills: crush.png (checker = UVs). Tunable constants at the top of PackCrush.cs. pack.py does NOT mirror it yet (needed to fit fingers on the crushed pack).
+- THROW: PackFlight (box, card drag, low bounce, rests on 3+ corners; no rigidbody/collider), ThrownPack (world copy of meshes + materials + art block,
+  layer 0, shadows on, max 3, 90 s after landing, gone with the GameWorld). SmokeEvents: SmokerPackToss(launch string, DiscardLaunch form, of the pack's
+  middle, no pivot) once per smoke (_packTossed); Pack.vis ignored after it; cancel after Cig.out -> dropped where it is (measured pack speed); before
+  Cig.out -> the old PutBack (not treated as empty); Close (death, raid end, hands taken) -> hidden, no throw made up. SmokerPackSound 6 = PackCrush.
+- CHOICE: ClipLibrary.RollPackStart(pack): Last = left == 1 && bundle has smoker_start_last; then no pull, one-strike light-up only (LightFor), clip =
+  light [+_goldencig] + "_last". Use time + Ignition.LastSeconds (5.30, = pack.py LAST_STOWED, a GUESS until the clip is authored). F12 Debug
+  "Force cigarettes left" (looks only).
+- SOUND: packcrush_1..3.wav are STAND-INS made from noise (tools/audio/crumple.py), levelled to packclose. Freesound rate-limited the search (429): find real
+  CC0 takes at home, master.py + Joel's ear, replace.
+SAFE WITH BUILD 7's BUNDLE: no _last clips -> Last false: fewer cigarettes shown, the last one plays the normal close-and-stow.
+CLIPS (pack.py start "last", Joel: "the left hand gets rid of the empty pack"): the mouth start to M_OFF, then the LEFT hand alone: down beside the cigarette
+  (CRUSH_SHIFT, left of it) tipped toward the eye (LOOK_TILT) to X_LOOKED, fingers close as it crumples X_PRESS0..X_PRESSED (Pack.crush; CRUSH_FIT from
+  packlab/lastpack/fit.py: <= 3.6 mm into the card on every glove, palm on it all through; the fist pumps SQUEEZE), lid flops shut over X_LID, draw back
+  (WIND_MOVE: never right, where the cigarette is), flick out low-left (SmokerPackToss at X_REL 5.06 with its launch, measured on the hand as drawn), on out
+  of sight by X_GONE 5.20. Right hand: rests after the taps, then the shield (as the mouth start). LAST_STOWED 4.44 = Ignition.LastSeconds (gone - D = 0.76
+  as the mouth start's). TRIED AND DROPPED: two-handed crush (the right arm crosses under the cigarette and covers the pack; the taps' right palm claps the
+  fist's heel, the pack's bottom is ~6 cm above it: it never touched the pack); pack_last.json (right palm on top) is from that and unused (crush_mix).
+  packcrush.py mirrors PackCrush.cs (0.0000 mm on PackDump's meshes; constants test). author.py builds LAST_STARTS (start, zibbo, surv) x grips x golden.
+  Previews docs/previews/2026-12-03-lastpack: last_v.gif, last_v_gold.gif, *_keys.png, last_v_gold_after.png (the golden reveal after: clean). V only rendered;
+  the crumple is left-hand only, the grips differ only in the right hand's way to the shield (reach, as the mouth start).
+Lab: .work/lastpack/lab (lab2.py copy; send tools/clips/packlab/lastpack/view.py | fit.py | fit_r.py as cmd.py). This laptop throttles it to ~1/4 core:
+  fit.py took 54 min.
+
+## BEFORE THAT (2026-12-03 evening, work laptop): DISCARDS, START FLOW, SHORTCUTS, MOUTH GEAR, ARMED GESTURES, V TILT: COMMITTED + PUSHED, NO BUNDLE, NEVER IN GAME
 
 Joel approved: the discard GIFs, the armed GIFs' V tilt at 32 deg ("looks good at 32"), packs from the backpack allowed. Committed and pushed 2026-12-03 on his word.
 NOT RUN before the push (the full-check rule): author.py --check, frame_check, audit. The clips changed (discards, dedicated V tilt): bundle unity/Build/smoker.bundle is
