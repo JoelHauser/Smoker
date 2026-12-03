@@ -61,6 +61,14 @@ for _g in ("_pinch", "_cupped"):
 for _n in [n for n in list(VARIANTS) + ["smoker_start"] if n.startswith("smoker_start") and "_match" not in n and "_hunt" not in n]:
     VARIANTS[_n + "_pull"] = "smoker_start"
 
+# the last cigarette's start (pack.py start "last", 2026-12-03): the pack crumpled and thrown, after the one-strike light-ups only (ClipLibrary.LightFor),
+# every grip and their goldens, as <name>_last
+LAST_STARTS = ("smoker_start", "smoker_start_zibbo", "smoker_start_surv")
+for _n in LAST_STARTS:
+    for _g in GRIPS.values():
+        VARIANTS[_n + _g + "_last"] = "smoker_start"
+        VARIANTS[_n + _g + "_goldencig_last"] = "smoker_start"
+
 # the match light-ups: held back from release (Ignition.Supported, F12 "Experimental: matches"); --skip-matches keeps the
 # bundle's current curves for these instead of re-solving them (the slowest part of a build)
 MATCH_CLIPS = ("smoker_start_match", "smoker_start_hunt")
@@ -350,6 +358,10 @@ def main():
                         copy_tables(gname, gname + pack.PULL_SUFFIX)
                         plan[gname + pack.PULL_SUFFIX] = ("smoker_start", packer.build(gclip, gname + pack.PULL_SUFFIX, golden=True, start="draw"))
                         pack.register(style, gname + pack.PULL_SUFFIX, golden=True, start="draw")
+                    if gname + pack.LAST_SUFFIX in VARIANTS:
+                        copy_tables(gname, gname + pack.LAST_SUFFIX)
+                        plan[gname + pack.LAST_SUFFIX] = ("smoker_start", packer.build(gclip, gname + pack.LAST_SUFFIX, golden=True, start="last"))
+                        pack.register(style, gname + pack.LAST_SUFFIX, golden=True, start="last")
                     gclip = packer.build(gclip, gname, golden=True)
                     pack.register(style, gname, golden=True)
                 plan[n + suf + "_goldencig"] = ("smoker_start", gclip)
@@ -360,6 +372,10 @@ def main():
                     copy_tables(n + suf, n + suf + pack.PULL_SUFFIX)
                     plan[n + suf + pack.PULL_SUFFIX] = (base, packer.build(clip, n + suf + pack.PULL_SUFFIX, start="draw"))
                     pack.register(style, n + suf + pack.PULL_SUFFIX, start="draw")
+                if n + suf + pack.LAST_SUFFIX in VARIANTS:
+                    copy_tables(n + suf, n + suf + pack.LAST_SUFFIX)
+                    plan[n + suf + pack.LAST_SUFFIX] = (base, packer.build(clip, n + suf + pack.LAST_SUFFIX, start="last"))
+                    pack.register(style, n + suf + pack.LAST_SUFFIX, start="last")
                 clip = packer.build(clip, n + suf)
                 pack.register(style, n + suf)
             plan[n + suf] = (base, clip)

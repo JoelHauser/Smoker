@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using EFT.InventoryLogic;
 using UnityEngine;
 
 namespace Smoker.Client
@@ -25,6 +26,7 @@ namespace Smoker.Client
         public const string Abort = "smoker_abort";
         public const string GoldenSuffix = "_goldencig";
         public const string PullSuffix = "_pull";             // the same light-up after the other pack start (pack.py PULL_SUFFIX)
+        public const string LastSuffix = "_last";             // the same light-up after the last cigarette's start: crumple and throw (pack.py LAST_SUFFIX)
 
         private static readonly System.Random Random = new System.Random();
         private static int _lastLight = -1, _lastDiscard = -1;
@@ -75,6 +77,11 @@ namespace Smoker.Client
         /// clip).</summary>
         public static string LightFor(string toolClip, int grip, bool golden)
         {
+            if (Last)
+            {
+                return toolClip ?? LightClips[0];        // the last cigarette's start exists after the one-strike light-ups only
+            }
+
             var forced = SmokerPlugin.ForceLight.Value;
             var seconds = SmokerPlugin.SmokeSeconds.Value;
             var brief = seconds > 0f && seconds < 14f;
@@ -108,17 +115,41 @@ namespace Smoker.Client
         /// RollPackStart's: the use time needs it before the clip is picked (Ignition.PackSeconds / PullSeconds).</summary>
         public static string WithPackStart(string light)
         {
+            if (Last && Has(light + LastSuffix))
+            {
+                return light + LastSuffix;
+            }
+
             return Pull && Has(light + PullSuffix) ? light + PullSuffix : light;
+        }
+
+        /// <summary>Whether the smoke now beginning takes the pack's last cigarette and the bundle has its start (the pack crumpled
+        /// and thrown away): rolled with the start, before the game reads the use time.</summary>
+        public static bool Last { get; private set; }
+
+        /// <summary>The cigarettes the pack has as a smoke starts, the one taken counted (F12 "Force cigarettes left" shows another
+        /// count: looks only, the pack's resource is used as always).</summary>
+        public static int LeftOf(Item pack)
+        {
+            var forced = SmokerPlugin.ForceLeft != null ? SmokerPlugin.ForceLeft.Value : -1;
+            if (forced > 0)
+            {
+                return forced;
+            }
+
+            return pack is FoodDrink food && food.FoodDrinkComponent != null ? PackFill.Left(food.FoodDrinkComponent.HpPercent) : PackShape.Capacity;
         }
 
         /// <summary>Which pack start the smoke now beginning plays.</summary>
         public static bool Pull { get; private set; }
 
-        /// <summary>Rolled once, as a smoke starts, before the game reads its use time.</summary>
-        public static void RollPackStart()
+        /// <summary>Rolled once, as a smoke starts, before the game reads its use time. The last cigarette always has its own start
+        /// (the mouth start's, then the crumple and throw), when the bundle has it.</summary>
+        public static void RollPackStart(Item pack)
         {
+            Last = PackFill.IsLast(LeftOf(pack)) && Has(LightClips[0] + LastSuffix);
             var forced = SmokerPlugin.ForcePackStart != null ? SmokerPlugin.ForcePackStart.Value : PackStartChoice.Auto;
-            Pull = (forced == PackStartChoice.Pull || (forced == PackStartChoice.Auto && Random.Next(2) == 0)) && Has(LightClips[0] + PullSuffix);
+            Pull = !Last && (forced == PackStartChoice.Pull || (forced == PackStartChoice.Auto && Random.Next(2) == 0)) && Has(LightClips[0] + PullSuffix);
         }
 
         public static string Discard() => Pick(DiscardClips, (int)SmokerPlugin.ForceDiscard.Value - 1, ref _lastDiscard);

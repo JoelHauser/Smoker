@@ -190,9 +190,7 @@ namespace Smoker.Client
 
         public static float DrawTopZ(Box b) => TopZ(b) - Raise;
 
-        /// <summary>The slots of the other nineteen: a pack is always shown full (Joel, 2026-11-30), whatever its resource says; the
-        /// twentieth, in the draw slot, is the hands' own cigarette.</summary>
-        public static int[] Others() => Enumerable.Range(0, Capacity).Where(s => s != DrawSlot).ToArray();
+        // (which of the others stand, and how: PackFill, from the pack's real count. Until 2026-12-03 a pack was always shown full.)
 
         // --- the meshes ------------------------------------------------------------------------------------------------
         /// <summary>The pack body: its outer walls with the box's UVs (submesh 0, the pack's own material), and the card

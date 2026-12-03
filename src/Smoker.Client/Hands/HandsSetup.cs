@@ -148,13 +148,15 @@ namespace Smoker.Client
             ToolLook.ApplyBrand(cigarette, brand, variant, opaque, wear);
             ToolLook.ApplyGolden(cigarette, golden, opaque, wear);
 
-            // the pack it comes out of: the item in use (its own model, material and art), always twenty in it, dressed as the one taken; a golden one is
-            // the hands' own cigarette, gold in the pack already
+            // the pack it comes out of: the item in use (its own model, material and art), as many in it as it really has (read now,
+            // from the item, whatever made the hands again), dressed as the one taken; a golden one is the hands' own cigarette, gold
+            // in the pack already. The last cigarette's pack is cut to crumple (ClipLibrary.Last: rolled as the use started)
             PackModel pack = null;
             try
             {
                 pack = PackModel.Dress(Hierarchy.Find(root, LeftMarker), controller.Item,
-                    controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, brand, variant, wear, golden, opaque);
+                    controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, brand, variant, wear, golden, opaque,
+                    ClipLibrary.LeftOf(controller.Item), ClipLibrary.Last, (int)seed);
                 var layer = HandsLayer(instance);
                 if (pack != null && layer >= 0)
                 {
