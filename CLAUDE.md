@@ -27,19 +27,28 @@ Checks every full pass must include (each one missed something on 2026-12-02):
 - every join a clip crosses, the cigarette's roll too (author.py's continuity lines: every light-up's end -> its smoking clip <= 0.5 deg);
 - what should NOT have changed: dump and compare, fingers and roll included (dumpsurv_new.py + cmpsurv.py are the pattern).
 
-TO BUILD FIRST (NOT DONE; the rules above need no code, these do):
-a. The full check split over several processes by grip and lighter. Prove it: run it once both ways, every number equal, else keep the slow one. Start with
-   3-4 jobs and watch the memory (14 jobs beside EFT ran Windows out of it; each lab is its own process).
-b. Built light-ups saved and reused by the LAB only, keyed by a hash of every tools/clips source, the ART inputs, the base bundle and the grip /
+FASTER-CHECK TOOLS (packlab/reach2; a and c built 2026-12-02, b not started):
+a. DONE: split_check.py runs chk_full.py as 9 jobs (grip x lighter group). Proven: all 60 clips equal the serial run. 64 min at 4 jobs, 97 serial, both
+   beside a bundle build and frame_check, so neither time is clean. Give it a COPY of the art folder while a build uses the original.
+b. NOT STARTED: built light-ups saved and reused by the LAB only, keyed by a hash of every tools/clips source, the ART inputs, the base bundle and the grip /
    lighter / variant: any difference rebuilds. Prove it: a reused clip equals a rebuilt one exactly. Never read by author.py's real builds. (A lab restart
    now re-solves each grip's light-up: ~12 min.)
-c. A quick-check script for rule 3.
+c. DONE: split_check.py --quick (V grip, disposable): 8 min beside a build.
+d. frame_check on all 72 clips: --only "$(cat tools/clips/packlab/reach2/fc_clips.txt)" (its default list is 13 clips and misses the pulls, pinch and cupped);
+   then fc_cmp.py OLD NEW. Run the old bundle through it first.
+e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 GB commit free, or over 20 GB of ours (Joel's limit). Its paths are
+   .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
 ## PICK UP HERE (2026-12-02, work laptop): PER-LIGHTER ANGLE, THUMB ON THE LID, TOSS RETURN
 
-STATE: source only. NO bundle built, not installed, not seen in game. Build 5 (below) is still what is installed and Joel has NOT run it yet:
-he judges build 5 first. Client unchanged (181 tests pass), clip lengths unchanged.
+STATE: BUILD 6, built from da51089, INSTALLED 2026-12-02 19:00 (home, EFT closed): bundle e8982a28 (unity/Build/smoker.bundle), client 8dc41150 (unchanged,
+181 tests pass). Joel started the game after the install; NO word from Joel on it yet. It also carries everything in build 5 (below), never judged in game.
+Rollback: H:/SPTMods/_backups/smoker-installed-build5-2026-12-02.
+CHECKED FROM THE BUNDLE, build 6 vs 5: frame_check, 72 clips x 3 gloves: 12 measures better, 1 worse (cupped smoke, thickest glove, press 2.4 -> 2.4 mm, 9 more
+   frames over 2.3). audit.py: no jump or pause worse, peak speed +2 cm/s at most. Every light-up -> smoking clip <= 0.4 deg.
+   The Zibbo's left hand turns 541-559 deg/s after the flame, as in build 5, but in some clips it is now at the edge of the view: look in game.
+KNOWN, LEFT: the pull's clap, one frame at 2.37 s: hands overlap 6.8 mm (thinnest glove), 4.3 (cupped, thickest); same clap in build 5; 0 on the default glove.
 1. Light-up higher, PER LIGHTER (Joel chose it): LIP_DIR_LIGHT 0.34 -> 0.46 for everything but the SurvL, which keeps 0.34 (LIP_DIR_SURV).
    The angle is the style's own (style.lip_dir_light). author.py makes a second Tools at LIP_DIR_SURV for the SurvL's clips and goldens
    (SURV_STARTS, style_for, merge_tables). Lit tip, no dip: 0.334 -> 0.369 of the screen, V and cupped, disposable and Zibbo (lab h1.py).
@@ -66,10 +75,9 @@ COMPARED with 43b4750 (sumchk.py, 60 clips): nothing worse by more than 0.3 mm /
    wrist 81 was there before.
 STOPPED HERE (2026-12-02 15:50): everything coded today is checked as far as it can be without a bundle. Nothing half-edited.
 NEXT:
-a. Joel tries build 5 in game (installed at home; its list is in the section below).
-b. Home: pull, build the bundle (author.py --skip-matches, .work/art_flap2), audit.py, frame_check (fingers on the Zibbo / disposable at 0.46 and the
-   SurvL have NOT been checked from a bundle; build 3 is the only 0.46 bundle there has been). Install only when Joel says so, EFT closed, pair backed up.
-c. Then in game: the light-up's height, the thumb on the lid, the SurvL, the toss.
+a. Joel's word on build 6 in game, then fix what Joel reports.
+b. DONE (build, audit, frame_check, install: above).
+c. In game: the light-up's height, the thumb on the lid, the SurvL, the toss.
 d. Not started: reach / leave on real contacts, finger pressure, the golden flourish, a page of takes for the take-out sound (SOUND_DRAW).
 Scripts: tools/clips/packlab/reach2 (lab2.py = the lab with surv_style; g1 / g2 thumb gap, h1 height, dumpsurv_new + cmpsurv, chk_full, sumchk); work laptop paths.
 
