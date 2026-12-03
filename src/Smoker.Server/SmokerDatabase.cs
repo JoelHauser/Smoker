@@ -308,9 +308,14 @@ public sealed class SmokerDatabase(
                         foreach (var spawnpoint in data.Spawnpoints)
                         {
                             var template = spawnpoint.Template;
-                            var items = template?.Items?.ToList();
-                            var source = items?.FirstOrDefault(i => i.Template == baseId && string.IsNullOrEmpty(i.ParentId));
-                            if (template == null || items == null || source == null || items.Any(i => i.Template == newId) || spawnpoint.ItemDistribution == null)
+                            var source = template?.Items?.FirstOrDefault(i => i.Template == baseId && string.IsNullOrEmpty(i.ParentId));
+                            if (template?.Items == null || source == null)
+                            {
+                                continue;       // (most of a map's spots: nothing copied for them)
+                            }
+
+                            var items = template.Items.ToList();
+                            if (items.Any(i => i.Template == newId) || spawnpoint.ItemDistribution == null)
                             {
                                 continue;
                             }

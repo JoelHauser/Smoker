@@ -41,17 +41,37 @@ namespace Smoker.Client
             return Math.Max(2.2f, TipR + 0.02f + (lump * Step(0f, 0.8f, z) + lip + pore - gone - taper) * grown);
         }
 
-        private static Mesh TipMesh(int rings, Func<float, int, V3> at, Func<float, int, (float U, float V)> uv)
+        // scratch for the rebuilds (several a second while a cigarette burns), one set per thread: the tests run in parallel
+        [ThreadStatic] private static V3[,] _tipPoints;
+        [ThreadStatic] private static float[] _tipLine, _tipEnd;
+        private const int MostTipRings = 19;                          // the ash's: 15 along it and 4 over its end
+
+        private static float[] Line(float burnt, int seed)
         {
-            var m = new Mesh();
-            var grid = new int[rings + 1, TipSides + 1];
-            var p = new V3[rings + 1, TipSides + 1];
+            var line = _tipLine ?? (_tipLine = new float[TipSides]);
+            for (var j = 0; j < TipSides; j++)
+            {
+                line[j] = Front(j / (float)TipSides, burnt, seed);
+            }
+
+            return line;
+        }
+
+        /// <summary>at: the point at side j (a = j / TipSides round it) of ring i. into: refilled when given. faces: its triangles
+        /// too (they never change: a mesh rebuilt in place only needs them once).</summary>
+        private static Mesh TipMesh(int rings, Func<float, int, int, V3> at, Func<float, int, (float U, float V)> uv, Mesh into, bool faces)
+        {
+            var m = into ?? new Mesh();
+            m.Clear();
+            var p = _tipPoints ?? (_tipPoints = new V3[MostTipRings + 1, TipSides + 1]);
             for (var i = 0; i <= rings; i++)
             {
-                for (var j = 0; j <= TipSides; j++)
+                for (var j = 0; j < TipSides; j++)
                 {
-                    p[i, j] = at(j == TipSides ? 0f : j / (float)TipSides, i);
+                    p[i, j] = at(j / (float)TipSides, j, i);
                 }
+
+                p[i, TipSides] = p[i, 0];
             }
 
             for (var i = 0; i <= rings; i++)
@@ -69,15 +89,16 @@ namespace Smoker.Client
                     }
 
                     var (u, v) = uv(j / (float)TipSides, i);
-                    grid[i, j] = m.Add(p[i, j] * 0.001f, n, u, v);
+                    m.Add(p[i, j] * 0.001f, n, u, v);
                 }
             }
 
-            for (var i = 0; i < rings; i++)
+            for (var i = 0; i < rings && faces; i++)
             {
                 for (var j = 0; j < TipSides; j++)
                 {
-                    m.Quad(grid[i, j], grid[i, j + 1], grid[i + 1, j + 1], grid[i + 1, j]);
+                    var k = i * (TipSides + 1) + j;
+                    m.Quad(k, k + 1, k + TipSides + 2, k + TipSides + 1);
                 }
             }
 
@@ -92,35 +113,36 @@ namespace Smoker.Client
 
         /// <summary>The charred paper: from 1.1 mm back over the unburnt paper to a little under the coal, drawn in toward the burn
         /// line as the paper shrinks.</summary>
-        public static Mesh BurnChar(float burnt, int seed)
+        public static Mesh BurnChar(float burnt, int seed, Mesh into = null, bool faces = true)
         {
             const int rings = 8;
-            float Z(float a, float t) => Lerp(-1.1f, FrontMm + Front(a, burnt, seed) + 0.25f, t);
-            return TipMesh(rings, (a, i) =>
+            var line = Line(burnt, seed);
+            return TipMesh(rings, (a, j, i) =>
             {
                 var t = i / (float)rings;
                 var curl = Step(0.55f, 1f, t);
                 var r = TipR + 0.012f + 0.05f * Step(0.35f, 0.7f, t) - 0.16f * curl + (Fbm(a, t, 18, 3f, 2, seed + 21) - 0.5f) * 0.14f * curl;
-                return Around(a, r, Z(a, t));
-            }, (u, i) => (u, i / (float)rings));
+                return Around(a, r, Lerp(-1.1f, FrontMm + line[j] + 0.25f, t));
+            }, (u, i) => (u, i / (float)rings), into, faces);
         }
 
         /// <summary>The coal: a thin uneven ring of it on the burn line, broken by crust, narrower where the line lags.</summary>
-        public static Mesh BurnCoal(float burnt, int seed)
+        public static Mesh BurnCoal(float burnt, int seed, Mesh into = null, bool faces = true)
         {
             const int rings = 5;
-            return TipMesh(rings, (a, i) =>
+            var line = Line(burnt, seed);
+            return TipMesh(rings, (a, j, i) =>
             {
                 var t = i / (float)rings * 2f - 1f;                       // -1 paper side .. 1 ash side
                 var wide = 0.42f + 0.45f * Fbm(a, burnt, 5, 8f, 2, seed + 31);
                 var rise = (1f - t * t) * (0.05f + 0.14f * Fbm(a, burnt, 13, 10f, 2, seed + 32));
-                return Around(a, TipR - 0.06f + rise, FrontMm + Front(a, burnt, seed) + t * wide);
-            }, (u, i) => (u, i / (float)rings));
+                return Around(a, TipR - 0.06f + rise, FrontMm + line[j] + t * wide);
+            }, (u, i) => (u, i / (float)rings), into, faces);
         }
 
         /// <summary>The ash, `length` mm past the burn line's middle, bent by `bend` mm at its end toward the angle `bendAt` (a share
         /// of a turn): a column of layers with a ragged foot on the burn line and a broken, leaning end.</summary>
-        public static Mesh BurnAsh(float burnt, float length, float bend, float bendAt, int seed, int shape)
+        public static Mesh BurnAsh(float burnt, float length, float bend, float bendAt, int seed, int shape, Mesh into = null, bool faces = true)
         {
             const int column = 15, cap = 4;
             var s = seed + shape * 53;
@@ -138,10 +160,17 @@ namespace Smoker.Client
             // (a stub of ash is too short to lean or break unevenly: it would fold over itself)
             var grown = Step(0.6f, 3f, length);
             float End(float a) => length + (lean * (float)Math.Cos((a - leanAt) * 2.0 * Math.PI) + (Fbm(a, 0.4f, 8, 2f, 3, s + 5) - 0.5f) * 0.5f) * (0.15f + 0.85f * grown);
-            return TipMesh(column + cap, (a, i) =>
+            var line = Line(burnt, seed);
+            var ends = _tipEnd ?? (_tipEnd = new float[TipSides]);
+            for (var j = 0; j < TipSides; j++)
             {
-                var foot = Front(a, burnt, seed) + 0.1f;
-                var end = Math.Max(foot + 0.3f, End(a));
+                ends[j] = End(j / (float)TipSides);
+            }
+
+            return TipMesh(column + cap, (a, j, i) =>
+            {
+                var foot = line[j] + 0.1f;
+                var end = Math.Max(foot + 0.3f, ends[j]);
                 if (i <= column)
                 {
                     var t = i / (float)column;
@@ -164,7 +193,7 @@ namespace Smoker.Client
 
                 var f = 1f - (i - column) / (float)cap;
                 return (u, 0.92f * Math.Min(1f, length / AshMapMm) + 0.08f * (1f - f));
-            });
+            }, into, faces);
         }
 
         /// <summary>How much ash the ash's map covers along its length, mm: it is laid at its real size, never stretched.</summary>

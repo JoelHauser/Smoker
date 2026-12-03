@@ -54,13 +54,14 @@ namespace Smoker.Client
                 }
 
                 var names = Enum.GetNames(getter.ReturnType);
-                var values = Enum.GetValues(getter.ReturnType);
+                var values = new object[names.Length];           // (boxed once: this is asked every frame)
+                Enum.GetValues(getter.ReturnType).CopyTo(values, 0);
                 _stance = o =>
                 {
                     var now = getter.Invoke(o, null);
                     for (var i = 0; i < names.Length; i++)
                     {
-                        if (Equals(values.GetValue(i), now))
+                        if (values[i].Equals(now))
                         {
                             return names[i];
                         }

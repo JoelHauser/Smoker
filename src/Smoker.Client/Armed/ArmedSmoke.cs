@@ -214,6 +214,7 @@ namespace Smoker.Client
             try
             {
                 var copy = Instantiate(held.gameObject, TrueLength.DrawnPosition(held), TrueLength.DrawnRotation(held));
+                s._cig = copy.transform;             // (from the start: a failure below cleans it up)
                 copy.name = "SmokerArmedCigarette";
                 copy.transform.localScale = TrueLength.CigaretteScale;
                 CigaretteBurn.CopyLook(held, copy.transform);
@@ -230,7 +231,6 @@ namespace Smoker.Client
                 }
 
                 copy.SetActive(true);
-                s._cig = copy.transform;
                 s._burn = burn.MoveTo(s._cig);       // the same burn, ash, coal and char, now on the copy
                 s._ember = s._cig.Find("Ember");
                 s._smoke = CigaretteSmoke.Create("SmokerArmedSmoke", CigaretteLook.SmokeMaterial(particles));
@@ -1299,8 +1299,17 @@ namespace Smoker.Client
             Destroy(gameObject);
         }
 
+        private bool _cleaned;
+
+        /// <summary>Once: OnDestroy comes a frame after End, when the next smoke may already have begun.</summary>
         private void Cleanup()
         {
+            if (_cleaned)
+            {
+                return;
+            }
+
+            _cleaned = true;
             _phase = ArmedPhase.None;
             _w = 0f;
             _fingers = 0f;

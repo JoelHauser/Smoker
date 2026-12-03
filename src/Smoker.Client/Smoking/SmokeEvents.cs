@@ -107,6 +107,9 @@ namespace Smoker.Client
         private Vector3 _matchVelocity;
         private ToolTimeline _timeline;
         private string _timelineClip;
+        private AnimationClip _namedClip;                  // the clip _namedSmoke was worked out for, and for which library
+        private string _namedFor;
+        private bool _namedSmoke;
         private AnimationClip _timelineOf;
         private readonly MaterialPropertyBlock _matchBlock = new MaterialPropertyBlock();
 
@@ -409,6 +412,8 @@ namespace Smoker.Client
                 _goldReflections.End();
             }
 
+            _open = true;
+            _suspended = false;
             _claim.Reset();
             _released = false;
             _packBack = _cigOut = false;
@@ -490,6 +495,10 @@ namespace Smoker.Client
                 {
                     _flameFx = FlameFx.Attach(Lighter, Flame, ParticleTemplate, ToolRig != null ? ToolRig.Wheel : null);
                     _flameTool = Tool;
+                }
+                else
+                {
+                    _flameFx?.Out();        // cut short while it burned, the last smoke's flame died down over the start of this one
                 }
 
                 if (_flameFx != null)
@@ -1155,7 +1164,20 @@ namespace Smoker.Client
         {
             _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
             clip = ClipInfo.Count > 0 ? ClipInfo[0].clip : null;
-            return clip != null && clip.name == SmokeClipName;
+            if (clip == null)
+            {
+                return false;
+            }
+
+            // (clip.name makes a new string every call, and this is asked every frame)
+            if (!ReferenceEquals(clip, _namedClip) || !ReferenceEquals(SmokeClipName, _namedFor))
+            {
+                _namedClip = clip;
+                _namedFor = SmokeClipName;
+                _namedSmoke = clip.name == SmokeClipName;
+            }
+
+            return _namedSmoke;
         }
 
         /// <summary>Clip event at the end of each segment of the smoking clip: pick what comes next.</summary>
@@ -1393,19 +1415,52 @@ namespace Smoker.Client
 
         private float ReadSecondsLeft() => UseClock.SecondsLeft(Owner, Controller != null ? Controller.Item : null);
 
-        private void OnEnable() => Application.onBeforeRender += FollowHead;
+        private void OnEnable()
+        {
+            Application.onBeforeRender += FollowHead;
+            if (_suspended)
+            {
+                _suspended = false;
+                if (Smoking())
+                {
+                    _open = true;           // only switched off and on again: still this smoke
+                    Live = this;
+                }
+            }
+        }
 
+        /// <summary>The game puts the hands back in their pool (switched off at once) before it names their successor, so no
+        /// LateUpdate of ours sees the end of a smoke that way: whatever reaches outside this object is let go here.</summary>
         private void OnDisable()
         {
             Application.onBeforeRender -= FollowHead;
+            if (_open && _claim.Taken)
+            {
+                _suspended = true;
+                Close(true);
+            }
+
             FinishFlight();
         }
 
         private bool Smoking()
             => _claim.Holds(Prefab, Owner, Controller, endOnDeath: true);
 
-        private void EndSmoke()
+        private bool _open;                 // between BeginSmoke and its end
+        private bool _suspended;            // closed because this object was switched off
+
+        /// <summary>The smoke's hold on anything outside its own parts, let go, once: the cigarette being thrown away, the player's
+        /// input, the sounds, the animator's speed, the golden reflections, coroutines. (Nothing here switches an object of the
+        /// hands prefab on or off: it also runs while that prefab is being switched off.)</summary>
+        /// <param name="pooled">the hands simply went away: the last breath out is left to be heard to its end</param>
+        private void Close(bool pooled = false)
         {
+            if (!_open)
+            {
+                return;
+            }
+
+            _open = false;
             if (SmokerPlugin.DebugLog.Value && _drawnMax > 0f)
             {
                 SmokerPlugin.Log.LogInfo($"Smoker: cigarette drawn {_drawnMin:0.00}..{_drawnMax:0.00} cm filter to tip over the smoke " +
@@ -1420,19 +1475,36 @@ namespace Smoker.Client
             }
 
             _cancel = CancelStep.None;
-            Pack?.Show(false);
             if (ReferenceEquals(Live, this))
             {
                 Live = null;
             }
 
             FinishFlight();
-            if (ArmedSmoke.Current == null)
+            if (ArmedSmoke.Current == null && pooled)
+            {
+                SmokeAudio.Drawing(false, null, Vector3.zero);
+            }
+            else if (ArmedSmoke.Current == null)
             {
                 SmokeAudio.Breathless();        // (an armed cigarette goes on being smoked after the hands are gone)
             }
 
             _goldReflections.End();
+            _matchSmoke?.Break();
+            _pendingMeasure = null;
+            StopAllCoroutines();
+            _measuring = null;
+            _exhaling = null;
+            _smoke?.Break();
+            RestorePace();
+        }
+
+        private void EndSmoke()
+        {
+            Close();
+            _suspended = false;
+            Pack?.Show(false);
             foreach (var part in new Component[] { Cigarette, Lighter, Exhale })
             {
                 if (part != null)
@@ -1444,18 +1516,12 @@ namespace Smoker.Client
             // the tool closed, the match never left burning in a hidden hand
             ToolsAtRest();
             HideMatches();
-            _matchSmoke?.Break();
-            _pendingMeasure = null;
-            StopAllCoroutines();
-            _measuring = null;
-            _exhaling = null;
-            _smoke?.Break();
-            RestorePace();
             enabled = false;
         }
 
         private void OnDestroy()
         {
+            Close();
             _goldReflections.Destroy();
             _smoke?.DestroyNow();
             _matchSmoke?.DestroyNow();

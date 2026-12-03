@@ -23,7 +23,7 @@ namespace Smoker.Client
         private Transform _head;
         private Vector3 _mouth;
         private Vector3 _lastHead, _headVelocity;
-        private bool _hasHead;
+        private bool _hasHead, _drawn;
         private ParticleSystem.Particle[] _bodyOut, _wispOut;
         private System.Func<int, bool> _isBody, _isWisp;
         private readonly SmokeLight _light = new SmokeLight();
@@ -127,12 +127,14 @@ namespace Smoker.Client
             {
                 _hasHead = false;
                 _cloud.Hush();
-                if (_cloud.Count == 0)
+                if (_cloud.Count == 0 && !_drawn)
                 {
                     return;
                 }
             }
 
+            // nothing out, nothing coming and nothing left on screen: only the head is followed (the next breath needs its speed)
+            var idle = !_drawn && _cloud.Count == 0 && !_cloud.Breathing;
             var mouth = V3.Zero;
             var forward = new V3(0f, 0f, 1f);
             var right = new V3(1f, 0f, 0f);
@@ -146,6 +148,11 @@ namespace Smoker.Client
 
                 _lastHead = pos;
                 _hasHead = true;
+                if (idle)
+                {
+                    return;
+                }
+
                 mouth = SmokeDraw.ToV3(_head.TransformPoint(_mouth + new Vector3(0f, 0f, 0.02f)));
                 // out and a little down, as a breath leaves the lips; it rises back as it slows
                 forward = SmokeDraw.ToV3(Quaternion.AngleAxis(10f, _head.right) * _head.forward);
@@ -165,6 +172,7 @@ namespace Smoker.Client
             var lit = SmokeDraw.BreathAlbedo * _tint;
             var alpha = _light.Alpha;
             SmokeDraw.Upload(_bodies, _cloud, ref _bodyOut, lit, alpha, _isBody);
+            _drawn = _cloud.Count > 0;
             if (_wisps != null)
             {
                 SmokeDraw.Upload(_wisps, _cloud, ref _wispOut, lit, alpha, _isWisp);

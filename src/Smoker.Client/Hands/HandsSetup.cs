@@ -19,10 +19,9 @@ namespace Smoker.Client
         private const string ObservedCigarette = "SmokerCigaretteTP";
         private const string ObservedExhale = "SmokerExhaleTP";
         private const string ObservedTool = "SmokerToolTP";
-        private const string ObservedMatch = "SmokerMatchTP";
         private static readonly HashSet<string> Ours = new HashSet<string>
         {
-            PropLayout.Cigarette, PropLayout.Lighter, PropLayout.Exhale, ObservedCigarette, ObservedExhale, ObservedTool, ObservedMatch,
+            PropLayout.Cigarette, PropLayout.Lighter, PropLayout.Exhale, ObservedCigarette, ObservedExhale, ObservedTool,
             "SmokerMatch", "SmokerMatchHunt", PackModel.Name,
         };
 
@@ -319,16 +318,20 @@ namespace Smoker.Client
         private static void Restore(WeaponPrefab prefab, GameObject instance, Animator animator, Player player)
         {
             SnackSounds.Set(prefab, false);
+            var events = instance.GetComponent<SmokeEvents>();
+            if (events != null)
+            {
+                events.enabled = false;         // while its parts are still there: a smoke not yet closed lets go of them
+            }
+
             if (Hierarchy.Remove(instance.transform, Ours.Contains) == 0)
             {
                 return;
             }
 
-            var events = instance.GetComponent<SmokeEvents>();
             if (events != null)
             {
                 events.RestorePack();
-                events.enabled = false;
             }
 
             var observed = instance.GetComponent<ObservedSmoke>();

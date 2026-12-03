@@ -17,9 +17,11 @@ namespace Smoker.Client
                 return null;
             }
 
-            foreach (var effect in health.Effects)
+            // (by index: foreach over the list's interface allocates)
+            var effects = health.Effects;
+            for (var i = 0; i < effects.Count; i++)
             {
-                if (effect is ActiveHealthController.MedEffect use && ReferenceEquals(use.MedItem, item))
+                if (effects[i] is ActiveHealthController.MedEffect use && ReferenceEquals(use.MedItem, item))
                 {
                     return use;
                 }
@@ -36,9 +38,10 @@ namespace Smoker.Client
                 return 0f;
             }
 
-            foreach (var effect in health.Effects)
+            var effects = health.Effects;
+            for (var i = 0; i < effects.Count; i++)
             {
-                if (!(effect is ActiveHealthController.MedEffect use) || !ReferenceEquals(use.MedItem, item))
+                if (!(effects[i] is ActiveHealthController.MedEffect use) || !ReferenceEquals(use.MedItem, item))
                 {
                     continue;
                 }

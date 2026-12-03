@@ -43,7 +43,7 @@
     <EmbeddedResource Include="Generated/toolparts.bin" LogicalName="Smoker.toolparts.bin" />
   </ItemGroup>
 
-  <!-- the smoking sounds: CC0 recordings cut by tools/audio/cut.py (tools/audio/CREDITS.md) -->
+  <!-- the smoking sounds: CC0 recordings mastered by tools/audio/master.py (tools/audio/CREDITS.md) -->
   <ItemGroup>
     <EmbeddedResource Include="Audio/*.wav" LogicalName="Smoker.Audio.%(Filename)%(Extension)" />
   </ItemGroup>

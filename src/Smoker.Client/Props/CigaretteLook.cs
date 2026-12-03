@@ -10,8 +10,6 @@ namespace Smoker.Client
     /// Standard with and without _EMISSION, and the legacy particle shader. Parts laid out by PropLayout.</summary>
     internal static class CigaretteLook
     {
-        public const float AshMeshLength = PropLayout.AshLength;
-
         /// <summary>The ordinary paper (BuildCigarette's).</summary>
         public static Material PaperMaterial { get; private set; }
         public static Material TobaccoMaterial { get; private set; }

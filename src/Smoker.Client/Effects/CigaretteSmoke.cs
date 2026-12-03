@@ -297,6 +297,13 @@ namespace Smoker.Client
             }
 
             _at = Time.time;
+            Read(position);
+            return _tint * user;
+        }
+
+        /// <summary>(apart from Tint, which runs every frame: the lambdas below are made on entry)</summary>
+        private void Read(Vector3 position)
+        {
             Probe = Sample(() =>
             {
                 LightProbes.GetInterpolatedProbe(position, null, out SphericalHarmonicsL2 sh);
@@ -308,7 +315,6 @@ namespace Smoker.Client
             _tint = _sampled ? Mathf.Lerp(_tint, colour, 0.5f) : colour;
             _alpha = _sampled ? Mathf.Lerp(_alpha, alpha, 0.5f) : alpha;
             _sampled = true;
-            return _tint * user;
         }
 
         private float Luminance(SphericalHarmonicsL2 sh)
