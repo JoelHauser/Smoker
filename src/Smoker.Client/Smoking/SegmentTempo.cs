@@ -8,8 +8,8 @@ namespace Smoker.Client
     /// The light-up, the regrips, the hold and the discard play at the pace itself.</summary>
     internal static class SegmentTempo
     {
-        public const float Min = 0.95f;
-        public const float Max = 1.05f;
+        public const float Min = 0.94f;
+        public const float Max = 1.06f;
 
         /// <summary>The tempo for a segment: roll in [0, 1); only drags and idles vary. Not the same side of 1 three times
         /// running (last: the two before, 0 for none).</summary>

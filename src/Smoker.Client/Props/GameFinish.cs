@@ -14,6 +14,9 @@ namespace Smoker.Client
         private const string Family = "p0/Reflective/Bumped Specular";
         private static readonly string[] Parts = { "Paper", "Filter", "FilterStain", "Band", "Tobacco", "Scorch" };
         private static readonly Dictionary<(Material, int), Material> Made = new Dictionary<(Material, int), Material>();
+        /// <summary>Maps whose alpha is already their gloss (look.cigaretteGloss), kept as painted.</summary>
+        public static readonly HashSet<Texture2D> OwnGloss = new HashSet<Texture2D>();
+
         private static Material _donor;
         private static bool _failed;
 
@@ -136,7 +139,7 @@ namespace Smoker.Client
             m.SetTexture("_MainTex", WithGloss(from.GetTexture("_MainTex") as Texture2D, gloss, worn ? part : null, wear));
             m.SetTextureScale("_MainTex", from.GetTextureScale("_MainTex"));
             m.SetTextureOffset("_MainTex", from.GetTextureOffset("_MainTex"));
-            m.SetTexture("_BumpMap", part == "Paper" ? WearNormal(wear, false) : part == "Filter" ? WearNormal(wear, true) : ToolLook.FlatNormal);
+            m.SetTexture("_BumpMap", part == "Paper" ? WearNormal(wear, false) : part == "Filter" || part == "FilterStain" ? WearNormal(wear, true) : ToolLook.FlatNormal);
             m.SetTextureScale("_BumpMap", Vector2.one);
             m.SetTextureOffset("_BumpMap", Vector2.zero);
             if (m.HasProperty("_Color"))
@@ -193,9 +196,11 @@ namespace Smoker.Client
             }
 
             var pixels = copy.GetPixels32();
+            var painted = OwnGloss.Contains(map);
             for (var i = 0; i < pixels.Length; i++)
             {
-                pixels[i].a = (byte)key.Item2;
+                // never shinier than the matchbox's own shiniest (0.47)
+                pixels[i].a = painted ? Math.Min(pixels[i].a, (byte)120) : (byte)key.Item2;
             }
 
             if (worn != null)

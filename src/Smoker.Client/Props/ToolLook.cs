@@ -51,13 +51,15 @@ namespace Smoker.Client
                     BrandMaterials[brand] = m;
                 }
 
-                Set(cigarette, "Paper", ArtMaterial("paper", variant?.PaperTexture, true, 0.14f, opaque) ?? m[3] ?? CigaretteLook.PaperMaterial ?? opaque);
-                if (m[4] != null)
+                Set(cigarette, "Paper", ArtMaterial("paper", variant?.PaperTexture, true, 0.14f, opaque, variant?.CigaretteGloss == true) ?? m[3] ?? CigaretteLook.PaperMaterial ?? opaque);
+                var tobacco = ArtMaterial("tobacco", variant?.TobaccoTexture, false, 0.02f, opaque) ?? m[4];
+                if (tobacco != null)
                 {
-                    Set(cigarette, "Tobacco", m[4]);
+                    Set(cigarette, "Tobacco", tobacco);
                 }
-                Set(cigarette, "Filter", ArtMaterial("filter", variant?.FilterTexture, true, 0.15f, opaque) ?? m[0]);
-                Set(cigarette, "FilterStain", ArtMaterial("filter_end", variant?.FilterEndTexture, false, 0.14f, opaque) ?? m[1]);
+
+                Set(cigarette, "Filter", ArtMaterial("filter", variant?.FilterTexture, true, 0.15f, opaque, variant?.CigaretteGloss == true) ?? m[0]);
+                Set(cigarette, "FilterStain", ArtMaterial("filter_end", variant?.FilterEndTexture, false, 0.14f, opaque, variant?.CigaretteGloss == true) ?? m[1]);
                 Set(cigarette, "Band", BandMaterial(variant?.BandColor, opaque) ?? m[2]);
                 GameFinish.Apply(cigarette, wear);
             }
@@ -67,21 +69,26 @@ namespace Smoker.Client
             }
         }
 
-        private static Material ArtMaterial(string part, string file, bool wrapU, float gloss, Material opaque)
+        private static Material ArtMaterial(string part, string file, bool wrapU, float gloss, Material opaque, bool glossInAlpha = false)
         {
             if (string.IsNullOrEmpty(file))
             {
                 return null;
             }
 
-            var key = part + "|" + file;
+            var key = part + "|" + file + (glossInAlpha ? "|gloss" : "");
             if (VariantMaterials.TryGetValue(key, out var cached))
             {
                 return cached;
             }
 
-            // the cigarette's materials are opaque Standard: alpha is not read (no cut-outs, no gloss map)
+            // opaque Standard doesn't read alpha; the game's shader (GameFinish) reads it as gloss, when the variant says it is
             var tex = ArtFiles.Colour(file, null, 1f, wrapU);
+            if (glossInAlpha && tex != null)
+            {
+                GameFinish.OwnGloss.Add(tex);
+            }
+
             var material = tex != null ? CigaretteLook.Clone(opaque, part + "_art_" + System.IO.Path.GetFileNameWithoutExtension(file), tex, Color.white, gloss) : null;
             VariantMaterials[key] = material;
             return material;

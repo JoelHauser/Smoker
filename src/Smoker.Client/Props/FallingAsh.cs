@@ -30,6 +30,7 @@ namespace Smoker.Client
             var at = cig != null ? TrueLength.DrawnPosition(cig) + turned * Vector3.Scale(TrueLength.CigaretteScale, ash.localPosition) : ash.position;
             var copy = Instantiate(ash.gameObject, at, cig != null ? turned * ash.localRotation : TrueLength.Live(ash));
             copy.name = "SmokerAshFlake";
+            BurnTip.Freeze(copy.transform);
             // its own size and place, the hands' squash out of it
             copy.transform.localScale = Vector3.Scale(TrueLength.CigaretteScale, ash.localScale);
             var r = copy.GetComponent<Renderer>();
@@ -45,6 +46,45 @@ namespace Smoker.Client
             var f = copy.AddComponent<FallingAsh>();
             f._velocity = Vector3.ClampMagnitude(handVelocity, 1f) * 0.6f + Vector3.down * 0.15f + Random.insideUnitSphere * 0.08f;
             f._spin = Random.insideUnitSphere * 500f;
+            f._bornAt = Time.time;
+        }
+
+        private static Mesh _crumb;
+
+        /// <summary>A crumb of ash, a millimetre or so, let go from the end of a long ash.</summary>
+        public static void Flake(Transform cigarette, Vector3 tipLocal, Vector3 handVelocity, float tone)
+        {
+            var ash = cigarette != null ? cigarette.Find("Ash")?.GetComponent<MeshRenderer>() : null;
+            if (ash == null || !ash.enabled || !ash.gameObject.activeInHierarchy || ash.sharedMaterial == null)
+            {
+                return;
+            }
+
+            if (_mask == -1)
+            {
+                _mask = LayerMask.GetMask("Terrain", "HighPolyCollider");
+            }
+
+            if (_crumb == null)
+            {
+                _crumb = CigaretteLook.ToMesh(CigaretteArt.BurnAsh(0.3f, 1.6f, 0f, 0f, 77, 1), "ash_crumb");
+            }
+
+            var go = new GameObject("SmokerAshFlake") { layer = ash.gameObject.layer };
+            go.transform.SetPositionAndRotation(TrueLength.DrawnPosition(cigarette) + TrueLength.DrawnRotation(cigarette) * Vector3.Scale(TrueLength.CigaretteScale, tipLocal), Random.rotation);
+            go.transform.localScale = Vector3.one * Random.Range(0.12f, 0.28f);
+            go.AddComponent<MeshFilter>().sharedMesh = _crumb;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = ash.sharedMaterial;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            CigaretteLook.InWorldLight(r);
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_EmissionColor", Color.black);
+            block.SetColor("_Color", new Color(tone, tone, tone, 1f));
+            r.SetPropertyBlock(block);
+            var f = go.AddComponent<FallingAsh>();
+            f._velocity = Vector3.ClampMagnitude(handVelocity, 1f) * 0.5f + Vector3.down * 0.05f + Random.insideUnitSphere * 0.03f;
+            f._spin = Random.insideUnitSphere * 400f;
             f._bornAt = Time.time;
         }
 

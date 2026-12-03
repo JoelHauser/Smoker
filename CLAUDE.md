@@ -40,7 +40,29 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## PICK UP HERE (2026-12-02, work laptop): PER-LIGHTER ANGLE, THUMB ON THE LID, TOSS RETURN
+## PICK UP HERE (2026-12-02 night, home PC): POLISH PASS (Joel's 13 points), UNCOMMITTED, NOT INSTALLED, NOT SEEN IN GAME
+
+Build 7 bundle: log .work/pass10/build7.log; build 6's is .work/pass10/smoker.bundle.build6. Memory guard (20 GB, Joel): .work/pass10/memguard.ps1 (tested: it stops a check,
+never the build). Raid log of build 6: .work/pass10/raid_build6.log. DLL and bundle go together only as usual (no length changed).
+4 LIGHT: log: the flame's lights were on 18 of 18; strength 3.8 SurvL, 7-8 disposable, 8-10 Zibbo at 1-2 cm from skin = burnt out / black. Now FlameGlow is 3 cm toward the eye,
+  1.15 strong, 34 cm, the same for every lighter, flicker smoothed (FlameFx.Even / Steady); FlameLight 0.85 -> 0.5 too (video 2026-12-02: it alone burns skin out). Mouth end (last 4 mm) was near black with a sharp edge in the 2026-11-29
+  captures, arm hidden: its own fault, cause not proven; it is now drawn as the filter is (wear normal map + tint block). Soft darkness beside the hand: screen occlusion
+  (game HBAO / TraceSix "Ambient Occlusion = ScreenSpace" in Joel's config), not fixed, needs one raid with that off.
+5 PACK WHITE: the white card 0.5 mm behind the printed walls (collar 0.9) drawn while shut: now only drawn while the lid is open; no white stand-in while the material loads.
+  Likely cause, not proven: Joel's 19:24 video was scanned frame by frame and holds no pack flash.
+6 EMPTY HANDS: once nothing is in view after a release / put-back the lowering clip runs at 5x (SmokeEvents.HandsGone / LookForHands); the armed hand-over ends the use 0.6 s
+  sooner (the game's own MedsController.Drop delay).
+7 drag_keys: 5 mm gather before the lift, 3.5 mm settle after. Not done: finger shaping on the pack / lighter.
+8 inspect wrist 67/30 -> 13/11, glance the same way. "across" (68) left: not an inspection. Golden's looks were already 2-29.
+9 mouth start: M_LOWER 4.64 -> 4.70 (4.82 ran into the golden reveal) (the hand left 0.06 s after the lid shut). The pull's closing untouched.
+10 ArmedGesture.Adjust: the cigarette stays where the light-up left it; first thing with the weapon up the left hand takes it and carries it to the corner (Shift).
+11 armed looks / out refitted 21-24 cm from the eye, wrist <= 28/14 (.work/pass10/inspect_fit3.py). The cupped look (2_1) is at 21 cm.
+12 CigaretteArt.Burn.cs + BurnTip.cs: one irregular burn line shared by char, coal and ash, layered ash bent along its length, crumbs after a drag. Meshes rebuilt at most every
+  0.12 s; copies own theirs (BurnTip.Freeze). Old AshColumn / EmberRing are only the template's placeholders.
+Also: look.tobaccoTexture, look.cigaretteGloss. 185 tests.
+NEXT: build 7 -> audit.py, frame_check (build 6 vs 7) -> Joel's word on installing (EFT closed, pair backed up) -> his game.
+
+## BEFORE THAT (2026-12-02, work laptop): PER-LIGHTER ANGLE, THUMB ON THE LID, TOSS RETURN
 
 STATE: BUILD 6, built from da51089, INSTALLED 2026-12-02 19:00 (home, EFT closed): bundle e8982a28 (unity/Build/smoker.bundle), client 8dc41150 (unchanged,
 181 tests pass). Joel started the game after the install; NO word from Joel on it yet. It also carries everything in build 5 (below), never judged in game.

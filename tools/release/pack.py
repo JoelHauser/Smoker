@@ -27,7 +27,7 @@ BUILT = {
     CLIENT + "/smoker.bundle": REPO / "unity/Build/smoker.bundle",
     SERVER + "/Smoker.Server.dll": REPO / "src/Smoker.Server/bin/Release/net10.0/Smoker.Server.dll",
 }
-ART_FIELDS = ("packTexture", "packNormal", "paperTexture", "filterTexture", "filterEndTexture")
+ART_FIELDS = ("packTexture", "packNormal", "paperTexture", "filterTexture", "filterEndTexture", "tobaccoTexture")
 
 
 def fail(msg):

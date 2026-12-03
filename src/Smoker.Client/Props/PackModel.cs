@@ -84,12 +84,25 @@ namespace Smoker.Client
             lid.GetComponent<MeshFilter>().sharedMesh = meshes.Value.Lid;
             model.Lid = lidPivot;
 
-            var outer = MaterialFor(bundle, opaque);
+            var outer = MaterialFor(bundle);
+            if (outer == null)
+            {
+                // not loaded yet: no pack this once rather than a white one
+                if (old != null)
+                {
+                    old.gameObject.SetActive(false);
+                }
+
+                return null;
+            }
+
             var card = GameFinish.Card(Card(opaque)) ?? Card(opaque);
+            (model._outer, model._inner) = (outer, card);
             foreach (var part in new[] { body, lid })
             {
                 var r = part.GetComponent<MeshRenderer>();
                 r.sharedMaterials = new[] { outer, card };
+                model._walls.Add(r);
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 CigaretteLook.InWorldLight(r);
             }
@@ -108,6 +121,11 @@ namespace Smoker.Client
         private void Test(Transform body, Transform lid, Material card)
         {
             var test = SmokerPlugin.PackShading != null ? SmokerPlugin.PackShading.Value : PackShadingTest.Normal;
+            if (test == PackShadingTest.PlainWalls || test == PackShadingTest.WallsOnly)
+            {
+                _walls.Clear();         // the test says what is drawn
+            }
+
             foreach (var part in new[] { body, lid })
             {
                 var r = part.GetComponent<MeshRenderer>();
@@ -145,6 +163,32 @@ namespace Smoker.Client
             if (Root != null && Root.gameObject.activeSelf != shown)
             {
                 Root.gameObject.SetActive(shown);
+                if (shown)
+                {
+                    ShowInside(LidAngle);
+                }
+            }
+        }
+
+        private readonly List<MeshRenderer> _walls = new List<MeshRenderer>();
+        private Material _outer, _inner;
+
+        /// <summary>The white card inside and the cigarettes are only drawn while the lid is open: shut, they lie half a
+        /// millimetre behind the printed walls, and at 30 cm from the eye the two flickered through each other.</summary>
+        private void ShowInside(float lid)
+        {
+            var open = lid > 0.5f;
+            foreach (var r in _walls)
+            {
+                if (r != null && r.sharedMaterials.Length != (open ? 2 : 1))
+                {
+                    r.sharedMaterials = open ? new[] { _outer, _inner } : new[] { _outer };
+                }
+            }
+
+            if (_fillers != null && _fillers.TryGetComponent<MeshRenderer>(out var cigarettes))
+            {
+                cigarettes.enabled = open;
             }
         }
 
@@ -160,6 +204,7 @@ namespace Smoker.Client
             }
 
             _lid = degrees;
+            ShowInside(degrees);
             Lid.localRotation = Quaternion.AngleAxis(degrees, Vector3.right);
         }
 
@@ -366,8 +411,8 @@ namespace Smoker.Client
             return made;
         }
 
-        /// <summary>The pack item's own material (loaded with its bundle at the raid start), else plain card until it has.</summary>
-        private static Material MaterialFor(string bundle, Material opaque)
+        /// <summary>The pack item's own material (loaded with its bundle at the raid start), or null until it has.</summary>
+        private static Material MaterialFor(string bundle)
         {
             if (GameModels.PackMaterials.TryGetValue(bundle, out var m) && m != null)
             {
@@ -375,7 +420,12 @@ namespace Smoker.Client
             }
 
             GameModels.PreloadPacks();
-            return Card(opaque);
+            if (Warned.Add("material " + bundle))
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: the {bundle} pack's material isn't loaded yet: no pack in the hands this time");
+            }
+
+            return null;
         }
 
         /// <summary>A plain white map (the game's shader reads its gloss from the colour map's alpha, so it needs one).</summary>

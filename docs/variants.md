@@ -38,7 +38,8 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
    - `look.cigarette`: one of `Generic`, `Apollo`, `Malboro`, `Wilston`, `Strike`. Leave it empty to use the base
      pack's cigarette.
    - `look.paperTexture`, `look.filterTexture`, `look.filterEndTexture`, `look.bandColor`: the cigarette's own paper,
-     tipping, mouth end and band, over that brand's.
+     tipping, mouth end and band, over that brand's. `look.tobaccoTexture` is the cut tobacco in the unlit end, and
+     `look.cigaretteGloss` reads the cigarette art's alpha as gloss (shiny print).
 4. **Choose the effects.**
    - `cigarettes`, `smokeSeconds`, `energyPerCigarette`, `hydrationPerCigarette` and `painReliefSeconds` override the
      shared `packs` values.

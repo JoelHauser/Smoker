@@ -412,6 +412,8 @@ namespace Smoker.Client
             _claim.Reset();
             _released = false;
             _packBack = _cigOut = false;
+            _unseen = 0;
+            _seenParts = null;
             _packAway = -1f;
             Pack?.PutBack(false);
             // until the smoking clip measures it (it kept its initial 1.4: the first armed smoke's hands were cut off 0.24 s early)
@@ -646,12 +648,81 @@ namespace Smoker.Client
             }
 
             var tempo = _smokeEntered && !_ending && PlayingSmoke(out _) ? _tempo : 1f;
+            if (HandsGone())
+            {
+                tempo = EmptyHandsTempo;
+            }
+
             var want = SmokerPlugin.Pace.Value * tempo / stateSpeed;
             _appliedTempo = tempo;
             if (Mathf.Abs(_animator.speed - want) > 1e-4f)
             {
                 _animator.speed = want;
             }
+        }
+
+        // After a cancel or the toss the game only gives the weapon back at the end of the lowering clip, and the hands are out
+        // of the picture well before it. Once nothing of ours is in view the rest of that clip runs at this many times the pace:
+        // no pose is skipped and every event still comes, there is just nothing on screen to wait for.
+        private const float EmptyHandsTempo = 5f;
+        private int _unseen;                // frames in a row with no hand, pack or cigarette in view (counted before rendering)
+        private Transform[] _seenParts;
+
+        private bool HandsGone() => _ending && (_released || _packBack) && _cancel != CancelStep.Retrieve && _cancel != CancelStep.Wait && _unseen >= 3;
+
+        private void LookForHands()
+        {
+            if (!_ending)
+            {
+                _unseen = 0;
+                return;
+            }
+
+            var cam = Camera.main;
+            if (cam == null)
+            {
+                _unseen = 0;
+                return;
+            }
+
+            if (_seenParts == null)
+            {
+                var parts = new List<Transform>();
+                var bones = Owner != null ? Owner.PlayerBones : null;
+                foreach (var palm in new[] { bones != null ? bones.LeftPalm : null, bones != null ? bones.RightPalm : null })
+                {
+                    if (palm == null)
+                    {
+                        continue;
+                    }
+
+                    parts.Add(palm);
+                    foreach (var t in palm.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (t.name.IndexOf("Digit", StringComparison.Ordinal) >= 0)
+                        {
+                            parts.Add(t);
+                        }
+                    }
+                }
+
+                _seenParts = parts.ToArray();
+            }
+
+            var seen = _seenParts.Length == 0 || (Pack != null && Pack.Shown && InView(cam, Pack.Root.position, 0.12f));
+            for (var i = 0; i < _seenParts.Length && !seen; i++)
+            {
+                seen = _seenParts[i] != null && InView(cam, _seenParts[i].position, 0.04f);
+            }
+
+            _unseen = seen ? 0 : _unseen + 1;
+        }
+
+        /// <summary>A point in the picture, or within `margin` (a share of it) of its edge.</summary>
+        private static bool InView(Camera cam, Vector3 at, float margin)
+        {
+            var v = cam.WorldToViewportPoint(at);
+            return v.z > 0f && v.x > -margin && v.x < 1f + margin && v.y > -margin && v.y < 1f + margin;
         }
 
         private void RestorePace()
@@ -1427,6 +1498,7 @@ namespace Smoker.Client
             }
 
             TrueLength.Remember(Cigarette, Head);
+            LookForHands();
             TrackVelocity();
             Burn();
             Smoke();
@@ -1522,7 +1594,8 @@ namespace Smoker.Client
                 }
             }
 
-            var lower = LowerClip / Mathf.Max(_speed, 0.1f) + MidSegmentBlend + 0.15f;
+            // (the game waits another 0.6 s of its own after the use ends: MedsController.Drop; it runs while the hands go down)
+            var lower = Mathf.Max(0.15f, LowerClip / Mathf.Max(_speed, 0.1f) + MidSegmentBlend + 0.15f - 0.6f);
             EndUseIn(med, lower);
             Cancel(AbortLightState, "armed smoking: the cigarette stays in the lips, the weapon comes back");
         }
