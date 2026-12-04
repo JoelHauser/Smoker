@@ -11,12 +11,9 @@
       next to each other merge into one paragraph, so give each its own paragraph;
     - "## Title {.tabset}" turns the ### headings under it into tabs, up to the next ## heading (no closing marker).
 
-  Art (docs/page/images), all from Joel's own in-game shots in H:/CIGS/smoker:
-    logo.png        the SMOKER wordmark, transparent, cream for the dark theme: tools/page/make_logo.py
-    lineup.jpg      four light-ups on four maps, stacked: tools/page/make_page_images.py
-    armed.jpg, lobby.jpg, idea.jpg: the same script (cut above the SPT watermark line, resized only)
-    take.webp, light.webp, smoke.webp: looping clips, tools/page/webp.py
-    thumbnail.png   square, for the Forge thumbnail (the mural light-up with the logo)
+  Art (docs/page/images): thin letterboxed strips like Mercy's, single or stacked, all from Joel's own shots
+  (H:/CIGS/smoker) and raid recordings, built by tools/page/make_page_images.py; two strips move (beam.webp,
+  sign.webp). logo.png is the SMOKER wordmark (tools/page/make_logo.py). thumbnail.png: square, for the Forge.
   Images are served from the repository, so they show once pushed to main.
   Shots still to get (SHOTS.md): the finish, the grips, the golden cigarette, the crushed pack.
 
@@ -45,20 +42,30 @@
 ![Four light-ups on four maps: a Zibbo at a factory mural, a Zibbo on a balcony, a SurvL under a NO AIR sign, a disposable lighter in a dark room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/lineup.jpg)
 
 - **Taking one out.** Flip the lid, tap one up, then either bring the pack to your lips or draw the cigarette out with your other hand. A pack holds 20. Take the last one and the empty pack gets crushed in your fist and thrown away.
+
+![An open pack, one cigarette tapped up](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/pack.jpg)
+
 - **Lighting it.** Whichever lighter you carry is the one you use: the disposable, the Zibbo, the Golden Zibbo or the SurvL. Each has its own moves, flame and sound. A couple of short draws while it catches.
+
+![A Zibbo flares in a dark room, then the exhale drifts through a beam of light](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/beam.webp)
+
 - **Smoking it.** Between the fingers, pinched, or cupped with the lit end turned into your palm. A long draw with the elbow propped, a quick puff, a deep one held in. In between, your character taps the ash, looks at the ember, glances away.
+
+![A cigarette pinched, then held in a V, rifle in the other hand, in a forest](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/grips.jpg)
+
 - **It burns.** The cigarette burns down, the ash drops, and the coal brightens on every draw. The smoke is lit by the world around you: grey in daylight, almost gone in the dark.
+
+![A thread of smoke rising past a painted mural on a brick wall](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/burn.jpg)
+
 - **Getting rid of it.** A flick, a drop, or a toss to the side. Click while you smoke to throw it away early.
 - **One in a hundred is golden.** You'll know when you take it out.
+- **More than the game's own packs.** Smoker adds custom cigarette items of its own, each with its own pack and cigarette.
 - **It does something.** Each cigarette gives +3 energy, -0.5 hydration and three minutes of painkiller.
-
-| **Take one out** | **Light up** | **Smoke** |
-|---|---|---|
-| ![Flipping the lid and tapping a cigarette up](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/take.webp) | ![Lighting up with a Zibbo](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/light.webp) | ![A drag, then the exhale rolling off the wall](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/smoke.webp) |
+- **Mouth covered?** Raise your face shield or take off your mask first.
 
 ## Smoke with your weapon up
 
-![A cigarette in the left hand, a rifle up in the right, in a forest](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/armed.jpg)
+![A cigarette in the lips with the rifle up in dark offices, then in a ruined lobby, then held in the hand beside the rifle](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/armed.jpg)
 
 You don't have to choose between a cigarette and a gun. Light up, and the cigarette goes in your lips while your weapon comes back up.
 
@@ -70,17 +77,23 @@ You don't have to choose between a cigarette and a gun. Light up, and the cigare
 | **Burnt down** | Gets thrown away by your left hand at the first safe moment |
 | **Done with it early** | Goes when you use a pack again, or press **Throw away cigarette** |
 
-![A cigarette held low beside a raised rifle in a ruined lobby](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/lobby.jpg)
+![A cigarette in hand under a NO AIR sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/noair.jpg)
 
 Prefer it the old way? Set **Default smoking mode** to WeaponLowered and the weapon stays away for the whole cigarette. Without a gun in your hands, or with it on your left shoulder or mounted, you always smoke that way.
 
+## Anywhere you like
+
+![Five more light-ups: a Zibbo in a tunnel, a Zibbo by a factory lamp, a disposable lighter in a forest, on cracked concrete, and over a fallen PMC](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/anywhere.jpg)
+
 ## The idea
 
-![Hands lit by a lighter at the foot of a dark stairwell, a thread of smoke rising](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/idea.jpg)
+![Hands lit by a lighter at the foot of a dark stairwell](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/idea.jpg)
 
 I don't smoke, and I never have. But leaning on a wall in a quiet corner of a raid, waiting out the extract timer with a cigarette, is a vibe, and EFT never let you have it.
 
 So I built it, and it turned into the biggest thing I've made for SPT. Every hand pose, lid flip, flame and puff of smoke was made for this mod and checked frame by frame, so it looks like a person smoking and not a canned animation.
+
+![Smoke drifting past boxes toward a NO SMOKING sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/sign.webp)
 
 > **Health warning:** this is the only safe way to smoke. In EFT a cigarette costs you half a point of hydration. In real life it costs a lot more.
 
@@ -117,20 +130,15 @@ In the F12 menu, under **Smoker**:
 
 - **General:** how long a cigarette lasts, how fast the animation plays, how loud smoking is, your default smoking mode, the keys above, whether to see what's left in the pack after each cigarette, and whether the camera follows the animation's head movement (off lets your Head Bobbing setting scale it).
 - **Visuals:** how bright the ember and the flame are, and how thick and bright the smoke is.
-- **Compatibility:** masks and helmets the mod gets wrong (see Compatibility).
+- **Compatibility:** for a modded mask or helmet the mod gets wrong, list its item id here so you can smoke in it, or so it counts as covering your mouth.
 - **Debug:** for testing; leave it alone.
 
 On the server, `SPT_Runtime\user\mods\Smoker\config.json` holds the effects, the smoke length, whether a lighter is required (it isn't by default), and the pack types. Restart SPT after changing it. Your values are kept when the mod updates.
-
-### Custom cigarettes
-
-Add cigarette items of your own, with no code: a name, pack art, rarity, where they spawn and sell, and their own effects if you like. Drop a file in `SPT_Runtime\user\mods\Smoker\variants\`. The [item guide](https://github.com/JoelHauser/Smoker/blob/main/docs/variants.md) covers the settings, and the [artwork guide](https://github.com/JoelHauser/Smoker/blob/main/docs/custom-cigarettes.md) covers the pack art, with templates.
 
 ### Compatibility
 
 - **[Project Fika](https://sp-mod.com/mod/2326/project-fika):** supported, not fully tested yet. Other players see you smoke, with one hold for the whole cigarette, and don't see the cigarette while your weapon is up.
 - **[SPT Stance Overhaul](https://sp-mod.com/mod/3136/spt-stance-overhaul):** supported, not yet tested in a raid. With your weapon up, your hand only leaves it in a relaxed stance (none, low ready or patrol), and changing stance puts the cigarette back in your lips. Smoker doesn't need it.
-- **Masks and face shields:** you can't smoke with your mouth covered, so raise the shield or take the mask off. For a modded mask or helmet the mod gets wrong, add its item id under **Compatibility** in F12.
 
 ### Good to know
 
