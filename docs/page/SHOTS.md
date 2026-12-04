@@ -18,10 +18,11 @@ Every picture on the page (MOD-PAGE.md) is an in-game capture. This lists each o
 
 ## Status (2026-12-04)
 
-Made from the 2026-12-04 Camera Mode stills (H:/CIGS/smoker) and recordings: hero.webp, thumbnail.png, take.webp,
-light.webp, smoke.webp, armed.jpg, lighters.jpg (Zibbo, disposable, SurvL). **Still to capture:** finish.webp,
-grips.png, golden.webp, crumple.webp (their lines were taken off the page until they exist: add each back once
-pushed); a Golden Zibbo light-up would complete the lighters strip.
+The page follows Mercy's layout: logo, then Joel's own framed shots. Made from the 2026-12-04 Camera Mode stills
+(H:/CIGS/smoker) by tools/page/make_page_images.py: lineup.jpg, armed.jpg, lobby.jpg, idea.jpg; the loops take.webp,
+light.webp, smoke.webp by tools/page/webp.py; logo.png by tools/page/make_logo.py; thumbnail.png (mural shot + logo).
+**Still to capture:** the finish (flick), the three grips, the golden cigarette, the crushed pack. Add each to the page
+once its file is pushed.
 
 Never name a cigarette brand on the page, and keep custom packs that copy real brands out of the pictures: the page
 only says custom cigarette items exist (Joel, 2026-12-04).
