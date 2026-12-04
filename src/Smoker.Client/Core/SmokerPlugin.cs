@@ -28,6 +28,8 @@ namespace Smoker.Client
     internal enum BrandChoice { Auto, Generic, Apollo, Malboro, Wilston, Strike }
 
     // the rare golden cigarette (1 in 100 per cigarette, Ignition.IsGolden): Auto rolls, the others force it for testing
+    internal enum GoldenSequence { Auto, ReadAndToss, ReadAndRoll, CatchTheLight }
+    internal enum CrumpleChoice { Auto, FirmSqueeze, TwoSqueezes, ShutAndCrush }
     internal enum GoldenChoice { Auto, Normal, Golden }
 
     // which suspect of the pack's black spots is taken away (PackModel.Test)
@@ -67,6 +69,9 @@ namespace Smoker.Client
         internal static ConfigEntry<string> MouthOpen, MouthCovering;
         internal static ConfigEntry<BrandChoice> ForceBrand;
         internal static ConfigEntry<GoldenChoice> ForceGolden;
+        internal static ConfigEntry<GoldenSequence> ForceGoldenSequence;
+        internal static ConfigEntry<CrumpleChoice> ForceCrumple;
+        internal static ConfigEntry<KeyboardShortcut> SpotKey;
         internal static ConfigEntry<PackShadingTest> PackShading;
         internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
 
@@ -139,6 +144,14 @@ namespace Smoker.Client
                 "Auto: each cigarette has its own independent 1 in 100 (1%) chance, fixed for that cigarette of that pack: " +
                 "re-lighting an interrupted one, reloading or another player looking can't reroll it. Not one in every " +
                 "100: a pack of 20 holds at least one about 18% of the time.");
+            ForceGoldenSequence = Config.Bind("Debug", "Force golden sequence", GoldenSequence.Auto,
+                "Testing: the golden cigarette's animation (with \"Force golden cigarette\"). The two new ones play only when the pack goes to " +
+                "the mouth (\"Force pack start\") and it isn't the pack's last cigarette.");
+            ForceCrumple = Config.Bind("Debug", "Force pack crumple", CrumpleChoice.Auto,
+                "Testing: how the empty pack is crushed (with \"Force cigarettes left\" at 1). A golden last cigarette always plays the first.");
+            SpotKey = Config.Bind("Debug", "Black spot capture", KeyboardShortcut.Empty,
+                "Temporary: press while black spots show and hold still for a few seconds. Takes one screenshot per suspect (shadows, lights, " +
+                "materials, camera effects, hands), each put back, into BepInEx/SmokerBlackSpots. The screen flickers meanwhile. Unbound by default.");
             ForceBrand = Config.Bind("Debug", "Force cigarette brand", BrandChoice.Auto,
                 "Testing: always smoke this brand's cigarette (your own player only). Auto follows the pack.");
             Pace = Config.Bind("General", "Animation pace", 0.9f,

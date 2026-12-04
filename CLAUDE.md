@@ -40,7 +40,37 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## PICK UP HERE (2026-12-03, evening, home PC)
+## PICK UP HERE (2026-12-03, late evening, home PC): BUILDS 9 AND 10
+
+STATE: build 10 INSTALLED 2026-12-03 23:56 (SHA256 client cedbd3f7, bundle 1a201206 = unity/Build/smoker.bundle, 78.8 MB, server 8f2a1170), committed +
+   pushed, NOT SEEN IN GAME. Build 9 was installed 22:22 and never run either. Rollback of build 9 (client, bundle, server, config.json, cfg):
+   H:/SPTMods/_backups/smoker-installed-build9-2026-12-03 (build 8: ...-build8-2026-12-03). The server upgrade empties food_snack in config.json on first start.
+   Build 10 checks: joins same as build 9 (min |q| 0.969, 1.21 cm/step); variants end on the plain clip's pose (one quaternion sign-flipped, same rotation);
+   frame_check 16 new clips x 3 gloves (.work/pass14/fc10.txt): none worse than its plain clip, goldens 3.3-3.5 mm (were 3.5-3.8). 247 tests.
+BUILD 9 (Joel's test of build 8):
+- THROWS: all 9 discards had the palm at 1-16 cm/s for ~0.5 s after the release (a "settled" key), then 1.1 s down. Key gone, down by 1.45, clip 2.0 s (was 2.6),
+  DiscardLeadClip 1.76. Also: an empty hand run at 5x passed the 94% exit before Active dropped, and the animator looks again only at 194%: WaitsForTheGame,
+  LeaveDiscard (SmokeEvents). Whether that second one was ever what Joel saw is NOT proven. Log: "hands out of view", "left the discard". Armed throws: read, not changed.
+- GOLDEN SHIELD: my 2026-12-01 edit stretched 8 cm over ~1.5 s (3-5 cm/s). Own pace again (R_THERE), LENGTH 8.88 -> 8.30 = Ignition.GoldenExtraSeconds.
+- CRUMPLE: the old finger fit had the lid mesh 3 cm off (no + HINGE), holding the fingers open. Now Joel's photos: lid stays open, front caved in under the fingers, mouth and
+  ends full size. PackCrush.cs = packcrush.py (0.0000 mm; a test holds the numbers), CRUSH_FIT absolute curls (packlab/lastpack/fist.py; fit.py is the OLD fitter), higher
+  (CRUSH_SHIFT), 0.56 s squeeze + 0.20 s hold, LAST_STOWED 4.673333. Card inside drawn in under the fist (PackCrush.Card). Deepest glove 2.5 mm.
+- ARMED MOUTH: ArmedSide was turned 10 deg left, cancelling the light-up's 7 deg right. Now 34 mm left, not turned. Guns touched aiming: 8 of 191 (was 6).
+- Checked: frame_check 135 runs vs build 8 (1 worse by 0.4 mm, 4 better), no hands overlap in 36 starts. Not run: audit.
+BUILD 10:
+- ZIBBOS: the finger that stuck out is the left INDEX (Joel agreed): base kept, outer joints 90 / 40.
+- CRUMPLES _last, _last_b (two squeezes), _last_c (thumb shuts the lid, then crush): pack.LAST_KINDS. Golden last: "" only.
+- GOLDENS _goldencig, _goldencig_b (read, finger roll), _goldencig_c (wrist to the light, roll): golden.KINDS. b and c only after the mouth start and the disposable's
+  first light-up / Zibbo / SurvL (bundle size; GitHub refuses 100 MB). Picked after the golden roll, never the same twice running. F12 Debug "Force golden sequence", "Force pack crumple".
+- ITEM SOUND: the server gave every smokable pack food_snack; vanilla cigarettes are "generic". Now empty = the pack's own; an old config's food_snack is emptied on start.
+  (Vanilla packs went through the same code, so why Joel heard it on custom packs only is NOT explained.)
+- BACKGROUND: item.backgroundColor also takes #RRGGBB (server passes it, client ItemBackground patches ItemView.UpdateStaticInfo). Not seen in game.
+- BLACK SPOTS: NOT FIXED, cause unknown. F12 Debug "Black spot capture" (a key; TEMPORARY): one screenshot per suspect + report.txt in BepInEx/SmokerBlackSpots. The spots on the
+  HANDS have polygon edges (.work/pass12/spots.png), the cigarette's are soft: maybe two causes. Read report.txt first (DRAWN TWICE lines, NEGATIVE scales, light shadows).
+NEXT: Joel's game test of both builds; the capture. Then: goldens b / c after the other starts, if the size allows.
+Scripts: .work/pass13 (lab = the pose lab, run.sh), .work/pass14.
+
+## BEFORE THAT (2026-12-03, evening): build 8
 
 STATE: build 8 is installed at home and pushed (82a2618 on smoker main). No check or build is running. Waiting for Joel's game test of build 8.
 1. Joel reports on build 8 (list: NEXT in START HERE below). Read H:/SPT4.1.X/BepInEx/LogOutput.log first (F12 "Animation diagnostics" on): "taken / back in the lips",

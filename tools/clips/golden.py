@@ -69,8 +69,10 @@ BACK_VIA = 6.12 + D_             # through the show's roll on the way back (stra
 NEAR_LIPS, LIPS = 6.86 + D_, 7.16 + D_
 LET_GO = LIPS + 0.30             # settled there 0.08 s, then the fingers open, the hand still
 AWAY = LET_GO + 0.20             # passing just clear of it
-R_THERE = AWAY + 0.62            # the hand at the base clip's resting pose
-LENGTH = round(R_THERE + 0.24, 2)   # Ignition.GoldenExtraSeconds follows this
+# (2026-12-03 raid, "almost slow motion": the 8 cm to the shield were stretched over ~1.5 s to land with the lighter, 3-5 cm/s. The hand goes
+# at its own pace again and the lighter comes 0.58 s sooner: the left hand starts up as the right lets go, the interlude ends that much earlier)
+R_THERE = AWAY + 0.66            # the hand at the base clip's resting pose (the shield)
+LENGTH = round(AWAY + 0.28, 2)   # Ignition.GoldenExtraSeconds follows this
 CATCH_MOVE = np.array([0.0, -0.012, 0.0])      # caught this much lower than it left (camera frame)
 COM = 0.0386                     # the cigarette's middle from the carrier (m): it turns about this in the air
 # Framing (Joel 2026-11-26: "too low, I have to freelook down to see it"): the shown and read cigarette sit in the lower
@@ -94,7 +96,24 @@ def _qaxis(axis, deg):
     return np.array([a[0] * math.sin(h), a[1] * math.sin(h), a[2] * math.sin(h), math.cos(h)])
 
 
+# The sequences (Joel, 2026-12-03: a couple more; the first stays): "" read up close, the end-over-end toss; _b read, then rolled under the
+# thumb over the index and back, never let go; _c turned in the wrist to catch the light, admired, then the same roll. The same length and the same
+# way in and out, so nothing else (use time, light-up, disposal) knows which it is. _b and _c come after the mouth start only (bundle size).
+KINDS = ("", "_b", "_c")
+ROLL_KEYS = ((5.42, 0.0), (5.72, 65.0), (6.02, -45.0), (6.30, 0.0))     # (u, deg about its own axis: the pads slide on it)
+ROLL_IN, ROLL_OUT = 5.40, 6.32
+
+
+def roll_at(u):
+    for (a, x), (b, y) in zip(ROLL_KEYS, ROLL_KEYS[1:]):
+        if a <= u < b:
+            return x + (y - x) * ease((u - a) / (b - a))
+    return 0.0
+
+
 class Golden:
+    kind = ""
+
     def __init__(self, style):
         self.style = style
         grip, curls, ty = style.cig_grips()["pinch"]
@@ -283,6 +302,26 @@ class Golden:
         out = s.near_lips(take, 0.03)
         caught = with_(catch, move=(0.0, -0.012, 0.0))                       # gives with the catch
         off = clear(r_open)
+        keys = self._right_keys(r_hold, r_open, r_join, P, take, show, turned_, read, wind, rel, catch, take_open, clear, out, caught, off)
+        if self.kind:
+            roll = P["toss"][1]
+
+            def rub(deg):
+                # the thumb and the index slide past each other by about what it rolls
+                c = dict(roll.curls)
+                c[1] = tuple(np.asarray(c[1], float) + np.array([0.0, 0.05, 0.03]) * deg)
+                c[2] = tuple(np.asarray(c[2], float) - np.array([0.0, 0.04, 0.02]) * deg)
+                return turned(with_(roll, curls=c), twist=0.06 * deg)
+            keys = [k for k in keys if k[0] <= READ_OUT + 1e-6 or k[0] > SETTLE + 1e-6]
+            keys += [key(ROLL_IN, roll, "smooth")] + [key(t, rub(d), "smooth") for t, d in ROLL_KEYS[1:]]
+        if self.kind == "_c":
+            keys = [k for k in keys if k[0] <= TURN_TO + 1e-6 or k[0] >= ROLL_IN - 1e-6]
+            keys += [key(TURN_TO + 0.55, turned(show, twist=-16.0, flex=5.0), "smooth"), key(TURN_TO + 1.10, turned(show, twist=10.0, flex=-4.0), "smooth"),
+                     key(TURN_TO + 1.62, with_(turned_, move=(0.0, 0.004, -0.006)), "smooth"), key(TURN_TO + 1.95, with_(turned_, move=(0.0, 0.005, -0.006)), "smooth")]
+        return sorted(keys, key=lambda k: k[0])
+
+    def _right_keys(self, r_hold, r_open, r_join, P, take, show, turned_, read, wind, rel, catch, take_open, clear, out, caught, off):
+        s = self.style
         return [key(0.0, r_hold), key(0.04, r_hold), key(OPENED, r_open, "smooth"),
                 key(OFF, off, "pass"),
                 key(HESITATE, s.withdrawn(off, take_open), "smooth"), key(HESITATE + 0.10, s.withdrawn(off, take_open)),
@@ -301,7 +340,7 @@ class Golden:
                 key(NEAR_LIPS, s.near_lips(take), "pass"), key(LIPS, take), key(LIPS + 0.08, take),
                 key(LET_GO, take_open, "smooth"), key(AWAY, clear(take_open), "pass"),
                 # there first, then the left hand brings its tool back up past it (both at once: no clear path)
-                key(R_THERE, r_join, "smooth"), key(LENGTH, r_join)]
+                key(R_THERE, r_join, "smooth")]
 
     def cigarette_at(self, u, lips, lip_rot):
         """Who holds the cigarette at interlude time u: the lips (pose) before TAKE and from LIPS on, rolling about its own
@@ -312,6 +351,9 @@ class Golden:
             return ("pose", pos, rot)
         if u >= LIPS:
             return ("pose", pos, rot)
+        if self.kind:
+            g = self.pinch[0]
+            return ("hand", "R", (g[0], rigfk.qmul(np.asarray(g[1], float), rigfk.qaxis((0.0, 0.0, 1.0), roll_at(u)))))
         if RELEASE <= u < CATCH:
             p, q = self.flight_pose(u)
             return ("pose", p, q)
@@ -502,13 +544,11 @@ def golden_clip(style, gold, base, name=None, base_name=None):
     r_join = frame(GOLD_AT + join)[0]["R"]
     r_open = style.r_at_mouth(style_classic.DIP_LIGHT, style.placed_dir(), CIG_OPEN, style_classic.CIG_OPEN_SPREAD)[0]
     keys = gold.right_keys(hands0["R"], r_open, r_join, P)
-    # (human pass, 2026-12-01: the hand was at the shield R_THERE, 0.9 s before the lighter came (the left hand only comes back up at the
-    # interlude's end, then makes the base's own way to the tip): it takes its time instead, a slower relaxed return that ends where the
-    # base's own replay lets it go (LENGTH + join), the lighter arriving with it. The clip's length is unchanged.)
-    if keys[-1][0] == LENGTH and keys[-2][0] == R_THERE:
-        # (it decelerates out of letting go and settles into the shield over ~1.4 s, arriving with the lighter. Tried: rest, then one
-        # "reach" over the last 0.55 s: clear_keys put a waypoint 0.1 s after the rest, a 3.7 cm jolt; not taken)
-        keys = keys[:-2] + [key(LENGTH + join, r_join, "smooth")]
+    # (it arrives a little before the lighter, as in the plain light-ups; stretched to arrive with it, it crawled: see R_THERE)
+    if LENGTH + join > keys[-1][0] + 1e-6:
+        keys = keys + [key(LENGTH + join, r_join)]
+    elif LENGTH + join < keys[-1][0]:
+        keys = keys[:-1] + [key(LENGTH + join, r_join, "smooth")]
     lighter0 = props0.get("lighter")
 
     def obstacles(u):
@@ -523,7 +563,7 @@ def golden_clip(style, gold, base, name=None, base_name=None):
         seg = None
         # (not while the hand closes on it at the lips or lets go of it there: touching it is the point)
         at_lips = u <= OFF or BACK_AT <= u <= OUT or NEAR_LIPS <= u <= AWAY
-        if cig[0] == "pose" and not (RELEASE <= u < CATCH) and not at_lips:
+        if cig[0] == "pose" and not (RELEASE <= u < CATCH and not gold.kind) and not at_lips:
             a = np.asarray(cig[1]); q = np.asarray(cig[2])
             seg = (style.rig.to_cam(a), style.rig.to_cam(a + rigfk.qrot(q, np.array([0.0, 0.0, 0.084]))))
         return np.asarray(pts), seg
@@ -552,9 +592,10 @@ def golden_clip(style, gold, base, name=None, base_name=None):
     if lw is not None:
         style.lips_window[name] = [(lw[0], GOLD_AT + TAKE), (GOLD_AT + LIPS, lw[1] + LENGTH)]
     # the toss in the air: the audits leave it out of the held phases (grip_audit.phases_for)
-    style.golden_air = (GOLD_AT + RELEASE, GOLD_AT + CATCH)
+    if not gold.kind:
+        style.golden_air = (GOLD_AT + RELEASE, GOLD_AT + CATCH)
 
-    style_grip = style.held_grip
+    style_grip, kind = style.held_grip, gold.kind
 
     def gframe(t):
         if t < GOLD_AT:
@@ -573,7 +614,9 @@ def golden_clip(style, gold, base, name=None, base_name=None):
         u = t - GOLD_AT
         hands = {"R": right.at(u), "L": gold.left_at(hands0["L"], u)}
         props = dict(props0)
+        keep, gold.kind = gold.kind, kind        # (called later too, when another sequence may be being built)
         props["cigarette"] = gold.cigarette_at(u, (lips[1], lips[2]), P["lip_rot"])
+        gold.kind = keep
         if u < 0.9 and style_grip == "cupped":
             # the lips raise it once the fingers are off it (in the base clip they leave sooner)
             props["cigarette"] = frame(max(GOLD_AT, t - 0.36))[1]["cigarette"]

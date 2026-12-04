@@ -57,7 +57,7 @@ namespace Smoker.Client
         private static readonly int AbortLightState = Animator.StringToHash("Hands.ABORT 0");
         private static readonly int AbortState = Animator.StringToHash("Hands.ABORT 1");
         private static readonly int AbortAfterDiscardState = Animator.StringToHash("Hands.ABORT 2");
-        private const float DiscardLeadClip = 2.29f;      // clip seconds into the discard (88%) by which the use should end
+        private const float DiscardLeadClip = 1.76f;      // clip seconds into the discard (88% of 2.0) by which the use should end
         private const float DiscardReleaseClip = 0.6f;    // the discards let go at 0.53-0.6 s (style_classic.DISCARD_TIMES)
         private const float DiscardBlend = 0.2f;
         private const float CancelBlend = 0.3f;
@@ -765,7 +765,7 @@ namespace Smoker.Client
             }
 
             var tempo = _smokeEntered && !_ending && PlayingSmoke(out _) ? _tempo : 1f;
-            if (HandsGone())
+            if (HandsGone() && !WaitsForTheGame(state))
             {
                 tempo = EmptyHandsTempo;
             }
@@ -786,6 +786,31 @@ namespace Smoker.Client
         private Transform[] _seenParts;
 
         private bool HandsGone() => _ending && (_released || _packBack) && _cancel != CancelStep.Retrieve && _cancel != CancelStep.Wait && _unseen >= 3;
+
+        // The discard leaves for ABORT 2 at 94% only if Active is already down. An empty hand run through it at five times the pace got
+        // there first, and the animator looks again only a whole lap later (194%), the hand held all that while.
+        private const float DiscardExit = 0.94f;
+
+        private bool WaitsForTheGame(AnimatorStateInfo state) =>
+            state.fullPathHash == DiscardState && state.normalizedTime > 0.80f && _animator.GetBool(ActiveParam);
+
+        /// <summary>The game has let go and the discard is past its way out: taken now. Never tied to the thrown cigarette.</summary>
+        private void LeaveDiscard(AnimatorStateInfo state, bool inTransition, bool active)
+        {
+            if (active || inTransition || !_released || state.fullPathHash != DiscardState || state.normalizedTime < DiscardExit + 0.02f)
+            {
+                return;
+            }
+
+            _animator.CrossFadeInFixedTime(AbortAfterDiscardState, 0.05f, HandsLayer, 0f);
+            if (SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: left the discard at {state.normalizedTime:0.00} (its own way out had passed), {Time.time - _releasedAt:0.00} s after the release");
+            }
+        }
+
+        private float _releasedAt;
+        private bool _goneLogged;
 
         private void LookForHands()
         {
@@ -833,6 +858,14 @@ namespace Smoker.Client
             }
 
             _unseen = seen ? 0 : _unseen + 1;
+            if (_unseen == 3 && _released && !_goneLogged)
+            {
+                _goneLogged = true;
+                if (SmokerPlugin.DebugLog.Value)
+                {
+                    SmokerPlugin.Log.LogInfo($"Smoker: hands out of view {Time.time - _releasedAt:0.00} s after the release");
+                }
+            }
         }
 
         /// <summary>A point in the picture, or within `margin` (a share of it) of its edge.</summary>
@@ -879,6 +912,7 @@ namespace Smoker.Client
             _sawActive |= active;
             if (_ending)
             {
+                LeaveDiscard(_animator.GetCurrentAnimatorStateInfo(HandsLayer), _animator.IsInTransition(HandsLayer), active);
                 return;
             }
 
@@ -1146,6 +1180,8 @@ namespace Smoker.Client
         private void LetFall(bool? lit = null)
         {
             _released = true;
+            _releasedAt = Time.time;
+            _goneLogged = false;
             ThrownCigarette.Throw(Cigarette, MiddleVelocity(_cigaretteSpin), Vector3.zero, TipNow, CigaretteLook.SmokeMaterial(ParticleTemplate),
                 0f, lit ?? LitNow, Head);
         }
@@ -2310,6 +2346,8 @@ namespace Smoker.Client
             }
 
             _released = true;
+            _releasedAt = Time.time;
+            _goneLogged = false;
             if (_cancel != CancelStep.None)
             {
                 KeepOut();              // (a clip event: this frame's curves have just put the ember back on)

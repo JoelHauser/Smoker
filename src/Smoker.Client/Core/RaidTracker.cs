@@ -24,6 +24,11 @@ namespace Smoker.Client
 
         private void Update()
         {
+            if (KeyPress.Down(SmokerPlugin.SpotKey.Value))
+            {
+                SpotCapture.Run(this);
+            }
+
             try
             {
                 Follow();

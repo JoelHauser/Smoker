@@ -94,32 +94,38 @@ PACKED = 5.56 - 5 / 30                       # the mouth start's own end
 # light-ups (smoker_start, _zibbo, _surv, their goldens) and every grip, named LAST_SUFFIX after (after _goldencig). Its light-up begins at
 # LAST_STOWED = Ignition.LastSeconds (a guess until the clip exists: it must be measured from the authored clip).
 LAST_SUFFIX = "_last"
+# its crumples (Joel, 2026-12-03: a few of them), the same length: "" one firm squeeze, the lid open; _b a squeeze, a moment's give, a harder
+# one; _c the thumb shuts the lid, then one quick crush. The goldens have "" only (bundle size).
+LAST_KINDS = ("", "_b", "_c")
 SOUND_CRUSH = 6                     # SmokerPackSound: the crumple (SmokeSound.PackCrush)
 # Its times (the mouth start's clock; Joel 2026-12-03: the LEFT hand gets rid of the empty pack). After M_OFF the left hand tips the open, empty
 # pack toward the eye (LOOK_*), brings it back to where the taps were, the right palm comes up under it as for the taps and presses while the
 # left fingers close (Pack.crush 0 -> 1; the lid flops shut over X_LID), the right hand drops away, the left draws back and flicks the pack off
 # to the left (SmokerPackToss on X_REL) and runs on out of sight, then on to the lighter as after any start.
 X_LOOK, X_LOOKED = 4.02 - 5 / 30, 4.16 - 5 / 30
-X_LEAN, X_PRESS0, X_PRESSED, X_LID = 4.40 - 5 / 30, 4.44 - 5 / 30, 4.80 - 5 / 30, 0.12
-X_WIND, X_REL, X_GONE = 4.94 - 5 / 30, 5.06 - 5 / 30, 5.20 - 5 / 30
-LAST_PACKED = 5.80 - 5 / 30                  # the last start's own end (the light-up is laid under it from LAST_STOWED by reach)
-LAST_STOWED = 4.273333                  # = Ignition.LastSeconds: the pack is out of sight as long after the light-up's start as the mouth
+# (2026-12-03 raid: too low and too weak: higher (CRUSH_SHIFT), squeezed over 0.56 s, held 0.20 s in the closed fist, then thrown; all after it 0.34 later)
+X_LEAN, X_PRESS0, X_PRESSED, X_LID = 4.40 - 5 / 30, 4.44 - 5 / 30, 5.00 - 5 / 30, 0.55      # X_LID: the share of it the lid is still open (Joel's photos)
+X_HELD = X_PRESSED + 0.20
+X_WIND, X_REL, X_GONE = 5.28 - 5 / 30, 5.40 - 5 / 30, 5.60 - 5 / 30
+LAST_PACKED = 6.20 - 5 / 30                  # the last start's own end (the light-up is laid under it from LAST_STOWED by reach)
+LAST_STOWED = 4.673333                  # = Ignition.LastSeconds: the pack is out of sight as long after the light-up's start as the mouth
                                     # start's (M_LOWER + 0.36 - STOWED = 0.76 s), so the lighter hand's way is the same
 LOOK_TILT = 22.0                    # deg about the view's x: the open top tipped toward the eye where it is crumpled (the empty inside seen)
 CRUSH_ROLL = 0.0                    # deg about the view: the pack turned in the left hand for the crumple (tried -50 for a right palm from above)
-SQUEEZE = 0.004                     # m the fist pumps in toward its palm as it closes (and back): the effort of it
-CRUSH_SHIFT = (-0.10, -0.05, 0.010)  # camera m: both hands together, off the cigarette now in the lips, for the crumple (as PACK_LIFT)
+SQUEEZE = 0.006                     # m the fist pumps in toward its palm as it closes (and back): the effort of it
+CRUSH_SHIFT = (-0.085, 0.015, 0.045)  # camera m: both hands together, off the cigarette now in the lips, for the crumple (as PACK_LIFT)
 WIND_MOVE = (0.0, 0.025, -0.020)    # the throw's draw-back (camera m: up and in, never right, where the cigarette is) ...
 REL_MOVE = (-0.150, -0.040, 0.070)  # ... where it lets go (out to the left, a little down and ahead) ...
-RUN_MOVE = (-0.260, -0.170, 0.050)  # ... and where the hand runs on to, out of sight
+RUN_MOVE = (-0.270, -0.250, 0.050)  # ... and where the hand runs on to, out of sight
 TOSS_TURN = -55.0                   # deg the wrist rolls over the throw (about the view): the pack tumbles off it
 # the left fingers on the crushed pack: each finger's closing direction (deg added to the hold's curls per unit: base, middle, tip) and how
 # far along it it goes at each crush (packlab/lastpack/fit.py, 2026-12-03: as far as it goes with no glove into the crushed pack past the
-# squash allowance, the default glove <= 0.8 mm). The index eases off (the bend brings the card to it), the little finger never reaches it
+# squash allowance, the default glove <= 0.8 mm). 2026-12-03 evening: refitted; the first fit had the lid mesh 3 cm off, across the index, which held every finger open. The little finger never reaches it
 # (under the pack: it closes into the fist, capped)
-CRUSH_DIR = {1: (6.0, 10.0, 8.0), 2: (14.0, 18.0, 10.0), 3: (16.0, 20.0, 10.0), 4: (16.0, 20.0, 10.0), 5: (14.0, 18.0, 10.0)}
-CRUSH_FIT = {0.0: {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0}, 0.35: {1: 0.5, 2: 0.0, 3: 0.1, 4: 0.2, 5: 0.6},
-             0.7: {1: 1.1, 2: -0.4, 3: 0.2, 4: 0.4, 5: 1.1}, 1.0: {1: 1.3, 2: -0.6, 3: 0.2, 4: 0.8, 5: 1.5}}
+CRUSH_FIT = {0.0: {d: (0.0, 0.0, 0.0) for d in (1, 2, 3, 4, 5)},
+             0.35: {1: (4.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (8.0, 0.0, 0.0), 4: (8.0, 0.0, 0.0), 5: (16.0, 10.0, 6.0)},
+             0.7: {1: (4.0, 0.0, 0.0), 2: (8.0, 10.0, 6.0), 3: (24.0, 0.0, 0.0), 4: (24.0, 0.0, 0.0), 5: (24.0, 20.0, 12.0)},
+             1.0: {1: (4.0, 0.0, 0.0), 2: (16.0, 10.0, 6.0), 3: (40.0, 0.0, 0.0), 4: (24.0, 0.0, 0.0), 5: (40.0, 40.0, 24.0)}}
 
 
 def crush_curls(c):
@@ -128,7 +134,7 @@ def crush_curls(c):
     c = min(max(c, 0.0), 1.0)
     i = min(max(int(np.searchsorted(ks, c, "right")) - 1, 0), len(ks) - 2)
     u = (c - ks[i]) / (ks[i + 1] - ks[i])
-    return {d: tuple(np.asarray(CRUSH_DIR[d]) * (CRUSH_FIT[ks[i]][d] * (1 - u) + CRUSH_FIT[ks[i + 1]][d] * u)) for d in CRUSH_DIR}
+    return {d: tuple(np.asarray(CRUSH_FIT[ks[i]][d]) * (1 - u) + np.asarray(CRUSH_FIT[ks[i + 1]][d]) * u) for d in CRUSH_FIT[0.0]}
 CRUSH_SEED = 7                      # the creases the clips are fitted on (any pack's seed differs: the folds are 1-4 mm)
 GOLD_CUT = 0.60                     # a golden light-up begins this much sooner: its reveal opens with the hand letting go of the cigarette it had
                                     # put in the lips; behind a pack that hand was never there (Ignition.GoldenExtraSeconds is less by it)
@@ -869,7 +875,25 @@ class PackStart:
 
     def crush_at(self, t):
         """Pack.crush at t (the client's timeline: smoothstep between its keys)."""
-        return sc.ease((t - X_PRESS0) / (X_PRESSED - X_PRESS0)) if t > X_PRESS0 else 0.0
+        ks = self.crush_keys()
+        for (t0, v0), (t1, v1) in zip(ks, ks[1:]):
+            if t < t1:
+                return v0 + (v1 - v0) * sc.ease((t - t0) / (t1 - t0)) if t > t0 else v0
+        return ks[-1][1]
+
+    kind = ""
+
+    def crush_keys(self):
+        if self.kind == "_b":
+            return [(X_PRESS0, 0.0), (X_PRESS0 + 0.26, 0.64), (X_PRESS0 + 0.38, 0.56), (X_HELD - 0.08, 1.0)]
+        if self.kind == "_c":
+            return [(X_PRESS0 + 0.12, 0.0), (X_PRESS0 + 0.50, 1.0)]
+        return [(X_PRESS0, 0.0), (X_PRESSED, 1.0)]
+
+    @staticmethod
+    def lid_c(t):
+        """_c: the thumb shuts the lid before the squeeze."""
+        return LID_OPEN * (1.0 - sc.ease((t - (X_PRESS0 - 0.26)) / 0.36))
 
     @staticmethod
     def bottom_in(c):
@@ -924,7 +948,7 @@ class PackStart:
             wind = with_(clap_l, move=WIND_MOVE)
             rel = with_(clap_l, move=REL_MOVE, fingers=sc.rodrigues(clap_l.fingers, fz, TOSS_TURN * 0.7), palmar=sc.rodrigues(clap_l.palmar, fz, TOSS_TURN * 0.7))
             run = with_(clap_l, move=RUN_MOVE, fingers=sc.rodrigues(clap_l.fingers, fz, TOSS_TURN), palmar=sc.rodrigues(clap_l.palmar, fz, TOSS_TURN))
-            left = Track(lead + [key(X_LOOK, look, "in"), key(X_LOOKED, look), key(X_LEAN, clap_l), key(X_PRESSED, clap_l),
+            left = Track(lead + [key(X_LOOK, look, "in"), key(X_LOOKED, look), key(X_LEAN, clap_l), key(X_HELD, clap_l),
                                  key(X_WIND, wind), key(X_REL, rel, "pass"), key(X_GONE, run, "away"),
                                  key(D - 0.04, as_held(l_entry)), key(D, l_entry)], flow=True)
 
@@ -941,6 +965,14 @@ class PackStart:
         def thumb_w(t, a, b):
             return sc.ease((t - (a - 0.12)) / 0.12) * (1.0 - sc.ease((t - b) / 0.14))
 
+        self_kind, crush = self.kind, self.crush_keys()
+
+        def crush_now(t):
+            keep, self.kind = self.kind, self_kind
+            c = self.crush_at(t)
+            self.kind = keep
+            return c
+
         def left_at(t):
             h = left.at(t)
             if M_THUMB - 0.12 < t < M_OPENED + 0.14:
@@ -951,10 +983,14 @@ class PackStart:
                 x = np.array(self.thumb_table("close", self.lid_m(t)), float)
                 x[:3] -= THUMB_CLOSE_EASE * np.array([0.3, 1.0, 1.0])
                 h = self.with_thumb(h, x, thumb_w(t, M_SHUT0, M_SHUT))
+            if last and self_kind == "_c" and X_PRESS0 - 0.38 < t < X_PRESS0 + 0.30:
+                x = np.array(self.thumb_table("close", self.lid_c(t)), float)
+                x[:3] -= THUMB_CLOSE_EASE * np.array([0.3, 1.0, 1.0])
+                h = self.with_thumb(h, x, thumb_w(t, X_PRESS0 - 0.26, X_PRESS0 + 0.12))
             if last and t > X_PRESS0:
                 # the fingers close with the card as it gives (the field's own ease of the crush), and stay closed on it to the throw;
                 # they open off it as it leaves the hand
-                add = crush_curls(self.crush_at(t))
+                add = crush_curls(crush_now(t))
                 o = 1.0 - sc.ease((t - X_REL) / 0.10)
                 h = with_(h, curls={d: tuple(np.asarray(h.curls[d], float) + o * np.asarray(add.get(d, (0, 0, 0)), float)) for d in h.curls})
                 if t < X_PRESSED + 0.12:
@@ -1062,9 +1098,9 @@ class PackStart:
             events += [(M_SHUT - 0.02, "SmokerPackSound", "", SOUND_CLOSE), (M_LOWER + 0.2, "SmokerPackSound", "", SOUND_STOW)]
         else:
             tl.keys("Pack", "vis", [(0.0, 1.0), (X_REL + F_, 0.0)])
-            tl.keys("PackLid", "rx", lid + [(X_PRESS0, LID_OPEN), (X_PRESS0 + X_LID, 0.0)])
-            tl.keys("Pack", "crush", [(0.0, 0.0), (X_PRESS0, 0.0), (X_PRESSED, 1.0)])
-            events += [(X_PRESS0 + 0.02, "SmokerPackSound", "", SOUND_CRUSH), (X_REL, "SmokerPackToss", "", 0)]   # (its launch: build)
+            tl.keys("PackLid", "rx", lid + ([(X_PRESS0 - 0.26, LID_OPEN), (X_PRESS0 + 0.10, 0.0)] if self_kind == "_c" else [(X_PRESS0, LID_OPEN), (X_PRESSED, LID_OPEN * X_LID)]))
+            tl.keys("Pack", "crush", [(0.0, 0.0)] + crush)
+            events += [(crush[0][0] + 0.02, "SmokerPackSound", "", SOUND_CRUSH), (X_REL, "SmokerPackToss", "", 0)]   # (its launch: build)
         events += [(0.0, "SmokerTimeline", tl.spec(), 0)]
         PackStart.timelines[name] = tl
         return length0 + D, frame, events, None, None

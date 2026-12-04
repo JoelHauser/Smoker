@@ -18,18 +18,25 @@ namespace Smoker.Client
         public const int OuterLevels = 4, CardLevels = 2;
 
         // --- the field (fractions of the half sizes unless named) ---------------------------------------------------------------
+        // 2026-12-03 (Joel's photos of a crushed pack): not smaller all over. Under the fist the front is driven in to the back and the sides come
+        // in; the mouth, the open lid and the bottom edge keep their size and the card between buckles in a few big flat folds.
         public const float Across = 0.50f;         // the width taken in where the fist closes
-        public const float Sides = 0.42f;          // the side panels' fold in, at the middle of their depth
-        public const float Bow = 0.30f;            // front and back bow out where the sides fold
-        public const float Deep = 0.30f;           // the depth taken in
-        public const float Shorter = 0.16f;        // the length
-        public const float BendDegrees = 22f;      // end to end, about x
-        public const float TwistDegrees = 26f;     // end to end, about the long axis (the fist wrings it)
-        public const float Lean = 0.18f;           // one side goes in further than the other (no fist is even)
-        public const float LidPinch = 0.45f;       // the lid end pinched more
-        public const float GripAt = 0.18f, GripWidth = 0.95f;       // the fist's band along z (-1 the lid end, 1 the bottom)
-        public const float CreaseDepth = 0.0042f;  // m, the deepest fold
-        public const int Creases = 9;
+        public const float Sides = 0.20f;          // the side panels' fold in, at the middle of their depth
+        public const float Bow = 0.06f;            // front and back bow out where the sides fold
+        public const float Deep = 0.54f;           // the depth taken in, all of it from the front: the back stays on the palm
+        public const float Shorter = 0.08f;        // the length
+        public const float TowardThumb = 0.16f;    // the fingers' side goes in further than the thumb's
+        public const float BendDegrees = 12f;      // end to end, about x
+        public const float TwistDegrees = 8f;      // end to end, about the long axis (the fist wrings it)
+        public const float Lean = 0.14f;           // one side goes in further than the other (no fist is even)
+        public const float Slide = 0.012f;         // m the pack goes down into the fist as it starts to close
+        public const float GripAt = 0.44f, GripWidth = 0.80f;       // the fist's band along z (-1 the lid end, 1 the bottom)
+        public const float CreaseDepth = 0.0060f;  // m, the deepest fold
+        public const float FoldRoom = 0.012f;      // m from the axis inside which the folds fade: the thin pack's two sides don't fold through each other
+        public const int Creases = 5;
+        public const float CardIn = 0.75f;
+
+        private static float Fist(float w) => (float)Math.Exp(-Sq(Sq((w - GripAt) / GripWidth)));
 
         /// <summary>Where point p (pack frame) is with the pack crushed by c (0 whole, 1 crumpled in the fist). seed: which creases
         /// (a pack's own, so its copy in the world matches the one in the hand).</summary>
@@ -45,20 +52,18 @@ namespace Smoker.Client
             float hw = b.Width * 0.5f, hd = b.Depth * 0.5f, hh = b.Height * 0.5f;
             float u = (p.X - cx) / hw, v = (p.Y - cy) / hd, w = (p.Z - cz) / hh;
 
-            // the fist's band (strongest a little toward the bottom) and the lid end
-            var g = (float)Math.Exp(-Sq((w - GripAt) / GripWidth));
-            var top = Smooth((-w - 0.35f) / 0.65f);
+            var g = Fist(w);
             // ease the crush in the way card gives: little at first, then it goes
             var k = c * c * (3f - 2f * c);
-
-            var x = u * (1f - k * (Across * g + LidPinch * top)) - k * Lean * g * (1f - v * v) * (u + 1f) * 0.5f;
-            var fold = k * Sides * (1f - v * v) * Sq(u) * (g + 0.5f * top);
-            x -= Math.Sign(u) * fold;
-            var y = v * (1f - k * Deep * (g + 0.3f * top));
-            y += Math.Sign(v) * k * Bow * (1f - u * u) * Sq(v) * g;
+            // (the open lid stands outside the box: it goes with the mouth's edge, the fist doesn't bend it)
+            float ui = Math.Max(-1f, Math.Min(1f, u)), vi = Math.Max(-1f, Math.Min(1f, v));
+            var x = u * (1f - k * Across * g) - k * Lean * g * (1f - vi * vi) * (ui + 1f) * 0.5f;
+            x -= k * TowardThumb * g;
+            x -= Math.Sign(u) * k * Sides * (1f - vi * vi) * Sq(ui) * g;
+            var y = v + (1f - vi) * k * Deep * g + Math.Sign(v) * k * Bow * (1f - ui * ui) * Sq(vi) * g;
             var z = w * (1f - k * Shorter);
 
-            var out_ = new CigaretteArt.V3(cx + x * hw, cy + y * hd, cz + z * hh);
+            var out_ = new CigaretteArt.V3(cx + x * hw, cy + y * hd, cz + z * hh + Slide * Smooth(c / 0.4f));
 
             // the folds: sharp ridges (triangle waves) across the card in a few directions, pressed toward the pack's axis
             var crease = 0f;
@@ -67,7 +72,7 @@ namespace Smoker.Client
                 crease += f.Amp * Tri((p.X * f.X + p.Y * f.Y + p.Z * f.Z) * f.Freq + f.Phase);
             }
 
-            var depth = k * CreaseDepth * (0.45f + g + 0.6f * top) * crease / Creases * 2.2f;
+            var depth = k * CreaseDepth * (0.12f + g) * crease / Creases * 2.2f;
             // (the folds go along the length a little too: card crumples, it doesn't only dent)
             out_ = out_ + new CigaretteArt.V3(0f, 0f, 0.35f * depth * Tri(p.X * 31f + p.Y * 17f + 0.3f));
             var rx = out_.X - cx;
@@ -75,6 +80,7 @@ namespace Smoker.Client
             var rl = (float)Math.Sqrt(rx * rx + ry * ry);
             if (rl > 1e-5f)
             {
+                depth *= Math.Min(1f, rl / FoldRoom);
                 out_ = out_ + new CigaretteArt.V3(-rx / rl, -ry / rl * 0.7f, 0f) * depth;
             }
 
@@ -86,6 +92,15 @@ namespace Smoker.Client
             float dz = out_.Z - (cz + GripAt * hh), dy = out_.Y - cy;
             float ca = (float)Math.Cos(a), sa = (float)Math.Sin(a);
             return new CigaretteArt.V3(out_.X, cy + dy * ca - dz * sa, cz + GripAt * hh + dy * sa + dz * ca);
+        }
+
+        /// <summary>Where a point of the card inside starts from as the pack crushes: drawn in toward the axis, so the folds never push
+        /// it out through the printed walls (it came up to 0.85 mm through them).</summary>
+        public static CigaretteArt.V3 Card(CigaretteArt.V3 p, float c, PackShape.Box b)
+        {
+            float cx = (b.X0 + b.X1) * 0.5f, cy = (b.Y0 + b.Y1) * 0.5f;
+            var k = 1f - CardIn * Smooth(c / 0.5f) * Fist((p.Z - (b.Z0 + b.Z1) * 0.5f) / (b.Height * 0.5f));
+            return new CigaretteArt.V3(cx + (p.X - cx) * k, cy + (p.Y - cy) * k, p.Z);
         }
 
         private struct Fold
@@ -113,7 +128,7 @@ namespace Smoker.Client
                 var ny = (rng.Next() * 2f - 1f) * 0.6f;
                 var nz = rng.Next() * 2f - 1f;
                 var nl = (float)Math.Sqrt(nx * nx + ny * ny + nz * nz) + 1e-6f;
-                folds[i] = new Fold { X = nx / nl, Y = ny / nl, Z = nz / nl, Freq = 22f + 40f * rng.Next(), Phase = rng.Next(), Amp = 0.4f + 0.6f * rng.Next() };
+                folds[i] = new Fold { X = nx / nl, Y = ny / nl, Z = nz / nl, Freq = 12f + 18f * rng.Next(), Phase = rng.Next(), Amp = 0.4f + 0.6f * rng.Next() };
             }
 
             (_folds, _foldsOf) = (folds, seed);

@@ -117,7 +117,7 @@ namespace Smoker.Client
         {
             if (Last && Has(light + LastSuffix))
             {
-                return light + LastSuffix;
+                return Has(light + LastSuffix + LastKind) ? light + LastSuffix + LastKind : light + LastSuffix;
             }
 
             return Pull && Has(light + PullSuffix) ? light + PullSuffix : light;
@@ -126,6 +126,38 @@ namespace Smoker.Client
         /// <summary>Whether the smoke now beginning takes the pack's last cigarette and the bundle has its start (the pack crumpled
         /// and thrown away): rolled with the start, before the game reads the use time.</summary>
         public static bool Last { get; private set; }
+
+        /// <summary>Which crumple (pack.py LAST_KINDS), rolled once with the start; not the last one again.</summary>
+        public static string LastKind { get; private set; } = "";
+
+        internal static readonly string[] LastKinds = { "", "_b", "_c" }, GoldenKinds = { "", "_b", "_c" };
+        private static int _lastCrumple = -1, _lastGolden = -1;
+
+        /// <summary>One of count: the forced one (0-based; negative: none), else a random one other than the last. Pure, for tests.</summary>
+        internal static int PickKind(int count, int forced, int last, System.Func<int, int> random)
+        {
+            if (forced >= 0 && forced < count)
+            {
+                return forced;
+            }
+
+            var i = random(last >= 0 && last < count ? count - 1 : count);
+            return last >= 0 && last < count && i >= last ? i + 1 : i;
+        }
+
+        /// <summary>The golden light-up's sequence (golden.py KINDS), picked once it is known to be golden; the others come after the mouth
+        /// start only (bundle size), so a pulled or last cigarette plays the first.</summary>
+        public static string GoldenFor(string light)
+        {
+            var golden = light + GoldenSuffix;
+            if (Last || Pull || !Has(golden + GoldenKinds[1]))
+            {
+                return golden;
+            }
+
+            _lastGolden = PickKind(GoldenKinds.Length, (int)SmokerPlugin.ForceGoldenSequence.Value - 1, _lastGolden, Random.Next);
+            return Has(golden + GoldenKinds[_lastGolden]) ? golden + GoldenKinds[_lastGolden] : golden;
+        }
 
         /// <summary>The cigarettes the pack has as a smoke starts, the one taken counted (F12 "Force cigarettes left" shows another
         /// count: looks only, the pack's resource is used as always).</summary>
@@ -149,6 +181,12 @@ namespace Smoker.Client
         {
             Last = PackFill.IsLast(LeftOf(pack)) && Has(LightClips[0] + LastSuffix);
             var forced = SmokerPlugin.ForcePackStart != null ? SmokerPlugin.ForcePackStart.Value : PackStartChoice.Auto;
+            if (Last)
+            {
+                _lastCrumple = PickKind(LastKinds.Length, (int)SmokerPlugin.ForceCrumple.Value - 1, _lastCrumple, Random.Next);
+                LastKind = LastKinds[_lastCrumple];
+            }
+
             Pull = !Last && (forced == PackStartChoice.Pull || (forced == PackStartChoice.Auto && Random.Next(2) == 0)) && Has(LightClips[0] + PullSuffix);
         }
 

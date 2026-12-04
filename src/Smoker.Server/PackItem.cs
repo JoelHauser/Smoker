@@ -28,7 +28,11 @@ public static class PackItem
         p.MaxResource = cigarettes;
         p.StackMaxSize = 1;
         p.UsePrefab = new Prefab { Path = packs.UsePrefab, Rcid = "" };
-        p.ItemSound = packs.ItemSound;
+        if (!string.IsNullOrEmpty(packs.ItemSound))
+        {
+            p.ItemSound = packs.ItemSound;
+        }
+
         p.FoodUseTime = seconds * cigarettes;
         p.FoodEffectType = "afterUse";
         // no stimulant: a cigarette does only what the item's own rows say
@@ -72,7 +76,8 @@ public static class PackItem
             p.CanSellOnRagfair = flea;
         }
 
-        if (!string.IsNullOrEmpty(stats.BackgroundColor))
+        // (a #RRGGBB is drawn by the client: the game reads its own colour names only)
+        if (!string.IsNullOrEmpty(stats.BackgroundColor) && !Variants.IsHexColor(stats.BackgroundColor))
         {
             p.BackgroundColor = stats.BackgroundColor;
         }

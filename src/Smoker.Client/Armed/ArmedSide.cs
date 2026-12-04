@@ -10,11 +10,12 @@ namespace Smoker.Client
     /// stays for the rest of the smoke: no hand comes back for it. The camera bone isn't under it.</summary>
     internal sealed class ArmedSide
     {
-        /// <summary>30 mm left, 10 deg round to the left (camera axes). Measured: of 191 weapon containers the cigarette (disposable / Zippo
-        /// line) is 90 mm or more off at the hip and inside 6 aiming (straight ahead: 72; .work/pass12/corner.py). At 20 deg (2) the right
-        /// arm was out of reach in 446 of 6534 sampled poses, by up to 15 mm; at 10 in none (.work/pass12/side2.py).</summary>
-        public static readonly Vector3 Offset = new Vector3(-0.030f, 0f, -0.004f);
-        public const float Yaw = -10f;
+        /// <summary>34 mm left (camera axes), not turned: the cigarette keeps the light-up's own line, 7 deg to the right. Until 2026-12-03 it
+        /// was also turned 10 deg left, which cancelled that: it stuck straight out (Joel). Measured, aiming, of 191 weapon containers inside
+        /// the cigarette: centre 72, 30 mm turned 6, 34 mm not turned 8 (.work/pass12/corner13.py); no arm out of reach, right wrist
+        /// past comfort in 21 of 6454 poses, 60 turned (side13.py).</summary>
+        public static readonly Vector3 Offset = new Vector3(-0.034f, 0f, -0.004f);
+        public const float Yaw = 0f;
 
         // clip seconds: while the pack is being opened and tapped, before the cigarette is at the lips in either pack start
         private const float From = 1.2f, To = 2.6f;

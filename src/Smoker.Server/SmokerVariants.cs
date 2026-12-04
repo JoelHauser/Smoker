@@ -68,7 +68,7 @@ public sealed class VariantItemStats
     public bool? CanSellOnFlea { get; set; }
 
     /// <summary>The colour behind the item in the inventory: <see cref="Variants.BackgroundColors"/> (violet is the streamer
-    /// items'). Empty: the base pack's (blue).</summary>
+    /// items'), or any colour as #RRGGBB (drawn by the client mod). Empty: the base pack's (blue).</summary>
     public string? BackgroundColor { get; set; }
 }
 
@@ -223,6 +223,9 @@ public sealed class ResolvedVariant
     public string? TobaccoTexture { get; set; }
     public bool CigaretteGloss { get; set; }
 
+    /// <summary>#RRGGBB behind the item in the inventory; null: the game's own.</summary>
+    public string? BackgroundColor { get; set; }
+
     /// <summary>The variant this item belongs to.</summary>
     public string VariantId { get; set; } = "";
 
@@ -236,6 +239,9 @@ public static class Variants
 
     /// <summary>The game's own item backgrounds (TaxonomyColor). Any other word would stop the client reading the item.</summary>
     public static readonly string[] BackgroundColors = ["default", "blue", "green", "yellow", "orange", "red", "violet", "grey", "black"];
+
+    /// <summary>#RRGGBB.</summary>
+    public static bool IsHexColor(string? s) => s is { Length: 7 } && s[0] == '#' && s.Skip(1).All(Uri.IsHexDigit);
 
     public static readonly string[] PackLayouts = ["atlas", "faces"];
 
@@ -527,9 +533,9 @@ public static class Variants
             errors.Add($"{at}.width and {at}.height must be 1-3 cells");
         }
 
-        if (!string.IsNullOrEmpty(s.BackgroundColor) && !BackgroundColors.Contains(s.BackgroundColor))
+        if (!string.IsNullOrEmpty(s.BackgroundColor) && !BackgroundColors.Contains(s.BackgroundColor) && !IsHexColor(s.BackgroundColor))
         {
-            errors.Add($"{at}.backgroundColor '{s.BackgroundColor}' is not one of {string.Join(", ", BackgroundColors)}");
+            errors.Add($"{at}.backgroundColor '{s.BackgroundColor}' is not one of {string.Join(", ", BackgroundColors)} or a #RRGGBB colour");
         }
 
         foreach (var (field, value) in new[] { ("handbookPrice", s.HandbookPrice), ("fleaPrice", s.FleaPrice) })

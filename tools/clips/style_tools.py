@@ -839,6 +839,9 @@ class Tools(Classic):
             l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo regripped")
             for d in (4, 5):
                 l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]} regripped", digit=d)
+            # the index lay almost straight out to the right past the case (Joel, 2026-12-03): its base stays where the seat put it on the
+            # case, its outer joints tucked under beside the case
+            l_light = with_(l_light, curls={2: (l_light.curls[2][0], 90.0, 40.0)})
             pose = self.tool_pose(l_light, grip)
             side = self._thumb_side(pose, l_light)
         about = lambda p, th: H + ry(th) @ (np.asarray(p, float) - H)
