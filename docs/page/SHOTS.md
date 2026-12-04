@@ -20,8 +20,9 @@ Every picture on the page (MOD-PAGE.md) is an in-game capture. This lists each o
 
 The page follows Mercy's layout: logo, then thin letterboxed strips (single or stacked) cut from Joel's Camera Mode
 stills (H:/CIGS/smoker) and raid recordings by tools/page/make_page_images.py, two of them moving. Add a strip by
-adding a band to that script. **Still to capture:** the finish (flick), cupped grip, the golden cigarette, the crushed
-pack. The recordings carry a performance overlay top-left: keep bands below y=140, or turn the overlay off.
+adding a band to that script. **Still to capture** (each on a different map, so no two strips share a scene): the V grip and the cupped grip
+(the page has only the pinch), an exhale in daylight or rain, the finish (flick / drop / toss), weapon up on a second
+map (both weapon-up shots are the Streets lobby), the golden cigarette, the crushed pack, a Golden Zibbo light-up. The recordings carry a performance overlay top-left: keep bands below y=140, or turn the overlay off.
 
 Never name a cigarette brand on the page, and keep custom packs that copy real brands out of the pictures: the page
 only says custom cigarette items exist (Joel, 2026-12-04).

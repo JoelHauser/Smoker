@@ -26,7 +26,6 @@ INK = (10, 10, 12)
 TOP_CLEAN, BOTTOM_CLEAN, W_FULL = 140, 1404, 3440
 
 C5 = "2026-12-04 10-45-37.mp4"     # an office, the NO SMOKING sign
-C7 = "2026-12-04 11-00-52.mp4"     # the Factory mural
 C9 = "2026-12-04 11-02-30.mp4"     # the dust beam
 
 # a strip: (("shot", stamp) or ("frame", video, seconds), band top, band bottom, x0)
@@ -36,9 +35,7 @@ IMAGES = {
                    (("shot", "10-39-36"), 760, 1404, 0),      # SurvL under the NO AIR sign, Streets
                    (("shot", "10-21-14"), 820, 1404, 0)],     # disposable in a dark room
     "pack.jpg": [(("frame", C5, 8.0), 760, 1404, 200)],       # the pack open, one tapped up
-    "grips.jpg": [(("shot", "11-28-12"), 600, 1260, 0),       # pinched, Woods
-                  (("shot", "11-28-53"), 520, 1180, 0)],      # V, Woods
-    "burn.jpg": [(("frame", C7, 16.5), 300, 940, 0)],         # smoke rising past the mural
+    "grips.jpg": [(("shot", "11-28-12"), 600, 1260, 0)],      # pinched, Woods
     "armed.jpg": [(("shot", "10-37-59"), 820, 1404, 0),       # in the lips, rifle up, a ruined lobby
                   (("shot", "10-38-10"), 860, 1404, 0)],      # in the hand by the rifle
     "noair.jpg": [(("shot", "10-39-40"), 500, 1404, 0)],      # NO AIR, cigarette in hand
