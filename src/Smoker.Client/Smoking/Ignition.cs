@@ -177,14 +177,14 @@ namespace Smoker.Client
 
         /// <summary>The pack startup's clip seconds in front of every light-up (tools/clips/pack.py STOWED: copy it here after
         /// changing it; PackShapeTests checks the two agree).</summary>
-        public const float PackSeconds = 4.30f;
+        public const float PackSeconds = 4.133333f;
 
         /// <summary>The same for the other pack start, the hand pulling it out (pack.py PULL_STOWED).</summary>
-        public const float PullSeconds = 5.40f;
+        public const float PullSeconds = 5.333333f;
 
         /// <summary>The same for the last cigarette's start (pack.py LAST_STOWED): the mouth start, then the empty pack crumpled and
         /// thrown before the light-up.</summary>
-        public const float LastSeconds = 4.44f;
+        public const float LastSeconds = 4.273333f;
 
         /// <summary>How much longer a smoke's use runs for the pack startup (game seconds at this pace).</summary>
         public static float PackExtraSeconds(float pace, bool pull = false, bool last = false) =>

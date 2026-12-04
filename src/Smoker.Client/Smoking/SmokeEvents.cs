@@ -668,6 +668,12 @@ namespace Smoker.Client
             var before = _burn != null && SmokerPlugin.DebugLog.Value ? _burn.Describe() : null;
             _burn = CigaretteBurn.For(Cigarette, CigaretteTemplate);
             _burn?.Reset(Seed, Golden);
+            // dark until the clip lights them: the templates' own state is on, and the animator may not have played a frame yet when
+            // this is first drawn (the first cigarette of a raid; IgnitionGate)
+            _ignition.Reset();
+            _side.Begin(CarryBone);
+            Cigarette?.Find("Ember")?.gameObject.SetActive(false);
+            Flame?.gameObject.SetActive(false);
             _squashed = FindSquashed();
             _cigaretteScale = CigaretteTemplate != null ? CigaretteTemplate.localScale : Vector3.one;
             _lips = _lipsTarget = 0f;
@@ -1068,7 +1074,7 @@ namespace Smoker.Client
             SmokeStart.Say("Your mouth is covered: you stop smoking.", false);
             _exhaleFx?.Hush();
             var inPack = light && Pack != null && Pack.Shown && !_cigOut;
-            var atLips = _lipsTarget > 0.5f || Head != null && Vector3.Distance(Cigarette.position, Head.TransformPoint(DefaultMouth)) < 0.06f;
+            var atLips = _lipsTarget > 0.5f || Head != null && Vector3.Distance(Cigarette.position, Head.TransformPoint(MouthNow)) < 0.06f;
             if (!inPack && atLips)
             {
                 SmokeAudio.Breathless();
@@ -1637,6 +1643,12 @@ namespace Smoker.Client
             }
 
             FinishFlight();
+            _side.Undo();
+            if (!_handedOff)
+            {
+                CigaretteShading.Restore();
+            }
+
             if (ArmedSmoke.Current == null && pooled)
             {
                 SmokeAudio.Drawing(false, null, Vector3.zero);
@@ -1722,6 +1734,11 @@ namespace Smoker.Client
             Settle();
             TrueLength.Remember(Cigarette, Head);
             LookForHands();
+            if (!_handedOff)
+            {
+                CigaretteShading.Tick(Cigarette, CigaretteLook.PaperMaterial);
+            }
+
             TrackVelocity();
             Burn();
             Smoke();
@@ -1752,6 +1769,31 @@ namespace Smoker.Client
             }
 
             _lipsTarget = inLips != 0 ? 1f : 0f;
+        }
+
+        /// <summary>Armed: the light-up at the side of the mouth (ArmedSide), from the prefab's "weapon" bone.</summary>
+        public Transform CarryBone;
+        private readonly ArmedSide _side = new ArmedSide();
+        private Vector3 MouthNow => _side.MouthNow;
+
+        internal void MoveToSide()
+        {
+            if (!_open || _suspended || _animator == null || Head == null || !Armed && _side.Weight <= 0f)
+            {
+                return;
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            var light = state.fullPathHash == LightState && !_animator.IsInTransition(HandsLayer);
+            var seconds = light && _animator.GetCurrentAnimatorClipInfoCount(HandsLayer) > 0 ? state.normalizedTime * ClipSeconds() : -1f;
+            _side.Step(seconds, !Armed || state.fullPathHash == UseState, Time.deltaTime);
+            _side.Apply(Head);
+        }
+
+        private float ClipSeconds()
+        {
+            _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
+            return ClipInfo.Count > 0 && ClipInfo[0].clip != null ? ClipInfo[0].clip.length : 0f;
         }
 
         // --- experimental armed smoking (ArmedSmoke) ----------------------------------------------------------------
@@ -1892,8 +1934,14 @@ namespace Smoker.Client
             }
 
             var ember = _emberPart;
-            var lit = ember != null && ember.gameObject.activeInHierarchy;
-            var atLips = Head != null && Vector3.Distance(Cigarette.position, Head.TransformPoint(DefaultMouth)) < 0.05f;
+            var emberOn = ember != null && ember.gameObject.activeSelf;
+            var lit = Caught(emberOn) && ember != null && ember.gameObject.activeInHierarchy;
+            if (!lit && emberOn && !_ignition.Caught)
+            {
+                ember.gameObject.SetActive(false);      // on before anything lit it: never drawn so
+            }
+
+            var atLips = Head != null && Vector3.Distance(Cigarette.position, Head.TransformPoint(MouthNow)) < 0.05f;
             var drawing = LightingPuffs(now, lit, atLips);
             if (_wasDrawing && !drawing)
             {
@@ -1918,6 +1966,19 @@ namespace Smoker.Client
         }
 
         private bool _lit;
+        private readonly IgnitionGate _ignition = new IgnitionGate();
+
+        private bool Caught(bool ember)
+        {
+            if (_ignition.Caught || _animator == null)
+            {
+                return _ignition.Caught;
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer).fullPathHash;
+            var flame = Flame != null && Flame.gameObject.activeSelf || _matchLit;
+            return _ignition.Step(state == LightState, state == UseState, flame, ember);
+        }
 
         // the lighting draws (Joel's brief, point 3): while the flame is at the tip the PMC takes a few small draws to get
         // it going. They start when the ember first shows (the flame has reached the tobacco) and are the only times the

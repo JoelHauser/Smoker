@@ -83,7 +83,7 @@ namespace Smoker.Tests
         [Fact]
         public void TheHandStandsOffTheCigaretteOnTheWayAndOpensOnItFirst()
         {
-            foreach (var u in new[] { 0f, 0.2f, 0.4f, 0.6f })
+            foreach (var u in new[] { 0f, 0.2f, 0.4f, ArmedGrip.OnWay - 0.02f })
             {
                 ArmedGrip.ReachAt(u, out _, out var off, out var hold, out _);
                 Assert.Equal(1f, off, 3);

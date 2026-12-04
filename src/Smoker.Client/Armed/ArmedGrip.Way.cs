@@ -16,6 +16,11 @@ namespace Smoker.Client
         /// <summary>The same, on the way between there and the weapon (Detour).</summary>
         private static readonly Vector3[] Bow = { new Vector3(-0.1000f, 0.0300f, 0.0500f), new Vector3(-0.1600f, -0.1000f, 0.0200f), new Vector3(-0.1400f, -0.0200f, 0.0600f) };
 
+        /// <summary>The palm half way between the weapon and the mouth (head frame), where the shortest turn is the wrong way round (Turned);
+        /// zero: the shortest turn is right (V and pinch: the forearm stays under 150 deg on every firearm). Fitted over 154 firearms'
+        /// own grips (.work/pass12/via2.py).</summary>
+        private static readonly Quaternion[] Via = { new Quaternion(0f, 0f, 0f, 0f), new Quaternion(0f, 0f, 0f, 0f), new Quaternion(0.44775f, -0.67445f, -0.08667f, -0.58063f) };
+
         /// <summary>Where the elbow goes while the hand is at the cigarette, from the shoulder (head frame); zero: the weapon's own place.
         /// The V lies on its side since 2026-12-03 (Joel: its two fingers stood up in the view): the palm turned 32 deg about the
         /// cigarette, the way there with it; with this elbow the wrist stays under 60 deg all the way. Past 35 deg the elbow flips over

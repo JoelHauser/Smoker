@@ -34,49 +34,47 @@ b. NOT STARTED: built light-ups saved and reused by the LAB only, keyed by a has
    lighter / variant: any difference rebuilds. Prove it: a reused clip equals a rebuilt one exactly. Never read by author.py's real builds. (A lab restart
    now re-solves each grip's light-up: ~12 min.)
 c. DONE: split_check.py --quick (V grip, disposable): 8 min beside a build.
-d. frame_check on all 72 clips: --only "$(cat tools/clips/packlab/reach2/fc_clips.txt)" (its default list is 13 clips and misses the pulls, pinch and cupped);
+d. frame_check on all 90 clips: --only "$(cat tools/clips/packlab/reach2/fc_clips.txt)" (its default list is 13 clips and misses the pulls, pinch and cupped);
    then fc_cmp.py OLD NEW. Run the old bundle through it first.
 e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 GB commit free, or over 20 GB of ours (Joel's limit). Its paths are
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## START HERE AT HOME (2026-12-03 15:20, work laptop stopped here on Joel's word)
+## START HERE (2026-12-03 20:00, home PC): BUILD 8 INSTALLED 19:57, COMMITTED + PUSHED, NOT SEEN IN GAME
 
-No clip, client or sound file changed since a597a2f: this commit is these notes + one check in author.py. No bundle built, nothing seen in game.
-DONE: all 18 "_last" clips built and measured once, no crash (two runs, both exit 0: disposable + Zippo, then SurvL). Arms never overreach.
-STOPPED UNFINISHED: one full run (--check --skip-matches --dump, every lighter), killed at 62 min during the per-clip lines, at surv_pinch. No dump was
-   written and its join lines never printed. Logs stay on the laptop (.work/lastpack/author_check{,_surv,_full}.log, git-ignored).
-CHANGED, NEVER RUN: author.py continuity() now also prints the joins of every _last / _pull / golden light-up to its smoking clip (JOIN_ENDS). It only
-   compiles so far. The opposite-sign total is expected to rise just because more joins are listed: compare line by line, not the total.
-OPEN, not judged (nothing fixed):
- 1. The 18 joins: not measured yet. The old list never had them.
- 2. Cigarette turn at the join: 12 opposite signs on pack_cover001 (the CIGARETTE's carrier, not the lid) at plain / golden light-up ends; an older log has
-    13, so probably not new. Our own rule says 0. Position matches (0.00 cm). Whether it shows in game is unknown.
- 3. Golden _last: min |q| 0.969, regular golden 0.983 (build refuses under 0.9). Same on every lighter measured. Where it happens is unknown: find it in the dump.
- 4. Throw: left hand peaks at 6.84 cm/frame at 5.00 s (regular starts about 3.5-4.4), the same on all 18. A throw should be fast: judge by eye.
- 5. Left wrist past comfort 5.10-5.30 s (7 frames, worst 53 / 65 / 54 at 5.20), same on every plain _last. The hand should be out of view by 5.20: look.
-FIRST STEPS: (1) build 7 in game, before anything new is installed. (2) author.py --check --skip-matches --dump FILE from a frozen copy: read the new join
-   lines, look up 2 and 3. (3) bundle build, frame_check, audit, install DLL + bundle together on Joel's word. (4) crumple sounds (c below). (5) game list (d).
+INSTALLED (SHA256): client f2dc1586, bundle 333ecf29 (= unity/Build/smoker.bundle, 60.9 MB), server a295a657. 245 tests. Rollback of build 7 (client, bundle,
+   server, config.json, cfg): H:/SPTMods/_backups/smoker-installed-build7-2026-12-03. Build 8 = all the laptop's 2026-12-03 work below + Joel's build 7 feedback.
+JOEL ON BUILD 7: no white pack flash seen (one test, not proof), pack closing nice, ash good, armed adjust movement generally good: leave those alone.
+DONE:
+1 FIRST CIGARETTE LIT: confirmed in the raid log (cigarette #1 of 17, the only finished light-up without lighting puffs; flame on 0.00 s in). Templates have Ember and
+  Flame active; the animator had not played a frame; one lit frame set _everLit. Now both off in BeginSmoke + IgnitionGate (dark, then flame, then ember).
+2 ARMED START: ArmedSide moves the prefab's "weapon" bone (markers, bend goals, props; not the camera bone) about the mouth before IkProcess, weight 0 -> 1 over clip
+  1.2-2.6 s: 30 mm left, 10 deg yaw. No Adjust gesture unless the cigarette ended up in the middle (lips x > -8 mm). At 20 deg the right arm was out of reach
+  (446 of 6534 poses, 15 mm): don't go past 10 without a reach check. Guns touched aiming, of 191: centre 72, old corner 3, now 6 disposable / Zippo, 7 SurvL,
+  8 cupped (x -34 mm: 6 / 7 / 6, not taken). Right wrist past comfort in 60 of 6454 poses (3 unmoved).
+3 WRIST SPIN: cause found by arithmetic, not seen: cupped grip to mouth is 112-180 deg; the shortest turn ran the forearm past 150 deg twist on 125 of 154 firearms.
+  ArmedGrip.Via (cupped only) + Turned (Bezier of slerps): 0 of 154 there and at the new mouth place. V and pinch 0 before, unchanged.
+4 ARMED PACE: reach / home 0.95 -> 0.82 s (open air only; 0.36 s on the cigarette kept), out 0.68 -> 0.60, in 0.72 -> 0.64, inspect 0.80 / 0.85 -> 0.70 / 0.75.
+6 BLACK SPOTS: NOT FOUND. 2026-11-29 captures: dark with the hand shown even with its shadows off, white with it hidden. Joel doubts AO: don't assume it. F12 Debug
+  "Cigarette shading test" (CigaretteShading.cs) takes one suspect away live.
+7 EXTRACTION: mouth start 5 frames sooner by the lips, pull 2. More was rushed and undone: 8 frames = L 117 cm/s (70 before, now 79); pull 5 = R 490 deg/s (253, now
+  291). Left hand gives as its thumb flips the lid (was dead still 0.57 s), two gives in the pull. Closing untouched. NOT DONE: earlier finger shaping, new follow-through.
+SOUNDS: Joel picked packcrush J K L P (freesound 367682 x2, 508598, 235617, CC0): packcrush_1..4. 0.75-0.82 s long, the crush is 0.36 s: trim if too long.
+   apply_picks.py takes a 4th folder (the crumple page); sources .work/pass11/crush_src, page .work/pass11/crush_page.
+CHECKED: split_check 60 clips (no hands overlap, seams <= 0.23 mm); full build: joins <= 0.41 cm / 0.4 deg, min |q| 0.969 (golden _last, build refuses < 0.9), no
+   overreach; frame_check 90 clips x 3 gloves vs build 7: 144 better, 3 worse (all flick throws' finger press, +1.1 mm at most), 18 "alone" lines of the flicks not
+   comparable; golden _last alone 3.5 mm as the plain golden. NOT RUN: audit. Opposite signs at the light-up's end (pack_cover001, 47 with the new lines): harmless,
+   OUT TO USE -> USE has no blend.
+NEXT: Joel's game test of build 8: first cigarette dark; armed start in all three grips (one trip of the left hand, cupped wrist, right wrist at the light-up,
+   clipping when aiming); extraction; last cigarette (F12 "Force cigarettes left" 1); new throws, shortcuts, mouth gear; the black-spot test.
+Scripts and logs: .work/pass11 (check.log, dump.npz), .work/pass12 (spin.py, via*.py, corner*.py, side2/side3.py, cmpq.py compares two quick checks, still.py finds
+   dead-still hands, build8.log, dump8.npz, fc_build8.txt, split). They need .work/lab.
 
-## THE DETAILS (2026-12-03 night, work laptop): PACK DEPLETION + LAST-CIGARETTE CRUMPLE AND THROW: COMMITTED + PUSHED, NO BUNDLE, NEVER IN GAME
+## THE DETAILS (2026-12-03, work laptop): PACK DEPLETION + LAST-CIGARETTE CRUMPLE AND THROW: IN BUILD 8, NOT SEEN IN GAME (its times are from before build 8: all 5 frames sooner)
 
 Joel's brief (pasted 2026-12-03): the pack shows what it really has; the last cigarette's pack is crumpled and thrown. It reverses Joel's 2026-11-30 "always full".
 Committed and pushed on Joel's word BEFORE the full check finished (rule 3/7 not met): author.py --check was still on its first grip.
-NEXT (home PC), in order:
-a. author.py --check --skip-matches (the "_last" clips: 3 starts x 3 grips x golden = 18 new clips; author.py's LAST_STARTS). Its first run here (frozen copy
-   .work/lastpack/frozen, log .work/lastpack/author_check.log) may still be going or finished: read the log first.
-   That run has --only smoker_start_zibbo: it covers the disposable + Zippo (12 of the 18), NOT the SurvL. The SurvL's run (same frozen code, own art copy):
-   log .work/lastpack/author_check_surv.log, started 2026-12-03 13:51.
-   RESULT (finished after the push, exit 0, --only smoker_start_zibbo): 12 of the 18 built (disposable, Zibbo; every grip, golden); all 12 carry the throw.
-   (The 6 SurvL ones: built in the second run.) NOT checked: the join of a _last (or _pull) light-up to its smoking clip (the continuity list has no such line).
-   The 12 opposite signs are on pack_cover001 at plain / golden light-up ends, none listed for a _last; 13 in the older reach logs.
-   TO FIX / JUDGE: the throw (all 12): L peak 6.84 cm/frame at 5.00 s (other starts 3.5-4.3), jerk 3.95 at 4.97; L wrist past comfort 5.10-5.30
-   (53 / 65 / 54 at 5.20). Little finger 14-20 mm off the pack. White patches on the crushed pack in the previews = the inner card drawn through
-   the folds; the client hides the card with the lid shut (not seen in game).
-b. bundle build (art_flap2), frame_check on all clips + the 18 new ones vs build 7, audit; install DLL + bundle together on Joel's word.
-c. Real crumple sound takes (packcrush_1..3 are noise-made stand-ins), master.py + Joel's ear. Joel: at home (no ffmpeg on the laptop; don't install it there).
-   12 downloaded 2026-12-03, each one's freesound page says CC0, not listened to: 840238 330242 563736 334215 82562 151231 270364 367682 508598 334201 345569 235617
-   (.work/lastpack/crush_src, git-ignored; by name the likeliest are 840238 crushing a box, 330242 Carton crush, 563736 BoxCrunch).
+(Steps a-c, the check, the bundle and the real crumple sounds, were done for build 8: see START HERE.)
 d. Game list: 20 / 10 / 2 / 1 left (F12 "Force cigarettes left"), two packs of one brand at different counts, the lone last cigarette leaning, the taps
    straightening it; last cigarette: the look, the crumple, the throw's flight and landing (walls, slopes, looking up/down, walking); cancel before the
    take (pack put away, not crumpled), after the take, mid-crumple, mid-throw (dropped where it is, once); death mid-crumple; golden last; armed last;
@@ -100,8 +98,7 @@ DONE (client, 236 tests, builds):
 - CHOICE: ClipLibrary.RollPackStart(pack): Last = left == 1 && bundle has smoker_start_last; then no pull, one-strike light-up only (LightFor), clip =
   light [+_goldencig] + "_last". Use time + Ignition.LastSeconds (5.30, = pack.py LAST_STOWED, a GUESS until the clip is authored). F12 Debug
   "Force cigarettes left" (looks only).
-- SOUND: packcrush_1..3.wav are STAND-INS made from noise (tools/audio/crumple.py), levelled to packclose. Freesound rate-limited the search (429): find real
-  CC0 takes at home, master.py + Joel's ear, replace.
+- SOUND: packcrush_1..4.wav, Joel's picks (START HERE).
 SAFE WITH BUILD 7's BUNDLE: no _last clips -> Last false: fewer cigarettes shown, the last one plays the normal close-and-stow.
 CLIPS (pack.py start "last", Joel: "the left hand gets rid of the empty pack"): the mouth start to M_OFF, then the LEFT hand alone: down beside the cigarette
   (CRUSH_SHIFT, left of it) tipped toward the eye (LOOK_TILT) to X_LOOKED, fingers close as it crumples X_PRESS0..X_PRESSED (Pack.crush; CRUSH_FIT from
@@ -116,7 +113,7 @@ CLIPS (pack.py start "last", Joel: "the left hand gets rid of the empty pack"): 
 Lab: .work/lastpack/lab (lab2.py copy; send tools/clips/packlab/lastpack/view.py | fit.py | fit_r.py as cmd.py). This laptop throttles it to ~1/4 core:
   fit.py took 54 min.
 
-## BEFORE THAT (2026-12-03 evening, work laptop): DISCARDS, START FLOW, SHORTCUTS, MOUTH GEAR, ARMED GESTURES, V TILT: COMMITTED + PUSHED, NO BUNDLE, NEVER IN GAME
+## BEFORE THAT (2026-12-03 evening, work laptop): DISCARDS, START FLOW, SHORTCUTS, MOUTH GEAR, ARMED GESTURES, V TILT: IN BUILD 8, NOT SEEN IN GAME
 
 Joel approved: the discard GIFs, the armed GIFs' V tilt at 32 deg ("looks good at 32"), packs from the backpack allowed. Committed and pushed 2026-12-03 on his word.
 NOT RUN before the push (the full-check rule): author.py --check, frame_check, audit. The clips changed (discards, dedicated V tilt): bundle unity/Build/smoker.bundle is

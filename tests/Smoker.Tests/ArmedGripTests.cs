@@ -69,5 +69,32 @@ namespace Smoker.Tests
                 Assert.InRange(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 0.999f, 1.001f);
             }
         }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void TheTurnToTheMouthStartsAndEndsOnItsPosesAndNeverJumps(int g)
+        {
+            // a weapon's grip and one a hair off it, half a turn from the mouth: the same way round for both
+            var mouth = Q(0.3f, -0.5f, 0.8f, -0.1f);
+            foreach (var live in new[] { Q(0.1f, 0.8f, 0.5f, 0.2f), Q(-0.6f, 0.2f, 0.1f, 0.7f) })
+            {
+                Assert.True(Same(ArmedGrip.Turned(g, live, mouth, Quaternion.identity, 0f), live));
+                Assert.True(Same(ArmedGrip.Turned(g, live, mouth, Quaternion.identity, 1f), mouth));
+                var last = live;
+                for (var i = 1; i <= 200; i++)
+                {
+                    var q = ArmedGrip.Turned(g, live, mouth, Quaternion.identity, i / 200f);
+                    Assert.True(Degrees(q, last) < 4f, $"{Degrees(q, last)} deg in one step at {i}");
+                    last = q;
+                }
+            }
+        }
+
+        private static float Degrees(Quaternion a, Quaternion b) =>
+            2f * (float)(System.Math.Acos(System.Math.Min(1.0, System.Math.Abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w))) * 180.0 / System.Math.PI);
+
+        private static bool Same(Quaternion a, Quaternion b) => Degrees(a, b) < 0.2f;
     }
 }

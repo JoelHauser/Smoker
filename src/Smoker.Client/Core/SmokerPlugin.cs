@@ -50,6 +50,7 @@ namespace Smoker.Client
         internal static ConfigEntry<bool> InspectNow;
         internal static ConfigEntry<KeyboardShortcut> InspectKey, PutOutKey;
         internal static ConfigEntry<float> SoundVolume;
+        internal static ConfigEntry<CigaretteShadingTest> CigaretteShadingChoice;
         internal static ConfigEntry<int> ForceWear;
         internal static ConfigEntry<int> ForceLeft;
         internal static ConfigEntry<SmokeCycle> ForceCycle;
@@ -100,6 +101,9 @@ namespace Smoker.Client
             PackShading = Config.Bind("Debug", "Pack shading test", PackShadingTest.Normal,
                 "Testing, for black spots on the pack in the hands: each choice takes one suspect away (PlainWalls: no pack art; FlatNormals: no " +
                 "bump map; NoProbes: no light or reflection probes; WallsOnly: no inside and no cigarettes). Takes effect on the next smoke.");
+            CigaretteShadingChoice = Config.Bind("Debug", "Cigarette shading test", CigaretteShadingTest.Normal,
+                "Testing, for black spots on the cigarette: each choice takes one suspect away, at once (NoShadowsOnIt, FlatNormals: no bump map; " +
+                "NoProbes; NoShine; StandardShader; NoTint: no per-cigarette colour; OtherLayer). Keep the pose and change one at a time.");
             ForceWear = Config.Bind("Debug", "Force cigarette wear", -1,
                 new ConfigDescription("Testing: every cigarette shows this wear. -1: each cigarette its own.", new AcceptableValueRange<int>(-1, CigaretteArt.WearVariants - 1)));
             ForceLeft = Config.Bind("Debug", "Force cigarettes left", -1,
