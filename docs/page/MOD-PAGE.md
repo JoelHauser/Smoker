@@ -33,9 +33,15 @@
 > - **Keep your gun up.** The cigarette stays in your lips while you move and fight, and your free hand takes a drag when it can.
 > - **No two cigarettes play out the same.** Three grips, four lighters, fifteen different draws and idles, three ways to get rid of it.
 >
-> It's a small thing. You lean on a wall at the edge of a raid, the lighter clicks, the flame lights up your hands for a second, and the smoke drifts off. That's the mod.
+> It's a small thing. The lighter clicks, the flame lights up your hands for a second, and the smoke drifts off. That's the mod.
 
 {.is-info}
+
+![Hands lit by a lighter at the foot of a dark stairwell](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/idea.jpg)
+
+I don't smoke, and I never have. But a cigarette in a quiet corner of a raid, waiting out the extract timer, is a vibe, and EFT never let you have one.
+
+So I built it, and it turned into the biggest thing I've made for SPT. Every hand pose, lid flip, flame and puff of smoke was made for this mod and checked frame by frame, so it looks like a person smoking and not a canned animation.
 
 ## What happens
 
@@ -59,8 +65,8 @@
 
 - **Getting rid of it.** A flick, a drop, or a toss to the side. Click while you smoke to throw it away early.
 - **One in a hundred is golden.** You'll know when you take it out.
-- **More than the game's own packs.** Smoker adds custom cigarette items of its own, each with its own pack and cigarette.
-- **It does something.** Each cigarette gives +3 energy, -0.5 hydration and three minutes of painkiller.
+- **It does something.** A regular cigarette gives +3 energy, -0.5 hydration and three minutes of painkiller.
+- **More than the game's own packs.** I made custom cigarettes for the mod, with different rarities, and some of them do different things to you.
 - **Mouth covered?** Raise your face shield or take off your mask first.
 
 ## Smoke with your weapon up
@@ -84,14 +90,6 @@ Prefer it the old way? Set **Default smoking mode** to WeaponLowered and the wea
 ## Anywhere you like
 
 ![Five more light-ups: a Zibbo in a tunnel, a Zibbo by a factory lamp, a disposable lighter in a forest, on cracked concrete, and over a fallen PMC](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/anywhere.jpg)
-
-## The idea
-
-![Hands lit by a lighter at the foot of a dark stairwell](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/idea.jpg)
-
-I don't smoke, and I never have. But leaning on a wall in a quiet corner of a raid, waiting out the extract timer with a cigarette, is a vibe, and EFT never let you have it.
-
-So I built it, and it turned into the biggest thing I've made for SPT. Every hand pose, lid flip, flame and puff of smoke was made for this mod and checked frame by frame, so it looks like a person smoking and not a canned animation.
 
 ![Smoke drifting past boxes toward a NO SMOKING sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/sign.webp)
 
@@ -130,7 +128,6 @@ In the F12 menu, under **Smoker**:
 
 - **General:** how long a cigarette lasts, how fast the animation plays, how loud smoking is, your default smoking mode, the keys above, whether to see what's left in the pack after each cigarette, and whether the camera follows the animation's head movement (off lets your Head Bobbing setting scale it).
 - **Visuals:** how bright the ember and the flame are, and how thick and bright the smoke is.
-- **Compatibility:** for a modded mask or helmet the mod gets wrong, list its item id here so you can smoke in it, or so it counts as covering your mouth.
 - **Debug:** for testing; leave it alone.
 
 On the server, `SPT_Runtime\user\mods\Smoker\config.json` holds the effects, the smoke length, whether a lighter is required (it isn't by default), and the pack types. Restart SPT after changing it. Your values are kept when the mod updates.

@@ -7,7 +7,8 @@ Every band stays inside y = 140..1404 of the 3440x1440 frame: the recordings car
 top-left corner and the game's "SPT 4.1.x | LOCAL | PvE" line runs below 1404. A strip with the stance HUD on its
 left edge starts at x = 200.
 Never use a shot that shows a custom pack copying a real brand (the Manchester, Gold Flake, American Spirit and
-Kentucky Ace packs are Joel's local items, not part of the mod). Needs ffmpeg with libwebp on PATH.
+Kentucky Ace packs are Joel's local items, not part of the mod). Only footage from 2026-12-04 on: the earlier
+recordings show the old animations. Needs ffmpeg with libwebp on PATH.
 """
 import argparse
 import os
@@ -24,8 +25,6 @@ GAP = 8                     # black line between stacked strips
 INK = (10, 10, 12)
 TOP_CLEAN, BOTTOM_CLEAN, W_FULL = 140, 1404, 3440
 
-C1 = "2026-12-02 19-24-36.mp4"     # Factory
-C2 = "2026-12-03 20-06-43.mp4"     # Customs
 C5 = "2026-12-04 10-45-37.mp4"     # an office, the NO SMOKING sign
 C7 = "2026-12-04 11-00-52.mp4"     # the Factory mural
 C9 = "2026-12-04 11-02-30.mp4"     # the dust beam
@@ -40,14 +39,13 @@ IMAGES = {
     "grips.jpg": [(("shot", "11-28-12"), 600, 1260, 0),       # pinched, Woods
                   (("shot", "11-28-53"), 520, 1180, 0)],      # V, Woods
     "burn.jpg": [(("frame", C7, 16.5), 300, 940, 0)],         # smoke rising past the mural
-    "armed.jpg": [(("frame", C1, 20.0), 700, 1404, 330),      # in the lips, rifle up, dark Factory offices
-                  (("shot", "10-37-59"), 820, 1404, 0),       # in the lips, rifle up, a ruined lobby
+    "armed.jpg": [(("shot", "10-37-59"), 820, 1404, 0),       # in the lips, rifle up, a ruined lobby
                   (("shot", "10-38-10"), 860, 1404, 0)],      # in the hand by the rifle
     "noair.jpg": [(("shot", "10-39-40"), 500, 1404, 0)],      # NO AIR, cigarette in hand
     "anywhere.jpg": [(("shot", "11-03-08"), 700, 1404, 300),  # Zibbo in a tunnel
-                     (("frame", C1, 10.6), 680, 1404, 200),   # Zibbo by the Factory lamp
+                     (("shot", "11-26-36"), 780, 1404, 0),    # Zibbo in the Woods
                      (("shot", "11-34-36"), 640, 1404, 0),    # disposable in the Woods
-                     (("frame", C2, 9.0), 760, 1404, 0),      # disposable on Customs concrete
+                     (("shot", "10-44-59"), 760, 1404, 0),    # Zibbo on the street, Streets
                      (("shot", "11-33-27"), 700, 1404, 0)],   # disposable over a fallen PMC
     "idea.jpg": [(("shot", "11-35-09"), 860, 1404, 0)],       # hands lit at the foot of a dark stairwell
 }
