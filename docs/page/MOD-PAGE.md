@@ -57,11 +57,9 @@ So I built it, and it turned into the biggest thing I've made for SPT. Every han
 
 - **Smoking it.** Between the fingers, pinched, or cupped with the lit end turned into your palm. A long draw with the elbow propped, a quick puff, a deep one held in. In between, your character taps the ash, looks at the ember, glances away.
 
-![A cigarette pinched, then held in a V, rifle in the other hand, in a forest](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/grips.jpg)
+![A cigarette pinched between gloved fingers, rifle in the other hand, in a forest](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/grips.jpg)
 
 - **It burns.** The cigarette burns down, the ash drops, and the coal brightens on every draw. The smoke is lit by the world around you: grey in daylight, almost gone in the dark.
-
-![A thread of smoke rising past a painted mural on a brick wall](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/burn.jpg)
 
 - **Getting rid of it.** A flick, a drop, or a toss to the side. Click while you smoke to throw it away early.
 - **One in a hundred is golden.** You'll know when you take it out.
