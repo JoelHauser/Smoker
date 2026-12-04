@@ -57,7 +57,7 @@ So I built it, and it turned into the biggest thing I've made for SPT. Every han
 
 - **Smoking it.** Between the fingers, pinched, or cupped with the lit end turned into your palm. A long draw with the elbow propped, a quick puff, a deep one held in. In between, your character taps the ash, looks at the ember, glances away.
 
-![A cigarette pinched between gloved fingers, rifle in the other hand, in a forest](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/grips.jpg)
+![A cigarette pinched between gloved fingers, rifle in the other hand, in a forest](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/grip.jpg)
 
 - **It burns.** The cigarette burns down, the ash drops, and the coal brightens on every draw. The smoke is lit by the world around you: grey in daylight, almost gone in the dark.
 
@@ -133,7 +133,7 @@ On the server, `SPT_Runtime\user\mods\Smoker\config.json` holds the effects, the
 ### Compatibility
 
 - **[Project Fika](https://sp-mod.com/mod/2326/project-fika):** supported, not fully tested yet. Other players see you smoke, with one hold for the whole cigarette, and don't see the cigarette while your weapon is up.
-- **[SPT Stance Overhaul](https://sp-mod.com/mod/3136/spt-stance-overhaul):** supported, not yet tested in a raid. With your weapon up, your hand only leaves it in a relaxed stance (none, low ready or patrol), and changing stance puts the cigarette back in your lips. Smoker doesn't need it.
+- **[SPT Stance Overhaul](https://sp-mod.com/mod/3136/spt-stance-overhaul):** supported and tested in a raid. With your weapon up, your hand only leaves it in a relaxed stance (none, low ready or patrol), and changing stance puts the cigarette back in your lips. Smoker doesn't need it.
 
 ### Good to know
 

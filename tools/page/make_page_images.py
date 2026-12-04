@@ -35,7 +35,7 @@ IMAGES = {
                    (("shot", "10-39-36"), 760, 1404, 0),      # SurvL under the NO AIR sign, Streets
                    (("shot", "10-21-14"), 820, 1404, 0)],     # disposable in a dark room
     "pack.jpg": [(("frame", C5, 8.0), 760, 1404, 200)],       # the pack open, one tapped up
-    "grips.jpg": [(("shot", "11-28-12"), 600, 1260, 0)],      # pinched, Woods
+    "grip.jpg": [(("shot", "11-28-12"), 600, 1260, 0)],       # pinched, Woods (renamed from grips.jpg so caches drop the two-strip one)
     "armed.jpg": [(("shot", "10-37-59"), 820, 1404, 0),       # in the lips, rifle up, a ruined lobby
                   (("shot", "10-38-10"), 860, 1404, 0)],      # in the hand by the rifle
     "noair.jpg": [(("shot", "10-39-40"), 500, 1404, 0)],      # NO AIR, cigarette in hand
