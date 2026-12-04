@@ -241,6 +241,7 @@ namespace Smoker.Client
         private PackShape.Box _box;
         private Mesh _bodyCrush, _lidCrush;
         private Vector3[] _bodyFrom, _lidFrom, _bodyTo, _lidTo;
+        private bool[] _bodyCard, _lidCard;         // the vertices of the card inside (PackCrush.Card)
         private int _seed;
         private float _crushNow;
 
@@ -284,6 +285,8 @@ namespace Smoker.Client
             _lidCrush = CrushMesh(fine.Lid, "lid");
             _bodyFrom = _bodyCrush.vertices;
             _lidFrom = _lidCrush.vertices;
+            _bodyCard = Card(_bodyCrush);
+            _lidCard = Card(_lidCrush);
             _bodyTo = new Vector3[_bodyFrom.Length];
             _lidTo = new Vector3[_lidFrom.Length];
             body.GetComponent<MeshFilter>().sharedMesh = _bodyCrush;
@@ -317,16 +320,31 @@ namespace Smoker.Client
             _crushNow = c;
             for (var i = 0; i < _bodyFrom.Length; i++)
             {
-                _bodyTo[i] = Crushed(_bodyFrom[i]);
+                _bodyTo[i] = Crushed(_bodyFrom[i], _bodyCard[i]);
             }
 
             Apply(_bodyCrush, _bodyTo);
             BendLid();
         }
 
-        private Vector3 Crushed(Vector3 p)
+        private static bool[] Card(Mesh mesh)
         {
-            var q = PackCrush.Crushed(new CigaretteArt.V3(p.x, p.y, p.z), _crushNow, _box, _seed);
+            var card = new bool[mesh.vertexCount];
+            for (var s = 1; s < mesh.subMeshCount; s++)
+            {
+                foreach (var i in mesh.GetIndices(s))
+                {
+                    card[i] = true;
+                }
+            }
+
+            return card;
+        }
+
+        private Vector3 Crushed(Vector3 p, bool card)
+        {
+            var v = new CigaretteArt.V3(p.x, p.y, p.z);
+            var q = PackCrush.Crushed(card ? PackCrush.Card(v, _crushNow, _box) : v, _crushNow, _box, _seed);
             return new Vector3(q.X, q.Y, q.Z);
         }
 
@@ -344,7 +362,7 @@ namespace Smoker.Client
             var hinge = new Vector3(h.X, h.Y, h.Z);
             for (var i = 0; i < _lidFrom.Length; i++)
             {
-                _lidTo[i] = back * (Crushed(hinge + turn * _lidFrom[i]) - hinge);
+                _lidTo[i] = back * (Crushed(hinge + turn * _lidFrom[i], _lidCard[i]) - hinge);
             }
 
             Apply(_lidCrush, _lidTo);

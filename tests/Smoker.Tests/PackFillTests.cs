@@ -255,10 +255,18 @@ namespace Smoker.Tests
                 }
 
                 Assert.True(flipped < t.Count / 3 / 100, $"seed {seed}: {flipped} of {t.Count / 3} triangles turned over");
-                // smaller every way, most across, and not a scale: the side panels fold in more at the middle of their depth
+                // not a scale: the side panels fold in more at the middle of their depth
                 float Span(Func<CigaretteArt.V3, float> f) => crushed.Max(f) - crushed.Min(f);
-                Assert.InRange(Span(p => p.X) / b.Width, 0.45f, 0.92f);
-                Assert.InRange(Span(p => p.Z) / b.Height, 0.70f, 1.02f);
+                // the mouth keeps its size, the middle is squeezed in (Joel's photos)
+                float Across(float z)
+                {
+                    var at = Enumerable.Range(0, fine.Count).Where(i => Math.Abs(fine.At(i).Z - z) < 0.003f).Select(i => crushed[i].X).ToArray();
+                    return (at.Max() - at.Min()) / b.Width;
+                }
+
+                Assert.InRange(Across(-0.028f), 0.80f, 1.05f);
+                Assert.InRange(Across(0.020f), 0.30f, 0.65f);
+                Assert.InRange(Span(p => p.Z) / b.Height, 0.60f, 1.02f);
                 var cy = (b.Y0 + b.Y1) / 2f;
                 var midSide = PackCrush.Crushed(new CigaretteArt.V3(b.X1, cy, 0.01f), 1f, b, seed);
                 var edgeSide = PackCrush.Crushed(new CigaretteArt.V3(b.X1, b.Y0, 0.01f), 1f, b, seed);
@@ -333,11 +341,13 @@ namespace Smoker.Tests
                 return m.Groups[1].Value.Split(',').Select(x => double.Parse(x.Trim(), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             }
 
-            Assert.Equal(new double[] { PackCrush.Across, PackCrush.Sides, PackCrush.Bow, PackCrush.Deep, PackCrush.Shorter },
-                         Line("ACROSS, SIDES, BOW, DEEP, SHORTER"), new Close());
-            Assert.Equal(new double[] { PackCrush.BendDegrees, PackCrush.TwistDegrees, PackCrush.Lean, PackCrush.LidPinch },
-                         Line("BEND_DEGREES, TWIST_DEGREES, LEAN, LID_PINCH"), new Close());
+            Assert.Equal(new double[] { PackCrush.Across, PackCrush.Sides, PackCrush.Bow, PackCrush.Deep, PackCrush.Shorter, PackCrush.TowardThumb },
+                         Line("ACROSS, SIDES, BOW, DEEP, SHORTER, TOWARD_THUMB"), new Close());
+            Assert.Equal(new double[] { PackCrush.BendDegrees, PackCrush.TwistDegrees, PackCrush.Lean, PackCrush.Slide },
+                         Line("BEND_DEGREES, TWIST_DEGREES, LEAN, SLIDE"), new Close());
             Assert.Equal(new double[] { PackCrush.GripAt, PackCrush.GripWidth }, Line("GRIP_AT, GRIP_WIDTH"), new Close());
+            Assert.Equal(new double[] { PackCrush.FoldRoom }, Line("FOLD_ROOM"), new Close());
+            Assert.Equal(new double[] { PackCrush.CardIn }, Line("CARD_IN"), new Close());
             Assert.Equal(new double[] { PackCrush.CreaseDepth, PackCrush.Creases }, Line("CREASE_DEPTH, CREASES"), new Close());
         }
 

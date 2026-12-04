@@ -47,7 +47,8 @@ public sealed class PackConfig
 
     public string UsePrefab { get; set; } = "assets/content/weapons/usable_items/item_food_snacker_beef/item_food_snacker_beef_container.bundle";
 
-    public string ItemSound { get; set; } = "food_snack";
+    /// <summary>The sound of moving a pack about the inventory (the game's ItemSound). Empty: the pack's own (a cigarette pack's, "generic").</summary>
+    public string ItemSound { get; set; } = "";
 
     public double EnergyPerCigarette { get; set; } = 3;
     public double HydrationPerCigarette { get; set; } = -0.5;

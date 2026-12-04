@@ -231,7 +231,7 @@ namespace Smoker.Client
             var light = SessionGrip.Clip(ClipLibrary.LightFor(toolClip, grip, golden), grip);
             if (golden && ClipLibrary.Has(light + ClipLibrary.GoldenSuffix))
             {
-                light += ClipLibrary.GoldenSuffix;
+                light = ClipLibrary.GoldenFor(light);
             }
 
             light = ClipLibrary.WithPackStart(light);

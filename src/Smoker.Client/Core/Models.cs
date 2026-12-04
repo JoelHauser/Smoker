@@ -28,6 +28,7 @@ namespace Smoker.Client
         public string BandColor;
         public string TobaccoTexture;                // the cut tobacco in the unlit end
         public bool CigaretteGloss;                  // the cigarette's art carries its gloss in its alpha
+        public string BackgroundColor;               // #RRGGBB behind the item in the inventory (ItemBackground)
         public string VariantId = "";
         public float? DurationScale;                 // x the smoke's length (burn rate)
         public bool? RequireLighter;                 // overrides packs.requireLighter

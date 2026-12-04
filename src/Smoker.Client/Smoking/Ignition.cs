@@ -167,10 +167,10 @@ namespace Smoker.Client
             return (Tool.Disposable, "no supported lighter carried");
         }
 
-        /// <summary>Real seconds the golden light-up's reveal and toss add (tools/clips/golden.py LENGTH, 8.88 clip s, at
+        /// <summary>Real seconds the golden light-up's reveal and toss add (tools/clips/golden.py LENGTH, 8.30 clip s, at
         /// the animation pace, plus a margin; it assumed 0.85 as the slowest while F12 allows 0.6): the game's use time is lengthened by this much so the
         /// smoking after the light-up is as long as a normal cigarette's.</summary>
-        public static float GoldenExtraSeconds(float pace) => (8.88f - GoldenCut) / Math.Max(pace, 0.6f) + 0.3f;
+        public static float GoldenExtraSeconds(float pace) => (8.30f - GoldenCut) / Math.Max(pace, 0.6f) + 0.3f;
 
         /// <summary>The reveal's opening (the hand letting go) that a golden light-up behind a pack skips (pack.py GOLD_CUT).</summary>
         public const float GoldenCut = 0.60f;
@@ -184,7 +184,7 @@ namespace Smoker.Client
 
         /// <summary>The same for the last cigarette's start (pack.py LAST_STOWED): the mouth start, then the empty pack crumpled and
         /// thrown before the light-up.</summary>
-        public const float LastSeconds = 4.273333f;
+        public const float LastSeconds = 4.673333f;
 
         /// <summary>How much longer a smoke's use runs for the pack startup (game seconds at this pace).</summary>
         public static float PackExtraSeconds(float pace, bool pull = false, bool last = false) =>

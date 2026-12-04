@@ -1505,7 +1505,7 @@ class Classic(Style):
     DISCARDS = ("flick", "roll", "side")
     PACE = 0.9                                          # F12 Animation pace default (game s = clip s / PACE)
     # kind -> times: gathered, let go, run on, settled
-    DISCARD_TIMES = {0: (0.40, 16 / 30.0, 0.70, 0.82), 1: (0.40, 17 / 30.0, 0.76, 0.88), 2: (0.46, 18 / 30.0, 0.80, 0.92)}
+    DISCARD_TIMES = {0: (0.40, 16 / 30.0, 0.70), 1: (0.40, 17 / 30.0, 0.76), 2: (0.46, 18 / 30.0, 0.80)}
     # (kind, grip) -> (flex, dev, twist, move) of the relaxed pose at: gathered, let go, run on; camera frame moves (m)
     DISCARD_POSES = {
         (0, "v"): ((-17, 0, 0, (0.0, 0.016, -0.014)), (7, -3, -3, (0.004, 0.014, 0.016)), (20, -5, -6, (0.008, 0.003, 0.028))),
@@ -1526,20 +1526,21 @@ class Classic(Style):
                       (2, "cupped"): ((0.25, 0.95, 1.5), 220.0)}
 
     def flick(self, kind=0):
-        length = 2.6
+        length = 2.0                                # (SmokeEvents.DiscardLeadClip is 88% of it)
         relax, g = self.relax, self.held_grip
         cig_grip, cig_curls, cig_spread, cig_ty = self.hold()
         open_curls, open_spread, open_ty = self.hold_open()
-        down = 1.95                                 # out of view on the entry pose by here
-        gathered, release, run_on, settled = self.DISCARD_TIMES[kind]
+        # (2026-12-03 raid, "stuck in the release pose": a settling key 0.12 s after the run-on had the palm at 1-16 cm/s for half a second in
+        # every variant, and the way down took 1.1 s more: it runs on, turns and goes)
+        down = 1.45                                 # out of view on the entry pose by here
+        gathered, release, run_on = self.DISCARD_TIMES[kind]
         pose = lambda p: turned(relax, flex=p[0], dev=p[1], twist=p[2], move=p[3])
         cock, let, follow = (pose(p) for p in self.DISCARD_POSES[(kind, g)])
         # run on from the speed it let go at: "in" ends at twice its average speed, "out" starts at twice its own
-        settle = with_(follow, move=(0.0, -0.012, -0.008))
         keys = [key(0.0, relax), key(0.06, relax), key(gathered, cock, "arm"), key(release, let, "in"), key(run_on, follow, "out"),
-                key(settled, settle), key(down, self.entry_r, "arm"), key(length, self.entry_r)]
+                key(down, self.entry_r, "arm"), key(length, self.entry_r)]
         right = Track(keys)
-        left = Track([key(1.0, self.rest_l), key(down, self.entry_l, "arm"), key(length, self.entry_l)])
+        left = Track([key(run_on, self.rest_l), key(down, self.entry_l, "arm"), key(length, self.entry_l)])
         rig = self.rig
         PIV = 0.042                                 # ThrownCigarette.FlightPivot: the point the launch is given at
 
@@ -1599,7 +1600,7 @@ class Classic(Style):
         def frame(t):
             h = right.at(t)
             u = ease((t - release) / 0.09, "out") if t > release else 0.0
-            o = ease((t - settled) / (down - settled)) if t > settled else 0.0
+            o = ease((t - run_on) / (down - run_on)) if t > run_on else 0.0
             f = finger(t)
             base = {d: tuple(np.asarray(c, float)) for d, c in lerp_curls(lerp_curls(cig_curls, parted, u), open_curls, o).items()}
             if f:
@@ -1609,7 +1610,7 @@ class Classic(Style):
             h = with_(h, curls=base, thumb_y=ty + (open_ty - ty) * o)
             sp = {k: cig_spread.get(k, 0) + (parted_sp.get(k, 0) - cig_spread.get(k, 0)) * u for k in set(cig_spread) | set(parted_sp)}
             h.spreads = {k: v + (open_spread.get(k, 0) - v) * o for k, v in sp.items()}
-            l_ = self.breathe_l(t, (0.0, 1.0)) if t < 1.0 else left.at(t)
+            l_ = self.breathe_l(t, (0.0, run_on)) if t < run_on else left.at(t)
             return ({"R": h, "L": l_}, {"cigarette": ("hand", "R", grip_at(t))},
                     {"cigarette": t < release - 1e-6, "lighter": False, "flame": False, "ember": True}, 0.0)
 

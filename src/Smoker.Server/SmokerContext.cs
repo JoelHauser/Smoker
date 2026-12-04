@@ -91,6 +91,12 @@ public sealed class SmokerContext
     public static List<string> Upgrade(SmokerConfig config)
     {
         var notes = new List<string>();
+        if (config.Packs is { ItemSound: "food_snack" })
+        {
+            config.Packs.ItemSound = "";          // (the old default: every pack sounded like food when moved)
+            notes.Add("packs.itemSound: the old default (food) is gone; packs keep their own sound when moved.");
+        }
+
         foreach (var v in config.Variants ?? [])
         {
             if (v != null && !v.Retired && RemovedDefaults.Any(r => r.Id == v.Id && string.Equals(r.ItemId, v.ItemId, StringComparison.OrdinalIgnoreCase)))

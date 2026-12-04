@@ -68,6 +68,9 @@ for _n in LAST_STARTS:
     for _g in GRIPS.values():
         VARIANTS[_n + _g + "_last"] = "smoker_start"
         VARIANTS[_n + _g + "_goldencig_last"] = "smoker_start"
+        for _k in ("_b", "_c"):
+            VARIANTS[_n + _g + "_last" + _k] = "smoker_start"           # (pack.LAST_KINDS)
+            VARIANTS[_n + _g + "_goldencig" + _k] = "smoker_start"      # (golden.KINDS, the mouth start)
 
 # the match light-ups: held back from release (Ignition.Supported, F12 "Experimental: matches"); --skip-matches keeps the
 # bundle's current curves for these instead of re-solving them (the slowest part of a build)
@@ -105,7 +108,7 @@ def clone_clips(env, objs, wanted):
 
 
 # what a light-up's name can end with after its grip: every one hands over to that grip's smoking clip
-JOIN_ENDS = ("", "_goldencig", "_pull", "_goldencig_pull", "_last", "_goldencig_last")
+JOIN_ENDS = ("", "_goldencig", "_pull", "_goldencig_pull", "_last", "_goldencig_last", "_last_b", "_last_c", "_goldencig_b", "_goldencig_c")
 
 
 def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
@@ -372,6 +375,17 @@ def main():
                     gclip = packer.build(gclip, gname, golden=True)
                     pack.register(style, gname, golden=True)
                 plan[n + suf + "_goldencig"] = ("smoker_start", gclip)
+                for kind in golden.KINDS[1:]:
+                    kname = n + suf + "_goldencig" + kind
+                    if kname not in VARIANTS or packer is None:
+                        continue
+                    g_ = surv_gold if st is surv_style else gold
+                    g_.kind = kind
+                    kclip = golden.golden_clip(st, g_, clip, kname, n + suf)
+                    g_.kind = ""
+                    merge_tables(style, surv_style)
+                    plan[kname] = ("smoker_start", packer.build(kclip, kname, golden=True))
+                    pack.register(style, kname, golden=True)
             # the pack startup in front of every light-up (after the golden one is made from the plain clip)
             if packer is not None:
                 print(f"  pack {n + suf} (+{pack.PULL_SUFFIX})", flush=True)
@@ -383,6 +397,13 @@ def main():
                     copy_tables(n + suf, n + suf + pack.LAST_SUFFIX)
                     plan[n + suf + pack.LAST_SUFFIX] = (base, packer.build(clip, n + suf + pack.LAST_SUFFIX, start="last"))
                     pack.register(style, n + suf + pack.LAST_SUFFIX, start="last")
+                    for kind in pack.LAST_KINDS[1:]:
+                        kname = n + suf + pack.LAST_SUFFIX + kind
+                        copy_tables(n + suf, kname)
+                        packer.kind = kind
+                        plan[kname] = (base, packer.build(clip, kname, start="last"))
+                        packer.kind = ""
+                        pack.register(style, kname, start="last")
                 clip = packer.build(clip, n + suf)
                 pack.register(style, n + suf)
             plan[n + suf] = (base, clip)

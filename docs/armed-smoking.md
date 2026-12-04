@@ -60,7 +60,7 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
 
 ## The light-up at the side of the mouth (2026-12-03, ArmedSide)
 
-Everything the clip carries hangs from the hands prefab's "weapon" bone. Armed, that bone is moved about the mouth (30 mm left, 10 deg) before the
+Everything the clip carries hangs from the hands prefab's "weapon" bone. Armed, that bone is moved about the mouth (34 mm left, not turned: the cigarette keeps its 7 deg to the right) before the
 arm IK reads the markers, easing in while the pack is opened, so hands, lighter, flame and cigarette stay as they are against each other, and the
 cigarette is left where it stays. The left hand goes back to the weapon once. If the side was never reached, the left hand moves it over (Adjust).
 Of 191 weapon containers it is inside 6 to 8 when aiming (straight ahead: 72).

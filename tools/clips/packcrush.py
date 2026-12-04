@@ -5,10 +5,15 @@ import math
 
 import numpy as np
 
-ACROSS, SIDES, BOW, DEEP, SHORTER = 0.50, 0.42, 0.30, 0.30, 0.16
-BEND_DEGREES, TWIST_DEGREES, LEAN, LID_PINCH = 22.0, 26.0, 0.18, 0.45
-GRIP_AT, GRIP_WIDTH = 0.18, 0.95
-CREASE_DEPTH, CREASES = 0.0042, 9
+# 2026-12-03 (Joel's photos of a crushed pack): not smaller all over. A fist closes on the body: there the front is driven in to the back and
+# the sides come in; the mouth, the open lid and the bottom edge keep their size, and the card between buckles in a few big flat folds. The
+# pack slides SLIDE down into the fist as it starts to close.
+ACROSS, SIDES, BOW, DEEP, SHORTER, TOWARD_THUMB = 0.50, 0.20, 0.06, 0.54, 0.08, 0.16
+BEND_DEGREES, TWIST_DEGREES, LEAN, SLIDE = 12.0, 8.0, 0.14, 0.012
+GRIP_AT, GRIP_WIDTH = 0.44, 0.80
+CREASE_DEPTH, CREASES = 0.0060, 5
+FOLD_ROOM = 0.012
+CARD_IN = 0.75
 
 
 def _rng(seed):
@@ -28,7 +33,7 @@ def folds(seed):
         ny = (next(r) * 2 - 1) * 0.6
         nz = next(r) * 2 - 1
         nl = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
-        freq = 22 + 40 * next(r)
+        freq = 12 + 18 * next(r)
         phase = next(r)
         amp = 0.4 + 0.6 * next(r)
         out.append((nx / nl, ny / nl, nz / nl, freq, phase, amp))
@@ -55,23 +60,26 @@ def crushed(P, c, box, seed):
     cx, cy, cz = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2
     hw, hd, hh = (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2
     u, v, w = (P[:, 0] - cx) / hw, (P[:, 1] - cy) / hd, (P[:, 2] - cz) / hh
-    g = np.exp(-((w - GRIP_AT) / GRIP_WIDTH) ** 2)
-    top = _smooth((-w - 0.35) / 0.65)
+    g = np.exp(-((w - GRIP_AT) / GRIP_WIDTH) ** 4)
     k = c * c * (3 - 2 * c)
-    x = u * (1 - k * (ACROSS * g + LID_PINCH * top)) - k * LEAN * g * (1 - v * v) * (u + 1) * 0.5
-    x = x - np.sign(u) * k * SIDES * (1 - v * v) * u * u * (g + 0.5 * top)
-    y = v * (1 - k * DEEP * (g + 0.3 * top)) + np.sign(v) * k * BOW * (1 - u * u) * v * v * g
+    # (the open lid stands outside the box: it goes with the mouth's edge, it isn't bent by the fist)
+    u_, v_ = np.clip(u, -1, 1), np.clip(v, -1, 1)
+    x = u * (1 - k * ACROSS * g) - k * LEAN * g * (1 - v_ * v_) * (u_ + 1) * 0.5
+    x = x - k * TOWARD_THUMB * g
+    x = x - np.sign(u) * k * SIDES * (1 - v_ * v_) * u_ * u_ * g
+    y = v + (1 - v_) * k * DEEP * g + np.sign(v) * k * BOW * (1 - u_ * u_) * v_ * v_ * g
     z = w * (1 - k * SHORTER)
-    o = np.stack([cx + x * hw, cy + y * hd, cz + z * hh], 1)
+    o = np.stack([cx + x * hw, cy + y * hd, cz + z * hh + SLIDE * _smooth(np.full(len(P), c / 0.4))], 1)
     crease = np.zeros(len(P))
     for fx, fy, fz, fr, ph, am in folds(seed):
         crease += am * _tri((P[:, 0] * fx + P[:, 1] * fy + P[:, 2] * fz) * fr + ph)
-    depth = k * CREASE_DEPTH * (0.45 + g + 0.6 * top) * crease / CREASES * 2.2
+    depth = k * CREASE_DEPTH * (0.12 + g) * crease / CREASES * 2.2
     o[:, 2] += 0.35 * depth * _tri(P[:, 0] * 31 + P[:, 1] * 17 + 0.3)
     rx, ry = o[:, 0] - cx, (o[:, 1] - cy) * 1.6
     rl = np.sqrt(rx * rx + ry * ry)
     ok = rl > 1e-5
     rl = np.where(ok, rl, 1.0)
+    depth = depth * np.minimum(1.0, rl / FOLD_ROOM)
     o[:, 0] += np.where(ok, -rx / rl * depth, 0)
     o[:, 1] += np.where(ok, -ry / rl * 0.7 * depth, 0)
     tw = k * math.radians(TWIST_DEGREES) * (w - GRIP_AT) * 0.5
@@ -80,6 +88,17 @@ def crushed(P, c, box, seed):
     a = k * math.radians(BEND_DEGREES) * (w - GRIP_AT) * 0.5
     dz, dy = o[:, 2] - (cz + GRIP_AT * hh), o[:, 1] - cy
     return np.stack([o[:, 0], cy + dy * np.cos(a) - dz * np.sin(a), cz + GRIP_AT * hh + dy * np.sin(a) + dz * np.cos(a)], 1)
+
+
+def card(P, c, box, seed):
+    """Where a point of the card inside starts from (PackCrush.Card): drawn in toward the axis where the fist is, so no fold shows it."""
+    P = np.array(P, float)
+    x0, x1, y0, y1, z0, z1 = box
+    w = (P[:, 2] - (z0 + z1) / 2) / ((z1 - z0) / 2)
+    q = 1 - CARD_IN * _smooth(np.full(len(P), c / 0.5)) * np.exp(-((w - GRIP_AT) / GRIP_WIDTH) ** 4)
+    P[:, 0] = (x0 + x1) / 2 + (P[:, 0] - (x0 + x1) / 2) * q
+    P[:, 1] = (y0 + y1) / 2 + (P[:, 1] - (y0 + y1) / 2) * q
+    return P
 
 
 def obj_points(path):

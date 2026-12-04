@@ -174,6 +174,7 @@ public sealed class SmokerDatabase(
         BandColor = string.IsNullOrEmpty(v.Look?.BandColor) ? null : v.Look.BandColor,
         TobaccoTexture = string.IsNullOrEmpty(v.Look?.TobaccoTexture) ? null : v.Look.TobaccoTexture,
         CigaretteGloss = v.Look?.CigaretteGloss ?? false,
+        BackgroundColor = Variants.IsHexColor(v.Item?.BackgroundColor) ? v.Item!.BackgroundColor : null,
         DurationScale = v.Gameplay?.DurationScale,
         RequireLighter = v.Gameplay?.RequireLighter,
     };

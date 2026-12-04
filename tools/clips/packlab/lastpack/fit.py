@@ -21,6 +21,7 @@ def part(c):
     out = []
     for n in ('pack_body', 'pack_lid'):
         v, t = OBJ[n]
+        v = v + K.HINGE if n == 'pack_lid' else v         # (the lid's mesh is about its hinge: without this it lay across the index, 2026-12-03)
         t = t[t[:, 3] == 0][:, :3]           # the outer walls (the lid shut): one closed surface
         tri = v[t]
         for _ in range(4):
