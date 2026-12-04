@@ -83,7 +83,7 @@ You don't have to choose between a cigarette and a gun. Light up, and the cigare
 
 ![A cigarette in hand under a NO AIR sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/noair.jpg)
 
-Prefer it the old way? Set **Default smoking mode** to WeaponLowered and the weapon stays away for the whole cigarette. Without a gun in your hands, or with it on your left shoulder or mounted, you always smoke that way.
+Rather put the gun away while you smoke? Switch **Default smoking mode** to WeaponLowered in F12.
 
 ## Anywhere you like
 
