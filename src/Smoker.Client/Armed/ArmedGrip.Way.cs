@@ -27,6 +27,14 @@ namespace Smoker.Client
         /// on the way and the sleeve swings across the view.</summary>
         public static readonly Vector3[] Elbow = { new Vector3(-0.20f, -0.50f, -0.40f), Vector3.zero, Vector3.zero };
 
+        /// <summary>The pinch's and the cupped grip's elbow while the hand is out for a look (Elbow is zero for them: the weapon's own goal,
+        /// at the handguard). With that goal the arm lifts the hand to the face with the elbow forward, and the wrist folds to present the
+        /// cigarette (Joel 2026-12-04: "bent almost 90 degrees"; cupped: flex 42 / deviation 36 toward the handguard, 66 out to the side).
+        /// This is the bend direction the look poses were fitted with (.work/pass10/inspect_fit3.py, hint (-0.4, -0.9, 0.2)): down and a
+        /// little out, the forearm doing the turning; the wrist at the fitted look is pinch 6 / 13 / 46 (twist), cupped -2 / 18 / 9
+        /// (.work/pass15/elbow15_1.log, _2.log). Blended in on the way out and back (ArmedSmoke.SteerElbow).</summary>
+        public static readonly Vector3[] LookElbow = { Vector3.zero, new Vector3(-0.20f, -0.45f, 0.10f), new Vector3(-0.20f, -0.45f, 0.10f) };
+
         /// <summary>How far toward Open the fingers are by the time the hand stands off (0: they stay just off the cigarette).</summary>
         public static readonly float[] Relaxed = { 0f, 0.5f, 0.5f };
 

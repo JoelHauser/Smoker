@@ -89,7 +89,19 @@ namespace Smoker.Client
                 {
                     if (player.IsYourPlayer)
                     {
+                        StartTimer.Begin();
+                        // the pack start (mouth / pull / last) is rolled here, before the clip is picked: the game applies the item
+                        // (SmokePatch) only once these hands spawn
+                        ClipLibrary.RollPackStart(item);
+                        if (SmokerPlugin.DebugLog.Value)
+                        {
+                            SmokerPlugin.Log.LogInfo($"Smoker: the pack has {ClipLibrary.LeftOf(item)} (this one counted): " +
+                                                     $"{(ClipLibrary.Last ? $"the last: crumpled after it ({(ClipLibrary.LastKind.Length == 0 ? "plain" : ClipLibrary.LastKind)})" : ClipLibrary.Pull ? "pulled out" : "to the mouth")}");
+                        }
+
+                        StartTimer.Mark("roll");
                         FirstPerson(controller, prefab, instance, animator, player);
+                        StartTimer.End();
                     }
                     else
                     {
@@ -131,7 +143,9 @@ namespace Smoker.Client
 
             var cigarette = Attach(instance, cigaretteCarrier, PropKit.Cigarette, PropLayout.Cigarette, true);
             var lighter = Attach(instance, lighterCarrier, PropKit.Lighter, PropLayout.Lighter, true);
+            StartTimer.Mark("props");
             GameModels.DressLighter(lighter);
+            StartTimer.Mark("lighter model");
             var head = Hierarchy.Find(root, CameraBone);
             var exhale = head != null ? Attach(instance, head, PropKit.Exhale, PropLayout.Exhale, false) : null;
             ShowSnack(instance, false);
@@ -145,8 +159,16 @@ namespace Smoker.Client
             var seed = SeedOf(controller.Item);
             var wear = WearOf(seed);
             var golden = Ignition.IsGolden(controller.Item, true);
+            StartTimer.Mark("look");
             ToolLook.ApplyBrand(cigarette, brand, variant, opaque, wear);
+            StartTimer.Mark("brand");
             ToolLook.ApplyGolden(cigarette, golden, opaque, wear);
+            StartTimer.Mark("golden");
+            StartTimer.What($"{brand}{(variant != null ? "/" + controller.Item?.TemplateId : "")}");
+            if (golden)
+            {
+                StartTimer.What("golden");
+            }
 
             // the pack it comes out of: the item in use (its own model, material and art), as many in it as it really has (read now,
             // from the item, whatever made the hands again), dressed as the one taken; a golden one is the hands' own cigarette, gold
@@ -176,13 +198,22 @@ namespace Smoker.Client
                 (tool, toolClip) = (Tool.Disposable, null);
             }
 
+            StartTimer.Mark("pack");
             var rig = ToolLook.Dress(lighter, tool, opaque, PropLayout.FlamePosition);
+            StartTimer.Mark("tool");
+            StartTimer.What(tool.ToString());
             if (tool != Tool.Disposable && !Ignition.IsMatch(tool) && rig == null)
             {
                 (tool, toolClip) = (Tool.Disposable, null);
             }
 
-            var grip = Grips.For(Ignition.CigaretteKey(controller.Item), (int)SmokerPlugin.ForceGrip.Value - 1, Ignition.IsMatch(tool));
+            var armed = ArmedSmoke.IsPlanned(controller.Item);
+            var grip = Grips.For(Ignition.CigaretteKey(controller.Item), (int)SmokerPlugin.ForceGrip.Value - 1, Ignition.IsMatch(tool), armed);
+            if (armed && SmokerPlugin.ForceGrip.Value == GripChoice.V)
+            {
+                SmokerPlugin.Log.LogInfo("Smoker: armed smoking has no V grip: the pinch instead (F12 Force grip V applies to smoking without the weapon)");
+            }
+
             if (grip != 0 && (!ClipLibrary.Has(ClipLibrary.SmokeClips[grip]) || !ClipLibrary.Has(SessionGrip.Clip(toolClip ?? ClipLibrary.LightClips[0], grip))))
             {
                 SmokerPlugin.Log.LogWarning($"Smoker: the bundle has no {SessionGrip.Clip(toolClip ?? ClipLibrary.LightClips[0], grip)}: holding it in the V");
@@ -217,9 +248,11 @@ namespace Smoker.Client
             events.Armed = ArmedSmoke.IsPlanned(controller.Item);
             events.CarryBone = Hierarchy.Find(root, ItemBone);
             events.BeginSmoke();
+            StartTimer.Mark("begin smoke");
 
             SnackSounds.Set(prefab, true);
             events.Measure(player, cigarette, lighter, Hierarchy.Find(root, RightMarker), Hierarchy.Find(root, LeftMarker));
+            StartTimer.Mark("measure");
 
             var original = prefab.AnimatorController;
             if (original == null)
@@ -235,6 +268,7 @@ namespace Smoker.Client
             }
 
             light = ClipLibrary.WithPackStart(light);
+            ClipLibrary.Chosen = light;
 
             var discard = SessionGrip.Clip(ClipLibrary.Discard(), grip);
             if (SmokerPlugin.DebugLog.Value)
@@ -242,8 +276,11 @@ namespace Smoker.Client
                 SmokerPlugin.Log.LogInfo($"Smoker: a {(golden ? "GOLDEN " : "")}{brand} cigarette, lit with the {tool} ({why}): {light}; held {events.SmokeClipName}; ends with {discard}");
             }
 
-            Play(prefab, animator,
-                ClipLibrary.OverrideFor(original, light, discard, events.SmokeClipName, SessionGrip.Clip(ClipLibrary.Lower, grip)), player);
+            StartTimer.What($"{light}+{discard}");
+            var over = ClipLibrary.OverrideFor(original, light, discard, events.SmokeClipName, SessionGrip.Clip(ClipLibrary.Lower, grip));
+            StartTimer.Mark("override");
+            Play(prefab, animator, over, player);
+            StartTimer.Mark("play");
         }
 
         private static void ThirdPerson(Player.MedsController controller, WeaponPrefab prefab, GameObject instance, Player player)

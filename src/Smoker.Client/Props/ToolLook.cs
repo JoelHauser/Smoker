@@ -180,6 +180,7 @@ namespace Smoker.Client
 
                 Set(cigarette, "Paper", _golden[0]);
                 Set(cigarette, "Filter", GoldenFilter(wear));
+                Set(cigarette, "FilterStain", _golden[3]);      // the end too: no white butt on the gold
                 Set(cigarette, "Band", _golden[2]);
             }
             catch (Exception ex)
@@ -231,6 +232,7 @@ namespace Smoker.Client
                     CigaretteLook.Tex("paper_gold_normal", CigaretteArt.GoldPaperNormal, false, true)),
                 Gold("filter_gold_game", CigaretteLook.Tex("filter_gold_game", () => CigaretteArt.GoldFilter(true)), flat),
                 CigaretteLook.Clone(opaque, "band_gold", CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true), new Color(0.10f, 0.08f, 0.05f), 0.6f, 0.3f),
+                Gold("filter_end_gold_game", CigaretteLook.Tex("filter_end_gold_game", () => CigaretteArt.GoldFilterEnd(true)), flat),
             };
         }
 
@@ -240,6 +242,7 @@ namespace Smoker.Client
             CigaretteLook.Clone(opaque, "paper_gold", CigaretteLook.Tex("paper_gold", () => CigaretteArt.GoldPaper(false)), Color.white, 0.82f, 0.95f),
             CigaretteLook.Clone(opaque, "filter_gold", CigaretteLook.Tex("filter_gold", () => CigaretteArt.GoldFilter(false)), Color.white, 0.62f, 0.75f),
             CigaretteLook.Clone(opaque, "band_gold", CigaretteLook.Tex("plastic", CigaretteArt.Plastic, true), new Color(0.10f, 0.08f, 0.05f), 0.6f, 0.3f),
+            CigaretteLook.Clone(opaque, "filter_end_gold", CigaretteLook.Tex("filter_end_gold", () => CigaretteArt.GoldFilterEnd(false)), Color.white, 0.30f, 0.35f),
         };
 
         private static void Set(Transform root, string part, Material m)

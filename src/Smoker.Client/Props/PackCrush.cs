@@ -20,10 +20,10 @@ namespace Smoker.Client
         // --- the field (fractions of the half sizes unless named) ---------------------------------------------------------------
         // 2026-12-03 (Joel's photos of a crushed pack): not smaller all over. Under the fist the front is driven in to the back and the sides come
         // in; the mouth, the open lid and the bottom edge keep their size and the card between buckles in a few big flat folds.
-        public const float Across = 0.50f;         // the width taken in where the fist closes
+        public const float Across = 0.60f;         // the width taken in where the fist closes
         public const float Sides = 0.20f;          // the side panels' fold in, at the middle of their depth
         public const float Bow = 0.06f;            // front and back bow out where the sides fold
-        public const float Deep = 0.54f;           // the depth taken in, all of it from the front: the back stays on the palm
+        public const float Deep = 0.68f;           // the depth taken in, all of it from the front: the back stays on the palm
         public const float Shorter = 0.08f;        // the length
         public const float TowardThumb = 0.16f;    // the fingers' side goes in further than the thumb's
         public const float BendDegrees = 12f;      // end to end, about x

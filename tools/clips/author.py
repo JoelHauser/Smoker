@@ -35,9 +35,10 @@ def event(time, name, data="", number=0):
 
 # variant clips added to the bundle, and the clip each is cloned from (same bindings)
 TOOL_STARTS = {"smoker_start_zibbo": "zibbo", "smoker_start_surv": "surv", "smoker_start_match": "match",
-               "smoker_start_hunt": "hunt", "smoker_start_zibbo_b": "zibbo", "smoker_start_surv_b": "surv"}
-# (_b: two flicks, the first a dud; a golden cigarette is lit with the single flick on these)
-NO_GOLD = ("smoker_start_zibbo_b", "smoker_start_surv_b")
+               "smoker_start_hunt": "hunt", "smoker_start_zibbo_b": "zibbo", "smoker_start_surv_b": "surv",
+               "smoker_start_zibbo_o": "zibbo", "smoker_start_surv_o": "surv"}
+# (_b: two flicks, the first a dud; _o: open, no shield (Joel 2026-12-04); a golden cigarette is lit with the single shielded flick on these)
+NO_GOLD = ("smoker_start_zibbo_b", "smoker_start_surv_b", "smoker_start_zibbo_o", "smoker_start_surv_o")
 # the golden cigarette's light-ups (golden.py): every light-up again with the reveal and twirl inserted
 LIGHT_STARTS = ["smoker_start", "smoker_start_b", "smoker_start_c"] + list(TOOL_STARTS)
 GOLD = {n + "_goldencig": n for n in LIGHT_STARTS if n not in NO_GOLD}
@@ -188,7 +189,7 @@ def continuity(rest, parent, chans, built, style, shipped_start, shipped_chans):
 
 # the SurvL's light-ups (and their goldens) are built by a second style made at style_classic.LIP_DIR_SURV (Joel, 2026-12-02:
 # the others' cigarette lies steeper, LIP_DIR_LIGHT; the SurvL's fits break there)
-SURV_STARTS = ("smoker_start_surv", "smoker_start_surv_b")
+SURV_STARTS = ("smoker_start_surv", "smoker_start_surv_b", "smoker_start_surv_o")
 STYLE_TABLES = ("reports", "lips_window", "contact_times", "moments", "timelines", "tracks", "tool_grips")
 
 
@@ -241,6 +242,7 @@ def tool_plan(style, args, matches=True, surv_style=None):
         want -= set(MATCH_CLIPS)
     makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": surv.start_surv,
               "smoker_start_zibbo_b": lambda: style.start_zibbo(double=True), "smoker_start_surv_b": lambda: surv.start_surv(double=True),
+              "smoker_start_zibbo_o": lambda: style.start_zibbo(open_=True), "smoker_start_surv_o": lambda: surv.start_surv(open_=True),
               "smoker_start_match": style.start_match, "smoker_start_hunt": lambda: style.start_match(hunt=True)}
     out = {}
     for name in TOOL_STARTS:
@@ -280,7 +282,13 @@ def main():
                     "clips (a stage-3 check in minutes instead of ~15)")
     ap.add_argument("--no-pack", action="store_true", help="build the light-ups without the pack startup (pack.py)")
     ap.add_argument("--art", required=True, help="tools/art output folder (tools.json: the ignition tools' geometry; OBJs for previews)")
+    ap.add_argument("--grips", help="split build (split_build.py): build only these grips' clips (comma-separated: v, pinch, cupped)")
+    ap.add_argument("--emit", help="split build: save the clips built here (raw curves, events, reports) to this file and stop")
+    ap.add_argument("--gather", help="split build: comma-separated --emit files; check, dump and write them as one build (no fitting here)")
     args = ap.parse_args()
+    if args.gather and (args.emit or args.grips or args.preview or args.views or args.audit or args.light_audit or args.contact
+                        or args.closeups or args.framing or args.lightups_only):
+        sys.exit("--gather only checks, dumps and writes what the workers built")
     import stall
     stall.arm(args.stall_minutes)
 
@@ -305,6 +313,8 @@ def main():
     ref_name = "smoker_smoke_1"
     ref = rigfk.Pose(rest, parent, chans[ref_name], decoded[ref_name][1].copy())
     rig = choreo.Rig(rest, parent, ref, 0)
+    if args.gather:
+        return finish(args, rest, parent, rig, env, objs, chans, decoded, *gathered(args.gather))
     # the tools' grips and contacts are fitted on the game's glove meshes (the thickest tops': handset.FIT)
     import grasp
     import handset
@@ -335,8 +345,14 @@ def main():
     import golden
     gold = golden.Golden(style)
     surv_gold = golden.Golden(surv_style) if surv_style is not None else gold
-    plan = {"smoker_abort": ("smoker_abort", style.abort())}
+    grips = args.grips.split(",") if args.grips else list(GRIPS)
+    unknown_grips = set(grips) - set(GRIPS)
+    if unknown_grips:
+        sys.exit(f"--grips: no such grip {sorted(unknown_grips)}")
+    plan = {"smoker_abort": ("smoker_abort", style.abort())} if "v" in grips else {}
     for grip, suf in GRIPS.items():
+        if grip not in grips:
+            continue
         print(f"grip {grip}", flush=True)
         style.using(grip)
         if surv_style is not None:
@@ -426,17 +442,68 @@ def main():
         framing.report(rig, style, plan, args.framing, golden)
         if args.check:
             return
-    print(f"shield: {style.shield_report}")
+    # (a split-build worker without the V grip has no V smoking library: its tables aren't there)
+    print(f"shield: {getattr(style, 'shield_report', None)}")
     print(f"tools: {style.reports}; match pinch gap {style.pinch_gap * 100:.2f} cm")
-    print(f"smoke segments{[(n, round(a, 2), round(b, 2)) for n, a, b in style.segments]}")
-    print(f"inspect wrist (flex, deviation, twist) {[list(w) for w in style.inspect_wrist]}")
-    print(f"style wrists (flex, deviation, twist) {({k: [float(x) for x in v] for k, v in style.style_wrists.items()})}")
+    print(f"smoke segments{[(n, round(a, 2), round(b, 2)) for n, a, b in getattr(style, 'segments', [])]}")
+    print(f"inspect wrist (flex, deviation, twist) {[list(w) for w in getattr(style, 'inspect_wrist', [])]}")
+    print(f"style wrists (flex, deviation, twist) {({k: [float(x) for x in v] for k, v in getattr(style, 'style_wrists', {}).items()})}")
+    if args.emit:
+        # a worker (split_build.py): the curves as build_clip makes them with no sign reference (the gatherer gives every curve the
+        # smoking clip's sign, as the one-process build does), with their events and per-frame reports
+        import pickle
+        raw = {}
+        for name, (base, clip) in plan.items():
+            values, reports, events = build.build_clip(rig, style, chans[base], decoded[base][1], clip, None)
+            raw[name] = (base, values, reports, events)
+            print(f"  built {name}", flush=True)
+        tables = {"segments": list(getattr(style, "segments", [])), "grip_segments": dict(getattr(style, "grip_segments", {}))}
+        with open(args.emit, "wb") as fh:
+            pickle.dump({"order": list(plan), "raw": raw, "tables": tables}, fh)
+        print(f"emitted {len(raw)} clips to {args.emit}", flush=True)
+        return
+    raw = {}
+    for name, (base, clip) in plan.items():
+        raw[name] = (base, None, None, None)
+    return finish(args, rest, parent, rig, env, objs, chans, decoded, list(plan), raw, style, plan)
+
+
+def gathered(files):
+    """The workers' emitted clips as one build: their order (the grips' order, abort first), the raw clips and the tables continuity
+    reads (style.segments: the V grip's worker, grip_segments: the others')."""
+    import pickle
+    import types
+    order, raw, tables = [], {}, {"segments": [], "grip_segments": {}}
+    for f in files.split(","):
+        with open(f, "rb") as fh:
+            part = pickle.load(fh)
+        dup = set(part["raw"]) & set(raw)
+        if dup:
+            sys.exit(f"--gather: {sorted(dup)} built twice")
+        order += part["order"]
+        raw.update(part["raw"])
+        tables["segments"] += part["tables"]["segments"]
+        tables["grip_segments"].update(part["tables"]["grip_segments"])
+    return order, raw, types.SimpleNamespace(**tables), None
+
+
+def finish(args, rest, parent, rig, env, objs, chans, decoded, order, raw, style, plan):
+    """Build (or take the workers') curves, check them, dump and write the bundle. plan None: every clip comes from raw (--gather)."""
     built, clip_chans = {}, {}
     ref = None
-    for name in ["smoker_smoke_1"] + [n for n in plan if n != "smoker_smoke_1"]:
-        base, clip = plan[name]
+    for name in ["smoker_smoke_1"] + [n for n in order if n != "smoker_smoke_1"]:
+        if plan is not None:
+            base, clip = plan[name]
+            values, reports, events = build.build_clip(rig, style, chans[base], decoded[base][1], clip, ref)
+        else:
+            base, values, reports, events = raw[name]
+            # (built with no reference: each curve then takes the sign whose first key is nearer the smoking clip's, exactly as
+            # build.hemispheres does with one; the later keys follow their first)
+            for p, a, ix in chans[base]:
+                r = ref.get(p) if (a == 2 and ref) else None
+                if r is not None and np.dot(values[0, ix], r) < 0:
+                    values[:, ix] = -values[:, ix]
         clip_chans[name] = chans[base]
-        values, reports, events = build.build_clip(rig, style, chans[base], decoded[base][1], clip, ref)
         if ref is None:
             ref = {p: values[0, ix].copy() for p, a, ix in chans[base] if a == 2}
         if not args.no_overrides:

@@ -37,6 +37,40 @@ public class ArmedScheduleTests
         Assert.True(gestures / 500f < seconds / 10f, "occasional, not constant");
     }
 
+    /// <summary>The five-minute default: about ten gestures, looked at early, and at most a few more looks, a minute and more apart.</summary>
+    [Fact]
+    public void AFiveMinuteSmokeIsPacedLikeACigarette()
+    {
+        var rng = new Random(5);
+        for (var n = 0; n < 300; n++)
+        {
+            var s = new ArmedSchedule(() => (float)rng.NextDouble(), 300f);
+            var t = s.First();
+            var last = ArmedGesture.Auto;
+            var inspected = false;
+            var lookedAt = float.NegativeInfinity;
+            int gestures = 0, looks = 0;
+            while (300f - t > ArmedSchedule.Room)
+            {
+                var g = s.Pick(last, inspected, inspected ? t - lookedAt : float.PositiveInfinity);
+                if (g == ArmedGesture.Inspect)
+                {
+                    Assert.True(!inspected || t - lookedAt >= ArmedSchedule.LookAgainAfter);
+                    lookedAt = t;
+                    looks++;
+                }
+
+                inspected |= g == ArmedGesture.Inspect;
+                last = g;
+                gestures++;
+                t += 5f + s.Pause();
+            }
+
+            Assert.InRange(gestures, 7, 14);
+            Assert.InRange(looks, 1, 4);
+        }
+    }
+
     [Fact]
     public void AnInterruptedLookComesBackSoon()
     {

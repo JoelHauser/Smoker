@@ -10,7 +10,7 @@ namespace Smoker.Client
         // own end (z = 0, toward the tip +); angles are a share of a turn.
 
         private const float TipR = 3.9f;
-        private const int TipSides = 44;
+        internal const int TipSides = 44;
 
         /// <summary>The burn line's middle: this far past the paper's end (the char covers the paper up to it).</summary>
         public const float FrontMm = 2.0f;
@@ -76,16 +76,35 @@ namespace Smoker.Client
 
             for (var i = 0; i <= rings; i++)
             {
+                // a ring drawn in to one point (the ash's broken end, its middle): round the wrap gives no direction there. Its normal is
+                // the dome's own round its middle (2026-12-04, Joel's screenshot: a black dot in the middle of the ash;
+                // the fallback below laid it sideways or to nothing, so the light never reached the end's middle)
+                var closed = rings > 0 && i > 0 && (p[i, 0] - p[i, TipSides / 2]).Length < 1e-6f && (p[i, 0] - p[i, TipSides / 4]).Length < 1e-6f;
+                var apex = new V3(0f, 0f, 0f);
+                if (closed)
+                {
+                    // the mean of the ring before's own normals (the dome's surface round its middle, already in the mesh)
+                    var b0 = m.Count - (TipSides + 1);
+                    for (var j = 0; j < TipSides; j++)
+                    {
+                        apex = apex + new V3(m.Normals[3 * (b0 + j)], m.Normals[3 * (b0 + j) + 1], m.Normals[3 * (b0 + j) + 2]) * (1f / Math.Max(1e-9f,
+                            new V3(m.Normals[3 * (b0 + j)], m.Normals[3 * (b0 + j) + 1], m.Normals[3 * (b0 + j) + 2]).Length));
+                    }
+                }
+
                 for (var j = 0; j <= TipSides; j++)
                 {
                     // the surface's own normal, smooth round the wrap
                     var r = p[i, (j + 1) % TipSides] - p[i, (j + TipSides - 1) % TipSides];
                     var l = p[Math.Min(rings, i + 1), j] - p[Math.Max(0, i - 1), j];
-                    var n = V3.Cross(r, l);
+                    var n = closed ? apex : V3.Cross(r, l);
                     if (n.Length < 1e-9f)
                     {
-                        n = p[i, j];
-                        n.Z = 0f;
+                        n = closed ? new V3(0f, 0f, 1f) : p[i, j];
+                        if (!closed)
+                        {
+                            n.Z = 0f;
+                        }
                     }
 
                     var (u, v) = uv(j / (float)TipSides, i);

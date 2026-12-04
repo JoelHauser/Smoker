@@ -30,7 +30,6 @@ namespace Smoker.Client
 
         private static readonly System.Random Random = new System.Random();
         private static int _lastLight = -1, _lastDiscard = -1;
-        private static bool _lastDouble;
 
         public static bool Has(string clip) => clip != null && Clips.ContainsKey(clip);
 
@@ -82,6 +81,13 @@ namespace Smoker.Client
                 return toolClip ?? LightClips[0];        // the last cigarette's start exists after the one-strike light-ups only
             }
 
+            // a forced Read and Roll / Catch the Light (F12) exists after the disposable's first light-up only: never the other two,
+            // or the golden fell back to Read and Toss without a word (Joel 2026-12-04: "they play the same")
+            if (golden && toolClip == null && GoldenKindForced)
+            {
+                return LightClips[0];
+            }
+
             var forced = SmokerPlugin.ForceLight.Value;
             var seconds = SmokerPlugin.SmokeSeconds.Value;
             var brief = seconds > 0f && seconds < 14f;
@@ -100,15 +106,32 @@ namespace Smoker.Client
                 return picked;
             }
 
-            if (golden || !Has(SessionGrip.Clip(toolClip + "_b", grip)))
+            if (golden)
             {
                 return toolClip;
             }
 
-            var two = forced == LightVariant.Auto ? !brief && !_lastDouble && Random.Next(2) == 0 : forced == LightVariant.TwoStrike;
-            _lastDouble = two;
-            return two ? toolClip + "_b" : toolClip;
+            // the tool's three: shielded, a dud spark first (_b), open with no shield (_o, Joel 2026-12-04: he never saw an unshielded one;
+            // the tools had only the shield): forced (F12), else one of those the bundle has, never the same twice running; no dud in a brief smoke
+            var kinds = new[] { "", "_b", "_o" };
+            var have = Enumerable.Range(0, kinds.Length).Where(i => i == 0 || Has(SessionGrip.Clip(toolClip + kinds[i], grip))).ToList();
+            var want = forced == LightVariant.Shield ? 0 : forced == LightVariant.TwoStrike ? 1 : forced == LightVariant.Open ? 2 : -1;
+            int pick;
+            if (want >= 0)
+            {
+                pick = have.Contains(want) ? want : 0;
+            }
+            else
+            {
+                var pool = have.Where(i => !(brief && i == 1) && i != _lastToolKind).ToList();
+                pick = pool.Count > 0 ? pool[Random.Next(pool.Count)] : 0;
+            }
+
+            _lastToolKind = pick;
+            return toolClip + kinds[pick];
         }
+
+        private static int _lastToolKind = -1;
 
         /// <summary>The light-up after one of the two pack starts: the pack to the mouth (the clip as named) or the other hand
         /// pulling it out (its _pull clip, when the bundle has it). The choice is
@@ -152,12 +175,28 @@ namespace Smoker.Client
             var golden = light + GoldenSuffix;
             if (Last || Pull || !Has(golden + GoldenKinds[1]))
             {
+                if (GoldenKindForced && SmokerPlugin.DebugLog.Value)
+                {
+                    SmokerPlugin.Log.LogInfo($"Smoker: forced golden sequence {SmokerPlugin.ForceGoldenSequence.Value} not on {light} " +
+                                             $"({(Last ? "the pack's last cigarette" : Pull ? "the pull start" : "no such clip")}): Read and Toss");
+                }
+
                 return golden;
             }
 
             _lastGolden = PickKind(GoldenKinds.Length, (int)SmokerPlugin.ForceGoldenSequence.Value - 1, _lastGolden, Random.Next);
-            return Has(golden + GoldenKinds[_lastGolden]) ? golden + GoldenKinds[_lastGolden] : golden;
+            if (Has(golden + GoldenKinds[_lastGolden]))
+            {
+                return golden + GoldenKinds[_lastGolden];
+            }
+
+            SmokerPlugin.Log.LogWarning($"Smoker: the bundle has no {golden + GoldenKinds[_lastGolden]}: the golden plays Read and Toss");
+            return golden;
         }
+
+        /// <summary>F12 "Force golden sequence" asks for one of the two that come after the mouth start only.</summary>
+        private static bool GoldenKindForced =>
+            SmokerPlugin.ForceGoldenSequence != null && (int)SmokerPlugin.ForceGoldenSequence.Value - 1 > 0;
 
         /// <summary>The cigarettes the pack has as a smoke starts, the one taken counted (F12 "Force cigarettes left" shows another
         /// count: looks only, the pack's resource is used as always).</summary>
@@ -175,10 +214,17 @@ namespace Smoker.Client
         /// <summary>Which pack start the smoke now beginning plays.</summary>
         public static bool Pull { get; private set; }
 
-        /// <summary>Rolled once, as a smoke starts, before the game reads its use time. The last cigarette always has its own start
-        /// (the mouth start's, then the crumple and throw), when the bundle has it.</summary>
+        /// <summary>The pack RollPackStart last rolled for at the hands' setup, not yet taken by the use's start.</summary>
+        private static Item _rolledFor;
+
+        /// <summary>Rolled once per smoke, as the hands are set up (MedsController.Setup: the clip is picked there), from the pack as it
+        /// is then: nothing drained yet. The game applies the item (DoMedEffect, where the use time is read) only later, at the hands'
+        /// Spawn, so a roll made there was one smoke late (Joel 2026-12-04: a pack smoked to the end never crumpled; forced counts hid it,
+        /// the same every time). The last cigarette always has its own start (the mouth start's, then the crumple and throw), when the
+        /// bundle has it.</summary>
         public static void RollPackStart(Item pack)
         {
+            _rolledFor = pack;
             Last = PackFill.IsLast(LeftOf(pack)) && Has(LightClips[0] + LastSuffix);
             var forced = SmokerPlugin.ForcePackStart != null ? SmokerPlugin.ForcePackStart.Value : PackStartChoice.Auto;
             if (Last)
@@ -188,6 +234,46 @@ namespace Smoker.Client
             }
 
             Pull = !Last && (forced == PackStartChoice.Pull || (forced == PackStartChoice.Auto && Random.Next(2) == 0)) && Has(LightClips[0] + PullSuffix);
+            if (Pull && GoldenKindForced && Ignition.IsGolden(pack, true))
+            {
+                Pull = false;           // the forced golden sequence is built after the mouth start only
+            }
+        }
+
+        /// <summary>The use's start (SmokePatch): true, once, when the hands' setup already rolled for this very pack, so the use time
+        /// and the clip agree; false (roll now) when it didn't (no first-person hands, an old path).</summary>
+        public static bool TakeRoll(Item pack)
+        {
+            var mine = pack != null && ReferenceEquals(_rolledFor, pack);
+            _rolledFor = null;
+            return mine;
+        }
+
+        /// <summary>The light-up the hands were set up with for the smoke now starting (HandsSetup), read by the use time.</summary>
+        public static string Chosen { get; set; }
+
+        /// <summary>Clip seconds from the start of a light-up to its last strike (the one that lights: a two-strike's first is a dud):
+        /// everything before it (the pack, a golden reveal, the dud) is not the smoke. -1: not known.</summary>
+        public static float IgnitionAt(string clip) => LastEvent(clip, "SmokerLighterClick");
+
+        /// <summary>The clip time of the last `name` event in a clip; -1: none (or no such clip).</summary>
+        public static float LastEvent(string clip, string name)
+        {
+            if (clip == null || !Clips.TryGetValue(clip, out var c) || c == null)
+            {
+                return -1f;
+            }
+
+            var at = -1f;
+            foreach (var e in c.events)
+            {
+                if (e.functionName == name && e.time > at)
+                {
+                    at = e.time;
+                }
+            }
+
+            return at;
         }
 
         public static string Discard() => Pick(DiscardClips, (int)SmokerPlugin.ForceDiscard.Value - 1, ref _lastDiscard);

@@ -39,6 +39,9 @@ namespace Smoker.Client
         /// without it the cigarette hung still in the air for one frame at the handoff. lit: false keeps an ember the clip has
         /// just switched on from lighting one that never caught. eye: the camera, so a hand poked through a wall doesn't let it
         /// go on the far side.</summary>
+        /// <summary>The copy the last Throw made (debug measures: ArmedSmoke's discard check).</summary>
+        public static Transform Latest;
+
         public static void Throw(Transform held, Vector3 velocity, Vector3 spinDegrees, Vector3 tipLocal, Material smoke, float lead = 0f,
             bool lit = true, Transform eye = null)
         {
@@ -70,6 +73,7 @@ namespace Smoker.Client
             copy.SetActive(true);
 
             var thrown = copy.AddComponent<ThrownCigarette>();
+            Latest = copy.transform;
             thrown._middle = Middle(tipLocal);
             var start = copy.transform.position + copy.transform.rotation * new Vector3(0f, 0f, thrown._middle);
             if (eye != null && World.Line(eye.position, start, out var wall, out var away) &&

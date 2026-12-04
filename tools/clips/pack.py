@@ -122,10 +122,34 @@ TOSS_TURN = -55.0                   # deg the wrist rolls over the throw (about 
 # far along it it goes at each crush (packlab/lastpack/fit.py, 2026-12-03: as far as it goes with no glove into the crushed pack past the
 # squash allowance, the default glove <= 0.8 mm). 2026-12-03 evening: refitted; the first fit had the lid mesh 3 cm off, across the index, which held every finger open. The little finger never reaches it
 # (under the pack: it closes into the fist, capped)
+# 2026-12-04 refit (.work/pass15/lab/fist8.py, the stronger crush, Joel: "the fingers should contribute"): each finger closes from the open
+# hold in small steps (every 0.05 of crush, <= 8 deg base / 20 middle per step, tip 0.65 of the middle), a step kept only if no glove goes
+# into the card past the squash allowance on the finely cut pack. A full wrap (60 / 39) fits the crushed pack but can't be reached: the
+# tips sweep through the card on the way (5-10 mm, the first refit); that needs a card that dents under each finger. FINGER_LAG staggers them.
 CRUSH_FIT = {0.0: {d: (0.0, 0.0, 0.0) for d in (1, 2, 3, 4, 5)},
-             0.35: {1: (4.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (8.0, 0.0, 0.0), 4: (8.0, 0.0, 0.0), 5: (16.0, 10.0, 6.0)},
-             0.7: {1: (4.0, 0.0, 0.0), 2: (8.0, 10.0, 6.0), 3: (24.0, 0.0, 0.0), 4: (24.0, 0.0, 0.0), 5: (24.0, 20.0, 12.0)},
-             1.0: {1: (4.0, 0.0, 0.0), 2: (16.0, 10.0, 6.0), 3: (40.0, 0.0, 0.0), 4: (24.0, 0.0, 0.0), 5: (40.0, 40.0, 24.0)}}
+             0.05: {1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (0.0, 0.0, 0.0), 4: (0.0, 0.0, 0.0), 5: (8.0, 20.0, 13.0)},
+             0.1: {1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (0.0, 0.0, 0.0), 4: (0.0, 0.0, 0.0), 5: (16.0, 40.0, 26.0)},
+             0.15: {1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (0.0, 0.0, 0.0), 4: (0.0, 0.0, 0.0), 5: (24.0, 40.0, 26.0)},
+             0.2: {1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (8.0, 0.0, 0.0), 4: (0.0, 0.0, 0.0), 5: (32.0, 40.0, 26.0)},
+             0.25: {1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (8.0, 0.0, 0.0), 4: (0.0, 0.0, 0.0), 5: (40.0, 40.0, 26.0)},
+             0.3: {1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (8.0, 0.0, 0.0), 4: (8.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.35: {1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0), 3: (16.0, 0.0, 0.0), 4: (8.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.4: {1: (0.0, 0.0, 0.0), 2: (0.0, 10.0, 6.5), 3: (16.0, 0.0, 0.0), 4: (8.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.45: {1: (0.0, 0.0, 0.0), 2: (0.0, 10.0, 6.5), 3: (16.0, 0.0, 0.0), 4: (16.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.5: {1: (0.0, 0.0, 0.0), 2: (0.0, 10.0, 6.5), 3: (16.0, 10.0, 6.5), 4: (16.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.55: {1: (0.0, 0.0, 0.0), 2: (8.0, 10.0, 6.5), 3: (16.0, 10.0, 6.5), 4: (16.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.6: {1: (0.0, 0.0, 0.0), 2: (8.0, 10.0, 6.5), 3: (24.0, 10.0, 6.5), 4: (24.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.65: {1: (0.0, 0.0, 0.0), 2: (8.0, 10.0, 6.5), 3: (24.0, 10.0, 6.5), 4: (24.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.7: {1: (0.0, 0.0, 0.0), 2: (8.0, 10.0, 6.5), 3: (32.0, 10.0, 6.5), 4: (24.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.75: {1: (0.0, 0.0, 0.0), 2: (8.0, 10.0, 6.5), 3: (32.0, 10.0, 6.5), 4: (24.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.8: {1: (0.0, 0.0, 0.0), 2: (8.0, 10.0, 6.5), 3: (32.0, 10.0, 6.5), 4: (32.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.85: {1: (0.0, 0.0, 0.0), 2: (8.0, 20.0, 13.0), 3: (40.0, 10.0, 6.5), 4: (32.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.9: {1: (0.0, 0.0, 0.0), 2: (16.0, 20.0, 13.0), 3: (40.0, 10.0, 6.5), 4: (32.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             0.95: {1: (0.0, 0.0, 0.0), 2: (16.0, 20.0, 13.0), 3: (40.0, 10.0, 6.5), 4: (32.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)},
+             1.0: {1: (0.0, 0.0, 0.0), 2: (16.0, 20.0, 13.0), 3: (40.0, 10.0, 6.5), 4: (32.0, 0.0, 0.0), 5: (48.0, 60.0, 39.0)}}
+
+
+FINGER_LAG = {1: 0.0, 2: 0.0, 3: 0.02, 4: 0.06, 5: 0.10}    # s each finger's closing trails the card's crush (thumb, index lead)
 
 
 def crush_curls(c):
@@ -990,9 +1014,13 @@ class PackStart:
             if last and t > X_PRESS0:
                 # the fingers close with the card as it gives (the field's own ease of the crush), and stay closed on it to the throw;
                 # they open off it as it leaves the hand
-                add = crush_curls(crush_now(t))
+                # each finger on its own clock (Joel 2026-12-04: "all fingers should contribute"): the thumb sets against the back and the
+                # index and middle start the squeeze, the ring and little close round after them; never AHEAD of the card (a lead would put
+                # the glove into the pack before it has given), so the leaders run on the card's own clock and the others lag it
                 o = 1.0 - sc.ease((t - X_REL) / 0.10)
-                h = with_(h, curls={d: tuple(np.asarray(h.curls[d], float) + o * np.asarray(add.get(d, (0, 0, 0)), float)) for d in h.curls})
+                # (a lag never puts a finger ahead of the card: _b's crush gives back a little before the harder squeeze)
+                adds = {d: crush_curls(min(crush_now(t - FINGER_LAG.get(d, 0.0)), crush_now(t))).get(d, (0, 0, 0)) for d in h.curls}
+                h = with_(h, curls={d: tuple(np.asarray(h.curls[d], float) + o * np.asarray(adds[d], float)) for d in h.curls})
                 if t < X_PRESSED + 0.12:
                     # the fist pumps in as it closes and eases back (the pack with it: it is in the hand's frame)
                     u = (t - X_PRESS0) / (X_PRESSED + 0.12 - X_PRESS0)

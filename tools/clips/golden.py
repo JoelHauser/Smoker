@@ -100,6 +100,7 @@ def _qaxis(axis, deg):
 # thumb over the index and back, never let go; _c turned in the wrist to catch the light, admired, then the same roll. The same length and the same
 # way in and out, so nothing else (use time, light-up, disposal) knows which it is. _b and _c come after the mouth start only (bundle size).
 KINDS = ("", "_b", "_c")
+CATCH_TWIST = (38.0, 22.0)      # _c: deg the forearm turns the gold to the light, then back past where it was
 ROLL_KEYS = ((5.42, 0.0), (5.72, 65.0), (6.02, -45.0), (6.30, 0.0))     # (u, deg about its own axis: the pads slide on it)
 ROLL_IN, ROLL_OUT = 5.40, 6.32
 
@@ -316,7 +317,9 @@ class Golden:
             keys += [key(ROLL_IN, roll, "smooth")] + [key(t, rub(d), "smooth") for t, d in ROLL_KEYS[1:]]
         if self.kind == "_c":
             keys = [k for k in keys if k[0] <= TURN_TO + 1e-6 or k[0] >= ROLL_IN - 1e-6]
-            keys += [key(TURN_TO + 0.55, turned(show, twist=-16.0, flex=5.0), "smooth"), key(TURN_TO + 1.10, turned(show, twist=10.0, flex=-4.0), "smooth"),
+            # (2026-12-04, Joel: "Catch the Light" and "Read and Toss" looked the same: +-16 deg of twist didn't read. Now the forearm turns
+            # the gold over to the light and back past where it was, the wrist's flex kept small: the turn is the forearm's)
+            keys += [key(TURN_TO + 0.55, turned(show, twist=-CATCH_TWIST[0], flex=4.0), "smooth"), key(TURN_TO + 1.10, turned(show, twist=CATCH_TWIST[1], flex=-3.0), "smooth"),
                      key(TURN_TO + 1.62, with_(turned_, move=(0.0, 0.004, -0.006)), "smooth"), key(TURN_TO + 1.95, with_(turned_, move=(0.0, 0.005, -0.006)), "smooth")]
         return sorted(keys, key=lambda k: k[0])
 

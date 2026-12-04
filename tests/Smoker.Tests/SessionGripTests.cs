@@ -7,6 +7,34 @@ namespace Smoker.Tests
     public class SessionGripTests
     {
         [Fact]
+        public void ArmedSmokingIsNeverInTheV()
+        {
+            var g = new SessionGrip(new System.Random(3));
+            var seen = new HashSet<int>();
+            for (var i = 0; i < 200; i++)
+            {
+                var pick = g.For($"a:{i}", -1, false, notV: true);
+                Assert.InRange(pick, 1, 2);
+                seen.Add(pick);
+            }
+
+            Assert.Equal(2, seen.Count);
+            Assert.Equal(SessionGrip.NotVFallback, g.For("x", 0, false, notV: true));         // a forced V: the pinch
+            var v = new SessionGrip(new System.Random(4));
+            string held = null;
+            for (var i = 0; held == null && i < 50; i++)
+            {
+                if (v.For($"c:{i}", -1, false) == 0)
+                {
+                    held = $"c:{i}";                                                          // a cigarette first held in the V ...
+                }
+            }
+
+            Assert.NotNull(held);
+            Assert.InRange(v.For(held, -1, false, notV: true), 1, 2);                          // ... lit again armed: not the V
+        }
+
+        [Fact]
         public void ACigaretteKeepsItsGrip()
         {
             var g = new SessionGrip(new System.Random(1));
