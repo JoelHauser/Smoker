@@ -66,12 +66,12 @@ T_POPPED = 0.10
 POP = 0.044                         # above the others
 T_OPEN, T_PINCH = 2.94, 3.08
 T_PULL0, T_PULL1 = 3.14, 3.48
-T_MOUTH = 4.44
-T_LET = 4.52
-T_REGRIP = 5.26                     # on the lid again
-T_SHUT = 5.66
-T_LOWER = 5.74
-D_DRAW = 6.40                       # the draw start's length (a whole number of frames: the light-up behind it keeps its own)
+T_MOUTH = 4.44 - 2 / 30           # (2026-12-03: 2 frames (with 5 the right wrist turned 490 deg/s there, 253 before) off the way from the pack to the lips; all after it as it was, sooner)
+T_LET = 4.52 - 2 / 30
+T_REGRIP = 5.26 - 2 / 30                     # on the lid again
+T_SHUT = 5.66 - 2 / 30
+T_LOWER = 5.74 - 2 / 30
+D_DRAW = 6.40 - 2 / 30                       # the draw start's length (a whole number of frames: the light-up behind it keeps its own)
 JOIN_R = 0.86
 HINT = (0.55, -0.82, 0.15)
 
@@ -82,12 +82,12 @@ HINT = (0.55, -0.82, 0.15)
 START = "mouth"                     # the default start: "mouth" (the candy bar) or "draw" (75b006f's: the right hand draws it)
 STARTS = ("mouth", "draw")          # both go in the bundle (Joel, 2026-11-30): the draw's clips are named PULL_SUFFIX after the
 PULL_SUFFIX = "_pull"               # light-up's
-STOWED = 4.30                       # where the light-up behind the pack begins: Ignition.PackSeconds. Its first second (the lighter hand
+STOWED = 4.133333                       # where the light-up behind the pack begins: Ignition.PackSeconds. Its first second (the lighter hand
                                     # rising out of sight) lies under the pack's last one (2026-12-01, Joel: "weird hangtime")
-PULL_STOWED = 5.40                  # the same for the draw start: Ignition.PullSeconds
-PULL_END = 6.40                     # the draw start's own end: its authored length. (Squeezed to 5.40 while one length had to fit both, and the
+PULL_STOWED = 5.333333                  # the same for the draw start: Ignition.PullSeconds
+PULL_END = 6.40 - 2 / 30                     # the draw start's own end: its authored length. (Squeezed to 5.40 while one length had to fit both, and the
                                     # hands turned back up before they were down: Joel, 2026-12-01, "goes a bit too quick")
-PACKED = 5.56                       # the mouth start's own end
+PACKED = 5.56 - 5 / 30                       # the mouth start's own end
 # The last cigarette's start (2026-12-03 brief; NOT AUTHORED YET, the client already reads it): the mouth start to the draw-off, then the empty
 # pack glanced at, crumpled in both hands (PackLid.rx shuts, Pack.crush 0 -> 1: PackCrush.cs), thrown off to the left by the left hand
 # (SmokerPackToss on the release frame, its string a launch as SmokerRelease's), the left hand on to the lighter. Only after the one-strike
@@ -99,11 +99,11 @@ SOUND_CRUSH = 6                     # SmokerPackSound: the crumple (SmokeSound.P
 # pack toward the eye (LOOK_*), brings it back to where the taps were, the right palm comes up under it as for the taps and presses while the
 # left fingers close (Pack.crush 0 -> 1; the lid flops shut over X_LID), the right hand drops away, the left draws back and flicks the pack off
 # to the left (SmokerPackToss on X_REL) and runs on out of sight, then on to the lighter as after any start.
-X_LOOK, X_LOOKED = 4.02, 4.16
-X_LEAN, X_PRESS0, X_PRESSED, X_LID = 4.40, 4.44, 4.80, 0.12
-X_WIND, X_REL, X_GONE = 4.94, 5.06, 5.20
-LAST_PACKED = 5.80                  # the last start's own end (the light-up is laid under it from LAST_STOWED by reach)
-LAST_STOWED = 4.44                  # = Ignition.LastSeconds: the pack is out of sight as long after the light-up's start as the mouth
+X_LOOK, X_LOOKED = 4.02 - 5 / 30, 4.16 - 5 / 30
+X_LEAN, X_PRESS0, X_PRESSED, X_LID = 4.40 - 5 / 30, 4.44 - 5 / 30, 4.80 - 5 / 30, 0.12
+X_WIND, X_REL, X_GONE = 4.94 - 5 / 30, 5.06 - 5 / 30, 5.20 - 5 / 30
+LAST_PACKED = 5.80 - 5 / 30                  # the last start's own end (the light-up is laid under it from LAST_STOWED by reach)
+LAST_STOWED = 4.273333                  # = Ignition.LastSeconds: the pack is out of sight as long after the light-up's start as the mouth
                                     # start's (M_LOWER + 0.36 - STOWED = 0.76 s), so the lighter hand's way is the same
 LOOK_TILT = 22.0                    # deg about the view's x: the open top tipped toward the eye where it is crumpled (the empty inside seen)
 CRUSH_ROLL = 0.0                    # deg about the view: the pack turned in the left hand for the crumple (tried -50 for a right palm from above)
@@ -137,11 +137,14 @@ L_SHAPED = 0.45                     # share of the way from the pack's pocket to
                                     # human pass: fingers shape the grip on the way; in step with the arm, the ring finger was 5 mm in the
                                     # lighter at 5.2-5.37 s on the V starts, frame_check 2026-12-01)
 M_THUMB, M_OPEN0, M_OPENED = 0.90, 0.98, 1.34
-M_LEAN, M_TAP1, M_TAP2 = 1.76, 1.97, 1.97 + 14 / 30
-M_NEAR, M_MOUTH, M_LET, M_OFF, M_SETTLED = 3.02, 3.30, 3.48, 3.76, 4.12
+# (2026-12-03, Joel: extraction "robotic", a little quicker: 4 frames off the wait between the lid and the taps (LEAD_CUT), 5 in all by the mouth
+# (WAY_CUT: 1 more off the way from the taps to the lips; with 4 the left hand went 117 cm/s there, 70 before). The taps, the lips' take, the draw-off and the closing keep their own lengths.)
+LEAD_CUT, WAY_CUT = 4 / 30, 5 / 30
+M_LEAN, M_TAP1, M_TAP2 = 1.76 - LEAD_CUT, 1.97 - LEAD_CUT, 1.97 + 14 / 30 - LEAD_CUT
+M_NEAR, M_MOUTH, M_LET, M_OFF, M_SETTLED = (t - WAY_CUT for t in (3.02, 3.30, 3.48, 3.76, 4.12))
 # (2026-12-02, Joel: "one pack-closing animation ends slightly too early": the hand left 0.04 s after the lid met, the thumb still on it. Now the
 # thumb comes off a shut lid first, and the pack is held shut a moment. Not later than 4.70: past it the pack runs into the golden reveal (1.65 mm) and the left hand rushes to the lighter (130 cm/s))
-M_SHUT0, M_SHUT, M_LOWER = 4.22, 4.58, 4.70
+M_SHUT0, M_SHUT, M_LOWER = (t - WAY_CUT for t in (4.22, 4.58, 4.70))
 # MOUTH_PITCH 45 -> 0 (Joel in game, 2026-12-01: "the pack goes under where i can see without freelooking ... raise it up to where the lips
 # are"): the lips sit below the undipped view (the game mostly drops the dip), so the pack is held along the cigarette's own line, in front
 # of the mouth instead of under it; the lips take the cigarette straight out (no swing). Lab c6.py, no dip, at the hand-over: 45 -> 62% of
@@ -735,7 +738,7 @@ class PackStart:
         # thumb and back as the lid tips, against the pull, low while the eyes are on the lips, down under the closing fingers. The
         # other hand goes with it exactly while it touches the pack (the contacts stay the solved ones).
         G_ = np.array([(T_UP - 0.05, 0, 0, 0), (T_GRIP, 1, -4, 2), (T_GRIP + 0.24, -1, -8, 7), (T_OPENED + 0.07, -2, 2, 2), (T_PALM - 0.40, 0, 0, 0),
-                       (T_SLAP + 0.44, 0, 0, 0), (T_PINCH, 2, -2, 0), (T_PULL0 + 0.17, -1, -10, 2), (T_PULL1 + 0.10, -4, -5, 3),
+                       (T_SLAP + 0.44, 0, 0, 0), (T_PINCH - 0.18, -2, 4, -2), (T_PINCH, 2, -2, 0), (T_PULL0 + 0.17, -1, -10, 2), (T_PULL1 + 0.10, -4, -5, 3), (T_PULL1 + 0.34, -8, -11, 5),
                        (T_MOUTH - 0.10, -11, -15, 6), (T_LET + 0.25, -9, -13, 5), (T_REGRIP - 0.06, 0, -1, 0), (T_REGRIP + 0.10, 1, -5, 3),
                        (T_SHUT - 0.02, 0, -9, 5), (T_LOWER + 0.02, 0, 0, 0)], float)
         give_ = PchipInterpolator(G_[:, 0], G_[:, 1:] / 1000.0)
@@ -926,6 +929,14 @@ class PackStart:
                                  key(D - 0.04, as_held(l_entry)), key(D, l_entry)], flow=True)
 
         hits = ((M_TAP1, HIT1), (M_TAP2, HIT2))
+        # the hand gives as its own thumb flips the lid (2026-12-03: it was dead still from 0.83 to 1.40): up a little before, down
+        # under the thumb as it pushes, back up as the lid goes over. Only the left hand and what is in it: nothing else touches it
+        # then. (The closing is left as it was: Joel likes it.)
+        O_ = np.array([(T_UP - 0.02, 0, 0, 0), (M_THUMB + 0.04, 1, 3, -1), (M_OPEN0 + 0.16, -2, -8, 5), (M_OPENED - 0.02, -1, 3, 1), (M_LEAN - 0.20, 0, 0, 0)], float)
+        flip_ = PchipInterpolator(O_[:, 0], O_[:, 1:] / 1000.0)
+
+        def flip(t):
+            return flip_(t) if O_[0, 0] < t < O_[-1, 0] else np.zeros(3)
 
         def thumb_w(t, a, b):
             return sc.ease((t - (a - 0.12)) / 0.12) * (1.0 - sc.ease((t - b) / 0.14))
@@ -950,7 +961,7 @@ class PackStart:
                     # the fist pumps in as it closes and eases back (the pack with it: it is in the hand's frame)
                     u = (t - X_PRESS0) / (X_PRESSED + 0.12 - X_PRESS0)
                     h = with_(h, move=tuple(nrm(np.asarray(h.palmar, float)) * SQUEEZE * math.sin(math.pi * u) ** 2))
-            return self.rung(with_(h, move=tuple(sc.life(t, D, 0.0009))), t, hits, dn)
+            return self.rung(with_(h, move=tuple(sc.life(t, D, 0.0009) + flip(t))), t, hits, dn)
 
         # the right hand: down out of the way, up under the pack for the two taps, back down to rest, then straight to the lips
         # where the light-up takes the cigarette (its own first second, the hand miming bringing one up, is skipped: Joel saw it

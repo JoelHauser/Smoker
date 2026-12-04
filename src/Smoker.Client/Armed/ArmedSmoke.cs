@@ -251,13 +251,13 @@ namespace Smoker.Client
                 s._lipsPos = Mouth - s._lipsRot * new Vector3(0f, 0f, 0.006f);
             }
 
-            // it stays there until the left hand moves it: first thing once the weapon is up, into the corner of the mouth away
-            // from the stock (ArmedGesture.Adjust). It used to slide over there by itself.
+            // the light-up has put it at the side of the mouth, away from the stock (ArmedSide): there it stays. Only one left in the
+            // middle (a light-up the side was never reached in) is moved over by the left hand (ArmedGesture.Adjust).
             s._homePos = s._lipsPos;
             s._homeRot = s._lipsRot;
             s._cornerRot = Quaternion.LookRotation(CornerDir, Vector3.up);
             s._cornerPos = Mouth + CornerOffset - s._cornerRot * new Vector3(0f, 0f, 0.006f);
-            s._adjust = true;
+            s._adjust = s._lipsPos.x > -0.008f;
             s._lipsFromPos = s._lipsPos;
             s._lipsFromRot = s._lipsRot;
             s._lipsEase = 1f;
@@ -599,7 +599,7 @@ namespace Smoker.Client
             _phaseLength = length;
         }
 
-        private const float ReachSeconds = 0.95f, HomeSeconds = 0.95f, ShiftSeconds = 0.6f, RescueSeconds = 0.26f;
+        private const float ReachSeconds = ArmedGrip.ReachSeconds, HomeSeconds = ArmedGrip.ReachSeconds, ShiftSeconds = 0.6f, RescueSeconds = 0.26f;
         private const float CarrySeconds = 0.46f;              // off the lips to where a discard starts
         private const float TossHomeSeconds = 0.62f;           // the empty hand, back to the weapon
 
@@ -707,11 +707,11 @@ namespace Smoker.Client
                         {
                             _lookSeconds = UnityEngine.Random.Range(1.6f, 2.4f);
                             _lookSide = UnityEngine.Random.value < 0.5f ? 1f : -1f;
-                            SetPhase(ArmedPhase.Out, 0.80f);
+                            SetPhase(ArmedPhase.Out, 0.70f);
                         }
                         else
                         {
-                            SetPhase(_withExhaleTrip ? ArmedPhase.Out : ArmedPhase.Home, _withExhaleTrip ? 0.68f : HomeSeconds);
+                            SetPhase(_withExhaleTrip ? ArmedPhase.Out : ArmedPhase.Home, _withExhaleTrip ? 0.60f : HomeSeconds);
                         }
                     }
 
@@ -768,7 +768,7 @@ namespace Smoker.Client
                     rot = away.Item2;
                     if (u >= 1f)
                     {
-                        SetPhase(ArmedPhase.In, _gesture == ArmedGesture.Inspect ? 0.85f : 0.72f);
+                        SetPhase(ArmedPhase.In, _gesture == ArmedGesture.Inspect ? 0.75f : 0.64f);
                     }
 
                     break;
@@ -1205,6 +1205,7 @@ namespace Smoker.Client
                 _arm = at - back * (_palm.position - _head.position);
             }
 
+            CigaretteShading.Tick(_cig, CigaretteLook.PaperMaterial);
             _drawnPos = at;
             _drawnRot = turned;
             _cig.SetPositionAndRotation(_head.position + camera * at, camera * turned);
@@ -1319,7 +1320,7 @@ namespace Smoker.Client
             // off the weapon along the back of the hand, round it, then to the mouth; back the same way, to its grip as it is now
             var live = solver.IKRotation;
             solver.SetIKPosition(Vector3.Lerp(solver.IKPosition, pos, _w) + ArmedGrip.Detour(_grip, _w, _head.rotation, live * Vector3.up));
-            solver.SetIKRotation(Quaternion.Slerp(live, rot, ArmedGrip.Turn(_w)));
+            solver.SetIKRotation(ArmedGrip.Turned(_grip, live, rot, _head.rotation, ArmedGrip.Turn(_w)));
             _steered = solver.IKPosition - _head.position;
             _steeredFrame = Time.frameCount;
         }
@@ -1468,6 +1469,7 @@ namespace Smoker.Client
             _w = 0f;
             _fingers = 0f;
             SmokeAudio.Breathless();
+            CigaretteShading.Restore();
             DestroyCigarette();
             _smoke?.Retire(3f);
             _smoke = null;

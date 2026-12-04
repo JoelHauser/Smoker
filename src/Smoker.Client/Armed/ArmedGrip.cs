@@ -49,14 +49,17 @@ namespace Smoker.Client
             return u * u * (3f - 2f * u);
         }
 
+        public const float ReachSeconds = 0.82f, OnWay = 0.56f;
+
         /// <summary>The reach at u (0..1): w, the share of the way from the weapon's grip; off, how far the hand still stands off
         /// the cigarette; hold, how far the fingers have closed on it; fingers, how far they have left the weapon's pose. To
         /// where it stands off first, then onto the cigarette open, then closed: never through it.</summary>
         public static void ReachAt(float u, out float w, out float off, out float hold, out float fingers)
         {
-            w = Ease(0f, 0.62f, u);
-            off = 1f - Ease(0.60f, 0.86f, u);
-            hold = Ease(0.83f, 1f, u);
+            // (2026-12-03: 0.95 s to 0.82, all of it off the way through the open; the 0.36 s from standing off it to closed stay)
+            w = Ease(0f, OnWay, u);
+            off = 1f - Ease(OnWay - 0.02f, 0.84f, u);
+            hold = Ease(0.80f, 1f, u);
             fingers = Ease(0f, 0.22f, u);
         }
 
@@ -71,6 +74,45 @@ namespace Smoker.Client
         {
             var u = Mathf.Clamp01((w - 0.1f) / 0.9f);
             return u * u * (3f - 2f * u);
+        }
+
+        /// <summary>The palm's turn at share t of the way from the weapon's grip to the mouth. The shortest way between the two goes
+        /// through a forearm twisted past 150 deg on 125 of 154 firearms with the cupped grip (the two are up to 180 deg apart, and
+        /// which way round is shorter differs from one to the next): the wrist spun. By way of Via it unwinds as an arm does.</summary>
+        public static Quaternion Turned(int g, Quaternion live, Quaternion mouth, Quaternion head, float t)
+        {
+            var via = Via[g];
+            if (via.x * via.x + via.y * via.y + via.z * via.z + via.w * via.w < 0.5f)
+            {
+                return Blend(live, mouth, t);
+            }
+
+            var mid = head * via;
+            return Blend(Blend(live, mid, t), Blend(mid, mouth, t), t);
+        }
+
+        /// <summary>Quaternion.Slerp, managed (for tests): the shorter way.</summary>
+        private static Quaternion Blend(Quaternion a, Quaternion b, float t)
+        {
+            var dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+            var s = dot < 0f ? -1f : 1f;
+            var angle = Mathf.Acos(Mathf.Min(1f, dot * s));
+            float ka, kb;
+            if (angle < 1e-3f)
+            {
+                ka = 1f - t;
+                kb = t * s;
+            }
+            else
+            {
+                var sin = Mathf.Sin(angle);
+                ka = Mathf.Sin((1f - t) * angle) / sin;
+                kb = Mathf.Sin(t * angle) / sin * s;
+            }
+
+            var q = new Quaternion(a.x * ka + b.x * kb, a.y * ka + b.y * kb, a.z * ka + b.z * kb, a.w * ka + b.w * kb);
+            var n = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+            return new Quaternion(q.x / n, q.y / n, q.z / n, q.w / n);
         }
 
         /// <summary>The shortest turn taking direction a to direction b.</summary>

@@ -215,6 +215,7 @@ namespace Smoker.Client
             events.SmokeClipName = ClipLibrary.SmokeClips[grip];
             events.Grip = grip;
             events.Armed = ArmedSmoke.IsPlanned(controller.Item);
+            events.CarryBone = Hierarchy.Find(root, ItemBone);
             events.BeginSmoke();
 
             SnackSounds.Set(prefab, true);

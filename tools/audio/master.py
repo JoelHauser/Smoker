@@ -47,6 +47,11 @@ PACK_EVENTS = {
     "packclose": (PAPER, -30, .05, [(495914, 5.86, .30, .003, .15), (495914, 11.37, .32, .003, .16), (495914, 13.03, .32, .003, .16), (495914, 17.09, .30, .003, .15),
                                     (135014, .34, .07, .002, .03), (383857, 13.58, .35, .003, .16), (550844, 5.76, .30, .003, .15), (550844, 9.42, .30, .003, .15),
                                     (170773, 1.30, .32, .003, .16)]),
+    # the empty pack crumpled in the fist (2026-12-03): master.py SOURCES CURRENT OUT packcrush
+    "packcrush": (CARD, -27, .05, [(840238, .10, .60, .003, .28), (330242, .70, .55, .003, .25), (563736, .0, .54, .005, .20), (334215, .62, .60, .01, .25),
+                                   (334215, 2.52, .60, .01, .25), (82562, .04, .62, .01, .28), (151231, .66, .60, .01, .25), (270364, .60, .62, .01, .25),
+                                   (270364, 1.28, .60, .01, .25), (367682, .44, .62, .01, .25), (367682, 1.06, .60, .01, .25), (508598, .0, .54, .005, .20),
+                                   (334201, .04, .55, .01, .22), (345569, 30.58, .60, .01, .25), (345569, 20.96, .60, .01, .25), (235617, 2.16, .62, .01, .25)]),
 }
 EVENTS.update(PACK_EVENTS)
 src, cur, out = sys.argv[1:4]
@@ -186,14 +191,14 @@ def pick(ev, j):
 
 
 seq = {}
-PACK = any(e in PACK_EVENTS for e in EVENTS)
+PACK = any(e in PACK_EVENTS for e in EVENTS if e != "packcrush")
 for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if PACK else ()):
     # pack.py's event times: the mouth start (M_OPEN0 + .04, M_TAP1, M_TAP2, M_SHUT - .02) and the pull (T_GRIP + .08, T_SLAP, T_SHUT - .02)
     seq[f"To the mouth, {nm}"] = line([(1.02, pick("packopen", j), 1), (1.97, pick("packtap", j), .6), (2.44, pick("packtap", j + 1), 1),
                                        (4.56, pick("packclose", j), 1)], 5.4)
     seq[f"The pull, {nm}"] = line([(1.08, pick("packopen", j), 1), (2.30, pick("packtap", j), 1), (5.64, pick("packclose", j), 1)], 6.4)
     seq[f"Both taps only, {nm}"] = line([(.3, pick("packtap", j), .6), (.77, pick("packtap", j + 1), 1)], 1.6)
-for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if not PACK else ()):
+for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if not PACK and list(EVENTS) != ["packcrush"] else ()):
     seq[f"Zibbo light-up, {nm}"] = line([(.7, pick("handle", j), 1), (1.13, pick("lidopen", j), 1), (1.50, pick("zwheel", j), 1), (1.55, pick("ignite", j), 1),
                                          (3.1, pick("catch", j), 1), (3.15, pick("draw", j), .8), (4.0, pick("lidclose", j), 1), (5.2, pick("exhale", j), 1)], 7)
     seq[f"Disposable, two strikes, {nm}"] = line([(.9, pick("handle", j), 1), (1.42, pick("wheel", j), 1), (2.32, pick("wheel", j + 1), 1), (2.36, pick("ignite", j), 1),
@@ -202,7 +207,7 @@ for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if not PACK else ()):
 LABEL = dict(release="Gas lever released", lidopen="Zibbo lid opens", lidclose="Zibbo lid shuts", zwheel="Zibbo / SurvL wheel (also the failed flick)", wheel="Disposable wheel (also the failed flick)",
              ignite="Flame catches", capopen="SurvL cap opens", capclose="SurvL cap shuts", handle="Lighter handled", draw="Inhale", exhale="Exhale", catch="Tobacco catches",
              matchstrike="Match strike (debug only)", matchbox="Matchbox (debug only)",
-             packtap="Pack tapped on the hand (the mouth start plays the first one softer)", packopen="Pack lid flipped open", packclose="Pack lid shut")
+             packtap="Pack tapped on the hand (the mouth start plays the first one softer)", packopen="Pack lid flipped open", packclose="Pack lid shut", packcrush="Empty pack crumpled in the fist")
 h = ['<!doctype html><meta charset="utf-8"><title>Smoker sounds</title><style>body{background:#16181a;color:#ddd;font:15px/1.5 Segoe UI,sans-serif;max-width:980px;margin:24px auto;padding:0 16px}'
      'h2{font-size:17px;margin:26px 0 6px}.r{display:flex;flex-wrap:wrap;gap:8px}button{background:#2a2e32;color:#eee;border:1px solid #3c4248;border-radius:5px;padding:7px 12px;font:inherit;cursor:pointer}'
      'button:hover{background:#363c42}.c{display:flex;align-items:center;gap:6px;border:1px solid #2e3338;border-radius:6px;padding:4px 8px}.c.on{border-color:#d9a441;background:#2b2619}'
