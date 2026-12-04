@@ -10,12 +10,12 @@ namespace Smoker.Client
     /// stays for the rest of the smoke: no hand comes back for it. The camera bone isn't under it.</summary>
     internal sealed class ArmedSide
     {
-        /// <summary>34 mm left (camera axes), not turned: the cigarette keeps the light-up's own line, 7 deg to the right. Until 2026-12-03 it
-        /// was also turned 10 deg left, which cancelled that: it stuck straight out (Joel). Measured, aiming, of 191 weapon containers inside
-        /// the cigarette: centre 72, 30 mm turned 6, 34 mm not turned 8 (.work/pass12/corner13.py); no arm out of reach, right wrist
-        /// past comfort in 21 of 6454 poses, 60 turned (side13.py).</summary>
+        /// <summary>34 mm left (camera axes), turned 10 deg left: the cigarette's place for the whole armed smoke, angled away from the weapon
+        /// (Joel 2026-12-04: at the right angle from the start, no hand moving it after). 10 deg is the most the right arm reaches: at 14, 388 of
+        /// 6454 sampled poses were out of reach, at 20 / 25 deg from 3.0 to 6.5 s of the start, the pack's close and the light-up's start
+        /// (.work/pass15/side15.log, side16.py). Further would need the right hand's part re-authored for the turned rig.</summary>
         public static readonly Vector3 Offset = new Vector3(-0.034f, 0f, -0.004f);
-        public const float Yaw = 0f;
+        public const float Yaw = -10f;
 
         // clip seconds: while the pack is being opened and tapped, before the cigarette is at the lips in either pack start
         private const float From = 1.2f, To = 2.6f;
@@ -56,7 +56,8 @@ namespace Smoker.Client
         }
 
         /// <summary>Just before the arm IK reads the markers. The animator may or may not have written the bone since the last time.</summary>
-        public void Apply(Transform head)
+        /// <summary>(head: the camera; rot: its rotation without the freelook, FreeLook.Unturned: the hands don't turn with it.)</summary>
+        public void Apply(Transform head, Quaternion rot)
         {
             if (_bone == null || head == null)
             {
@@ -80,7 +81,7 @@ namespace Smoker.Client
                 return;
             }
 
-            var q = head.rotation;
+            var q = rot;
             var turn = q * Quaternion.AngleAxis(Yaw * Weight, Vector3.up) * Quaternion.Inverse(q);
             var mouth = head.position + q * Mouth;
             _bone.SetPositionAndRotation(mouth + turn * (_bone.position - mouth) + q * (Offset * Weight), turn * _bone.rotation);

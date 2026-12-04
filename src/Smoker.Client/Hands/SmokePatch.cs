@@ -32,7 +32,10 @@ namespace Smoker.Client
             }
 
             Starting = pack;
-            ClipLibrary.RollPackStart(pack);
+            if (!ClipLibrary.TakeRoll(pack))
+            {
+                ClipLibrary.RollPackStart(pack);
+            }
             var resource = pack.FoodDrinkComponent;
             if (resource.MaxResource > 0f && resource.HpPercent > 0f)
             {
@@ -148,11 +151,21 @@ namespace Smoker.Client
                 __result *= k;
             }
 
+            // the setting is the smoke from the light on (2026-12-04): the light-up up to its lighting strike (the pack, a golden reveal, a dud
+            // spark) comes on top of it, read from the very clip the hands play. Without it (an old bundle): the fixed additions below.
+            var pace = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
+            var ignition = ReferenceEquals(SmokePatch.Starting, food) && seconds > 0f ? ClipLibrary.IgnitionAt(ClipLibrary.Chosen) : -1f;
+
             // experimental armed smoking: the use only has to outlast the light-up (SmokeEvents.SmokerHandoff then ends it a
             // moment after the hand-over); the smoke itself burns on in ArmedSmoke for the full length above
             if (ReferenceEquals(SmokePatch.Starting, food) && ArmedSmoke.IsPlanned(food))
             {
-                __result = ArmedSmoke.PlannedUseSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f) * n;
+                __result = ArmedSmoke.PlannedUseSeconds(pace) * n;
+            }
+            else if (ignition > 0f)
+            {
+                __result += ignition / Mathf.Max(pace, 0.6f) * n;
+                return;
             }
 
             // the golden cigarette's reveal and twirl run inside the light-up: its use is that much longer (per cigarette,

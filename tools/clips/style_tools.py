@@ -379,6 +379,131 @@ class Tools(Classic):
         return best[1] if best and best[0] > g0 else h
 
     @_once
+    def thumb_off_flame(self, tool, h, grip, state, label, flame_local, gap_min=0.025, press=0.0008, margin=0.002, from_h=None):
+        """thumb_off_flame_fit, kept in the fit cache by its inputs (the search is minutes: every build, check and lab run redid it)."""
+        key = grasp._key("thumb_off_flame v3", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
+                         [np.asarray(p, float) for p in flame_local], gap_min, press, margin, from_h if from_h is not None else "none",
+                         grasp.Probe.SQUASH, len(self.probe.hands))
+        hand, lift, report = grasp._cached(key, lambda: self.thumb_off_flame_fit(tool, h, grip, state, label, flame_local, gap_min,
+                                                                                 press, margin, from_h))
+        self._thumb_lift = lift
+        self.reports.setdefault("thumb off the flame", {})[label] = report
+        return hand
+
+    def thumb_off_flame_fit(self, tool, h, grip, state, label, flame_local, gap_min=0.025, press=0.0008, margin=0.002, from_h=None):
+        """After the strike (Joel 2026-12-04: "the thumb remains too close to the flame ... it would get burned"): the left thumb
+        moved off the flame and laid on the case beside it, as a hand holds a lit Zippo. Every thumb pose of a grid round h's:
+        out of the tool at `state` (the glove kept `margin` clear: curve drift), its bone points at least gap_min from the flame
+        column (`flame_local`: tool-frame points); of those, the skin nearest a light rest on the case (0.8 mm) wins, ties to the
+        least change. The old rest (touch with clear=True) only kept the skin off the case: it ended 47 mm from its spot, up by
+        the chimney, the thumb nearly straight (-16 / 15 / 15). from_h: the thumb it comes from (the end of the strike): the way there,
+        curls and abduction blended, must stay out of the tool too, and the nearer pose wins ties (the first fit cut through the case
+        6-9 mm on its way off the wheel)."""
+        probe = self.probe
+        pose = self.tool_pose(h, grip)
+        parts = self.parts_root(tool, state, pose, merge=True)
+        flame = np.asarray([self.tool_point(pose, p) for p in flame_local], float)
+        a0, b0, c0 = h.curls[1]
+        y0 = h.thumb_y
+
+        def gap(hh):
+            th = np.asarray(self.hand_points_cam("L", hh)[1:9])
+            return float(np.min(np.linalg.norm(th[:, None, :] - flame[None, :, :], axis=2)))
+
+        g0 = gap(h)
+        if from_h is not None:
+            from_pt = (np.asarray(from_h.curls[1], float), float(from_h.thumb_y))
+            lifts = [(from_pt[0] - np.array([da_, db_, db_]), from_pt[1] + dy_) for da_, db_, dy_ in
+                     ((0, 20, 15), (0, 30, 30), (0, 20, -15), (0, 30, -30), (0, 35, 0), (-15, 40, 45), (-15, 40, -45), (15, 40, 45), (15, 40, -45))]
+            lift_pt = None
+
+        def clear_leg(p0, p1):
+            for k in (0.33, 0.67, 1.0):
+                mid = with_(h, curls={1: tuple(p0[0] + (p1[0] - p0[0]) * k)}, thumb_y=p0[1] + (p1[1] - p0[1]) * k)
+                Vm = probe.verts({"L": mid})
+                if probe.worst(Vm, "L", 1, parts) < -probe.SQUASH or probe.at_ref(Vm, "L", 1, parts) < -press:
+                    return False
+            return True
+
+        # the rests first (out of the tool, off the flame), scored; then the way there, best first, until one is clear (2026-12-04: checking
+        # the way for every candidate ran 20 min silent and the stall watchdog stopped the bundle build)
+        ref_ = (from_h.curls[1], from_h.thumb_y) if from_h is not None else ((a0, b0, c0), y0)
+
+        def judge(a, b, c, ty):
+            hh = with_(h, curls={1: (float(a), float(b), float(c))}, thumb_y=float(ty))
+            g = gap(hh)
+            if g < gap_min:
+                return None
+            V = probe.verts({"L": hh})
+            if probe.worst(V, "L", 1, parts) < -probe.SQUASH + margin or probe.at_ref(V, "L", 1, parts) < -press + margin:
+                return None
+            skin = float(probe.at_ref(V, "L", 1, parts))
+            change = abs(a - ref_[0][0]) + abs(b - ref_[0][1]) + abs(c - ref_[0][2]) + abs(ty - ref_[1])
+            return (1000.0 * abs(skin - 0.0008) + 0.05 * change, hh, skin, g, (a, b, c, ty))
+        grid = [x for x in itertools.product(range(-40, 41, 10), range(0, 61, 10), range(0, 61, 10), range(-30, 51, 10)) if x[1] >= x[2] - 25]
+        pool = grasp._pool()
+        judged = list(pool.map(lambda x: judge(*x), grid)) if pool is not None else [judge(*x) for x in grid]
+        cands = [j for j in judged if j is not None]
+        cands.sort(key=lambda x: x[0])
+        grasp.say(f"    {label}: {len(cands)} rests off the flame")
+        best = None
+        if from_h is None:
+            best = cands[0] if cands else None
+        else:
+            up = [lf for lf in lifts if clear_leg(from_pt, lf)]
+            for n, cand in enumerate(cands):
+                if n % 25 == 0:
+                    grasp.say(f"    {label}: checking the way to rest {n + 1}/{len(cands)}")
+                to = (np.array(cand[4][:3], float), float(cand[4][3]))
+                via = next((lf for lf in up if clear_leg(lf, to)), None)
+                if via is not None:
+                    best, lift_pt = cand, via
+                    break
+        report = ({"thumb to flame mm": [round(g0 * 1000), round(best[3] * 1000)], "skin to case mm": round(best[2] * 1000, 1), "thumb": best[4]}
+                  if best else f"none: kept ({round(g0 * 1000)} mm from the flame)")
+        return (best[1] if best else h), (lift_pt if from_h is not None else None), report
+
+    @_once
+    def index_wrap(self, tool, h, grip, state, label, keep_local=(), keep_min=0.02, press=0.0008, margin=0.001):
+        """index_wrap_fit, kept in the fit cache by its inputs."""
+        key = grasp._key("index_wrap v1", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
+                         [np.asarray(p, float) for p in keep_local], keep_min, press, margin, grasp.Probe.SQUASH, len(self.probe.hands))
+        hand, report = grasp._cached(key, lambda: self.index_wrap_fit(tool, h, grip, state, label, keep_local, keep_min, press, margin))
+        self.reports.setdefault("index wrap", {})[label] = report
+        return hand
+
+    def index_wrap_fit(self, tool, h, grip, state, label, keep_local=(), keep_min=0.02, press=0.0008, margin=0.001):
+        """The left index wrapped round the case in a natural curl (each outer joint a little less bent than the one before it,
+        as a relaxed grip lies: Joel 2026-12-04, "the pointer finger still looks unnatural"; build 10's fixed 90 / 40 outer
+        joints only tucked it), its glove out of the tool at `state`, its tip on the case (within 3 mm), kept_min from
+        `keep_local` (tool-frame points: the flame, the open lid's edge). The fullest wrap that fits wins."""
+        probe = self.probe
+        pose = self.tool_pose(h, grip)
+        parts = self.parts_root(tool, state, pose, merge=True)
+        keep = np.asarray([self.tool_point(pose, p) for p in keep_local], float) if len(keep_local) else None
+        best = None
+        for a in range(10, 81, 7):
+            for b in range(20, 101, 8):
+                for k in (0.5, 0.62, 0.75):
+                    c = b * k
+                    hh = with_(h, curls={2: (float(a), float(b), float(c))})
+                    if keep is not None:
+                        pts = np.asarray(self.hand_points_cam("L", hh)[9:17])
+                        if float(np.min(np.linalg.norm(pts[:, None, :] - keep[None, :, :], axis=2))) < keep_min:
+                            continue
+                    V = probe.verts({"L": hh})
+                    if probe.worst(V, "L", 2, parts) < -probe.SQUASH + margin or probe.at_ref(V, "L", 2, parts) < -press + margin:
+                        continue
+                    tip = probe.at_ref(V, "L", 2, parts, segs=(3,))
+                    if tip > 0.003:
+                        continue
+                    score = a + b + c - 400.0 * max(0.0, tip - 0.0008)
+                    if best is None or score > best[0]:
+                        best = (score, hh, (a, b, round(c)), tip)
+        report = {"curls": best[2], "tip gap mm": round(best[3] * 1000, 1)} if best else "none: kept"
+        return (best[1] if best else h), report
+
+    @_once
     def hook_finger(self, tool, h, grip, label, digit=2, press=0.0008, margin=0.0, state=None):
         """A left finger hooked round the tool: its three joints searched separately (close_fingers' one curl pattern
         stops at the first touch: on the matchbox the index met the top face at closure 0.4 and lay straight out along
@@ -808,7 +933,7 @@ class Tools(Classic):
         return with_(self.entry_l, curls=dict(h.curls), thumb_y=h.thumb_y)
 
     # --- the Zibbo ---------------------------------------------------------------------------------------
-    def start_zibbo(self, double=False):
+    def start_zibbo(self, double=False, open_=False):
         G = self.G
         H = np.asarray(G["ZibboHinge"], float)
         OPEN = max(float(G["ZibboLidOpen"]), -125.0)       # flung open about as far as a real one's cam holds it
@@ -839,9 +964,15 @@ class Tools(Classic):
             l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo regripped")
             for d in (4, 5):
                 l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]} regripped", digit=d)
-            # the index lay almost straight out to the right past the case (Joel, 2026-12-03): its base stays where the seat put it on the
-            # case, its outer joints tucked under beside the case
-            l_light = with_(l_light, curls={2: (l_light.curls[2][0], 90.0, 40.0)})
+            # the index lay almost straight out to the right past the case (Joel, 2026-12-03); 90 / 40 outer joints still looked wrong
+            # (2026-12-04): wrapped round the case in a natural curl instead, clear of the open lid and the flame
+            OPEN0 = max(float(G["ZibboLidOpen"]), -125.0)
+            wick0 = np.asarray(G["ZibboWick"], float)
+            lid_edge = [H + ry(OPEN0) @ (np.array([x, y, float(G["ZibboLidTop"])]) - H) for x in (-hx0, 0.0, hx0) for y in (-hy0, hy0)]
+            # and below the case's top: the right hand cups over it for the light (the first wrap met its palm, 9.9 mm)
+            top = [np.array([x, y, float(G["ZibboCaseTop"]) - 0.006]) for x in np.linspace(-hx0, hx0, 5) for y in (-hy0, 0.0, hy0)]
+            l_light = self.index_wrap("zibbo", l_light, grip, {"Lid.ry": OPEN0}, "zibbo index",
+                                      keep_local=lid_edge + top + [wick0 + np.array([0.0, 0.0, -dz]) for dz in (0.0, 0.01, 0.02, 0.03)], keep_min=0.018)
             pose = self.tool_pose(l_light, grip)
             side = self._thumb_side(pose, l_light)
         about = lambda p, th: H + ry(th) @ (np.asarray(p, float) - H)
@@ -882,7 +1013,9 @@ class Tools(Classic):
             """The thumb resting on the case, the hand at h (its tool at pose_), fitted there."""
             (p0, n0), alts = rest_spots[0], rest_spots[1:]
             return self.touch(h, pose_, "zibbo", {}, p0, n0, label, clear=True, alts=alts)
-        # the thumb resting on the case's side between moves, its skin on the case: at the light, beside the cigarette
+        # the thumb resting on the case's side between moves, its skin on the case: at the light, beside the cigarette. Lit, it is off
+        # the flame: from the end of the strike to the lid's close (thumb_off_flame; the struck wheel and chimney are the flame's)
+        flame_col = [wick + np.array([0.0, 0.0, -dz]) for dz in (0.0, 0.008, 0.016, 0.024, 0.032)] + [W]
         rest = rest_at(l_light, pose, "zibbo rest on the case")
         rest_r = rest_at(l_ready, pose_r, "zibbo rest beside")
         # the flick: the thumb's pad pushes the lid's free end up through the first 35 deg; the lid flies on open by
@@ -925,6 +1058,7 @@ class Tools(Classic):
             thumb.append((t, h, same))
             wheel[t] = ROLL * (12.0 - phi)
         wheel[T_roll1 + 0.10] = ROLL * (12.0 - phis[-1]) + 25.0     # it spins on a little after the thumb leaves it
+        struck = thumb[-1][1]                                  # the thumb at the end of the strike (the double's first is added below)
         if double:
             # the first flick, the same stroke D earlier: sparks, no flame; the thumb lifts to its rest, the hand sinks a
             # little and the thumb goes back to the wheel
@@ -936,7 +1070,13 @@ class Tools(Classic):
             thumb += [(t - D, h, same) for t, h in stroke]
             thumb += [(T_roll1 - D + 0.16, rest_r, same), (T_roll1 - D + 0.36, low(rest_r), same), (T_wind - 0.16, rest_r, same)]
         F = roll[len(roll) // 2 + 1]                          # sparks reach the wick as the roll passes the top
-        thumb.append((T_roll1 + 0.12, rest_r, same))
+        # off the wheel and away from the flame as it catches: down the case's side, not resting over the chimney. Fitted from where the
+        # strike left it; the hand and the case move as one, so the same thumb is right at the tip (rest)
+        rest_lit = self.thumb_off_flame("zibbo", rest_r, grip, {"Lid.ry": OPEN}, "zibbo lit", flame_col, from_h=struck)
+        rest = with_(rest, curls={1: rest_lit.curls[1]}, thumb_y=rest_lit.thumb_y)
+        lift = getattr(self, "_thumb_lift", None) or (np.asarray(struck.curls[1], float) - np.array([0.0, 20.0, 20.0]), struck.thumb_y + 15.0)
+        thumb.append((T_roll1 + 0.08, with_(rest_lit, curls={1: tuple(lift[0])}, thumb_y=lift[1]), same))
+        thumb.append((T_roll1 + 0.22, rest_lit, same))
         # the flame as the eye sees it (Joel, in game: the thumb on the wheel covered the flame): how far each lit pose's
         # left hand cuts into a 4 deg cone round the flame's middle, at the ready pose and at the tip
         fl = lambda p_: self.tool_point(p_, wick + np.array([0.0, 0.0, -0.012]))
@@ -960,7 +1100,7 @@ class Tools(Classic):
             else:
                 deg = SNAP * (1.0 - sm((u - U_PEAK) / (1.0 - U_PEAK)))
             h_s = self.snap(l_away, pose_a, (0.0, 0.0, 0.012), (0.0, 1.0, 0.0), deg)
-            thumb.append((t, rest_at(h_s, self.tool_pose(h_s, grip)), same))
+            thumb.append((t, with_(rest_at(h_s, self.tool_pose(h_s, grip)), curls={1: rest.curls[1]}, thumb_y=rest.thumb_y), same))
             lid[t] = OPEN if u <= 0.3 else OPEN * (1.0 - ease(min(1.0, (u - 0.3) / (U_SHUT - 0.3)), "in"))
         lid[E] = 0.0
         T_slam = T_close0 + (E - T_close0) * U_SHUT
@@ -970,13 +1110,19 @@ class Tools(Classic):
         seen = [(rest_r, {"Lid.ry": OPEN}), (rest, {"Lid.ry": OPEN}), (rest_a_, {"Lid.ry": OPEN})]
         seen += [(thumb[-len(close) + k][1], {"Lid.ry": lid[close[k]]}) for k in (2, 4, 6, 8) if k < len(close)]
         seen += [(with_(rest_r, move=tuple((np.asarray(rest.pos) - np.asarray(rest_r.pos)) * u)), {"Lid.ry": OPEN}) for u in (0.33, 0.66)]
-        cup = self.cup_for("zibbo", grip, seen)
-        rkeys, lips = self.right_lips(take, length, self.cup_keys(take, cup, 1.45, ember, E_off), "zibbo_b" if double else "zibbo")
+        name = "zibbo_o" if open_ else "zibbo_b" if double else "zibbo"
+        if open_:
+            # unshielded (Joel 2026-12-04): the right hand rests low while it lights (style_classic.open_keys)
+            rkeys, lips = self.right_lips(take, length, self.open_keys(self.r_release_pose(),
+                                                                     self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0], take), name)
+        else:
+            cup = self.cup_for("zibbo", grip, seen)
+            rkeys, lips = self.right_lips(take, length, self.cup_keys(take, cup, 1.45, ember, E_off), name)
         rest_a = thumb[-len(close)][1]                       # the rest fitted lowered (the snap's first frame, 0 deg)
         lkeys = [key(0.0, self.entry_holding(rest_r)), key(0.62, self.l_up(rest_r), "pass"), key(1.0, rest_r), key(T_flick0 - 0.04, thumb[0][1])]
         for t, h, mover in thumb:
             lkeys.append(key(t, mover(h)))
-        lkeys += [key(T_show, with_(rest_r, move=(0.0, 0.003, 0.0)), "smooth"),
+        lkeys += [key(T_show, with_(rest_lit, move=(0.0, 0.003, 0.0)), "smooth"),
                   key(T_tip, rest, "smooth", (0.01, 0.012, 0.0)), key(ember, with_(rest, move=(0.0, 0.002, 0.001))),
                   key(T_away - 0.1, rest), key(T_away + 0.12, rest_a), key(T_close0 - FRAME, rest_a)]
         lkeys = sorted(lkeys, key=lambda k: k[0])
@@ -991,10 +1137,10 @@ class Tools(Classic):
         self.moments["zibbo"] = [1.0, flick[0], flick[-1], T_flick1 + FRAME, T_flung, T_wind, roll[1], roll[3], roll[-1], T_roll1 + 0.12, T_tip,
                                  ember + 0.2, close[0], close[2], close[4], E, E + 0.2, take]
         self.reports["zibbo"] = {"left wrist at the light": [float(x) for x in self.wrist("L", l_light)], "flame on/off": (round(F, 3), round(E_off, 3))}
-        return self._light_clip("zibbo_b" if double else "zibbo", rkeys, lkeys, lips, take, length, stowed, F, E_off, ember, events, tl, pose, lighter_grip=grip)
+        return self._light_clip(name, rkeys, lkeys, lips, take, length, stowed, F, E_off, ember, events, tl, pose, lighter_grip=grip)
 
     # --- the SurvL ---------------------------------------------------------------------------------------
-    def start_surv(self, double=False):
+    def start_surv(self, double=False, open_=False):
         G = self.G
         H = np.asarray(G["SurvCapHinge"], float)
         jet = np.asarray(G["SurvJet"], float)
@@ -1096,8 +1242,14 @@ class Tools(Classic):
         rest_a_ = thumb[-len(close)][1]
         seen = [(rest_r, {"Cap.ry": OPEN}), (pressed, {"Cap.ry": OPEN}), (rest_a_, {"Cap.ry": OPEN})]
         seen += [(with_(pressed_r, move=tuple((np.asarray(pressed.pos) - np.asarray(pressed_r.pos)) * u)), {"Cap.ry": OPEN}) for u in (0.33, 0.66)]
-        cup = self.cup_for("surv", grip, seen)
-        rkeys, lips = self.right_lips(take, length, self.cup_keys(take, cup, 1.45, ember, E), "surv_b" if double else "surv")
+        name = "surv_o" if open_ else "surv_b" if double else "surv"
+        if open_:
+            # unshielded (Joel 2026-12-04): the right hand rests low while it lights (style_classic.open_keys)
+            rkeys, lips = self.right_lips(take, length, self.open_keys(self.r_release_pose(),
+                                                                     self.r_at_mouth(DIP_LIGHT, self.placed_dir(), CIG_OPEN, CIG_OPEN_SPREAD)[0], take), name)
+        else:
+            cup = self.cup_for("surv", grip, seen)
+            rkeys, lips = self.right_lips(take, length, self.cup_keys(take, cup, 1.45, ember, E), name)
         rest_a = thumb[-len(close)][1]
         lkeys = [key(0.0, self.entry_holding(rest_r)), key(0.62, self.l_up(rest_r), "pass"), key(1.0, rest_r), key(T_flip0 - 0.04, thumb[0][1])]
         for t, h, mover in thumb:
@@ -1115,7 +1267,7 @@ class Tools(Classic):
         self.moments["surv"] = [1.0, flip[0], flip[-1], T_flip1 + FRAME, T_flung, T_lever, F, T_tip, ember + 0.2, E, close[0], close[2],
                                 close[4], T_shut, T_shut + 0.25, take]
         self.reports["surv"] = {"left wrist at the light": [float(x) for x in self.wrist("L", l_light)]}
-        return self._light_clip("surv_b" if double else "surv", rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, pose, lighter_grip=grip)
+        return self._light_clip(name, rkeys, lkeys, lips, take, length, stowed, F, E, ember, events, tl, pose, lighter_grip=grip)
 
     # --- matches -----------------------------------------------------------------------------------------
     def hunt_pop(self):

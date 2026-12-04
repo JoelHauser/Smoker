@@ -46,6 +46,7 @@ namespace Smoker.Client
         internal static ConfigEntry<bool> LookDown;
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<float> SmokeSeconds;
+        internal const float DefaultSmokeSeconds = 300f;           // (Joel 2026-12-04: five minutes, counted from the light)
         internal static ConfigEntry<LightVariant> ForceLight;
         internal static ConfigEntry<PackStartChoice> ForcePackStart;
         internal static ConfigEntry<ArmedGesture> ForceArmedGesture;
@@ -65,6 +66,7 @@ namespace Smoker.Client
         internal static ConfigEntry<ToolChoice> ForceTool;
         internal static ConfigEntry<bool> ExperimentalMatches;
         internal static ConfigEntry<SmokingMode> DefaultMode;
+        internal static ConfigEntry<KeyboardShortcut> ToggleModeKey;
         internal static ConfigEntry<KeyboardShortcut> ReadyKey, LoweredKey;
         internal static ConfigEntry<string> MouthOpen, MouthCovering;
         internal static ConfigEntry<BrandChoice> ForceBrand;
@@ -79,10 +81,25 @@ namespace Smoker.Client
         {
             Log = Logger;
             ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack.");
-            SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", 30f,
-                new ConfigDescription("How long one cigarette lasts, from use to the throw-away; the PMC fills it with drags and " +
-                                      "pauses and the cigarette burns down over it. Takes effect on the next cigarette. 0 uses the " +
-                                      "pack's own use time (server config smokeSeconds).", new AcceptableValueRange<float>(0f, 180f)));
+            SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", DefaultSmokeSeconds,
+                new ConfigDescription("How long one cigarette burns once it is lit (taking it from the pack, a golden one's reveal and the " +
+                                      "lighting come before it and don't count), armed or not; the PMC fills it with drags and pauses at their " +
+                                      "own pace and the cigarette burns down over it. Takes effect on the next cigarette. 0 uses the pack's own " +
+                                      "use time (server config smokeSeconds).", new AcceptableValueRange<float>(0f, 900f)));
+            // (2026-12-04, Joel: five minutes by default. A config still at the old default, 30, is moved to it once; any other value is
+            // the player's and kept. "Config version" records that it was done.)
+            var version = Config.Bind("Internal", "Config version", 0, new ConfigDescription("Smoker's settings migrations (don't change).", null,
+                new ConfigurationManagerAttributes { Browsable = false }));
+            if (version.Value < 2)
+            {
+                if (Mathf.Abs(SmokeSeconds.Value - 30f) < 0.001f)
+                {
+                    SmokeSeconds.Value = DefaultSmokeSeconds;
+                    Logger.LogInfo($"Smoker: smoke duration moved from the old default (30 s) to {DefaultSmokeSeconds:0} s");
+                }
+
+                version.Value = 2;
+            }
             SoundVolume = Config.Bind("General", "Smoking sounds", 1f,
                 new ConfigDescription("How loud the lighter, the drags and the exhales are (0 turns them off; the game's own volume applies too). Only heard " +
                                       "close by; bots never hear them.", new AcceptableValueRange<float>(0f, 2f)));
@@ -116,14 +133,16 @@ namespace Smoker.Client
                                       "empty pack is crumpled and thrown away). Looks only: the pack's real count is used as always. -1: the real count.",
                                       new AcceptableValueRange<int>(-1, PackShape.Capacity)));
             ForceLight = Config.Bind("Debug", "Force lighting variant", LightVariant.Auto,
-                "Testing: always light up this way (the free hand shields the flame in all of them. Shield: one strike; TwoStrike: a dud spark " +
-                "first; Open: one strike, the flame held for less long). Auto picks one at random, not the same twice in a row.");
+                "Testing: always light up this way, any lighter but matches (Shield: one strike, the free hand cupped round the flame; TwoStrike: a dud " +
+                "spark first, shielded; Open: one strike, no shield, the free hand rests low). Auto picks one at random, not the same twice in a row. " +
+                "The pack's last cigarette and a golden one always light shielded.");
             ForcePackStart = Config.Bind("Debug", "Force pack start", PackStartChoice.Auto,
                 "Testing: always take the cigarette out of the pack this way (ToTheMouth: the pack brought to the lips, they take it; Pull: " +
                 "the other hand draws it out and puts it in the lips). Auto picks one at random.");
             ForceGrip = Config.Bind("Debug", "Force grip", GripChoice.Auto,
                 "Testing: hold every cigarette this way (V: between index and middle; Pinch: thumb and index; Cupped: the lit end " +
-                "turned into the hand). Auto picks one per cigarette, not the same twice in a row.");
+                "turned into the hand). Auto picks one per cigarette, not the same twice in a row. Armed smoking (weapon ready) is never in the V: " +
+                "there V means the pinch, Auto picks between Pinch and Cupped.");
             ForcePuffs = Config.Bind("Debug", "Force lighting puffs", PuffChoice.Auto,
                 "Testing: the draws taken while the cigarette catches (TwoShort; ShortThenLonger; DrawPauseDraw: three quick ones; " +
                 "fewer where the light-up leaves less time). Auto picks one per cigarette, not the same twice in a row. Off: no lighting draws.");
@@ -170,6 +189,11 @@ namespace Smoker.Client
                 "pockets, then rig, then backpack, the fullest pack last. Does nothing to a cigarette already lit. Unbound by default.");
             LoweredKey = Config.Bind("General", "Smoke with weapon lowered", KeyboardShortcut.Empty,
                 "The same, smoking with the weapon away for the whole cigarette. Unbound by default.");
+            ToggleModeKey = Config.Bind("General", "Toggle smoking mode", KeyboardShortcut.Empty,
+                "Switches \"Default smoking mode\" between weapon up (WeaponReady) and weapon down (WeaponLowered), once per press, and says which " +
+                "in the game's notifications. It doesn't start a smoke or touch the weapon. A cigarette already lit keeps the mode it was lit " +
+                "in: the switch is for the next one. Unbound by default.");
+            DefaultMode.SettingChanged += (_, __) => SmokeStart.ModeChanged();
             MouthOpen = Config.Bind("Compatibility", "Gear that leaves the mouth free", "",
                 "Item ids (template ids), separated by commas: worn items you can smoke in although the mod thinks they cover the mouth. " +
                 "For modded masks and helmets. See docs/mouth-gear.md.");

@@ -8,7 +8,8 @@ import numpy as np
 # 2026-12-03 (Joel's photos of a crushed pack): not smaller all over. A fist closes on the body: there the front is driven in to the back and
 # the sides come in; the mouth, the open lid and the bottom edge keep their size, and the card between buckles in a few big flat folds. The
 # pack slides SLIDE down into the fist as it starts to close.
-ACROSS, SIDES, BOW, DEEP, SHORTER, TOWARD_THUMB = 0.50, 0.20, 0.06, 0.54, 0.08, 0.16
+# 2026-12-04 (Joel: the fingers barely took part): the fist's band goes in further, so the fingers close with it (.work/pass15/lab/fist2.py)
+ACROSS, SIDES, BOW, DEEP, SHORTER, TOWARD_THUMB = 0.60, 0.20, 0.06, 0.68, 0.08, 0.16
 BEND_DEGREES, TWIST_DEGREES, LEAN, SLIDE = 12.0, 8.0, 0.14, 0.012
 GRIP_AT, GRIP_WIDTH = 0.44, 0.80
 CREASE_DEPTH, CREASES = 0.0060, 5

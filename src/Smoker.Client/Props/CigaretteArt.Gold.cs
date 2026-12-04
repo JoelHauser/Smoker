@@ -253,5 +253,45 @@ namespace Smoker.Client
 
             return img;
         }
+
+        /// <summary>The golden cigarette's filter end (the FilterStain part: its last 4 mm round and the end face, laid out as
+        /// FilterEndFor): the gold tipping carried on round to the end, and the face a warm champagne acetate with its fibres and
+        /// a faint tobacco-brown heart, never the brands' white (Joel 2026-12-04: "I do not like the white butt"). game: the gold
+        /// shader's maps (alpha = the shine: low on the fibres, so the face reads as filter, not metal).</summary>
+        public static Image GoldFilterEnd(bool game) => Make(256, 64, (u, v) =>
+        {
+            if (u < 0.75f)
+            {
+                var c = Cork(u / 0.75f, v * 4f / 23f, 1f);
+                var l = (c[0] * 0.3f + c[1] * 0.59f + c[2] * 0.11f) / 0.6f;
+                var k = 0.70f + 0.45f * l;
+                return game
+                    ? new[] { 0.40f * k, 0.30f * k, 0.05f * k, 0.22f + 0.10f * (l - 0.5f) }
+                    : new[] { 0.86f * k, 0.62f * k, 0.26f * k };
+            }
+
+            var x = (u - 0.875f) / 0.125f;
+            var y = (v - 0.5f) / 0.5f;
+            var rr = (float)Math.Sqrt(x * x + y * y);
+            var fibres = Fbm(u * 4f, v, 40, 40, 2, 32) - 0.5f;
+            var w = 0.92f + fibres * 0.16f;
+            var heart = (1f - Step(0.1f, 0.55f, rr)) * 0.22f;            // where the lips and the draw darken it
+            var rim = Step(0.88f, 0.96f, rr);                           // the gold tipping's edge round the face
+            float[] face = game ? new[] { 0.50f, 0.40f, 0.22f } : new[] { 0.86f, 0.73f, 0.50f };
+            float[] brown = game ? new[] { 0.30f, 0.20f, 0.09f } : new[] { 0.55f, 0.38f, 0.20f };
+            float[] edge = game ? new[] { 0.40f, 0.30f, 0.05f } : new[] { 0.86f, 0.62f, 0.26f };
+            var px = new float[game ? 4 : 3];
+            for (var i = 0; i < 3; i++)
+            {
+                px[i] = Lerp(Lerp(face[i] * w, brown[i], heart), edge[i], rim);
+            }
+
+            if (game)
+            {
+                px[3] = Lerp(0.05f + 0.03f * fibres, 0.22f, rim);
+            }
+
+            return px;
+        });
     }
 }

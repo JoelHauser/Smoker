@@ -40,6 +40,92 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-04 ~16:45, home PC): BUILD 12 INSTALLED (client b3e483a7 + bundle 6af805a4), NOT RUN IN GAME
+
+Rollback: _backups/smoker-installed-543acfa4-build11-2026-12-04 (client 543acfa4 + build 11 bundle c6607d18). Uncommitted tree. 252 tests.
+Build 12 = build 11 + open (unshielded) light-ups: the disposable's "open" (style_classic.open_keys) and smoker_start_zibbo_o / surv_o
+(+pull, 3 grips). Checks: min |q| 0.969, no overreach, worst join 0.41 cm; frame_check (.work/pass15/fc/fc12.txt): the 162 pairs shared with
+build 11 identical, start_c open vs its old shielded self 0 worse (33 pairs), the _o clips = their shielded clips' numbers (+0.8 mm "alone" on
+the thickest glove, Zibbo), SurvL open <= 3.6 mm. 83.8 MB.
+Client b3e483a7 adds F12 General "Toggle smoking mode" (KeyboardShortcut, unbound): flips DefaultMode (the one setting the pack's Use reads;
+saved like any setting), once per press (GetKeyDown, 0.25 s debounce), not while typing / in menus (SmokeStart.Playing); shares a key with a
+smoke shortcut: more modifiers win. DefaultMode.SettingChanged -> SmokeStart.ModeChanged: the game's notification "Smoking with weapon UP/DOWN"
+(F12 or key), "... from the next cigarette" while one is lit: THERE IS NO MID-SMOKE SWITCH between armed and dedicated (a cigarette keeps the
+mode it was lit in). Joel's brief asked to use "the existing transition": none exists; building one is open (asked).
+SPLIT BUILD (tools/clips/split_build.py; author.py --grips/--emit/--gather): NOT PROVEN, don't use it for a real bundle yet. Proof 1 crashed
+(a V-only print in the pinch/cupped workers: fixed); proof 2 was running at the commit (.work/pass15/split2.log -> dump12_split.npz): it must
+equal dump12.npz (the one-process build 12) value for value, and its --gather bundle the same SHA256. First run cold: the V worker alone 51 min
+vs 70 for the whole serial build (each worker refits the left-hand fits; the fit cache warms after it).
+TO TEST IN GAME (Animation diagnostics on, send LogOutput.log): the toggle key (outside / during a smoke, held, F12); Force lighting variant
+Open on all three lighters; freelook armed starts; the armed 10 deg mouth angle with no adjustment; no looks in Patrol / Short-Stocking; no V
+armed; tactical toggle mid-look; armed discards (the new "closest finger joint" lines); 5 min from the light; no black ash dot; a real pack
+smoked to the end (Force cigarettes left back to 0); Zibbo thumb / index; crumple fingers; gold filter end; Catch the Light vs Read and Roll;
+start setup timing lines (a first golden / new brand).
+
+## PICK UP HERE (2026-12-04 15:00, home PC): CLIENT 543acfa4 INSTALLED ON BUILD 11; BUILD 12 BUILDING
+
+INSTALLED 15:00: client 543acfa4 (uncommitted tree) + bundle c6607d18 (build 11). Rollback: _backups/smoker-installed-build11-2026-12-04
+(client af6f5d9c + same bundle). 252 tests. NOT run in game.
+In this client (Joel's second list): freelook-free mouth anchor (FreeLook.Unturned); Adjust gesture removed, ArmedSide Yaw -10; no inspections
+in PatrolStance / ShortStock (0.1.1 has no "short brace"); armed never in the V (SessionGrip notV, forced V -> pinch, test); ArmedSchedule
+spreads gestures with the smoke's length + looks >= 75 s apart (test); smoke duration default 300 s, counted from the lighting strike
+(SmokeDurationPatch: + the chosen clip's last SmokerLighterClick / pace; armed: minus handoff-ignition), range 0-900, a config at the old
+default 30 moved once ([Internal] Config version 2); ash black dot = TipMesh's collapsed end ring had zero / sideways normals (test
+AshEndTests fails on the old code), now the dome's mean normal. DEBUG MEASURES (Animation diagnostics): "discard <kind>, grip g: closest
+finger joint to the shaft X mm" (armed discards, held and 0.4 s thrown); "start setup took X ms (steps)" + "worst frame of the 2 s after".
+BUILD 12 (.work/pass15/frozen7 -> build12.log, dump12.npz, started 15:00): open (unshielded) light-ups: the disposable's "open" no longer shields
+(style_classic.open_keys; Joel had all shield since 2026-11-29, now wants open), new smoker_start_zibbo_o / surv_o (+pull, x3 grips; author
+TOOL_STARTS/NO_GOLD/SURV_STARTS), client LightFor picks among "", _b, _o (F12 Force lighting variant applies to the tools).
+Then: frame_check (fc_list + the new _o clips), install. Armed discard penetration: cause NOT found (takes are 0 mm; the toss holds the cigarette
+rigid; fingers closed till release) -> waiting on the new log line. Start hitch: NOT measured yet -> the new log lines.
+SPLIT BUILD proof still running (.work/pass15/split.log): first run refits every left-hand fit per worker, slow; compare dump11_split vs dump11.
+
+## PICK UP HERE (2026-12-04 ~15:00, home PC): BUILD 11 INSTALLED; JOEL'S SECOND LIST OF THE DAY IN PROGRESS
+
+INSTALLED ~15:00 (EFT closed): client af6f5d9c (uncommitted tree), bundle c6607d18 = build 11 (.work/pass15/frozen5; also copied to
+unity/Build/smoker.bundle). Rollback: H:/SPTMods/_backups/smoker-installed-build11client-2026-12-04 (client a3d60bcf + build 10 bundle).
+Build 11 checks: min |q| 0.969, worst join 0.41 cm, no overreach; frame_check 54 touched clips x 3 gloves vs build 10 (.work/pass15/fc):
+0 worse, 24 better. 247 tests. NOT run in game.
+Client since the morning install: FreeLook.Unturned (the takeover and ArmedSide take the camera WITHOUT the freelook: lit while looking aside,
+the cigarette had kept the freelook in the head frame and stayed where he had looked); Adjust gesture REMOVED (enum, Shift phase, corner
+fields); ArmedSide Yaw -10 (the most the right arm reaches: side16.py, 20-25 deg out of reach 3.0-6.5 s); inspections off in PatrolStance and
+ShortStock (StanceMod.AllowsInspection; 0.1.1 has no "short brace"), a blocked one becomes a drag.
+SPLIT BUILD (Joel OK'd "as long as it preserves quality"): author.py --grips/--emit/--gather + tools/clips/split_build.py. Proof run
+.work/pass15/split.log -> dump11_split.npz must EQUAL dump11.npz before it is used. Fits thumb_off_flame / index_wrap now in the disk fit cache.
+JOEL'S LIST (2026-12-04 afternoon), left: V grip out of armed smoking; armed discard through the hand; open (unshielded) light-up never seen;
+5 min default smoke from ignition; ash black dot (screenshot: dark spot centre of the ash face); start-of-smoke frame spike (measure).
+
+## PICK UP HERE (2026-12-04 morning, home PC): BUILD 11 IN PROGRESS (Joel's raid on build 10, 08:29 log)
+
+INSTALLED 2026-12-04 ~10:00: CLIENT ONLY a3d60bcf (uncommitted tree), bundle still build 10's 1a201206. Rollback: H:/SPTMods/_backups/smoker-installed-build10-2026-12-04.
+CLIENT FIXES (in the install, 247 tests pass, not run in game):
+- TACTICAL TOGGLE threw the cigarette (log: "interrupted (the weapon is busy) in Away: dropped"): the mod-toggle state isn't idle, NeedsHandNow
+  dropped it. ModToggleWatch (FirearmsAnimator.ModToggleTrigger postfix, 1.2 s) -> the Rescue path: back in the lips. No input blocked.
+- LAST CIGARETTE never crumpled by normal use: MedsController.Setup (clip picked) runs BEFORE Spawn -> DoMedEffect (where RollPackStart ran),
+  so Last / Pull / LastKind were one smoke stale; forced counts hid it. Now rolled in HandsSetup.BeforeSetup; SmokePatch takes it (TakeRoll).
+- GOLDEN: forced Read and Roll / Catch the Light fell back to Read and Toss on any start without the clip (log: _c never played). Forced b/c now
+  picks the first disposable light-up and no pull. Golden filter end (FilterStain) was the brand's white: CigaretteArt.GoldFilterEnd (champagne).
+- ARMED MOUTH: Joel's blue line = CornerDir (33 deg left, the pre-build-8 pose). The left hand now turns it there after every armed light-up
+  (Adjust, AdjustAbove 8 deg, 0.72 s). Turning the light-up itself past 12 deg is out of reach (.work/pass15/side15.log).
+- ARMED INSPECT WRIST: pinch / cupped kept the weapon's elbow goal (handguard) -> wrist folded (cupped 42/36 toward it). ArmedGrip.LookElbow
+  (the fit's hint) blended in for Inspect only (.work/pass15/elbow15_*.log).
+- PackCrush Across 0.60 Deep 0.68 (Sides 0.20: 0.26 turned triangles over).
+CLIP WORK (bundle build 11 started 12:38 from .work/pass15/frozen5 -> build11.log, dump11.npz):
+- ZIBBO THUMB: the old rest (touch clear=True) ended 47 mm from its spot, up by the chimney, 17 mm from the flame. thumb_off_flame: >= 25 mm
+  from the flame column, fitted from the end of the strike, the way there through a lift with both legs out of the case. Result 35 mm from the
+  flame, 10 mm off the case (hovering; no reachable rest on the case clears both: gap 22 mm gave 25 mm / 8 mm). Index: index_wrap (10, 84, 63),
+  natural curl, clear of the lid, flame and the case top.
+  Baseline (zibbo0.log, the committed code) has the SAME clipping as the new: Lthumb3 in the lid 4-11 mm at 5.7-6.0 s (the flick), and on the
+  cupped grip Lindex1 in the right palm 9.8 mm 6.6-7.8 s. Pre-existing, not fixed.
+- CRUMPLE: Across 0.60 / Deep 0.68 (Sides 0.26 turned triangles over: test). CRUSH_FIT from fist8.py (every 0.05 of crush, small steps, the
+  finely cut pack): index 16/20/13, middle 40/10/7, ring 32/0/0, little 48/60/39 at full; thumb 0 (any press went 5-8 mm in as the pack
+  slides into the fist). FINGER_LAG staggers ring/little, never ahead of the card. Rendered worst per finger 1.5-3.2 mm (old 2.5).
+  Fitting at 3 levels or downward gave a full 60/39 wrap but 5-10 mm through the card mid-squeeze: a full wrap needs a card that dents under
+  each finger. Previews: .work/pass15/new*_last_v*.gif / old_last_v*.
+- GOLDEN _c: CATCH_TWIST 38 / 22.
+NEXT: build11 -> frame_check .work/pass15/fc (old = build 10 on the 54 touched clips, fc_list.txt) -> compare -> install pair (EFT closed).
+
+
 ## PICK UP HERE (2026-12-03, late evening, home PC): BUILDS 9 AND 10
 
 STATE: build 10 INSTALLED 2026-12-03 23:56 (SHA256 client cedbd3f7, bundle 1a201206 = unity/Build/smoker.bundle, 78.8 MB, server 8f2a1170), committed +

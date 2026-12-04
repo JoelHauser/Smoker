@@ -65,8 +65,23 @@ namespace Smoker.Client
         {
             var ready = SmokerPlugin.ReadyKey.Value;
             var lowered = SmokerPlugin.LoweredKey.Value;
+            var toggle = SmokerPlugin.ToggleModeKey != null ? SmokerPlugin.ToggleModeKey.Value : KeyboardShortcut.Empty;
             var r = KeyPress.Down(ready);
             var l = KeyPress.Down(lowered);
+            // the mode toggle; on a key it shares with a smoke shortcut, the one with more modifiers (as between the two shortcuts)
+            var t = KeyPress.Down(toggle) && !(r && ready.Modifiers.Count() >= toggle.Modifiers.Count()) &&
+                    !(l && lowered.Modifiers.Count() >= toggle.Modifiers.Count());
+            if (t)
+            {
+                r = l = false;
+                if (Playing(player))
+                {
+                    ToggleMode();
+                }
+
+                return;
+            }
+
             if (!r && !l)
             {
                 return;
@@ -221,6 +236,44 @@ namespace Smoker.Client
             }
 
             return -1;
+        }
+
+        // --- the mode ----------------------------------------------------------------------------------------------
+        private static float _toggledAt = -10f;
+
+        /// <summary>The toggle key: the one setting flipped (F12 "Default smoking mode", saved with the config as any setting is). Nothing
+        /// else: no smoke started, no weapon moved. ModeChanged says it.</summary>
+        private static void ToggleMode()
+        {
+            if (Time.unscaledTime - _toggledAt < 0.25f || SmokerPlugin.DefaultMode == null)
+            {
+                return;                         // (a key bouncing or mashed: one switch per quarter second)
+            }
+
+            _toggledAt = Time.unscaledTime;
+            SmokerPlugin.DefaultMode.Value = SmokerPlugin.DefaultMode.Value == SmokingMode.WeaponReady ? SmokingMode.WeaponLowered : SmokingMode.WeaponReady;
+        }
+
+        private static SmokingMode? _said;
+
+        /// <summary>The setting changed (the toggle key or the F12 menu): in a raid, the game's own notification says the mode, once per real
+        /// change. A cigarette already lit keeps its mode (there is no switch mid-smoke): then it says the change is for the next one.</summary>
+        public static void ModeChanged()
+        {
+            var mode = SmokerPlugin.DefaultMode.Value;
+            if (_said == mode || !Singleton<GameWorld>.Instantiated)
+            {
+                _said = mode;
+                return;
+            }
+
+            _said = mode;
+            var text = mode == SmokingMode.WeaponReady ? "Smoking with weapon UP" : "Smoking with weapon DOWN";
+            var world = Singleton<GameWorld>.Instance;
+            var me = world != null ? world.MainPlayer : null;
+            var lit = ArmedSmoke.Current != null || SmokeEvents.Live != null && me != null && ReferenceEquals(SmokeEvents.Live.Owner, me);
+            Say(lit ? text + " from the next cigarette" : text, false);
+            SmokerPlugin.Log.LogInfo($"Smoker: smoking mode {mode}{(lit ? " (for the next cigarette: this one keeps its own)" : "")}");
         }
 
         public static void Say(string text, bool alert = true) =>

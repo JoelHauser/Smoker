@@ -113,6 +113,11 @@ namespace Smoker.Client
 
         /// <summary>Whether a drag or an inspection can be done cleanly with the weapon held so. The final toss isn't held back by
         /// it: a burnt-out butt doesn't wait for the player to change stance.</summary>
+        /// <summary>Whether the left hand may take it out for a look in this stance (Joel 2026-12-04: none in the patrol stance or the
+        /// short brace; 0.1.1 has no stance by that name: its "Short-Stocking" is ShortStock, which already shows no gesture). Drags and
+        /// the puffs in the lips go on.</summary>
+        public static bool AllowsInspection(string stance) => stance != "PatrolStance" && stance != "ShortStock" && ShowsCigarette(stance);
+
         public static bool ShowsCigarette(string stance)
         {
             switch (stance)

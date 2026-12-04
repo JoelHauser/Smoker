@@ -8,6 +8,7 @@ namespace Smoker.Client
     internal sealed class SessionGrip
     {
         public const int Count = 3;                 // V, pinch, cupped (GripChoice 1..3)
+        public const int NotVFallback = 1;          // armed with the V forced: the pinch
         private const int Kept = 64;
 
         private readonly Dictionary<string, int> _chosen = new Dictionary<string, int>();
@@ -18,8 +19,10 @@ namespace Smoker.Client
         public SessionGrip(System.Random random) => _random = random;
 
         /// <summary>The grip (0..2) of this cigarette; `forced` (0..2, the F12 test setting) wins and isn't remembered;
-        /// `onlyV`: a light-up that exists in the V alone (the held-back matches). Never the last cigarette's again.</summary>
-        public int For(string cigarette, int forced, bool onlyV)
+        /// `onlyV`: a light-up that exists in the V alone (the held-back matches). Never the last cigarette's again.
+        /// `notV`: armed smoking (Joel 2026-12-04: the V "does not look good there"): pinch or cupped only; a forced V is the pinch, a V
+        /// remembered for this cigarette (lit before without the weapon) is picked again. Chosen before the light-up: never begun in the V.</summary>
+        public int For(string cigarette, int forced, bool onlyV, bool notV = false)
         {
             if (onlyV)
             {
@@ -28,19 +31,24 @@ namespace Smoker.Client
 
             if (forced >= 0 && forced < Count)
             {
-                return forced;
+                return notV && forced == 0 ? NotVFallback : forced;
             }
 
-            if (cigarette != null && _chosen.TryGetValue(cigarette, out var known))
+            if (cigarette != null && _chosen.TryGetValue(cigarette, out var known) && !(notV && known == 0))
             {
                 return known;
             }
 
-            var pick = _random.Next(_last >= 0 ? Count - 1 : Count);
-            if (_last >= 0 && pick >= _last)
+            var choices = new List<int>();
+            for (var g = notV ? 1 : 0; g < Count; g++)
             {
-                pick++;
+                if (g != _last)
+                {
+                    choices.Add(g);
+                }
             }
+
+            var pick = choices[_random.Next(choices.Count)];
 
             _last = pick;
             if (cigarette != null)

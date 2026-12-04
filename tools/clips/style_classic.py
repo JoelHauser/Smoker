@@ -997,7 +997,7 @@ class Classic(Style):
         "shield": dict(strikes=(1.42,), flame_on=1.42, light_end=3.32, ember=2.15, length=5.2),
         # (2026-11-29: the strikes were 0.36 s apart, the thumb back on the wheel 0.16 s after the dud: read as one)
         "twostrike": dict(strikes=(1.42, 2.32), flame_on=2.32, light_end=4.18, ember=3.06, length=6.08),
-        # (every one of them shields the flame: Joel, 2026-11-29. "open" is the short one now)
+        # (2026-11-29 Joel had every one shield the flame; 2026-12-04: "I am not seeing the open variant": open lights it unshielded again)
         "open": dict(strikes=(1.42,), flame_on=1.42, light_end=3.08, ember=2.10, length=4.96),
     }
 
@@ -1098,6 +1098,15 @@ class Classic(Style):
             keys += [key(take - 0.62, at(r_take, 0.55, 0.095, -0.01, 0.13), "pass"), key(take - 0.36, self.back_via(r_take, opened), "pass")]
         return keys
 
+    def open_keys(self, rel, r_take, take):
+        """The right hand while the cigarette is alone in the lips in an open (unshielded) light-up (Joel 2026-12-04): off the cigarette down
+        and away to the right, resting low and loose, nothing round the flame, then up again beside the lips for the take. Nothing of the
+        shield's way (shield_keys) is in it."""
+        low = with_(rel, move=(0.05, -0.15, -0.03))
+        return [key(1.30, with_(rel, move=(0.03, -0.07, -0.01)), "pass"), key(1.70, low, "smooth"),
+                key(take - 0.80, with_(low, move=(0.004, 0.006, 0.0)), "smooth"),
+                key(take - 0.42, self.near_lips(r_take, 0.05), "pass")]
+
     def start(self, variant="shield"):
         v = self.LIGHTS[variant]
         # (the clip runs on from the take as long as it did: the table's lengths are for 0.66 / 0.94 s after the flame)
@@ -1134,7 +1143,7 @@ class Classic(Style):
         if getattr(self, "probe", None) is not None:
             rel = self.r_release_pose()
             keys = keys[:-1] + [key(0.97, r_take), key(1.05, rel, "away")]
-        keys += self.shield_keys(self.shield, rel, r_take, s0, ember, E, take)
+        keys += self.open_keys(rel, r_take, take) if variant == "open" else self.shield_keys(self.shield, rel, r_take, s0, ember, E, take)
         keys += [key(take - 0.12, r_take, "smooth", (0.035, -0.025, 0.0)), key(take, r_grab), key(take + 0.10, r_grab),
                  key(take + 0.32, self.near_lips(r_grab, 0.03), "pass"),
                  *self.way_down(take, r_grab),

@@ -1823,7 +1823,7 @@ namespace Smoker.Client
             var light = state.fullPathHash == LightState && !_animator.IsInTransition(HandsLayer);
             var seconds = light && _animator.GetCurrentAnimatorClipInfoCount(HandsLayer) > 0 ? state.normalizedTime * ClipSeconds() : -1f;
             _side.Step(seconds, !Armed || state.fullPathHash == UseState, Time.deltaTime);
-            _side.Apply(Head);
+            _side.Apply(Head, FreeLook.Unturned(Owner, Head));
         }
 
         private float ClipSeconds()
@@ -1850,7 +1850,16 @@ namespace Smoker.Client
             var n = food?.FoodDrinkComponent != null ? food.FoodDrinkComponent.MaxResource : 0f;
             var effects = food?.HealthEffectsComponent;
             var seconds = effects != null && n > 0f ? effects.UseTime / n : 0f;
-            return seconds > 0f ? seconds : 30f;
+            if (seconds <= 0f)
+            {
+                return 30f;
+            }
+
+            // counted from the lighting strike (2026-12-04): the hand-off comes a moment after it, while the flame is still on
+            var ignition = ClipLibrary.IgnitionAt(ClipLibrary.Chosen);
+            var handoff = ClipLibrary.LastEvent(ClipLibrary.Chosen, nameof(SmokerHandoff));
+            var pace = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
+            return ignition > 0f && handoff > ignition ? Mathf.Max(8f, seconds - (handoff - ignition) / Mathf.Max(pace, 0.6f)) : seconds;
         }
 
         /// <summary>Clip event in every light-up, 0.1 s after the flame goes out while the cigarette is alone in the lips
@@ -2418,6 +2427,7 @@ namespace Smoker.Client
 
         private void LateUpdate()
         {
+            StartTimer.Frame();
             if (!Smoking())
             {
                 EndSmoke();
