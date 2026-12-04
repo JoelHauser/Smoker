@@ -40,6 +40,18 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-03, evening, home PC)
+
+STATE: build 8 is installed at home and pushed (82a2618 on smoker main). No check or build is running. Waiting for Joel's game test of build 8.
+1. Joel reports on build 8 (list: NEXT in START HERE below). Read H:/SPT4.1.X/BepInEx/LogOutput.log first (F12 "Animation diagnostics" on): "taken / back in the lips",
+   "lighting puffs" on cigarette #1 (there = it started dark), "armed:" lines, "release:", "thrown".
+2. Black spots: which "Cigarette shading test" option removes them? That names the cause. None: it is screen-space, outside the cigarette's own drawing. No AO guess.
+3. Extraction still robotic? Then fingers shaping their grip sooner and follow-through after the pull (not done); more speed is not the answer (it rushed the hands).
+4. Right wrist at the armed light-up looks bent: less shift / yaw in ArmedSide, with a reach check (side3.py) and a gun check (corner2.py). Clips guns: x -34 mm.
+5. Crumple sound drags on: trim the four takes (master.py EVENTS "packcrush" lengths), apply_picks.py with the crumple page as 4th folder.
+6. Not run for build 8: audit. Run it with the next bundle.
+On the laptop: pull first. The measuring scripts (.work/pass11, pass12, lab) are only on the home PC.
+
 ## START HERE (2026-12-03 20:00, home PC): BUILD 8 INSTALLED 19:57, COMMITTED + PUSHED, NOT SEEN IN GAME
 
 INSTALLED (SHA256): client f2dc1586, bundle 333ecf29 (= unity/Build/smoker.bundle, 60.9 MB), server a295a657. 245 tests. Rollback of build 7 (client, bundle,
