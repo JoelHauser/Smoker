@@ -15,6 +15,8 @@ import choreo
 import rigfk
 import zgrip
 
+PHOTO_FULL = {1: (-22.0, 24.0, 40.0), **zgrip.PHOTO}
+
 
 def q_from_cols(x, y, z):
     M = np.stack([x, y, z], axis=1)
@@ -36,18 +38,25 @@ def q_from_cols(x, y, z):
 def designs():
     """Tool-in-palm rotations: tool +x (hinge) -> palm +Y (into the palm), tool z (down the case) -> +-Z (across the hand), tool y -> the rest."""
     out = []
-    for sz in (1.0, -1.0):
-        for sy in (1.0, -1.0):
-            tx = np.array([0.0, 1.0, 0.0])
+    for sx, sz, sy in itertools.product((1.0, -1.0), (1.0, -1.0), (1.0, -1.0)):
+        if True:
+            # (sx -1: the wheel side toward the palm and the thumb, where the thumb's jobs are: the lid's free end and the wheel)
+            tx = np.array([0.0, sx, 0.0])
             tz = np.array([0.0, 0.0, sz])
             ty = np.cross(tz, tx) * sy
             if np.linalg.det(np.stack([tx, ty, tz], axis=1)) < 0:
                 continue
-            out.append(((sz, sy), q_from_cols(tx, ty, tz)))
+            out.append(((sx, sz, sy), q_from_cols(tx, ty, tz)))
     return out
 
 
-def fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top=20):
+def wrist_cost(style, hh):
+    """The wrist as a person holds a lighter up to their face: flex under 50, sideways under 25, twist under 60 (deg), then steeply."""
+    fl, dv, tw = (abs(float(x)) for x in style.wrist("L", hh))
+    return 3.0 * max(0.0, fl - 50.0) + 6.0 * max(0.0, dv - 25.0) + 2.0 * max(0.0, tw - 60.0)
+
+
+def fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top=20, nozzle=None, above=0.024):
     probe = style.probe
     pos, rot = style.tool_pose(h, grip)
     tree = zgrip.case_tree(style, tool, (pos, rot))
@@ -66,6 +75,12 @@ def fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top=
     keep = np.asarray([style.tool_point((pos, rot), p) for p in keep_local], float) if len(keep_local) else None
     best, tried = None, []
     for pre, desc, hh, g, det in rows[:top]:
+        if nozzle is not None:
+            # the lighter re-aimed for this grip (its flame still under the tip): the wrist the person would use, not one forced by the old aim
+            (pos_n, rot_n), hh = style.fit_light(nozzle, above, grip=g, curls={**dict(h.curls), **PHOTO_FULL}, thumb_y=h.thumb_y)
+            pos, rot = pos_n, rot_n
+            tree = zgrip.case_tree(style, tool, (pos, rot))
+            keep = np.asarray([style.tool_point((pos, rot), p) for p in keep_local], float) if len(keep_local) else None
         hs, gs = style.seat(tool, hh, g, {}, f"{tool} photo try")
         closure = style.reports["seat"][f"{tool} photo try"]["fingers (closure, mm)"]
         gaps = {d: (v[1] if v else 99.0) for d, v in closure.items()}
@@ -76,16 +91,20 @@ def fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top=
             pts = np.asarray(style.hand_points_cam("L", hs)[9:17])
             near = float(np.min(np.linalg.norm(pts[:, None, :] - keep[None, :, :], axis=2)))
         reach = style.natural_reach(hs, (pos, rot), spots)
-        miss = max(r_[0] for r_ in reach)
+        # the thumb's real job is the wheel (the last two spots: on it, the end of the roll): those count double
+        miss = max(max(r_[0] for r_ in reach[:-2]), 2.0 * max(r_[0] for r_ in reach[-2:])) if len(reach) > 2 else max(r_[0] for r_ in reach)
         bend = sum(r_[1] for r_ in reach) / len(reach)
         score = (sum(min(gaps[d], 20.0) * w for d, w in ((2, 1.0), (3, 1.0), (4, 1.0), (5, 0.5))) + 15.0 * fists
-                 + 0.6 * max(0.0, 40.0 - knuckle) + 2000.0 * max(0.0, keep_min - near) + miss + bend + 0.5 * style.cost("L", hs))
-        tried.append((round(score, 1), desc, {d: round(v, 1) for d, v in gaps.items()}, fists, round(knuckle), round(miss, 1)))
+                 + 0.6 * max(0.0, 40.0 - knuckle) + 2000.0 * max(0.0, keep_min - near) + miss + bend + 0.5 * style.cost("L", hs)
+                 + wrist_cost(style, hs))
+        tried.append((round(score, 1), desc, {d: round(v, 1) for d, v in gaps.items()}, fists, round(knuckle), round(miss, 1),
+                      [round(float(v)) for v in style.wrist("L", hs)]))
         if best is None or score < best[0]:
-            best = (score, hs, gs, desc, gaps, fists, knuckle, reach, near)
-    score, hs, gs, desc, gaps, fists, knuckle, reach, near = best
+            best = (score, hs, gs, desc, gaps, fists, knuckle, reach, near, (pos, rot))
+    score, hs, gs, desc, gaps, fists, knuckle, reach, near, pose = best
     report = {"design (case down, face), x y z mm, turn": [desc[0], round(desc[1] * 1000), round(desc[2] * 1000), round(desc[3] * 1000), desc[4], desc[5]],
               "finger gap mm": {d: round(v, 1) for d, v in gaps.items()}, "clenched past it": fists, "index knuckle": round(knuckle),
               "thumb miss mm (bend)": [(round(m, 1), round(b_)) for m, b_ in reach], "index to lid / flame mm": round(near * 1000, 1),
               "wrist": [round(float(v)) for v in style.wrist("L", hs)], "tried": sorted(tried)[:8]}
+    report["tool pose"] = pose
     return hs, gs, report

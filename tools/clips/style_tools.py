@@ -98,6 +98,7 @@ PICK_MESH = os.environ.get("PICK_MESH", "1") == "1"   # the pick also scores the
 ZIBBO_GRIP = os.environ.get("ZIBBO_GRIP", "1") == "1"   # stage 3 grip refit for a natural thumb (0: the 2026-11-27 grips)
 SURV_GRIP = os.environ.get("SURV_GRIP", "1") == "1"
 ZIBBO_RAISE = float(os.environ.get("ZIBBO_RAISE", "0.014"))
+ZIBBO_PHOTO = os.environ.get("ZIBBO_PHOTO", "1") == "1"   # Joel's photo grip (zgrip2.py); 0: build 15's seat
 
 PINCH_GAP = float(os.environ.get("PINCH_GAP", "0.0185"))   # thumb tip to index tip, pinching a match (m)
 PINCH = {1: (0, 20, 20), 2: (26, 40, 26), 3: (64, 82, 50), 4: (74, 86, 52), 5: (80, 84, 50)}
@@ -1050,7 +1051,22 @@ class Tools(Classic):
                                 np.array([math.sin(math.radians(phi)), 0.0, -math.cos(math.radians(phi))]))
         spots = [((-0.006, side * hy0, 0.010), (0, side, 0)), ((-hx0 + 0.006, side * hy0, -0.011), (0.0, side, 0.0)),
                  wheel_at(12.0), wheel_at(-95.0)]
-        if ZIBBO_GRIP:
+        if ZIBBO_PHOTO:
+            # Joel's photo grip (2026-12-05, .work/pass18/ref/zibbo_grip_ref.png; zgrip2.py): the case upright in the curl of the fingers, the
+            # wheel side toward the thumb, all four fingers on its face with bent knuckles, the lighter re-aimed for an easy wrist (its flame
+            # still under the tip). Lab: fingers 0.9 / 0.9 / 7.2 / 0.6 mm off it, none clenched past it, index knuckle 40, wrist -9 / -6 / -59;
+            # thumb to the wheel 8.6 mm, end of the roll 14 (build 15: 5.6 / 23). The seat's own index is kept (the old wrap re-hooked it).
+            import zgrip2
+            OPEN0 = max(float(G["ZibboLidOpen"]), -125.0)
+            wick0 = np.asarray(G["ZibboWick"], float)
+            lid_edge = [H + ry(OPEN0) @ (np.array([x, y, float(G["ZibboLidTop"])]) - H) for x in (-hx0, 0.0, hx0) for y in (-hy0, hy0)]
+            keep = lid_edge + [wick0 + np.array([0.0, 0.0, -dz]) for dz in (0.0, 0.01, 0.02, 0.03)]
+            l_light, grip, rep = zgrip2.fit(self, l_light, grip, spots, keep, nozzle=wick, above=0.024, top=24)
+            self.reports["zibbo photo grip"] = {k: v for k, v in rep.items() if k not in ("tried", "tool pose")}
+            print(f"  zibbo photo grip: {self.reports['zibbo photo grip']}", flush=True)
+            pose = self.tool_pose(l_light, grip)
+            side = self._thumb_side(pose, l_light)
+        elif ZIBBO_GRIP:
             l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", rolls=(-20.0, 0.0, 20.0))
             # (build 15's seat, for now: the wide one floated the case (build 17) or sat it over the index; even asking for room for the index
             # to curl from the knuckle (index_room) no seat round this one held it, reached the wheel and let the knuckle bend (2026-12-05).
