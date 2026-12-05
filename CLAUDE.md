@@ -44,7 +44,7 @@ Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an
 
 INSTALLED 2026-12-04 ~21:05 (EFT closed, hashes checked): client 18b60664 (3,713,024 bytes, built from 5f36a44, DeployToSpt=false) +
 bundle 66add35e (build 14, unchanged). Rollback: H:/SPTMods/_backups/smoker-installed-build14-2026-12-04-late (c9c335d7 + 66add35e).
-Next: Joel's game test, build 14's list plus this pass's list (both below). The note under this about "NOT installed" is history.
+BUILD 14 CONFIRMED IN GAME (Joel, 2026-12-04: "works as intended"). Still to confirm: this pass's fix list (end of this section). The note under this about "NOT installed" is history.
 
 
 On top of build 14 (below): committed and pushed to smoker main (Joel's word, 2026-12-04), NOT installed: installed is still client
