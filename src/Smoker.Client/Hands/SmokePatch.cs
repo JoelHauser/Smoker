@@ -1,5 +1,6 @@
 using EFT;
 using EFT.HealthSystem;
+using EFT.InputSystem;
 using EFT.InventoryLogic;
 using EFT.UI;
 using HarmonyLib;
@@ -37,6 +38,8 @@ namespace Smoker.Client
                 ClipLibrary.RollPackStart(pack);
             }
             var resource = pack.FoodDrinkComponent;
+            var live = SmokeEvents.Live;
+            PackRefund.Started(pack, resource.HpPercent, live != null && live.Controller != null && ReferenceEquals(live.Controller.Item, pack));
             if (resource.MaxResource > 0f && resource.HpPercent > 0f)
             {
                 amount = OneCigarette(resource.HpPercent, resource.MaxResource);
@@ -64,20 +67,49 @@ namespace Smoker.Client
         private static void Finalizer() => Starting = null;
     }
 
-    /// <summary>Left or right click while the hands smoke (MedsInputTranslator is the only caller): the cigarette is thrown away
-    /// at once, not when the game's own cancel comes round 0.6 s later. The game's cancel still runs. Weapon keys don't come
-    /// through here: they take the hands as they always did.</summary>
+    /// <summary>Left or right click while the hands smoke (MedsInputTranslator, and SmokeEvents' own covered-mouth end): the cigarette
+    /// is thrown away at once, not when the game's own cancel comes round 0.6 s later. The game's cancel still runs, except once an armed
+    /// light-up has handed the cigarette over: that use is already ending on its own (SmokerHandoff), and the game's cancel landing
+    /// before it ends made it an interrupted one, the cigarette's effects never given. Weapon keys don't come through here: they take
+    /// the hands as they always did.</summary>
     [HarmonyPatch(typeof(Player.MedsController), nameof(Player.MedsController.Remove))]
     internal static class PutOutPatch
     {
         [HarmonyPrefix]
-        private static void Prefix(Player.MedsController __instance)
+        private static bool Prefix(Player.MedsController __instance)
         {
             var live = SmokeEvents.Live;
-            if (live != null && ReferenceEquals(live.Controller, __instance) && live.Owner != null && live.Owner.IsYourPlayer)
+            if (live == null || !ReferenceEquals(live.Controller, __instance) || live.Owner == null || !live.Owner.IsYourPlayer)
             {
-                live.CancelByPlayer();
+                return true;
             }
+
+            if (live.HandedOff)
+            {
+                return false;
+            }
+
+            live.CancelByPlayer();
+            return true;
+        }
+    }
+
+    /// <summary>The game's change-scope key also cancels anything held as meds (MedsInputTranslator: ChangeScope -> Remove, EFT 0.16.9):
+    /// pressed while smoking, a sight key threw the cigarette away. A smoke is put out by the clicks only; the key does nothing to it.</summary>
+    [HarmonyPatch(typeof(MedsInputTranslator), nameof(MedsInputTranslator.TranslateCommand))]
+    internal static class ScopeKeyPatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(MedsInputTranslator __instance, ECommand command, ref InputNode.ETranslateResult __result)
+        {
+            var live = SmokeEvents.Live;
+            if (command != ECommand.ChangeScope || live == null || live.Controller == null || !ReferenceEquals(__instance._controller, live.Controller))
+            {
+                return true;
+            }
+
+            __result = InputNode.ETranslateResult.Ignore;
+            return false;
         }
     }
 

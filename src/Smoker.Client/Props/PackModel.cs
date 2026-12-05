@@ -291,6 +291,16 @@ namespace Smoker.Client
             _lidTo = new Vector3[_lidFrom.Length];
             body.GetComponent<MeshFilter>().sharedMesh = _bodyCrush;
             lid.GetComponent<MeshFilter>().sharedMesh = _lidCrush;
+            // (the next dressing lets them go, ForgetCrush; these go with the pack if the hands are destroyed first, after a raid)
+            var owned = Root.GetComponent<OwnedMeshes>();
+            if (owned == null)
+            {
+                owned = Root.gameObject.AddComponent<OwnedMeshes>();
+            }
+
+            owned.Meshes.RemoveAll(m => m == null);
+            owned.Meshes.Add(_bodyCrush);
+            owned.Meshes.Add(_lidCrush);
             _crushNow = 0f;
         }
 

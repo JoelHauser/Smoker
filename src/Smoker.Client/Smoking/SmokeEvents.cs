@@ -250,6 +250,11 @@ namespace Smoker.Client
             if (lighting && tl != null && tl.HasPackGrip && _packAway < 0f)
             {
                 _cigOut = tl.At("Cig.out", t) > 0.5f;
+                if (_cigOut)
+                {
+                    LeftPack();
+                }
+
                 _settle = !_cigOut && tl.Has("Cig.settle") ? tl.At("Cig.settle", t) : 0f;
                 if (_packTossed)
                 {
@@ -299,8 +304,21 @@ namespace Smoker.Client
             }
         }
 
+        private bool _packLeft;             // PackRefund has been told the cigarette is out of the pack (this smoke)
+
+        /// <summary>From here an interrupted use costs the cigarette (until now it went back in the pack: PackRefund).</summary>
+        private void LeftPack()
+        {
+            if (!_packLeft)
+            {
+                _packLeft = true;
+                PackRefund.Left(Controller != null ? Controller.Item : null);
+            }
+        }
+
         /// <summary>A cancel while the cigarette is still in the pack: it stays there (the spare in its slot, the hands' own
-        /// cigarette hidden), the lid shuts and the hands lower the pack away. Nothing is thrown.</summary>
+        /// cigarette hidden), the lid shuts and the hands lower the pack away. Nothing is thrown, and the pack keeps the cigarette
+        /// (PackRefund).</summary>
         private void PutBack(string why)
         {
             _ending = true;
@@ -517,6 +535,7 @@ namespace Smoker.Client
             _released = false;
             _fell = false;
             _packBack = _cigOut = false;
+            _packLeft = false;
             _packTossed = false;
             _packPosAt = -1f;
             _unseen = 0;
@@ -936,6 +955,11 @@ namespace Smoker.Client
             }
 
             var smoking = state.fullPathHash == UseState;
+            if (smoking)
+            {
+                LeftPack();
+            }
+
             if (_sawActive && !active)
             {
                 // the use is over: on time (natural end: the discard, from wherever the hand is) or early (a cancel:
@@ -1856,6 +1880,10 @@ namespace Smoker.Client
 
         // --- experimental armed smoking (ArmedSmoke) ----------------------------------------------------------------
         private bool _handedOff, _handoffPassed;
+
+        /// <summary>The armed light-up has handed the cigarette to ArmedSmoke: the use is ending by itself.</summary>
+        internal bool HandedOff => _handedOff;
+
         private float _armedSeconds = -1f;
         private Transform _emberPart;
         private readonly List<Renderer> _hiddenForArmed = new List<Renderer>();
@@ -2550,6 +2578,11 @@ namespace Smoker.Client
                 _timeline = ToolTimeline.For(clip);
                 _timelineClip = clip.name;
                 _handleAt = HandleTime(clip);
+            }
+
+            if (_timeline == null || !_timeline.HasPackGrip)
+            {
+                LeftPack();             // (a light-up without the pack start: an old bundle's)
             }
 
             if (_timeline == null)

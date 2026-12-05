@@ -109,19 +109,6 @@ namespace Smoker.Client
             }
         }
 
-        /// <summary>Every empty pack lying about goes (the raid is over, or the hands' owner is gone).</summary>
-        public static void ClearAll()
-        {
-            while (Alive.Count > 0)
-            {
-                var old = Alive.Dequeue();
-                if (old != null)
-                {
-                    Destroy(old.gameObject);
-                }
-            }
-        }
-
         private void OnDestroy()
         {
             foreach (var m in _owned)

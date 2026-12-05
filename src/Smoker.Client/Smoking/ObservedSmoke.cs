@@ -57,6 +57,9 @@ namespace Smoker.Client
             _claim.Reset();
             _struck = _matchDropped = _exhaled = false;
             _state = 0;
+            // (a pooled prefab is reused for whoever smokes next: their own bones, and the diagnostics' clock from this smoke)
+            _shoulderBones = null;
+            _shoulderLogAt = -1f;
             _toolFlame = ToolProp != null ? ToolProp.Find(PropLayout.Flame) : null;
             _matchFlame = Match != null ? Match.Find(PropLayout.Flame) : null;
             if (Ember != null)

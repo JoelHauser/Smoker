@@ -1,6 +1,8 @@
 """The right hand on the empty pack's free top end (the lid shut) for the crumple: palm over the top, index and middle down one wide face, the
 thumb down the other, solved on the glove skin (packfit.solve) at crush CS, each from the last, with an easy wrist. Writes
-tools/clips/pack_last.json (pack frame: pos, R, curls, spreads, ty, per crush). Run in the pack lab after view.py (BASES, OBJ)."""
+tools/clips/pack_last.json (pack frame: pos, R, curls, spreads, ty, per crush). Run in the pack lab after view.py (BASES, OBJ).
+DROPPED (2026-12-03): the two-handed crush it was for was tried and dropped (CLAUDE.md); nothing reads pack_last.json since the
+2026-12-04 cleanup took the file and pack.py's reader out. Kept as the record of that fit."""
 import json, os
 import numpy as np, pack as K, packfit, packcrush, choreo, preview
 from scipy.spatial import ConvexHull

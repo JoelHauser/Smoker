@@ -783,13 +783,6 @@ class Classic(Style):
             out[side] = self.comfortable(side, rig.to_cam(T), curls)
         self.entry_r, self.entry_l = out["R"], out["L"]
 
-    def cigarette_tip(self, h):
-        """Root-frame lit end of the cigarette held by right hand h (for timing the release on the tip's speed)."""
-        rig = self.rig
-        pp, pr = rig.to_root(h.pos), choreo.palm_rotation(rig, h.fingers, h.palmar)
-        pos, rot = choreo.attach(rig, pp, pr, *CIG_GRIP)
-        return choreo.cig_point(pos, rot, (0, 0, LIT))
-
     # --- one grip per cigarette (Joel, 2026-11-28): the grip in force while a clip is built ---------------------------
     # A session's clips (light-up, smoking library, discard, lowering) all hold the cigarette the same way. `using(g)` sets
     # it; what the clip code asks for (the hold, its curls, the open hand, the rest, the hand at the lips) follows.
