@@ -1118,6 +1118,12 @@ class Tools(Classic):
         rest_spots = [((-0.006, side * hy, 0.010), (0, side, 0)), ((-hx + 0.003, side * hy, 0.004), (0, side, 0)),
                       ((-hx + 0.003, side * hy, -0.003), (0, side, 0)), ((-hx, side * 0.002, 0.003), (-1, 0, 0)),
                       ((-0.012, side * hy, -0.002), (0, side, 0))]
+        if ZIBBO_PHOTO:
+            # the photo grip's thumb rests ON TOP, at the wheel's corner (Joel's photo): the case side is out of an easy thumb's reach there
+            # (2026-12-05 check: the relaxed thumb hung 42 mm off the side, its pad 87 mm from it)
+            lid_top = float(G["ZibboLidTop"])
+            rest_spots = [((-hx + 0.008, 0.0, lid_top), (0.0, 0.0, -1.0)), ((-hx + 0.004, side * hy, lid_top + 0.004), (0, side, 0)),
+                          ((-hx, 0.0, lid_top + 0.006), (-1.0, 0.0, 0.0))] + rest_spots
 
         def rest_at(h, pose_, label=None):
             """The thumb resting on the case, the hand at h (its tool at pose_), fitted there."""
