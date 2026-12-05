@@ -192,9 +192,14 @@ def contact(st, scale, up, side, eye, target, pull, t, seed):
     return dict(a=a, draw=draw, stretch=k, s_tip=s_tip, lat=lat, r=r, eye=eye, out_side=float(axis_out @ side))
 
 
+BEND_FROM = 0.6
+
+
 def bend(ct, layer, s, c, half, col, side):
     a, s_tip, r = ct["a"], ct["s_tip"], ct["r"]
-    c = c + ct["lat"] * a * smoothstep(0.0, s_tip, s)
+    # (2026-12-05: from 0 the whole body leaned in behind the shaft and the eye lost it; the body stands beside the tip, only its
+    # upper part curls onto the coal: FlameFx.cs BEND_FROM)
+    c = c + ct["lat"] * a * smoothstep(BEND_FROM * s_tip, s_tip, s)
     if layer == 3:
         return c, half, col
     # tongues: the rows coming up to the tip widen past the cigarette's sides (they stay at the flame's own depth, so where

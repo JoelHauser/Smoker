@@ -102,6 +102,8 @@ namespace Smoker.Client
     /// top), straighter, steadier, yellower and brighter where it meets the tobacco, with a small tug.</summary>
     internal struct FlameContact
     {
+        internal const float BendFrom = 0.6f;
+
         public bool On;
         public float A, Draw, Stretch, STip, R, OutSide, Near;
         public Vector3 Lat, Eye;
@@ -147,7 +149,10 @@ namespace Smoker.Client
         /// <summary>One row of one layer (centre, half width, colour) as the tip bends it.</summary>
         public void Bend(int layer, float s, ref Vector3 c, ref float half, ref Color col, Vector3 side)
         {
-            c += Lat * (A * FlameFx.Edge(0f, STip, s));
+            // (2026-12-05: bent from the root, the whole body leaned in behind the cigarette's shaft and the eye lost the flame: Joel "the
+            // flame seems to disappear when the shielding hand comes into position". The body stands beside the tip, the lighter aimed there
+            // (Classic.flame_aside); only its upper part curls onto the coal. flame.py BEND_FROM, line for line.)
+            c += Lat * (A * FlameFx.Edge(BendFrom * STip, STip, s));
             if (layer == 3)
             {
                 return;

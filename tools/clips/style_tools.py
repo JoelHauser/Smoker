@@ -31,6 +31,7 @@ import numpy as np
 
 import choreo
 import contact
+import contextlib
 import grasp
 import preview
 import rigfk
@@ -578,6 +579,18 @@ class Tools(Classic):
                     best[k] = (d, bend)
         return best
 
+    REST_EASY, REST_BEND_COST = (25.0, 25.0), 0.003     # a resting thumb: past 25 deg at MCP or IP costs 3 mm of miss a degree
+
+    @contextlib.contextmanager
+    def easy_thumb(self):
+        """Thumb fits inside it rank bends past REST_EASY at REST_BEND_COST (grasp's cache key carries the cost: no mix-up)."""
+        was = grasp.THUMB_BEND_COST, grasp.THUMB_EASY
+        grasp.THUMB_BEND_COST, grasp.THUMB_EASY = self.REST_BEND_COST, self.REST_EASY
+        try:
+            yield
+        finally:
+            grasp.THUMB_BEND_COST, grasp.THUMB_EASY = was
+
     # Wider seat for the Zibbo / SurvL (Joel 2026-12-05: "the left thumb still looks unnatural"): build 15's SurvL thumb held its lever
     # hooked (MCP 44-54, IP 39-45 deg from rest, 5.2-9.0 s), the Zibbo's struck at 44 / 38: within +-8 mm / 20 deg of the hand-set seat no
     # natural thumb reached, and a degree past the easy bend cost only 0.3 mm of miss. These two search +-16 mm / 40 deg and pay 1 mm a degree.
@@ -1020,12 +1033,10 @@ class Tools(Classic):
         def rest_at(h, pose_, label=None):
             """The thumb resting on the case, the hand at h (its tool at pose_), fitted there."""
             (p0, n0), alts = rest_spots[0], rest_spots[1:]
-            hh = self.touch(h, pose_, "zibbo", {}, p0, n0, label, clear=True, alts=alts)
-            # a rest that only reaches the case with a hooked thumb (the wider seat, 2026-12-05: MCP / IP 55 / 55 to get within 24 mm) rests
-            # relaxed beside it instead, as build 15 did: a thumb bent to touch at rest is the "unnatural left thumb" Joel reported
-            if grasp.thumb_bend(hh.curls[1][1], hh.curls[1][2]) > 10.0:
-                return h
-            return hh
+            # a resting thumb is an easy one (2026-12-05: the wider seat bent it 55 / 55 to reach the case, and handing back the hand's own
+            # thumb instead held the tip joint at 64 deg: the "unnatural left thumb"): searched with bends past an easy rest costly
+            with self.easy_thumb():
+                return self.touch(h, pose_, "zibbo", {}, p0, n0, label, clear=True, alts=alts)
         # the thumb resting on the case's side between moves, its skin on the case: at the light, beside the cigarette. Lit, it is off
         # the flame: from the end of the strike to the lid's close (thumb_off_flame; the struck wheel and chimney are the flame's)
         flame_col = [wick + np.array([0.0, 0.0, -dz]) for dz in (0.0, 0.008, 0.016, 0.024, 0.032)] + [W]
@@ -1205,8 +1216,8 @@ class Tools(Classic):
         pose_r, pose_a = self.tool_pose(l_ready, grip), self.tool_pose(l_away, grip)
 
         def rest_at(h, pose_, label=None):
-            hh = self.touch(h, pose_, "surv", {}, lever + np.array([0.0, 0.0, 0.010]), (-1, 0, 0), label, clear=True)
-            return h if grasp.thumb_bend(hh.curls[1][1], hh.curls[1][2]) > 10.0 else hh     # (as the Zibbo's: never a hooked thumb at rest)
+            with self.easy_thumb():          # (as the Zibbo's: a resting thumb is an easy one)
+                return self.touch(h, pose_, "surv", {}, lever + np.array([0.0, 0.0, 0.010]), (-1, 0, 0), label, clear=True)
         rest_at(l_light, pose, "surv rest")
         rest_r = rest_at(l_ready, pose_r, "surv rest beside")
         on_lever_r = self.touch(l_ready, pose_r, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv on the lever")
