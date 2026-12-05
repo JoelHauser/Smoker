@@ -469,7 +469,7 @@ class Tools(Classic):
     @_once
     def index_wrap(self, tool, h, grip, state, label, keep_local=(), keep_min=0.02, press=0.0008, margin=0.001):
         """index_wrap_fit, kept in the fit cache by its inputs."""
-        key = grasp._key("index_wrap v2", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
+        key = grasp._key("index_wrap v3", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
                          [np.asarray(p, float) for p in keep_local], keep_min, press, margin, grasp.Probe.SQUASH, len(self.probe.hands))
         hand, report = grasp._cached(key, lambda: self.index_wrap_fit(tool, h, grip, state, label, keep_local, keep_min, press, margin))
         self.reports.setdefault("index wrap", {})[label] = report
@@ -485,7 +485,8 @@ class Tools(Classic):
         pose = self.tool_pose(h, grip)
         parts = self.parts_root(tool, state, pose, merge=True)
         keep = np.asarray([self.tool_point(pose, p) for p in keep_local], float) if len(keep_local) else None
-        best = bent = None
+        best = bent = near = None
+        why = {"near the lid / flame / case top": 0, "into the case": 0, "tip off the case": 0}
         for a in range(10, 81, 7):
             for b in range(20, 101, 8):
                 for k in (0.5, 0.62, 0.75):
@@ -494,12 +495,21 @@ class Tools(Classic):
                     if keep is not None:
                         pts = np.asarray(self.hand_points_cam("L", hh)[9:17])
                         if float(np.min(np.linalg.norm(pts[:, None, :] - keep[None, :, :], axis=2))) < keep_min:
+                            why["near the lid / flame / case top"] += 1
                             continue
                     V = probe.verts({"L": hh})
                     if probe.worst(V, "L", 2, parts) < -probe.SQUASH + margin or probe.at_ref(V, "L", 2, parts) < -press + margin:
+                        why["into the case"] += 1
                         continue
                     tip = probe.at_ref(V, "L", 2, parts, segs=(3,))
+                    # (2026-12-05: with the re-seated Zibbo no pose put the tip on the case and the index stayed as the seat left it, straight out.
+                    # The fallback is the most naturally curled pose that is clear of the case, the lid and the flame, its tip as near the case as
+                    # can be: a curled finger just off the case reads as holding it, a straight one does not.)
+                    relaxed = -1000.0 * tip - 3.0 * max(0.0, 30.0 - a) - 2.0 * max(0.0, b - 80.0) + 0.2 * (a + b + c)
+                    if near is None or relaxed > near[0]:
+                        near = (relaxed, hh, (a, b, round(c)), tip)
                     if tip > 0.003:
+                        why["tip off the case"] += 1
                         continue
                     # (2026-12-05, Joel: "fix the knuckle too if it's still straight": the fullest wrap alone always came out with the knuckle at
                     # the grid's floor, 10 deg, and the outer joints hooked 84 / 63: a straight finger with a bent tip. The knuckle now pays 3 a
@@ -509,9 +519,12 @@ class Tools(Classic):
                         best = (score, hh, (a, b, round(c)), tip)
                     if a >= 30 and (bent is None or score > bent[0]):
                         bent = (score, (a, b, round(c)))
-        report = ({"curls": best[2], "tip gap mm": round(best[3] * 1000, 1), "knuckle >= 30 possible": bent[1] if bent else "no"}
-                  if best else "none: kept")
-        return (best[1] if best else h), report
+        if best is not None:
+            report = {"curls": best[2], "tip gap mm": round(best[3] * 1000, 1), "knuckle >= 30 possible": bent[1] if bent else "no"}
+            return best[1], report
+        if near is not None:
+            return near[1], {"fallback (no tip on the case)": near[2], "tip gap mm": round(near[3] * 1000, 1), "rejected": why}
+        return h, {"none: kept": why}
 
     @_once
     def hook_finger(self, tool, h, grip, label, digit=2, press=0.0008, margin=0.0, state=None):

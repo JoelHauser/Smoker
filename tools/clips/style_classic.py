@@ -36,12 +36,16 @@ from choreo import Hand
 # (was 50 / 40: the "unnaturally bent" thumb), clear of the hand on the thickest, default (0.2 mm) and thinnest gloves, 34 mm off the shaft.
 # Was CIG_GRIP (-0.13149, -0.03546, -0.01867) / (-0.38235, -0.64527, -0.38301, 0.53921), CIG_CURLS {1: (45, 50, 40), 2: (26, 22, 11),
 # 3: (28, 24, 12), 4: (56, 66, 40), 5: (66, 70, 42)}, CIG_SPREAD {2: -14, 3: 8, 4: 6, 5: 10}, CIG_THUMB_Y -65.
-CIG_GRIP = (np.array([-0.14667, -0.04124, -0.01074]), np.array([-0.32533, -0.79283, -0.17568, 0.48450]))
+# (frame_check on build 17: the index pressed the thickest glove's paper 3.1 mm over the whole held smoke, the middle the default's 2.7: the
+# cigarette 0.5 mm toward the middle finger and 1 mm along them, the middle eased (spread 4, 22/26/13): index / middle press default 1.5 / 1.7,
+# thickest 2.1 / 0.5, thinnest -0.6 / -1.5 mm (no one pose presses every glove alike: they differ by 3 mm at the middle phalanx))
+CIG_GRIP = (np.array([-0.14708, -0.03952, -0.01135]), np.array([-0.32533, -0.79283, -0.17568, 0.48450]))
 # thumb (Joel 2026-12-04, V screenshot: "thumb clipping into hand"): was (70, 50, 40) at thumb_y -50, its pad 7.7-7.8 mm inside the curled
 # ring / little fingers on every glove (self_check.py: 6.0 mm through the whole held smoke). grip_v_thumb.py refit against the hand itself: it
 # lies along the side of the curled fingers, ~1 mm on the default and thickest gloves, nothing inside on any (.work/pass16/vthumb2.log).
-CIG_CURLS = {1: (60, 35, 25), 2: (28, 26, 13), 3: (24, 28, 14), 4: (40, 52, 32), 5: (48, 56, 34)}
-CIG_SPREAD = {2: -4, 3: 0, 4: 6, 5: 10}
+# (middle 24/28/14 spread 0 pressed the paper 2.5 mm, frame_check 2.7 on the default glove over the whole held smoke: eased to the index's 1.4)
+CIG_CURLS = {1: (60, 35, 25), 2: (28, 26, 13), 3: (22, 26, 13), 4: (40, 52, 32), 5: (48, 56, 34)}
+CIG_SPREAD = {2: -4, 3: 4, 4: 6, 5: 10}
 CIG_THUMB_Y = -65.0
 # the V at the lips, turned about the cigarette (deg): drags, the side-on drag, the steeper light-up (where each wrist still lies easy)
 V_TILT, V_TILT_SIDE, V_TILT_LIGHT = 32.0, 24.0, 40.0
