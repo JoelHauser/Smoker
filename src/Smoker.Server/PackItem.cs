@@ -45,6 +45,11 @@ public static class PackItem
         p.EffectsDamage = pain > 0
             ? new Dictionary<DamageEffectType, EffectsDamageProperties> { [DamageEffectType.Pain] = new() { Delay = 0, Duration = pain * cigarettes } }
             : new Dictionary<DamageEffectType, EffectsDamageProperties>();
+        // removed by a finished cigarette, as Superwater removes radiation (MedEffect.Residue: present is enough)
+        foreach (var cure in SmokeEffects.Cures(g.Effects))
+        {
+            p.EffectsDamage[cure] = new() { Delay = 0, Duration = 0 };
+        }
     }
 
     /// <summary>A variant's own item stats (item.*), over the clone's.</summary>

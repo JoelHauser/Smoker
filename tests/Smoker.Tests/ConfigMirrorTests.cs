@@ -57,7 +57,7 @@ namespace Smoker.Tests
             {
                 Id = "strike_blue", VariantId = "strike_blue", ItemId = "6c1a8e2f4b7d9035e1f2a3b4", Cloned = true, Cigarette = "Strike",
                 PackTint = "#6FA8DC", PackLayout = "faces", PackGloss = 0.4, BandColor = "#112233", TobaccoTexture = "t.png", CigaretteGloss = true,
-                DurationScale = 0.8, RequireLighter = true,
+                DurationScale = 0.8, RequireLighter = true, EnergyDrainPercent = 25, EnergyDrainDelay = 5, EnergyDrainDuration = 300,
             };
             var json = System.Text.Json.JsonSerializer.Serialize(variant, Smoker.Server.SmokerJson.Write);
             var client = JsonConvert.DeserializeObject<ClientVariant>(json, ClientRead);
@@ -73,6 +73,9 @@ namespace Smoker.Tests
             Assert.True(client.CigaretteGloss);
             Assert.Equal(0.8f, client.DurationScale.Value, 5);
             Assert.True(client.RequireLighter);
+            Assert.Equal(25f, client.EnergyDrainPercent.Value, 5);
+            Assert.Equal(5f, client.EnergyDrainDelay.Value, 5);
+            Assert.Equal(300f, client.EnergyDrainDuration.Value, 5);
         }
     }
 }

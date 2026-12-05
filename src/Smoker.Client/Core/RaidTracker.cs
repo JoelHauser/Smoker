@@ -118,6 +118,7 @@ namespace Smoker.Client
             _reported = raid;
             _health = player.ActiveHealthController;
             _health.EffectResidualEvent += OnEffectEnded;
+            EnergyDrain.Clear();
             GameModels.PreloadLighter();
             GameModels.PreloadTools();
             GameModels.PreloadPacks();
@@ -140,6 +141,7 @@ namespace Smoker.Client
             }
 
             ArmedSmoke.EndAll();
+            EnergyDrain.Clear();
             SmokeStart.Reset();
             SmokeAudio.Silence();
         }
@@ -164,6 +166,7 @@ namespace Smoker.Client
 
         private void Smoked(Item pack)
         {
+            EnergyDrain.Smoked(pack, _health, Time.time);
             if (SmokerPlugin.ShowSmokeInfo.Value && pack is FoodDrink food)
             {
                 NotificationManager.DisplayMessageNotification($"{Mathf.FloorToInt(food.FoodDrinkComponent.HpPercent)} left in the pack",

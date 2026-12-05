@@ -40,6 +40,32 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-04 night, home PC): EXTRA EFFECTS + DESCRIPTION CLEANUP. INSTALLED (server + client), COMMITTED LOCALLY, NOT PUSHED, NOT RUN IN GAME
+
+INSTALLED ~21:35 (EFT + server closed, hashes checked): server 35706237 (85,504 bytes) + client a2ddb016 (3,717,632) + bundle 66add35e
+(build 14, unchanged). Rollback: H:/SPTMods/_backups/smoker-installed-before-effects-2026-12-04 (server of 2026-12-03 + client 18b60664).
+The installed server was the 2026-12-03 one until now (the audit pass only installed a client).
+- gameplay.effects (SmokeEffects.cs): healthRate, energyRate, hydrationRate, skill, maxStamina, staminaRate, weightLimit, tremor,
+  tunnelVision, stopBleeding = the game's stimulator buffs, registered in globals as Buffs_smoker_<variant id> (GlobalTable) and named
+  in the item's StimulatorBuffs; cureContusion / cureIntoxication / cureRadiation = effects_damage keys; energyDrain = client only.
+  Ranges validated (bad effect: the variant is skipped with a message). docs/variants.md has the table.
+- WHY A CLIENT PATCH FOR BUFFS (StimStrength, Hands/SmokeBuffs.cs): MedEffect.Residue hands the stimulator the use's Amount (1/pack size)
+  as strength and GetPersonalBuffSettings multiplies every buff's Duration by it (decompiled 0.16.9): a 5-min buff would last 15 s.
+  Our stimulators (name prefix) are set to strength 1 in Added and UpdateWithSameOne: a repeat cigarette refreshes to one full duration
+  (IncreaseBySameBuff caps at the original), never stacks. Buffs and cures only on an uninterrupted use (Residue's !_interrupted).
+- energyDrain (EnergyDrain): postfix on Existence.GetEnergyDamage (53 IL bytes, not inlined) x (1 - strongest active dose), your
+  ActiveHealthController only; dose given in RaidTracker's finished-use event; same pack restarts its time, different packs: strongest
+  wins; clamp 90%; cleared at raid start/end. Granularity: the game drains once a minute, so min duration 60 s (server refuses less).
+- PackDescription: the "Smokable: N cigarettes per pack..." line is GONE (all packs, at runtime: nothing was ever saved in a file).
+  Added only: "Needs a lighter in your gear." when required, and the energyDrain line. A pack with nothing added keeps its text untouched.
+- Verified: 281 tests (18 new: SmokeEffectsTests, PackDescriptionTests rewritten, ConfigMirror); a scratch SPT server copy (port 6979, only
+  Smoker, Joel's 4 variant files + an e2e variant) started: buffs in /client/globals, StimulatorBuffs + RadExposure on the item,
+  energyDrain in /smoker/config, descriptions without "Smokable" for all 10 packs, blank shortName -> name.
+GAME TEST: smoke a pack with effects to the end: the buffs show in the health screen with the set length (not 1/20 of it); a second
+cigarette while they run: back to full length, not longer; cancel mid-smoke: no buffs, no "energy drains" log line; energyDrain log
+lines ("energy drains X% slower", "slower energy drain on (x0.75)", "... over", "... cleared" at raid end); pack descriptions without
+the Smokable line. Packs with effects come from the authoring tools (not in this repo).
+
 ## PICK UP HERE (2026-12-04 late night, home PC): CLEANUP / AUDIT PASS, COMMITTED + PUSHED + INSTALLED, NOT RUN IN GAME
 
 INSTALLED 2026-12-04 ~21:05 (EFT closed, hashes checked): client 18b60664 (3,713,024 bytes, built from 5f36a44, DeployToSpt=false) +
