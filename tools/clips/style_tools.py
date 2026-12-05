@@ -469,10 +469,11 @@ class Tools(Classic):
     @_once
     def index_wrap(self, tool, h, grip, state, label, keep_local=(), keep_min=0.02, press=0.0008, margin=0.001):
         """index_wrap_fit, kept in the fit cache by its inputs."""
-        key = grasp._key("index_wrap v1", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
+        key = grasp._key("index_wrap v2", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
                          [np.asarray(p, float) for p in keep_local], keep_min, press, margin, grasp.Probe.SQUASH, len(self.probe.hands))
         hand, report = grasp._cached(key, lambda: self.index_wrap_fit(tool, h, grip, state, label, keep_local, keep_min, press, margin))
         self.reports.setdefault("index wrap", {})[label] = report
+        print(f"  index wrap {label}: {report}", flush=True)
         return hand
 
     def index_wrap_fit(self, tool, h, grip, state, label, keep_local=(), keep_min=0.02, press=0.0008, margin=0.001):
@@ -484,7 +485,7 @@ class Tools(Classic):
         pose = self.tool_pose(h, grip)
         parts = self.parts_root(tool, state, pose, merge=True)
         keep = np.asarray([self.tool_point(pose, p) for p in keep_local], float) if len(keep_local) else None
-        best = None
+        best = bent = None
         for a in range(10, 81, 7):
             for b in range(20, 101, 8):
                 for k in (0.5, 0.62, 0.75):
@@ -500,10 +501,16 @@ class Tools(Classic):
                     tip = probe.at_ref(V, "L", 2, parts, segs=(3,))
                     if tip > 0.003:
                         continue
-                    score = a + b + c - 400.0 * max(0.0, tip - 0.0008)
+                    # (2026-12-05, Joel: "fix the knuckle too if it's still straight": the fullest wrap alone always came out with the knuckle at
+                    # the grid's floor, 10 deg, and the outer joints hooked 84 / 63: a straight finger with a bent tip. The knuckle now pays 3 a
+                    # degree under 30 and an outer joint past 80, so a curl that starts at the knuckle wins wherever one fits.)
+                    score = a + b + c - 400.0 * max(0.0, tip - 0.0008) - 3.0 * max(0.0, 30.0 - a) - 2.0 * max(0.0, b - 80.0)
                     if best is None or score > best[0]:
                         best = (score, hh, (a, b, round(c)), tip)
-        report = {"curls": best[2], "tip gap mm": round(best[3] * 1000, 1)} if best else "none: kept"
+                    if a >= 30 and (bent is None or score > bent[0]):
+                        bent = (score, (a, b, round(c)))
+        report = ({"curls": best[2], "tip gap mm": round(best[3] * 1000, 1), "knuckle >= 30 possible": bent[1] if bent else "no"}
+                  if best else "none: kept")
         return (best[1] if best else h), report
 
     @_once
