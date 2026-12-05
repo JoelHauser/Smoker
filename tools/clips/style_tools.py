@@ -469,7 +469,7 @@ class Tools(Classic):
     @_once
     def index_wrap(self, tool, h, grip, state, label, keep_local=(), keep_min=0.02, press=0.0008, margin=0.001):
         """index_wrap_fit, kept in the fit cache by its inputs."""
-        key = grasp._key("index_wrap v3", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
+        key = grasp._key("index_wrap v4", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
                          [np.asarray(p, float) for p in keep_local], keep_min, press, margin, grasp.Probe.SQUASH, len(self.probe.hands))
         hand, report = grasp._cached(key, lambda: self.index_wrap_fit(tool, h, grip, state, label, keep_local, keep_min, press, margin))
         self.reports.setdefault("index wrap", {})[label] = report
@@ -487,19 +487,22 @@ class Tools(Classic):
         keep = np.asarray([self.tool_point(pose, p) for p in keep_local], float) if len(keep_local) else None
         best = bent = near = None
         why = {"near the lid / flame / case top": 0, "into the case": 0, "tip off the case": 0}
-        for a in range(10, 81, 7):
+        why_bent = dict(why)                 # the same, for the poses with the knuckle at 30 deg or more
+        sp0 = float(h.spreads.get(2, 0.0))
+        for a, sp in itertools.product(range(10, 81, 7), (0.0, -10.0, 10.0, -20.0, 20.0)):
             for b in range(20, 101, 8):
                 for k in (0.5, 0.62, 0.75):
                     c = b * k
-                    hh = with_(h, curls={2: (float(a), float(b), float(c))})
+                    hh = with_(h, curls={2: (float(a), float(b), float(c))}, spreads={2: sp0 + sp})
+                    tally = (lambda r: (why.__setitem__(r, why[r] + 1), a >= 30 and why_bent.__setitem__(r, why_bent[r] + 1)))
                     if keep is not None:
                         pts = np.asarray(self.hand_points_cam("L", hh)[9:17])
                         if float(np.min(np.linalg.norm(pts[:, None, :] - keep[None, :, :], axis=2))) < keep_min:
-                            why["near the lid / flame / case top"] += 1
+                            tally("near the lid / flame / case top")
                             continue
                     V = probe.verts({"L": hh})
                     if probe.worst(V, "L", 2, parts) < -probe.SQUASH + margin or probe.at_ref(V, "L", 2, parts) < -press + margin:
-                        why["into the case"] += 1
+                        tally("into the case")
                         continue
                     tip = probe.at_ref(V, "L", 2, parts, segs=(3,))
                     # (2026-12-05: with the re-seated Zibbo no pose put the tip on the case and the index stayed as the seat left it, straight out.
@@ -509,18 +512,20 @@ class Tools(Classic):
                     if near is None or relaxed > near[0]:
                         near = (relaxed, hh, (a, b, round(c)), tip)
                     if tip > 0.003:
-                        why["tip off the case"] += 1
+                        tally("tip off the case")
                         continue
                     # (2026-12-05, Joel: "fix the knuckle too if it's still straight": the fullest wrap alone always came out with the knuckle at
                     # the grid's floor, 10 deg, and the outer joints hooked 84 / 63: a straight finger with a bent tip. The knuckle now pays 3 a
                     # degree under 30 and an outer joint past 80, so a curl that starts at the knuckle wins wherever one fits.)
-                    score = a + b + c - 400.0 * max(0.0, tip - 0.0008) - 3.0 * max(0.0, 30.0 - a) - 2.0 * max(0.0, b - 80.0)
+                    score = (a + b + c - 400.0 * max(0.0, tip - 0.0008) - 3.0 * max(0.0, 30.0 - a) - 2.0 * max(0.0, b - 80.0)
+                             - 0.5 * abs(sp))                                     # (a finger swung aside only when it buys a better wrap)
                     if best is None or score > best[0]:
-                        best = (score, hh, (a, b, round(c)), tip)
+                        best = (score, hh, (a, b, round(c), sp), tip)
                     if a >= 30 and (bent is None or score > bent[0]):
-                        bent = (score, (a, b, round(c)))
+                        bent = (score, (a, b, round(c), sp))
         if best is not None:
-            report = {"curls": best[2], "tip gap mm": round(best[3] * 1000, 1), "knuckle >= 30 possible": bent[1] if bent else "no"}
+            report = {"curls, spread": best[2], "tip gap mm": round(best[3] * 1000, 1), "knuckle >= 30 possible": bent[1] if bent else "no",
+                      "knuckle >= 30 rejected": why_bent}
             return best[1], report
         if near is not None:
             return near[1], {"fallback (no tip on the case)": near[2], "tip gap mm": round(near[3] * 1000, 1), "rejected": why}
