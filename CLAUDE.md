@@ -40,7 +40,11 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## PICK UP HERE (2026-12-04 night, home PC): EXTRA EFFECTS + DESCRIPTION CLEANUP. BUILT, COMMITTED + PUSHED (Joel's word, 2026-12-04), NOT INSTALLED
+## PICK UP HERE (2026-12-04 night, home PC): EXTRA EFFECTS + DESCRIPTION CLEANUP. BUILT, COMMITTED + PUSHED (Joel's word, 2026-12-04), INSTALLED 2026-12-04 23:50
+
+INSTALLED 2026-12-04 ~23:50 (Joel's word, EFT + server closed, 281 tests): rebuilt from ae69339: server 913b552d (85,504) + client 90e5e286
+(3,717,632), bundle 66add35e unchanged. Rollback: H:/SPTMods/_backups/smoker-installed-before-effects-2026-12-04 (8f2a1170 + 18b60664).
+No installed variant has gameplay.effects yet: add some in the creator to test buffs. The "NOT INSTALLED" text below is history.
 
 NOT INSTALLED (installed by mistake ~21:35 without Joel's word, then put back): installed is still server 8f2a1170 (2026-12-03) + client
 18b60664 + bundle 66add35e. The new pair, when Joel says install (EFT + server closed): server 35706237 (85,504 bytes,
