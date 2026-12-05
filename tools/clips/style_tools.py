@@ -225,18 +225,20 @@ class Tools(Classic):
 
     THUMB_PROBES = [((a, b, c), float(ty)) for a, b, c, ty in itertools.product((-30, -10, 10), (10, 30, 50), (20, 45), (0, 20, 40))]
 
-    def fit_light(self, nozzle, above, grip=LIGHTER_GRIP, curls=LIGHTER_CURLS, thumb_y=LIGHTER_THUMB_Y, margin=0.012, reach=None, yaw_step=15):
+    def fit_light(self, nozzle, above, grip=LIGHTER_GRIP, curls=LIGHTER_CURLS, thumb_y=LIGHTER_THUMB_Y, margin=0.012, reach=None, yaw_step=15,
+                  kind="petrol"):
         """Where the left hand holds a tool so the tip sits `above` m over its flame root: an easy wrist, the knuckles
         below the flame, nothing between the eye and the tip."""
         rig = self.rig
         tip = self.tip_light
+        aside = self.flame_aside(tip, kind)          # (Classic.flame_aside: the flame beside the tip, where the eye sees it)
         best = None
         for yaw, tilt, lean in itertools.product(range(-180, 180, yaw_step), range(-30, 31, 10), range(-30, 31, 10)):
             fwd = rigfk.qrot(rigfk.qaxis(self.up, yaw), self.fwd)
             rot = rot_z(-self.up, fwd)
             rot = rigfk.qmul(rigfk.qaxis(rigfk.qrot(rot, np.array([1.0, 0, 0])), tilt), rot)
             rot = rigfk.qmul(rigfk.qaxis(rigfk.qrot(rot, np.array([0, 1.0, 0])), lean), rot)
-            pos = tip - self.up * above - rigfk.qrot(rot, nozzle)
+            pos = tip + aside - self.up * above - rigfk.qrot(rot, nozzle)
             palm = self.palm_from_prop(pos, rot, grip)
             nozzle_y = self.view_y(pos + rigfk.qrot(rot, nozzle), DIP_LIGHT)
             knuckles = max(self.view_y(p, DIP_LIGHT) for p in self.finger_points("L", *palm, curls))
@@ -576,8 +578,14 @@ class Tools(Classic):
                     best[k] = (d, bend)
         return best
 
+    # Wider seat for the Zibbo / SurvL (Joel 2026-12-05: "the left thumb still looks unnatural"): build 15's SurvL thumb held its lever
+    # hooked (MCP 44-54, IP 39-45 deg from rest, 5.2-9.0 s), the Zibbo's struck at 44 / 38: within +-8 mm / 20 deg of the hand-set seat no
+    # natural thumb reached, and a degree past the easy bend cost only 0.3 mm of miss. These two search +-16 mm / 40 deg and pay 1 mm a degree.
+    WIDE_SHIFTS = [(x, y, z) for x in (-0.016, -0.008, 0.0, 0.008, 0.016) for y in (-0.008, 0.0, 0.008) for z in (-0.016, -0.008, 0.0, 0.008, 0.016)]
+    WIDE_ROLLS = (-40.0, -20.0, 0.0, 20.0, 40.0)
+
     @_once
-    def thumb_grip(self, h, grip, spots, label, shifts=None, rolls=(0.0,)):
+    def thumb_grip(self, h, grip, spots, label, shifts=None, rolls=(0.0,), bend_w=0.3):
         """The grip (tool in the palm's frame) whose natural thumb reaches every spot best, the tool kept exactly where it is
         (at h with `grip`) and the palm re-solved round it: returns (hand, grip). The hand-set grips needed 70-75 deg at both
         outer thumb joints (the Zibbo and SurvL, every frame) or reached nothing (the Crickent's thumb struck the air)."""
@@ -592,7 +600,7 @@ class Tools(Classic):
                 hh = self.hand_from_palm("L", *palm, dict(h.curls), dict(h.spreads), thumb_y=h.thumb_y, hint=h.hint)
                 reach = self.natural_reach(hh, (pos, rot), spots)
                 miss = max(r[0] for r in reach)
-                score = miss + 0.3 * sum(r[1] for r in reach) / len(reach) + 0.5 * self.cost("L", hh) + 0.05 * abs(roll)
+                score = miss + bend_w * sum(r[1] for r in reach) / len(reach) + 0.5 * self.cost("L", hh) + 0.05 * abs(roll)
                 rows.append((score, miss, d, roll, hh, g, reach))
         rows.sort(key=lambda r: r[0])
         score, miss, d, roll, hh, g, reach = rows[0]
@@ -960,7 +968,7 @@ class Tools(Classic):
         spots = [((-0.006, side * hy0, 0.010), (0, side, 0)), ((-hx0 + 0.006, side * hy0, -0.011), (0.0, side, 0.0)),
                  wheel_at(12.0), wheel_at(-95.0)]
         if ZIBBO_GRIP:
-            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", rolls=(-20.0, 0.0, 20.0))
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0)
             l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo regripped")
             for d in (4, 5):
                 l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]} regripped", digit=d)
@@ -1152,7 +1160,7 @@ class Tools(Classic):
         best = None
         for dz in (-0.012, 0.0, 0.012, 0.024):
             g = self.raised_grip(LIGHTER_GRIP, dz)
-            p_, h_ = self.fit_light(jet, 0.022, grip=g, reach=(lever, (-1.0, 0.0, 0.0)), yaw_step=10)
+            p_, h_ = self.fit_light(jet, 0.022, grip=g, reach=(lever, (-1.0, 0.0, 0.0)), yaw_step=10, kind="jet")
             c = self.cost("L", h_)
             if best is None or c < best[0]:
                 best = (c, g, p_, h_, dz)
@@ -1165,7 +1173,7 @@ class Tools(Classic):
             # below the lever (the hand-set grip held 60-75 deg at both outer thumb joints every frame)
             spots = [(lever, (-1.0, 0.0, 0.0)), (lever + np.array([0.0, 0.0, 0.010]), (-1.0, 0.0, 0.0)),
                      ((-cap_r, 0.0, -0.0105), (-1.0, 0.0, 0.0))]
-            l_light, grip = self.thumb_grip(l_light, grip, spots, "surv", rolls=(-20.0, 0.0, 20.0))
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "surv", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0)
             l_light, grip = self.seat("surv", l_light, grip, {}, "surv regripped")
             pose = self.tool_pose(l_light, grip)
         about = lambda p, th: H + ry(th) @ (np.asarray(p, float) - H)

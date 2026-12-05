@@ -28,19 +28,28 @@ from choreo import Hand
 # the filter end on every frame): the cigarette slid 1.5 cm through the same fingers (grip_v.py), held at the filter /
 # paper join with ~1.3 cm of filter free for the lips; the thumb refitted on the thickest glove next to its old pose,
 # clear of the shaft and off the filter end. Was CIG_GRIP (-0.13753, -0.02186, -0.02055), thumb (60, 50, 10) y -40.
-CIG_GRIP = (np.array([-0.13149, -0.03546, -0.01867]), np.array([-0.38235, -0.64527, -0.38301, 0.53921]))
+# 2026-12-05 (Joel, with a reference photo: "the cigarette currently sits too deep between the fingers. Move it closer to the tips of the
+# index and middle fingers"; "the right thumb ... should rest more naturally alongside the index finger"): grip_ref.py. The shaft crosses
+# index / middle on their middle phalanges (1.2 / 1.4 on 0 MCP .. 3 tip; the deep V: 0.65 / 0.7), lying across them as before and held at
+# the same point along it (the filter stays free); index / middle bent over all three joints near the photo's loose curl, each glove
+# pressing 1.4 / 2.5 mm; ring / little a looser cascade (15 / 37 mm off the shaft); the thumb along the index's thumb side, MCP 35 / IP 25
+# (was 50 / 40: the "unnaturally bent" thumb), clear of the hand on the thickest, default (0.2 mm) and thinnest gloves, 34 mm off the shaft.
+# Was CIG_GRIP (-0.13149, -0.03546, -0.01867) / (-0.38235, -0.64527, -0.38301, 0.53921), CIG_CURLS {1: (45, 50, 40), 2: (26, 22, 11),
+# 3: (28, 24, 12), 4: (56, 66, 40), 5: (66, 70, 42)}, CIG_SPREAD {2: -14, 3: 8, 4: 6, 5: 10}, CIG_THUMB_Y -65.
+CIG_GRIP = (np.array([-0.14667, -0.04124, -0.01074]), np.array([-0.32533, -0.79283, -0.17568, 0.48450]))
 # thumb (Joel 2026-12-04, V screenshot: "thumb clipping into hand"): was (70, 50, 40) at thumb_y -50, its pad 7.7-7.8 mm inside the curled
 # ring / little fingers on every glove (self_check.py: 6.0 mm through the whole held smoke). grip_v_thumb.py refit against the hand itself: it
 # lies along the side of the curled fingers, ~1 mm on the default and thickest gloves, nothing inside on any (.work/pass16/vthumb2.log).
-CIG_CURLS = {1: (45, 50, 40), 2: (26, 22, 11), 3: (28, 24, 12), 4: (56, 66, 40), 5: (66, 70, 42)}
-CIG_SPREAD = {2: -14, 3: 8, 4: 6, 5: 10}
+CIG_CURLS = {1: (60, 35, 25), 2: (28, 26, 13), 3: (24, 28, 14), 4: (40, 52, 32), 5: (48, 56, 34)}
+CIG_SPREAD = {2: -4, 3: 0, 4: 6, 5: 10}
 CIG_THUMB_Y = -65.0
 # the V at the lips, turned about the cigarette (deg): drags, the side-on drag, the steeper light-up (where each wrist still lies easy)
 V_TILT, V_TILT_SIDE, V_TILT_LIGHT = 32.0, 24.0, 40.0
 V_ELBOWS = [(x, y, z) for x in (0.2, 0.6, 1.0) for y in (-1.0, -0.6, -0.2) for z in (-0.4, 0.0, 0.3)]
 CIG_OPEN = {1: (0, 10, 5), 2: (8, 14, 8), 3: (10, 16, 8), 4: (30, 40, 25), 5: (36, 40, 25)}
 # letting go at the lips in the V: the thumb stays tucked (opening, it swept through the shaft: 3.3 mm), the two fingers part
-V_OPEN_THUMB, V_OPEN_Y = (66, 48, 38), -50.0
+# (2026-12-05: the reference grip's thumb lies 34 mm off the shaft along the index: it opens a little from there, no tuck needed)
+V_OPEN_THUMB, V_OPEN_Y = (55, 28, 18), -62.0
 CIG_OPEN_SPREAD = {2: -16, 3: 6, 4: 8, 5: 12}
 # real-size lighter (0.75 x the Crickent model) upright in the fist, top 4.3 cm above the index knuckle so the
 # flame clears the hand, fingers wrapped (contacts ~1 mm), thumb pad 5 mm from the wheel, pressing 2 mm
@@ -614,12 +623,13 @@ class Classic(Style):
         best = None
         # The flame burns upright whatever the lighter's tilt (SmokeEvents keeps it world-up), so the lighter
         # may lean toward the cigarette: that is what keeps the thumb on the wheel out of the line of sight.
+        aside = self.flame_aside(tip, "gas")
         for yaw, tilt, lean in itertools.product(range(-180, 180, 10), range(-30, 31, 10), range(-30, 31, 10)):
             fwd = rigfk.qrot(rigfk.qaxis(self.up, yaw), self.fwd)
             rot = rot_z(-self.up, fwd)
             rot = rigfk.qmul(rigfk.qaxis(rigfk.qrot(rot, np.array([1.0, 0, 0])), tilt), rot)
             rot = rigfk.qmul(rigfk.qaxis(rigfk.qrot(rot, np.array([0, 1.0, 0])), lean), rot)
-            pos = tip - self.up * TIP_ABOVE_NOZZLE - rigfk.qrot(rot, NOZZLE)
+            pos = tip + aside - self.up * TIP_ABOVE_NOZZLE - rigfk.qrot(rot, NOZZLE)
             palm = self.palm_from_prop(pos, rot, LIGHTER_GRIP)
             nozzle_y = self.view_y(pos + rigfk.qrot(rot, NOZZLE), DIP_LIGHT)
             knuckles = max(self.view_y(p, DIP_LIGHT) for p in self.finger_points("L", *palm, LIGHTER_CURLS))
@@ -649,6 +659,27 @@ class Classic(Style):
         # smoking rests: the usual one, the arm hanging low (cigarette tipped down), the elbow propped up
         self.relax_low = with_(self.relax, move=(0.025, -0.075, -0.02), fingers=nrm(self.relax.fingers + np.array([0.1, -0.55, 0.1])))
         self.relax_high = with_(self.relax, move=(0.035, 0.04, -0.05), fingers=nrm(self.relax.fingers + np.array([0.0, 0.3, -0.15])))
+
+    # The flame beside the tip, not under it (Joel 2026-12-05: "the lighter flame seems to disappear when the shielding hand comes into
+    # position"). From the eye the cigarette runs from the lips up and away to its tip, so a flame standing straight under the tip stands
+    # straight behind the shaft: the paper hid its body and only its faded top showed past the coal (offline renders from the game camera,
+    # .work/pass17/r4; nothing turned it off, nothing clipped it). The lighter is aimed this far to the side instead, across the line of
+    # sight (to screen-left, away from the shield cupping from the right): the shaft's radius and 15% of the flame's width, so most of
+    # its body shows beside the shaft while the tip stays well inside it (FlameFx's contact test: lateral / (width / 2 + r) <= 0.73, full
+    # contact under 0.7 -> 0.99). The client bends the flame onto the tip as before; it now licks up beside it.
+    FLAME_WIDTH = {"gas": 0.0092, "petrol": 0.0125, "jet": 0.0048}     # FlameFx.FlameStyle.For: Gas, Petrol, Jet
+    CIG_R = 0.0039
+
+    def flame_aside(self, tip, kind):
+        """Root-space offset of the flame's axis from the tip: across the line of sight and the shaft, toward screen-left."""
+        rig = self.rig
+        tc = np.asarray(rig.to_cam(np.asarray(tip, float)))
+        lips = np.asarray(rig.to_cam(np.asarray(self.lip_light[0], float)))
+        n = np.cross(tc, tc - lips)
+        n = n / max(float(np.linalg.norm(n)), 1e-9)
+        if n[0] > 0:
+            n = -n
+        return np.asarray(rig.dir_to_root(n), float) * (self.CIG_R + 0.15 * self.FLAME_WIDTH[kind])
 
     @staticmethod
     def _seg_dist(p, a, b):
