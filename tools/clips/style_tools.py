@@ -598,11 +598,36 @@ class Tools(Classic):
     WIDE_ROLLS = (-40.0, -20.0, 0.0, 20.0, 40.0)
 
     @_once
-    def thumb_grip(self, h, grip, spots, label, shifts=None, rolls=(0.0,), bend_w=0.3):
+    def thumb_grip(self, h, grip, spots, label, shifts=None, rolls=(0.0,), bend_w=0.3, wrap=None):
         """The grip (tool in the palm's frame) whose natural thumb reaches every spot best, the tool kept exactly where it is
         (at h with `grip`) and the palm re-solved round it: returns (hand, grip). The hand-set grips needed 70-75 deg at both
         outer thumb joints (the Zibbo and SurvL, every frame) or reached nothing (the Crickent's thumb struck the air)."""
         pos, rot = self.tool_pose(h, grip)
+        # wrap (a tool name): the fingers must still close round it (Joel 2026-12-05, screenshot: "the left pointer finger is sticking straight
+        # out basically the zibbo is floating in the left hand": build 17's seat, chosen for the thumb alone, moved the case 16 mm across the
+        # fist and the closed fingers stopped 13 / 28 mm short of it). Each candidate pays, in mm like the thumb's miss, how far the index and
+        # middle (and half the ring) PIP / DIP joints stand off the case beyond a finger's half-thickness, in the hand's carry curls.
+        wrap_tree = None
+        if wrap is not None:
+            from scipy.spatial import cKDTree
+            pts = []
+            for v, t in self.parts_root(wrap, {}, (pos, rot), merge=True):
+                a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+                for i, jj in itertools.product(range(6), range(6)):
+                    if i + jj <= 5:
+                        pts.append(a + (b - a) * (i / 5) + (c - a) * (jj / 5))
+            wrap_tree = cKDTree(np.concatenate(pts))
+
+        def wrap_gap(hh):
+            if wrap_tree is None:
+                return 0.0
+            palm = (self.rig.to_root(hh.pos), choreo.palm_rotation(self.rig, hh.fingers, hh.palmar))
+            fp = self.finger_points("L", *palm, dict(hh.curls))
+            gap = 0.0
+            for k, w in ((0, 1.0), (1, 1.0), (2, 0.5)):          # index, middle, ring
+                d, _ = wrap_tree.query(np.array([fp[3 * k + 1], fp[3 * k + 2]]))
+                gap += w * max(0.0, float(d.min()) - 0.010) * 1000
+            return gap
         shifts = shifts or [(x, y, z) for x in (-0.008, -0.004, 0.0, 0.004, 0.008) for y in (-0.006, 0.0, 0.006) for z in (-0.008, -0.004, 0.0, 0.004, 0.008)]
         rows = []
         for roll in rolls:
@@ -613,14 +638,16 @@ class Tools(Classic):
                 hh = self.hand_from_palm("L", *palm, dict(h.curls), dict(h.spreads), thumb_y=h.thumb_y, hint=h.hint)
                 reach = self.natural_reach(hh, (pos, rot), spots)
                 miss = max(r[0] for r in reach)
-                score = miss + bend_w * sum(r[1] for r in reach) / len(reach) + 0.5 * self.cost("L", hh) + 0.05 * abs(roll)
-                rows.append((score, miss, d, roll, hh, g, reach))
+                gap = wrap_gap(hh)
+                score = miss + bend_w * sum(r[1] for r in reach) / len(reach) + 0.5 * self.cost("L", hh) + 0.05 * abs(roll) + gap
+                rows.append((score, miss, d, roll, hh, g, reach, gap))
         rows.sort(key=lambda r: r[0])
-        score, miss, d, roll, hh, g, reach = rows[0]
+        score, miss, d, roll, hh, g, reach, gap = rows[0]
         base = next(r for r in rows if not any(r[2]) and r[3] == 0.0)
         self.reports.setdefault("thumb grip", {})[label] = {
             "shift mm": [round(x * 1000) for x in d], "roll": roll, "thumb miss mm (bend)": [(round(m, 1), round(b)) for m, b in reach],
-            "before": [(round(m, 1), round(b)) for m, b in base[6]], "wrist": [float(x) for x in self.wrist("L", hh)]}
+            "before": [(round(m, 1), round(b)) for m, b in base[6]], "wrist": [float(x) for x in self.wrist("L", hh)],
+            "finger gap mm": round(gap, 1), "finger gap before mm": round(base[7], 1)}
         grasp.say(f"    thumb grip {label}: {self.reports['thumb grip'][label]}")
         return hh, g
 
@@ -981,7 +1008,7 @@ class Tools(Classic):
         spots = [((-0.006, side * hy0, 0.010), (0, side, 0)), ((-hx0 + 0.006, side * hy0, -0.011), (0.0, side, 0.0)),
                  wheel_at(12.0), wheel_at(-95.0)]
         if ZIBBO_GRIP:
-            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0)
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0, wrap="zibbo")
             l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo regripped")
             for d in (4, 5):
                 l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]} regripped", digit=d)
@@ -1189,7 +1216,7 @@ class Tools(Classic):
             # below the lever (the hand-set grip held 60-75 deg at both outer thumb joints every frame)
             spots = [(lever, (-1.0, 0.0, 0.0)), (lever + np.array([0.0, 0.0, 0.010]), (-1.0, 0.0, 0.0)),
                      ((-cap_r, 0.0, -0.0105), (-1.0, 0.0, 0.0))]
-            l_light, grip = self.thumb_grip(l_light, grip, spots, "surv", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0)
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "surv", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0, wrap="surv")
             l_light, grip = self.seat("surv", l_light, grip, {}, "surv regripped")
             pose = self.tool_pose(l_light, grip)
         about = lambda p, th: H + ry(th) @ (np.asarray(p, float) - H)
