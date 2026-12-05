@@ -40,17 +40,39 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## NEXT PASS: ZIBBO PHOTO GRIP (Joel 2026-12-05, photo .work/pass18/ref/zibbo_grip_ref.png; his b17 screenshot zibbo_floating_b17.png)
-Joel: "the left pointer finger is sticking straight out basically the zibbo is floating"; photo: the case upright OUT IN THE FINGERS, all four
-curled from the knuckle round its front (pads on it, stacked), its back on the thumb's base, the thumb on top: flick the lid open, then roll
-down the wheel (both motions exist already). FOUND (lab .work/pass18/zlab, z1.py; zgrip.py): in build 15's seat and every seat tried near it the
-middle / ring / little fingers close to a full fist (102/124/81, closure 1.3) WITHOUT touching the case (gaps 2.6 / 19 / 39 mm): the case sits up
-between thumb and index (raised ZIBBO_RAISE 14 mm for the flick), pressed on the index's base, so the index can only hook its tip (no knuckle
-bend fits: 1254/1254 into the case) and the case reads as floating. Tried and rejected (2026-12-05): wide thumb seat (b17: floated), + finger-gap
-cost (case over the index), + index-room cost, zgrip photo-curl search (index 6 mm into the case, ring/little still unclosed). NEEDED: a hand-posed
-grip like shield.py: the case LOWER across all four fingers (bottom at the little finger), fingers fitted round its front on the gloves, then the
-thumb's flick / wheel roll re-fitted from there (touch / roll keys in start_zibbo), lid / flame / shield clearances re-checked. Build 18 keeps
-build 15's Zibbo hold (+ easy resting thumb).
+## LEAVING OFF HERE (2026-12-05 ~18:25, home PC). PUSHED; NOTHING FROM THIS PASS INSTALLED (installed = build 15 + client c9370afa)
+
+RUNNING when left (frozen copies, logs in .work/pass18):
+- BUILD 18b (b18b worktree, = 2ca4dcd): build 18 + the SurvL seat fix -> .work/pass18/build18b.bundle, then frame_check on the SurvL + key
+  clips -> fc18b.txt (build18b.log ends "FCDONE"). Compare with fc15.txt (tools/clips/packlab/reach2/fc_cmp.py fc15.txt fc18b.txt 0.5): the
+  SurvL "tool_in_hand ... Lmiddle1" must be gone (build 18: 5.6-5.9 mm all light-up). If clean: 18b is the install candidate.
+- ZIBBO PHOTO CHECK (q6 worktree, = 1c56446): author --check --lightups-only --only smoker_start_zibbo -> qcheck6.log, la_q6.txt. Read its
+  "zibbo photo grip" line, the "chose zibbo ..." thumb contacts (rest / flick / wind / roll: pad to target and thumb bends) and "cup for the
+  zibbo". If good: BUILD 19 = HEAD (photo grip + all of 18b), then frame_check + previews (.work/pass18/after18.sh is the pattern).
+INSTALL (only on Joel's word, EFT + server closed): back up the installed client + bundle, copy the bundle (18b or 19) + a client built from
+the same commit with -p:DeployToSpt=false, check hashes. The client is unchanged since a362d2c except match gating (981f862): build from HEAD.
+
+DONE THIS PASS (all committed + pushed):
+- Armed: every drag takes the cigarette out for the exhale (no empty hold at the lips). Energy icon: pulls up the auto-hidden health strip.
+- Flame: lighter aimed beside the tip (Classic.flame_aside) + client bend from 0.6 of the height (FlameFx BendFrom): flame light seen
+  27/39/14% -> 42/65/41% (disposable / Zibbo / SurvL, fvis.py).
+- V grip to Joel's photo (grip_ref.py): middle phalanges, relaxed, thumb along the index (MCP/IP 35/25); squeeze balanced over gloves
+  (default 1.5/1.7, thickest 2.1/0.5 mm). Matches never built unless asked (--with-matches). Zibbo/SurvL resting thumbs easy (Tools.easy_thumb).
+- SurvL: wide seat + finger-wrap cost (fingers on it, thumb reach 15-25 mm vs 30-42) + no finger into it (b18 had 5.8 mm in the middle finger).
+- .work cleanup 9.1 -> 3.7 GB (list .work/pass18/cleanup_deleted.txt).
+ZIBBO PHOTO GRIP (Joel's photo .work/pass18/ref/zibbo_grip_ref.png; why: his b17 screenshot zibbo_floating_b17.png): build 15's seat held the
+case up between thumb and index, the other three fingers closed to a full fist under it touching nothing, the index pressed on its base
+(no knuckle bend fits). zgrip2.fit (lab .work/pass18/zlab, z5.py / z5.png): case upright in the curl of the fingers, WHEEL SIDE TOWARD THE
+THUMB (the hinge-to-palm way left the wheel 25-38 mm from the thumb), lighter re-aimed by fit_light per candidate (else the wrist was 76 deg
+sideways): fingers 0.9 / 0.9 / 7.2 / 0.6 mm off it, none clenched past it, index knuckle 40 (the seat's own; the old index wrap re-hooked it
+to 17/100/75 so the photo path skips it), wrist -9/-6/-59, thumb to the wheel 8.6 / roll end 14 mm, BUT rest / lid 19-21 mm (watch the flick:
+it may push air). ZIBBO_PHOTO=0 builds build 15's seat. Rejected on the way: wide thumb seat (b17 floated it), + finger-gap cost (case over the
+index), + index-room cost, zgrip.py photo-curl search.
+NOT CHASED (pre-existing in build 15, not reported): Zibbo/SurvL left wrist flips at the stow (542/427 deg/s); Zibbo/SurvL shield sits ~1 cm
+deeper (wind cover 86->60 / 60->38%). Minor from frame_check: V index 3.3 mm press 0.3 s in smoker_flick; smoker_start_c index-in-hand 3 frames.
+GAME TEST (Joel, once installed): armed drags; flame visible beside the tip while shielded (each lighter); V grip; SurvL held, thumb not hooked;
+Zibbo (if 19) held in the fingers like the photo, flick + wheel; energy icon after a parisienne_mild; still owed from build 15: mouth-start
+wrist, eat/med block with a lit cigarette, flea "cigs".
 
 ## PICK UP HERE (2026-12-05 day, home PC): JOEL'S 4-POINT POLISH PASS (armed hold, flame, V grip, energy icon). IN PROGRESS, NOT INSTALLED
 
