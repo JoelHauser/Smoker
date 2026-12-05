@@ -18,7 +18,7 @@ namespace Smoker.Tests
         {
             for (var seed = 101; seed < 3000; seed += 487)
             foreach (var burnt in new[] { 0f, 0.2f, 0.64f })
-            foreach (var length in new[] { 0.7f, 1f, 3f, 8f })
+            foreach (var length in new[] { 0.7f, 1f, 3f, 8f, 12f, 17f })
             foreach (var m in All(burnt, length, seed, seed % 5))
             {
                 Assert.All(m.Vertices.Concat(m.Normals).Concat(m.Uvs), x => Assert.False(float.IsNaN(x) || float.IsInfinity(x)));
@@ -103,5 +103,27 @@ namespace Smoker.Tests
                 }
             }
         }
-    }
+    
+        /// <summary>A long ash (Joel 2026-12-04: it builds up to 10-17 mm now) keeps its map running: no stretch of it clamped to one band
+        /// of the map, and no jump in it (mirrored past AshMapMm).</summary>
+        [Fact]
+        public void TheAshMapRunsOnPastItsLength()
+        {
+            float last = CigaretteArt.AshMapV(0f);
+            for (var z = 0.05f; z < 20f; z += 0.05f)
+            {
+                var v = CigaretteArt.AshMapV(z);
+                Assert.InRange(v, 0f, 1f);
+                Assert.True(Math.Abs(v - last) < 0.05f / CigaretteArt.AshMapMm + 1e-4f, $"jump at {z}");
+                last = v;
+            }
+
+            // over any 3 mm of a 17 mm ash the map moves (it never sits on one row)
+            for (var z = 0f; z < 14f; z += 0.5f)
+            {
+                Assert.True(Math.Abs(CigaretteArt.AshMapV(z + 3f) - CigaretteArt.AshMapV(z)) > 0.01f ||
+                            Math.Abs(CigaretteArt.AshMapV(z + 1.5f) - CigaretteArt.AshMapV(z)) > 0.01f, $"{z}");
+            }
+        }
+}
 }

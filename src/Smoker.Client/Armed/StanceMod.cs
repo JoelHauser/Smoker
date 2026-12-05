@@ -18,7 +18,23 @@ namespace Smoker.Client
         private const string LeftHandMarker = "ProceduralLeftHandTarget";
         private static bool _looked, _failed;
         private static FieldInfo _instance;
-        private static Func<object, string> _stance;
+        private static Func<object, string> _stance, _chosen;
+        private static Func<object, (float patrol, float shortStock)> _weights;
+        private static string[] _names;
+        private static object[] _values;
+
+        private static string Name(object value)
+        {
+            for (var i = 0; i < _names.Length; i++)
+            {
+                if (_values[i].Equals(value))
+                {
+                    return _names[i];
+                }
+            }
+
+            return "None";
+        }
 
         public static bool Present
         {
@@ -53,23 +69,50 @@ namespace Smoker.Client
                     return;
                 }
 
-                var names = Enum.GetNames(getter.ReturnType);
-                var values = new object[names.Length];           // (boxed once: this is asked every frame)
-                Enum.GetValues(getter.ReturnType).CopyTo(values, 0);
-                _stance = o =>
+                _names = Enum.GetNames(getter.ReturnType);
+                _values = new object[_names.Length];           // (boxed once: this is asked every frame)
+                Enum.GetValues(getter.ReturnType).CopyTo(_values, 0);
+                _stance = o => Name(getter.Invoke(o, null));
+                // (2026-12-04: CurrentStanceType says None while the chosen stance is held back (an aim settling, a reload pausing it, an item
+                // in the hands) or eases out, with the weapon still visibly in it: a look began "in patrol". The chosen stance and the pose
+                // weights say what the player has asked for and what is seen. Optional: without them, the active stance alone.)
+                try
                 {
-                    var now = getter.Invoke(o, null);
-                    for (var i = 0; i < names.Length; i++)
+                    var handler = AccessTools.Field(_instance.FieldType, "_inputHandler");
+                    var state = AccessTools.Field(_instance.FieldType, "_stanceState");
+                    var chosen = handler != null ? AccessTools.Field(handler.FieldType, "_chosen") : null;
+                    var type = chosen != null ? AccessTools.PropertyGetter(chosen.FieldType, "StanceType") : null;
+                    var weight = state != null ? AccessTools.Method(state.FieldType, "GetPoseWeight") : null;
+                    if (handler != null && chosen != null && type != null)
                     {
-                        if (values[i].Equals(now))
+                        _chosen = o =>
                         {
-                            return names[i];
-                        }
+                            var h = handler.GetValue(o);
+                            var c = h != null ? chosen.GetValue(h) : null;
+                            return c != null ? Name(type.Invoke(c, null)) : "None";
+                        };
                     }
 
-                    return "None";
-                };
-                SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul {info.Metadata.Version} found: armed gestures follow its stances");
+                    if (state != null && weight != null)
+                    {
+                        var patrol = Enum.Parse(getter.ReturnType, "PatrolStance");
+                        var shortStock = Enum.Parse(getter.ReturnType, "ShortStock");
+                        _weights = o =>
+                        {
+                            var st = state.GetValue(o);
+                            return st == null ? (0f, 0f) : ((float)weight.Invoke(st, new[] { patrol }), (float)weight.Invoke(st, new[] { shortStock }));
+                        };
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _chosen = null;
+                    _weights = null;
+                    SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul's chosen stance can't be read ({ex.Message}): its active stance only");
+                }
+
+                SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul {info.Metadata.Version} found: armed gestures follow its stances" +
+                                         $"{(_chosen != null && _weights != null ? " (active, chosen and shown)" : " (active only)")}");
             }
             catch (Exception ex)
             {
@@ -79,45 +122,102 @@ namespace Smoker.Client
         }
 
         private static int _frame = -1;
-        private static string _now = "None";
+        private static string _now = "None", _wanted = "None";
+        private static float _patrolW, _shortW;
 
         /// <summary>The stance in force ("None" without the mod, or standing normally), looked up once a frame.</summary>
         public static string Current
         {
             get
             {
-                if (!Present)
-                {
-                    return "None";
-                }
-
-                if (_frame != Time.frameCount)
-                {
-                    _frame = Time.frameCount;
-                    try
-                    {
-                        var o = _instance.GetValue(null);
-                        _now = o != null ? _stance(o) : "None";
-                    }
-                    catch (Exception ex)
-                    {
-                        _failed = true;
-                        _now = "None";
-                        SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul stopped answering ({ex.Message})");
-                    }
-                }
-
+                Read();
                 return _now;
             }
         }
 
-        /// <summary>Whether a drag or an inspection can be done cleanly with the weapon held so. The final toss isn't held back by
-        /// it: a burnt-out butt doesn't wait for the player to change stance.</summary>
-        /// <summary>Whether the left hand may take it out for a look in this stance (Joel 2026-12-04: none in the patrol stance or the
-        /// short brace; 0.1.1 has no stance by that name: its "Short-Stocking" is ShortStock, which already shows no gesture). Drags and
-        /// the puffs in the lips go on.</summary>
-        public static bool AllowsInspection(string stance) => stance != "PatrolStance" && stance != "ShortStock" && ShowsCigarette(stance);
+        /// <summary>The stance the player has chosen (held even while the mod holds it back for an aim, a reload or an item).</summary>
+        public static string Chosen
+        {
+            get
+            {
+                Read();
+                return _wanted;
+            }
+        }
 
+        private static void Read()
+        {
+            if (!Present)
+            {
+                _now = _wanted = "None";
+                _patrolW = _shortW = 0f;
+                return;
+            }
+
+            if (_frame == Time.frameCount)
+            {
+                return;
+            }
+
+            _frame = Time.frameCount;
+            try
+            {
+                var o = _instance.GetValue(null);
+                _now = o != null ? _stance(o) : "None";
+                _wanted = o != null && _chosen != null ? _chosen(o) : "None";
+                (_patrolW, _shortW) = o != null && _weights != null ? _weights(o) : (0f, 0f);
+            }
+            catch (Exception ex)
+            {
+                _failed = true;
+                _now = _wanted = "None";
+                _patrolW = _shortW = 0f;
+                SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul stopped answering ({ex.Message})");
+            }
+        }
+
+        /// <summary>Above this share of a pose the weapon is visibly in it (the pose weights run 0..1 through the enter / exit curves).</summary>
+        private const float Shown = 0.03f;
+
+        /// <summary>Why the left hand may not take the cigarette out for a look now, or null. Joel 2026-12-04: none in the patrol stance or the
+        /// short brace (0.1.1's "Short-Stocking", ShortStock), whether it is the active stance, the chosen one held back for a moment, or still
+        /// seen easing in or out; nor where the weapon stands in front of the face (ShowsCigarette). Every look's start and every frame of
+        /// one ask this; drags and the puffs in the lips go on.</summary>
+        public static string BlocksLook()
+        {
+            Read();
+            if (_now == "PatrolStance" || _now == "ShortStock")
+            {
+                return $"stance {_now}";
+            }
+
+            if (_wanted == "PatrolStance" || _wanted == "ShortStock")
+            {
+                return $"stance {_wanted} chosen (active: {_now})";
+            }
+
+            if (_patrolW > Shown)
+            {
+                return $"patrol pose shown {_patrolW:0.00} (active: {_now})";
+            }
+
+            if (_shortW > Shown)
+            {
+                return $"short-stock pose shown {_shortW:0.00} (active: {_now})";
+            }
+
+            return ShowsCigarette(_now) ? null : $"stance {_now}: the weapon is in the way";
+        }
+
+        /// <summary>For the diagnostics: what was read this frame.</summary>
+        public static string Describe()
+        {
+            Read();
+            return Present ? $"active {_now}, chosen {_wanted}, patrol pose {_patrolW:0.00}, short-stock pose {_shortW:0.00}" : "no Stance Overhaul";
+        }
+
+        /// <summary>Whether a drag can be done cleanly with the weapon held so. The final toss isn't held back by it: a burnt-out
+        /// butt doesn't wait for the player to change stance.</summary>
         public static bool ShowsCigarette(string stance)
         {
             switch (stance)

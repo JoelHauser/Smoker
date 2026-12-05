@@ -91,6 +91,35 @@ namespace Smoker.Client
             return Blend(Blend(live, mid, t), Blend(mid, mouth, t), t);
         }
 
+        /// <summary>Where a two-bone arm from `shoulder` (bone lengths upper, fore) puts its elbow to reach `wrist`, bent toward `goal` (a limb
+        /// IK with a bend goal: the elbow in the plane of the shoulder-wrist line and the goal). Out of reach: the arm straight.</summary>
+        public static Vector3 ElbowFor(Vector3 shoulder, Vector3 wrist, float upper, float fore, Vector3 goal)
+        {
+            var d = wrist - shoulder;
+            var len = d.magnitude;
+            if (len < 1e-5f)
+            {
+                return shoulder;
+            }
+
+            var n = d / len;
+            len = Mathf.Min(len, (upper + fore) * 0.999f);
+            var a = (upper * upper - fore * fore + len * len) / (2f * len);
+            var h = Mathf.Sqrt(Mathf.Max(0f, upper * upper - a * a));
+            var g = goal - shoulder;
+            var side = g - n * Vector3.Dot(g, n);
+            if (side.sqrMagnitude < 1e-10f)
+            {
+                side = Vector3.Cross(n, Vector3.up);
+                if (side.sqrMagnitude < 1e-10f)
+                {
+                    side = Vector3.Cross(n, Vector3.right);
+                }
+            }
+
+            return shoulder + n * a + side.normalized * h;
+        }
+
         /// <summary>Quaternion.Slerp, managed (for tests): the shorter way.</summary>
         private static Quaternion Blend(Quaternion a, Quaternion b, float t)
         {

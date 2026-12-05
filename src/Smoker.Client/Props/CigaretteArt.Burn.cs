@@ -205,14 +205,23 @@ namespace Smoker.Client
                 return Bent(Around(a, r, FrontMm + zc), zc);
             }, (u, i) =>
             {
+                // (past the map's 9 mm the map runs back the other way, mirrored: clamped, a long ash went on as one grey band)
                 if (i <= column)
                 {
-                    return (u, 0.92f * Math.Min(1f, length * (i / (float)column) / AshMapMm));
+                    return (u, 0.92f * AshMapV(length * (i / (float)column)));
                 }
 
                 var f = 1f - (i - column) / (float)cap;
-                return (u, 0.92f * Math.Min(1f, length / AshMapMm) + 0.08f * (1f - f));
+                return (u, 0.92f * AshMapV(length) + 0.08f * (1f - f) * (AshMapV(length + 0.5f) >= AshMapV(length) ? 1f : -1f));
             }, into, faces);
+        }
+
+        /// <summary>The map's v (0..1) at z mm along the ash: there and back again over AshMapMm.</summary>
+        public static float AshMapV(float z)
+        {
+            var k = Math.Max(0f, z) / AshMapMm;
+            var r = k - 2f * (float)Math.Floor(k / 2f);
+            return r <= 1f ? r : 2f - r;
         }
 
         /// <summary>How much ash the ash's map covers along its length, mm: it is laid at its real size, never stretched.</summary>

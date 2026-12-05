@@ -667,6 +667,11 @@ namespace Smoker.Client
             }
             var before = _burn != null && SmokerPlugin.DebugLog.Value ? _burn.Describe() : null;
             _burn = CigaretteBurn.For(Cigarette, CigaretteTemplate);
+            if (_burn != null)
+            {
+                // the cupped grip holds the lit end inside the hand: its ash is kept short (it was always ~5-8 mm before the longer ash)
+                _burn.AshCap = Grip == 2 ? 2.6f : float.PositiveInfinity;
+            }
             _burn?.Reset(Seed, Golden);
             // dark until the clip lights them: the templates' own state is on, and the animator may not have played a frame yet when
             // this is first drawn (the first cigarette of a raid; IgnitionGate)
@@ -1489,6 +1494,15 @@ namespace Smoker.Client
                 drags = freshDrags;
             }
 
+            // the ash tap is played for the ash: when enough has built up (CigaretteBurn.AshWantsTap), not as one more idle on its turn
+            var tap = Array.FindIndex(_segments, x => string.Equals(x.Name, "Tap", StringComparison.OrdinalIgnoreCase));
+            var ashDue = _burn != null && _burn.AshWantsTap;
+            var tapFits = tap >= 0 && idles.Contains(tap);
+            if (tap >= 0 && !ashDue)
+            {
+                idles.Remove(tap);
+            }
+
             var freshIdles = idles.FindAll(i => !_recentIdles.Contains(_segments[i].Name));
             if (freshIdles.Count > 0)
             {
@@ -1511,6 +1525,14 @@ namespace Smoker.Client
             else if (forcedIndex >= 0 && (_segments[forcedIndex].End - _segments[forcedIndex].Start) / (_speed * SegmentTempo.Min) <= budget)
             {
                 next = forcedIndex;
+            }
+            else if (ashDue && tapFits && ended >= 0 && !_prevIdle)
+            {
+                next = tap;
+                if (SmokerPlugin.DebugLog.Value)
+                {
+                    SmokerPlugin.Log.LogInfo($"Smoker: ash {_burn.AshMm:0.0} mm built up: tapping it off");
+                }
             }
             else
             {

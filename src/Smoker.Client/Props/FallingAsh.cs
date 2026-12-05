@@ -12,6 +12,22 @@ namespace Smoker.Client
         private Vector3 _spin;
         private float _bornAt;
         private static int _mask = -1;
+        private static readonly Queue<FallingAsh> Live = new Queue<FallingAsh>();
+        private const int MaxLive = 16;           // a fast tapping spell never leaves more than this many pieces in the air
+
+        private static void Keep(FallingAsh f)
+        {
+            while (Live.Count >= MaxLive)
+            {
+                var old = Live.Dequeue();
+                if (old != null)
+                {
+                    Destroy(old.gameObject);
+                }
+            }
+
+            Live.Enqueue(f);
+        }
 
         public static void Drop(Transform ash, Vector3 handVelocity)
         {
@@ -47,6 +63,7 @@ namespace Smoker.Client
             f._velocity = Vector3.ClampMagnitude(handVelocity, 1f) * 0.6f + Vector3.down * 0.15f + Random.insideUnitSphere * 0.08f;
             f._spin = Random.insideUnitSphere * 500f;
             f._bornAt = Time.time;
+            Keep(f);
         }
 
         private static Mesh _crumb;
@@ -86,6 +103,7 @@ namespace Smoker.Client
             f._velocity = Vector3.ClampMagnitude(handVelocity, 1f) * 0.5f + Vector3.down * 0.05f + Random.insideUnitSphere * 0.03f;
             f._spin = Random.insideUnitSphere * 400f;
             f._bornAt = Time.time;
+            Keep(f);
         }
 
         private void Update()

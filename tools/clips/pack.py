@@ -151,14 +151,39 @@ CRUSH_FIT = {0.0: {d: (0.0, 0.0, 0.0) for d in (1, 2, 3, 4, 5)},
 
 FINGER_LAG = {1: 0.0, 2: 0.0, 3: 0.02, 4: 0.06, 5: 0.10}    # s each finger's closing trails the card's crush (thumb, index lead)
 
+# the thumb presses its side in (Joel 2026-12-04: "the thumb remains static while the other fingers crush the pack"): held still, the card gave
+# away from it, 5.1 mm off at full crush. Fitted to stay on its wall as it goes in (.work/pass16/lab/thumbfit.py, final.py): the base joint
+# presses through the middle of the squeeze, the press rolls to the tip at the end; reference glove <= 1.3 mm off, thickest <= 2.5 mm in
+# (the squash allowance) at every 0.025 of crush. (thumb_y, base, middle) added; the tip follows the middle at 0.65 as the fingers' do.
+CRUSH_THUMB = {0.0: (0.0, 0.0, 0.0), 0.2: (0.0, 0.0, 0.0), 0.3: (0.0, 1.5, 0.0), 0.4: (0.0, 4.0, 0.0), 0.85: (0.0, 4.0, 2.0), 0.9: (0.0, 1.0, 8.0),
+               0.95: (0.0, 0.0, 15.0), 1.0: (0.0, 0.0, 15.0)}
+# the little finger closes only this share of its CRUSH_FIT way: all of it put the tip 5.1-5.9 mm into the palm on every glove (self_check.py);
+# 0.55 is the most that stays out at every crush (.work/pass16/lab/littlecap.py)
+LITTLE_KEEP = 0.55
 
-def crush_curls(c):
-    """The left fingers' curls added at crush c (CRUSH_FIT between its levels)."""
-    ks = sorted(CRUSH_FIT)
+
+def _between(table, c):
+    ks = sorted(table)
     c = min(max(c, 0.0), 1.0)
     i = min(max(int(np.searchsorted(ks, c, "right")) - 1, 0), len(ks) - 2)
     u = (c - ks[i]) / (ks[i + 1] - ks[i])
-    return {d: tuple(np.asarray(CRUSH_FIT[ks[i]][d]) * (1 - u) + np.asarray(CRUSH_FIT[ks[i + 1]][d]) * u) for d in CRUSH_FIT[0.0]}
+    return ks[i], ks[i + 1], u
+
+
+def crush_curls(c):
+    """The left fingers' curls added at crush c (CRUSH_FIT between its levels; the thumb's from CRUSH_THUMB)."""
+    a, b, u = _between(CRUSH_FIT, c)
+    out = {d: tuple(np.asarray(CRUSH_FIT[a][d]) * (1 - u) + np.asarray(CRUSH_FIT[b][d]) * u) for d in CRUSH_FIT[0.0]}
+    out[5] = tuple(np.asarray(out[5]) * LITTLE_KEEP)
+    _, base, mid = crush_thumb(c)
+    out[1] = (base, mid, 0.65 * mid)
+    return out
+
+
+def crush_thumb(c):
+    """(thumb_y, base, middle) the thumb adds at crush c."""
+    a, b, u = _between(CRUSH_THUMB, c)
+    return tuple(float(x) for x in np.asarray(CRUSH_THUMB[a]) * (1 - u) + np.asarray(CRUSH_THUMB[b]) * u)
 CRUSH_SEED = 7                      # the creases the clips are fitted on (any pack's seed differs: the folds are 1-4 mm)
 GOLD_CUT = 0.60                     # a golden light-up begins this much sooner: its reveal opens with the hand letting go of the cigarette it had
                                     # put in the lips; behind a pack that hand was never there (Ignition.GoldenExtraSeconds is less by it)
@@ -1021,6 +1046,7 @@ class PackStart:
                 # (a lag never puts a finger ahead of the card: _b's crush gives back a little before the harder squeeze)
                 adds = {d: crush_curls(min(crush_now(t - FINGER_LAG.get(d, 0.0)), crush_now(t))).get(d, (0, 0, 0)) for d in h.curls}
                 h = with_(h, curls={d: tuple(np.asarray(h.curls[d], float) + o * np.asarray(adds[d], float)) for d in h.curls})
+                h = with_(h, thumb_y=h.thumb_y + o * crush_thumb(crush_now(t))[0])
                 if t < X_PRESSED + 0.12:
                     # the fist pumps in as it closes and eases back (the pack with it: it is in the hand's frame)
                     u = (t - X_PRESS0) / (X_PRESSED + 0.12 - X_PRESS0)

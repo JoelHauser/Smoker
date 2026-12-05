@@ -29,9 +29,12 @@ from choreo import Hand
 # paper join with ~1.3 cm of filter free for the lips; the thumb refitted on the thickest glove next to its old pose,
 # clear of the shaft and off the filter end. Was CIG_GRIP (-0.13753, -0.02186, -0.02055), thumb (60, 50, 10) y -40.
 CIG_GRIP = (np.array([-0.13149, -0.03546, -0.01867]), np.array([-0.38235, -0.64527, -0.38301, 0.53921]))
-CIG_CURLS = {1: (70, 50, 40), 2: (26, 22, 11), 3: (28, 24, 12), 4: (56, 66, 40), 5: (66, 70, 42)}
+# thumb (Joel 2026-12-04, V screenshot: "thumb clipping into hand"): was (70, 50, 40) at thumb_y -50, its pad 7.7-7.8 mm inside the curled
+# ring / little fingers on every glove (self_check.py: 6.0 mm through the whole held smoke). grip_v_thumb.py refit against the hand itself: it
+# lies along the side of the curled fingers, ~1 mm on the default and thickest gloves, nothing inside on any (.work/pass16/vthumb2.log).
+CIG_CURLS = {1: (45, 50, 40), 2: (26, 22, 11), 3: (28, 24, 12), 4: (56, 66, 40), 5: (66, 70, 42)}
 CIG_SPREAD = {2: -14, 3: 8, 4: 6, 5: 10}
-CIG_THUMB_Y = -50.0
+CIG_THUMB_Y = -65.0
 # the V at the lips, turned about the cigarette (deg): drags, the side-on drag, the steeper light-up (where each wrist still lies easy)
 V_TILT, V_TILT_SIDE, V_TILT_LIGHT = 32.0, 24.0, 40.0
 V_ELBOWS = [(x, y, z) for x in (0.2, 0.6, 1.0) for y in (-1.0, -0.6, -0.2) for z in (-0.4, 0.0, 0.3)]
