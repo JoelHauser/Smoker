@@ -74,7 +74,7 @@ the Smokable line. Packs with effects come from the authoring tools (not in this
 
 INSTALLED 2026-12-04 ~21:05 (EFT closed, hashes checked): client 18b60664 (3,713,024 bytes, built from 5f36a44, DeployToSpt=false) +
 bundle 66add35e (build 14, unchanged). Rollback: H:/SPTMods/_backups/smoker-installed-build14-2026-12-04-late (c9c335d7 + 66add35e).
-BUILD 14 CONFIRMED IN GAME (Joel, 2026-12-04: "works as intended"). Still to confirm: this pass's fix list (end of this section). The note under this about "NOT installed" is history.
+BUILD 14 CONFIRMED IN GAME (Joel, 2026-12-04: "works as intended"). THIS PASS'S FIX LIST CONFIRMED IN GAME (Joel, 2026-12-04: all five tests "work as intended"). The note under this about "NOT installed" is history.
 
 
 On top of build 14 (below): committed and pushed to smoker main (Joel's word, 2026-12-04), NOT installed: installed is still client
