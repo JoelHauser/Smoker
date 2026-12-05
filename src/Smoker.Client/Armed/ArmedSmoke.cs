@@ -1250,6 +1250,12 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>A cigarette still in the lips or a hand (not yet thrown away).</summary>
+        public bool HasCigarette => _cig != null && !_discarded;
+
+        /// <summary>Put out by the player, on its way out.</summary>
+        public bool Cancelled => _cancelled;
+
         /// <summary>Only a burnt-out butt is left in the lips and no hand has it.</summary>
         public bool CanMakeWay => _discardDue && _phase == ArmedPhase.None;
 
