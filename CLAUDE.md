@@ -40,6 +40,32 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-05 day, home PC): JOEL'S 4-POINT POLISH PASS (armed hold, flame, V grip, energy icon). IN PROGRESS, NOT INSTALLED
+
+Joel's brief (2026-12-05) + reference photo (cigarette across index/middle middle phalanges, thumb relaxed along the index). Work in .work/pass18.
+1. ARMED HOLD (client, committed locally a8f7609): the plain "drag at the lips" gesture WAS the purposeless reach-and-hold (hand rests on the
+   cigarette 1.0-1.4 s, nothing moves; the lips already draw alone via ArmedPuffs). ArmedSchedule.Pick now always DragOut (taken out for
+   the exhale, put back); the two stance fallbacks (ash/look blocked) too; Begin maps a forced Drag to DragOut. Inspection plan untouched.
+2. ENERGY ICON (client, a8f7609): the drain itself works (log: on x0.98 / over, parisienne_mild). Cause: the in-raid health strip auto-hides
+   and the game only pulls it up for IEffectTriggersUIPanel effects / removals; ours raises no game event, so the icon sat in a hidden strip.
+   Fix: drain start/end call EftBattleUIScreen.DecideHealthVisibility(true) (respects the HUD setting) and mark the panel; log lines
+   "energy drain icon on the in-raid health strip" / "on the health screen (Head row)" once per dose. Only packs with energyDrain set
+   (parisienne_mild so far) and only after the cigarette is finished (MedEffect end).
+3. FLAME (clips, 6dc627d): measured (fvis.py, build 15, brightness): flame seen 100% while it is away from the tip, then 27% (disposable),
+   30-35% (Zibbo), 10-15% (SurvL) once under the tip: the cigarette's own shaft hides it from the eye (flame straight behind the shaft).
+   Not disabled, not clipped, no sorting issue. Fix: Classic.flame_aside: lighter aimed with the flame axis beside the tip, screen-left
+   (away from the shield), r + 0.15 w (5.3 / 5.8 / 4.6 mm): tip still fully in the flame by FlameFx's contact test. Shield pose untouched.
+4. V GRIP (clips, 6dc627d): tools/clips/grip_ref.py -> CIG_GRIP/CURLS/SPREAD (comment in style_classic.py has the old values): shaft on the
+   middle phalanges (1.2/1.4, was 0.65/0.7), same point along the shaft (filter free, GripZ unchanged), relaxed curls, ring/little looser,
+   thumb (60, 35, 25) y -65 along the index (was 45/50/40). The quick thumb-in-hand test gives false 5 mm hits: grip_ref ranks the nearest
+   400 on the exact winding test. V_OPEN_THUMB (55, 28, 18) y -62.
+   LEFT THUMB: SurvL held its lever hooked (MCP 44-54, IP 39-45 deg from rest, 3+ s), Zibbo strike 44/38: Zibbo/SurvL thumb_grip now
+   WIDE_SHIFTS +-16 mm / WIDE_ROLLS +-40, bend_w 1.0 (Crickent unchanged). Zibbo seat at the search edge on two axes: miss 22-36 -> 5-12 mm.
+   Shield fingers left as Joel picked (2026-11-30 photo).
+STATE: check build (.work/pass18/frozen = 6dc627d, --lightups-only --views views_new --light-audit) running -> check1.log. THEN: look at
+views_new vs views/grips_before.png, fvis.py on the new bundle (before numbers above), lthumb.py / fingers.py, full build from a frozen copy,
+frame_check, previews for Joel (close-ups + a full shielded light-up GIF). Install only on Joel's word, EFT closed.
+
 ## PICK UP HERE (2026-12-05 02:40, home PC): BUILD 15 (MOUTH WRIST) + ITEM BLOCK + FLEA SEARCH INSTALLED, NOT RUN IN GAME
 
 STATE: INSTALLED 2026-12-05 02:39 (Joel's word, EFT + server closed, hashes checked): bundle ba1c12f1 (83,881,764; build 15) + client c9370afa; server unchanged 913b552d. Rollback: H:/SPTMods/_backups/smoker-installed-before-build15-2026-12-05 (client 784cd70d + bundle 66add35e). NOT RUN IN GAME. Build 15 checked: 154 clips, no errors, continuity worst 0.41 cm / 79 sign flips (= build 14), min |q| unchanged, left hand max deg/step lower (5.4 -> 3.5); frame_check old vs new on smoker_start, _zibbo, _surv, _last x default/thickest: identical (.work/pass17/fc_old.txt, fc_new.txt; it does not test pack vs hand: the lab did, 0.6 mm); left wrist fold at the mouth from the bundle 28-42 -> 17-32 deg. unity/Build/smoker.bundle = build 15.
