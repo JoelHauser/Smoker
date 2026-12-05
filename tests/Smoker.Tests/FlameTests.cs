@@ -58,6 +58,142 @@ namespace Smoker.Tests
             Assert.True(maxAlpha[2] > 0.15f, $"{kind}: the core's strongest alpha is {maxAlpha[2]:0.000}");
         }
 
+        // the tip as the light-ups hold it (installed bundle, every variant: 1.6-2.5 cm over the root, within 2.5 mm of its axis,
+        // the cigarette pitched up ~26 deg and pointing away from the eye)
+        private static FlameTip TipAt(float height, float off = 0.0019f) => new FlameTip
+        {
+            Valid = true,
+            Offset = new Vector3(off, height, 0.0006f),
+            Axis = new Vector3(0.12f, 0.44f, 0.89f).normalized,
+            Radius = 0.0039f,
+        };
+
+        private static readonly Vector3 ToEye = new Vector3(0.01f, 0.03f, -0.11f);
+
+        private static (Vector3[] v, Color[] c, float e, float near) Run(FlameKind kind, FlameTip tip, float pull, float t = 10.37f, float since = 1.2f)
+        {
+            var v = new Vector3[FlameFx.Verts];
+            var c = new Color[FlameFx.Verts];
+            var e = FlameFx.Shape(t, since, Vector3.up, Vector3.zero, ToEye, v, c, FlameStyle.For(kind), 37f, 1f, 0f, 1f, tip, pull, out var near);
+            return (v, c, e, near);
+        }
+
+        [Theory]
+        [MemberData(nameof(Kinds))]
+        public void TipInTheFlameStaysFiniteAndVisible(int kindValue)
+        {
+            var kind = (FlameKind)kindValue;
+            var h = FlameStyle.For(kind).Height;
+            foreach (var height in new[] { 0f, 0.3f * h, 0.6f * h, 0.75f * h, h, 1.4f * h })
+            {
+                foreach (var pull in new[] { 0f, 0.5f, 1f })
+                {
+                    for (var f = 0; f < 120; f += 7)
+                    {
+                        var (v, c, e, _) = Run(kind, TipAt(height, f % 2 == 0 ? 0f : 0.0019f), pull, 10f + f / 60f, f / 60f);
+                        Assert.False(float.IsNaN(e) || float.IsInfinity(e), $"{kind}: energy {e}");
+                        for (var i = 0; i < v.Length; i++)
+                        {
+                            Assert.False(float.IsNaN(v[i].x) || float.IsNaN(v[i].y) || float.IsNaN(v[i].z) || float.IsInfinity(v[i].y) || float.IsNaN(c[i].a),
+                                $"{kind}: vertex {i} {v[i]} alpha {c[i].a} with the tip {height:0.000} m up, pull {pull}");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Kinds))]
+        public void ATipBesideTheFlameChangesNothing(int kindValue)
+        {
+            var kind = (FlameKind)kindValue;
+            var plain = Run(kind, default, 0f);
+            var beside = Run(kind, TipAt(0.6f * FlameStyle.For(kind).Height, 0.05f), 1f);
+            Assert.Equal(0f, beside.near);
+            Assert.Equal(plain.e, beside.e);
+            Assert.Equal(plain.v, beside.v);
+            Assert.Equal(plain.c, beside.c);
+        }
+
+        [Theory]
+        [InlineData((int)FlameKind.Gas, 0.0173f)]
+        [InlineData((int)FlameKind.Petrol, 0.0225f)]
+        [InlineData((int)FlameKind.Jet, 0.0207f)]
+        public void TheTipIsWrappedNotThePaper(int kindValue, float height)
+        {
+            var kind = (FlameKind)kindValue;
+            const float r = 0.0039f;
+            var (v, c, _, near) = Run(kind, TipAt(height), 1f);
+            Assert.True(near > 0.9f, $"{kind}: the tip at {height * 100:0.00} cm should be in the flame (near {near:0.00})");
+            var eye = ToEye.normalized;
+            var perLayer = FlameFx.Verts / FlameFx.Layers;
+            float widest = 0f, forward = 0f, mostForward = 0f;
+            for (var k = perLayer; k < perLayer * 2; k += 2)       // the body
+            {
+                var mid = (v[k] + v[k + 1]) * 0.5f;
+                var half = (v[k + 1] - v[k]).magnitude * 0.5f;
+                if (Mathf.Abs(mid.y - height) < 0.004f && c[k].a > 0.05f)
+                {
+                    widest = Mathf.Max(widest, half);
+                    forward = Mathf.Max(forward, Vector3.Dot(mid - new Vector3(0.0019f, mid.y, 0.0006f), eye));
+                }
+            }
+
+            for (var k = 0; k < v.Length; k++)
+            {
+                mostForward = Mathf.Max(mostForward, Vector3.Dot(v[k] - new Vector3(0.0019f, v[k].y, 0.0006f), eye));
+            }
+
+            Assert.True(widest > r * 1.2f, $"{kind}: round the tip the flame is {widest * 2000:0.0} mm wide: it should lick past the cigarette's sides");
+            Assert.True(forward > r * 0.4f, $"{kind}: the flame at the tip comes {forward * 1000:0.0} mm forward: it should cover the coal's face");
+            // the paper begins 5.3 mm behind the tip, ~4.5 mm nearer the eye: nothing comes that far forward
+            Assert.True(mostForward < r, $"{kind}: a flame vertex comes {mostForward * 1000:0.0} mm forward of the tip: over the paper");
+        }
+
+        [Theory]
+        [InlineData((int)FlameKind.Gas, 0.0173f)]
+        [InlineData((int)FlameKind.Jet, 0.0207f)]
+        public void ADrawPullsItTallerButNotOversized(int kindValue, float height)
+        {
+            var kind = (FlameKind)kindValue;
+            float Top((Vector3[] v, Color[] c, float e, float near) r)
+            {
+                var top = 0f;
+                for (var i = FlameFx.Verts / FlameFx.Layers; i < FlameFx.Verts / FlameFx.Layers * 2; i++)
+                {
+                    top = Mathf.Max(top, r.v[i].y);
+                }
+
+                return top;
+            }
+
+            var plain = Top(Run(kind, default, 0f));
+            var resting = Top(Run(kind, TipAt(height), 0f));
+            var drawing = Top(Run(kind, TipAt(height), 1f));
+            Assert.InRange(resting / plain, 0.97f, 1.03f);                     // no draw: as tall as ever (the cap leans toward the eye)
+            Assert.True(drawing > plain * 1.04f, $"{kind}: a draw should pull it taller ({drawing / plain:0.000}x)");
+            Assert.True(drawing < plain * (FlameStyle.For(kind).Stretch + 0.05f), $"{kind}: {drawing / plain:0.000}x is oversized");
+        }
+
+        [Fact]
+        public void TheDrawsPullIsQuickInSlowerOut()
+        {
+            var p = 0f;
+            for (var i = 0; i < 6; i++)
+            {
+                p = FlameFx.PullStep(p, true, 1f / 60f);
+            }
+
+            Assert.InRange(p, 0.6f, 0.66f);                                    // 63% in 0.1 s
+            var q = 1f;
+            for (var i = 0; i < 12; i++)
+            {
+                q = FlameFx.PullStep(q, false, 1f / 60f);
+            }
+
+            Assert.InRange(q, 0.34f, 0.40f);                                   // 37% left after 0.2 s
+        }
+
         [Fact]
         public void EdgeIsGlslSmoothstep()
         {

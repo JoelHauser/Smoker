@@ -24,6 +24,7 @@ namespace Smoker.Client
         public float Light;                  // relative light strength
         public Color LightColor;
         public float LightRange;
+        public float Stretch;                // how much taller a draw may pull it onto a tip (flame.py's Stretch)
 
         public static FlameStyle For(FlameKind kind)
         {
@@ -37,7 +38,7 @@ namespace Smoker.Client
                         Root = new Color(0.30f, 0.38f, 0.95f, 0.45f), Body = new Color(1f, 0.58f, 0.16f, 0.62f),
                         Tip = new Color(0.85f, 0.30f, 0.06f, 0.30f), Core = new Color(1f, 0.84f, 0.52f, 0.58f), BlueTo = 0.10f,
                         FlareTime = 0.22f, FlareSize = 0.3f, Settle = 0.3f, OutTime = 0.16f,
-                        Light = 1.05f, LightColor = new Color(1f, 0.62f, 0.30f), LightRange = 0.55f,
+                        Light = 1.05f, LightColor = new Color(1f, 0.62f, 0.30f), LightRange = 0.55f, Stretch = 1.06f,
                     };
                 case FlameKind.Jet:
                     return new FlameStyle
@@ -47,7 +48,7 @@ namespace Smoker.Client
                         Root = new Color(0.35f, 0.55f, 1f, 0.70f), Body = new Color(0.30f, 0.45f, 1f, 0.42f),
                         Tip = new Color(0.95f, 0.50f, 0.25f, 0.16f), Core = new Color(0.75f, 0.88f, 1f, 0.85f), BlueTo = 0.75f,
                         FlareTime = 0.05f, FlareSize = 0.35f, Settle = 0.08f, OutTime = 0.06f,
-                        Light = 0.45f, LightColor = new Color(0.72f, 0.78f, 1f), LightRange = 0.35f,
+                        Light = 0.45f, LightColor = new Color(0.72f, 0.78f, 1f), LightRange = 0.35f, Stretch = 1.10f,
                     };
                 case FlameKind.Match:
                     return new FlameStyle
@@ -57,7 +58,7 @@ namespace Smoker.Client
                         Root = new Color(0.45f, 0.40f, 0.85f, 0.35f), Body = new Color(1f, 0.62f, 0.20f, 0.62f),
                         Tip = new Color(0.90f, 0.34f, 0.08f, 0.30f), Core = new Color(1f, 0.90f, 0.62f, 0.80f), BlueTo = 0.12f,
                         FlareTime = 0.3f, FlareSize = 0.85f, Settle = 0.45f, OutTime = 0.25f,
-                        Light = 0.8f, LightColor = new Color(1f, 0.64f, 0.32f), LightRange = 0.45f,
+                        Light = 0.8f, LightColor = new Color(1f, 0.64f, 0.32f), LightRange = 0.45f, Stretch = 1.12f,
                     };
                 case FlameKind.Storm:
                     return new FlameStyle
@@ -67,7 +68,7 @@ namespace Smoker.Client
                         Root = new Color(1f, 0.80f, 0.55f, 0.75f), Body = new Color(1f, 0.62f, 0.22f, 0.70f),
                         Tip = new Color(0.95f, 0.36f, 0.10f, 0.32f), Core = new Color(1f, 0.95f, 0.80f, 0.90f), BlueTo = 0.02f,
                         FlareTime = 0.25f, FlareSize = 0.7f, Settle = 0.4f, OutTime = 0.3f,
-                        Light = 1.25f, LightColor = new Color(1f, 0.70f, 0.40f), LightRange = 0.6f,
+                        Light = 1.25f, LightColor = new Color(1f, 0.70f, 0.40f), LightRange = 0.6f, Stretch = 1.06f,
                     };
                 default:
                     return new FlameStyle
@@ -77,8 +78,100 @@ namespace Smoker.Client
                         Root = new Color(0.25f, 0.42f, 1f, 0.60f), Body = new Color(1f, 0.62f, 0.20f, 0.58f),
                         Tip = new Color(0.90f, 0.36f, 0.08f, 0.26f), Core = new Color(1f, 0.90f, 0.62f, 0.72f), BlueTo = 0.18f,
                         FlareTime = 0.08f, FlareSize = 0.25f, Settle = 0.15f, OutTime = 0.1f,
-                        Light = 0.9f, LightColor = new Color(1f, 0.66f, 0.34f), LightRange = 0.5f,
+                        Light = 0.9f, LightColor = new Color(1f, 0.66f, 0.34f), LightRange = 0.5f, Stretch = 1.14f,
                     };
+            }
+        }
+    }
+
+    /// <summary>A cigarette's lit end near a flame, world: Offset = tip - the flame's root, Axis = filter to tip (unit), Radius.</summary>
+    internal struct FlameTip
+    {
+        public bool Valid;
+        public Vector3 Offset, Axis;
+        public float Radius;
+    }
+
+    /// <summary>The tip in the flame (flame.py's contact / bend, line for line). The ribbon is a flat sheet through the flame's root
+    /// facing the eye; the cigarette comes toward the eye from its tip, so its nearer body hid the flame's upper part and only the
+    /// flame under it showed ("only the very tip of the flame touches it", Joel 2026-12-05). Near a tip the flame's line bends onto the
+    /// tip; the rows coming up to it widen past the cigarette's sides (at the flame's own depth: where they cross the cigarette its
+    /// body hides them, so only what licks up beside the end shows, never over the paper); the rows at and just above it come
+    /// forward over the coal's face (less than the radius: the paper, further back, stays in front); the flame stays bright round
+    /// the tip and runs on past it. A draw (pull) pulls it harder: up to Stretch taller (the tip in the upper part, not the fading
+    /// top), straighter, steadier, yellower and brighter where it meets the tobacco, with a small tug.</summary>
+    internal struct FlameContact
+    {
+        public bool On;
+        public float A, Draw, Stretch, STip, R, OutSide, Near;
+        public Vector3 Lat, Eye;
+
+        public static FlameContact Of(FlameStyle st, float scale, Vector3 up, Vector3 side, Vector3 eye, FlameTip tip, float pull, float t, float seed)
+        {
+            var c = new FlameContact();
+            if (!tip.Valid)
+            {
+                return c;
+            }
+
+            var h0 = st.Height * scale;
+            var w0 = st.Width * scale;
+            var ht = Vector3.Dot(tip.Offset, up);
+            var lat = tip.Offset - up * ht;
+            var over = 1f - FlameFx.Edge(0.7f, 1.5f, lat.magnitude / (w0 * 0.5f + tip.Radius));
+            var inside = FlameFx.Edge(0.2f * h0, 0.4f * h0, ht) * (1f - FlameFx.Edge(1.0f * h0, 1.3f * h0, ht));
+            var near = over * inside;
+            if (near <= 1e-4f)
+            {
+                return c;
+            }
+
+            var draw = Mathf.Clamp01(pull);
+            var a = near * (0.5f + 0.5f * draw);
+            var want = Mathf.Max(1f, (ht - 0.06f * h0) / 0.6f / h0);
+            var k = 1f + (Mathf.Min(want, st.Stretch) - 1f) * a * draw;
+            k *= 1f + 0.035f * draw * near * (FlameFx.Noise(t * 6f, seed + 51f) * 2f - 1f);
+            c.On = true;
+            c.Near = near;
+            c.A = a;
+            c.Draw = draw;
+            c.Stretch = k;
+            c.STip = Mathf.Clamp((ht - 0.06f * h0 * k) / (h0 * k), 0.25f, 0.95f);
+            c.Lat = lat;
+            c.R = tip.Radius;
+            c.Eye = eye;
+            c.OutSide = Vector3.Dot(tip.Axis, side);
+            return c;
+        }
+
+        /// <summary>One row of one layer (centre, half width, colour) as the tip bends it.</summary>
+        public void Bend(int layer, float s, ref Vector3 c, ref float half, ref Color col, Vector3 side)
+        {
+            c += Lat * (A * FlameFx.Edge(0f, STip, s));
+            if (layer == 3)
+            {
+                return;
+            }
+
+            var rise = FlameFx.Edge(STip - 0.32f, STip - 0.06f, s);
+            var close = 1f - FlameFx.Edge(STip + 0.10f, STip + 0.34f, s);
+            var cap = FlameFx.Edge(STip - 0.08f, STip + 0.02f, s) * close;
+            var wide = A * Mathf.Max(rise * close, cap);
+            if (wide <= 0f)
+            {
+                return;
+            }
+
+            var want = layer == 1 ? R + 0.0022f : layer == 2 ? R * 0.9f : R + 0.0045f;
+            half += Mathf.Max(0f, want - half) * wide;
+            c += Eye * (0.75f * R * A * cap) + side * (OutSide * R * 0.4f * A * cap);
+            if (layer == 1 || layer == 2)
+            {
+                var hot = A * Mathf.Max(rise, cap) * (0.35f + 0.65f * Draw);
+                var a0 = col.a;
+                col = Color.Lerp(col, new Color(1f, 0.80f, 0.42f, a0), 0.45f * hot);
+                var above = A * FlameFx.Edge(STip - 0.15f, STip, s) * (1f - FlameFx.Edge(STip + 0.18f, STip + 0.42f, s));
+                col.a = Mathf.Min(1f, col.a * (1f + 0.9f * above * (0.6f + 0.4f * Draw)) + 0.12f * above);
             }
         }
     }
@@ -180,6 +273,34 @@ namespace Smoker.Client
         /// <summary>The light's strength relative to the kind's.</summary>
         public float LightScale = 1f;
 
+        private FlameTip _tip;
+        private bool _drawing, _catching;
+        private float _pull;
+        private float _near;
+        private float _drewAt = -10f;
+
+        /// <summary>A pause in drawing this short doesn't let the flame go (the catching draw hands over to the first lighting puff
+        /// 0.05 s after the ember: the flame relaxed a fifth and tugged again, right as the cigarette caught).</summary>
+        internal const float DrawHold = 0.08f;
+
+        /// <summary>This frame's cigarette tip (world), before Tick; cleared by Tick. Without one the flame burns as it always did.</summary>
+        public void Touch(Vector3 tip, Vector3 axisOut, float radius)
+        {
+            _tip = new FlameTip { Valid = true, Offset = tip, Axis = axisOut.normalized, Radius = radius };
+        }
+
+        /// <summary>This frame, before Tick: drawing on the cigarette (the lighting puffs); catching: lit end not yet caught (the PMC
+        /// draws to catch it while the flame is on the tip).</summary>
+        public void Drawing(bool drawing, bool catching)
+        {
+            _drawing = drawing;
+            _catching = catching;
+        }
+
+        /// <summary>The draw's pull as the flame feels it (pure, for tests): up in ~0.1 s, back in ~0.2 s.</summary>
+        internal static float PullStep(float pull, bool drawing, float dt) =>
+            dt <= 0f ? pull : pull + ((drawing ? 1f : 0f) - pull) * (1f - Mathf.Exp(-dt / (drawing ? 0.10f : 0.20f)));
+
         /// <summary>The clip turns the wheel itself (a SmokerTimeline Wheel.ry channel): Strike only throws the sparks.</summary>
         public bool WheelDriven;
 
@@ -199,6 +320,9 @@ namespace Smoker.Client
             _wasOn = false;
             _outAt = -10f;
             _lightEnergy = 0f;
+            _pull = 0f;
+            _drewAt = -10f;
+            _tip = default;
             Dark();
         }
 
@@ -497,8 +621,23 @@ namespace Smoker.Client
             }
 
             var toCam = _camera != null ? _camera.transform.position - root.position : -root.up;
+            var tip = _tip;
+            if (tip.Valid)
+            {
+                tip.Offset -= root.position;
+            }
+
+            _tip = default;
+            // the catching draw only while the tip is really in this flame (last frame's measure); the lighting puffs whenever
+            var drawing = on && (_drawing || _catching && _near > 0.5f);
+            if (drawing)
+            {
+                _drewAt = t;
+            }
+
+            _pull = PullStep(_pull, on && t - _drewAt < DrawHold, dt);
             var energy = Shape(t, t - _litAt, root.forward, _lean, toCam, _verts, _colors, _style, _seed, HeightScale, dying,
-                SmokerPlugin.FlameBrightness != null ? SmokerPlugin.FlameBrightness.Value : 1f);
+                SmokerPlugin.FlameBrightness != null ? SmokerPlugin.FlameBrightness.Value : 1f, tip, _pull, out _near);
             if (_mesh != null)
             {
                 // world -> the ribbon's frame (the holder's child at identity)
@@ -553,7 +692,12 @@ namespace Smoker.Client
         /// <summary>The ribbon at time t (seconds since lit: since), world offsets from the flame's root; returns the light's
         /// relative energy (1 = steady). axis: the flame's up; lean: a sideways offset per unit height; toCam: to the eye.</summary>
         public static float Shape(float t, float since, Vector3 axis, Vector3 lean, Vector3 toCam, Vector3[] verts, Color[] colors,
-            FlameStyle st, float seed, float scale, float dying = 0f, float bright = 1f)
+            FlameStyle st, float seed, float scale, float dying = 0f, float bright = 1f) =>
+            Shape(t, since, axis, lean, toCam, verts, colors, st, seed, scale, dying, bright, default, 0f, out _);
+
+        /// <summary>As above, with a cigarette tip in it (FlameContact) and the draw's pull; near: how much the tip is in the flame.</summary>
+        public static float Shape(float t, float since, Vector3 axis, Vector3 lean, Vector3 toCam, Vector3[] verts, Color[] colors,
+            FlameStyle st, float seed, float scale, float dying, float bright, FlameTip tip, float pull, out float near)
         {
             var grow = Catch(st, since);
             // catching: the first spark-sized flame fades in over the bloom instead of appearing at full strength;
@@ -568,6 +712,15 @@ namespace Smoker.Client
             var up = (axis.normalized + lean).normalized;
             var side = Vector3.Cross(up, toCam);
             side = side.sqrMagnitude > 1e-10f ? side.normalized : Vector3.Cross(up, Vector3.right).normalized;
+            var eye = toCam.sqrMagnitude > 1e-12f ? toCam.normalized : Vector3.zero;
+            var ct = FlameContact.Of(st, scale, up, side, eye, tip, pull, t, seed);
+            near = ct.Near;
+            if (ct.On)
+            {
+                h *= ct.Stretch;
+            }
+
+            var steady = ct.On ? 1f - 0.6f * ct.A * ct.Draw : 1f;      // a draw pulls the flame straight
             var flare = Mathf.Clamp01((grow - 1f) / Mathf.Max(st.FlareSize, 0.01f));
             // Four layers, additive (flame.py's shape, line for line): a faint wide halo in the light's colour; the luminous
             // body, faded in a little above the nozzle so the blue shows under it, yellow-orange deepening to an orange
@@ -580,7 +733,7 @@ namespace Smoker.Client
                 {
                     var s = i / (float)(Rows - 1);
                     var lick = 1f + st.Lick * s * s * (Noise(t * st.FlickerRate * 1.9f - s * 3f, seed + 11f) * 2f - 1f);
-                    var sway = st.Sway * scale * Mathf.Pow(s, 1.6f) * ((Noise(t * st.SwayRate - s * 1.7f, seed + 21f) * 2f - 1f)
+                    var sway = st.Sway * scale * steady * Mathf.Pow(s, 1.6f) * ((Noise(t * st.SwayRate - s * 1.7f, seed + 21f) * 2f - 1f)
                                                                      + 0.5f * (Noise(t * st.SwayRate * 2.9f - s * 4f, seed + 29f) * 2f - 1f));
                     // a teardrop: a rounded root, widest a third of the way up, full shoulders, a soft point (Max: float
                     // rounding left -8e-8 at the top row and Pow gave NaN)
@@ -620,6 +773,11 @@ namespace Smoker.Client
                         c = up * (h * cup * s) + side * (sway * 0.3f);
                     }
 
+                    if (ct.On)
+                    {
+                        ct.Bend(layer, s, ref c, ref half, ref col, side);
+                    }
+
                     if (layer == 1 || layer == 2)
                     {
                         // a flare burns a little whiter and brighter
@@ -635,7 +793,7 @@ namespace Smoker.Client
                 }
             }
 
-            return Mathf.Clamp(flick * Mathf.Lerp(1f, grow, 0.7f) * appear * (1f - fall), 0f, 2.2f);
+            return Mathf.Clamp(flick * Mathf.Lerp(1f, grow, 0.7f) * appear * (1f - fall) * (ct.On ? 1f + 0.08f * ct.A * ct.Draw : 1f), 0f, 2.2f);
         }
     }
 }

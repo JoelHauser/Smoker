@@ -2541,8 +2541,37 @@ namespace Smoker.Client
                 Flame.rotation = Quaternion.FromToRotation(axis, bodyUp) * Lighter.rotation * FlameRotation;
             }
 
+            TouchFlame();
             _flameFx?.Tick(bodyUp);
         }
+
+        /// <summary>The flame meets the cigarette's lit end and feels the draw (FlameContact): the tip where it burns now, and the PMC
+        /// drawing (the lighting puffs once it has caught, the catching draw before).</summary>
+        private void TouchFlame()
+        {
+            if (_flameFx == null || Cigarette == null || !Cigarette.gameObject.activeInHierarchy || _handedOff)
+            {
+                _flameFx?.Drawing(false, false);
+                return;
+            }
+
+            try
+            {
+                _flameFx.Touch(Cigarette.TransformPoint(TipNow), Cigarette.TransformDirection(Vector3.forward),
+                    Cigarette.TransformVector(new Vector3(PropLayout.Radius, 0f, 0f)).magnitude);
+                _flameFx.Drawing(_lit && _wasDrawing, !_lit && !_ignition.Caught);
+            }
+            catch (Exception ex)
+            {
+                if (!_touchWarned)
+                {
+                    _touchWarned = true;
+                    SmokerPlugin.Log.LogWarning($"Smoker: the flame could not find the cigarette's tip (it burns as before): {ex.Message}");
+                }
+            }
+        }
+
+        private static bool _touchWarned;
 
         private static bool _toolWarned;
 
