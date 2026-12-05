@@ -66,9 +66,14 @@ CLEANUP (2026-12-05, Joel's go-ahead): .work 9.1 -> 3.7 GB. Removed only what no
 (pass11-16, the pass16/head84 worktree), old dumps/bundles/GIFs/art copies, lab/clearance_cache.npz (clearance.py rebuilds it). The full list
 is .work/pass18/cleanup_deleted.txt. Kept: every path named anywhere, lab/ (armed-grip data), _archive, dump15/dump12_split, pass13/art, art_flap2.
 BUILD 16 (no matches) written to .work/pass18/frozen/unity/Build/smoker.bundle (82,452,238), dump .work/pass18/dump16.npz.
-STATE: check build (.work/pass18/frozen = 6dc627d, --lightups-only --views views_new --light-audit) running -> check1.log. THEN: look at
-views_new vs views/grips_before.png, fvis.py on the new bundle (before numbers above), lthumb.py / fingers.py, full build from a frozen copy,
-frame_check, previews for Joel (close-ups + a full shielded light-up GIF). Install only on Joel's word, EFT closed.
+STATE (2026-12-05 ~14:00): BUILD 17 = .work/pass18/build17.bundle (82,457,174, sha256 168cb4cb; from a362d2c, no matches), dump17.npz,
+views17, light_audit17.txt. Client to go with it: built from a362d2c (flame BendFrom 0.6). NOT INSTALLED. Build 16 superseded (its bundle was
+lost with its worktree: copy the bundle out before refreezing). Measured vs build 15: flame light seen 27/39/14% -> 42/65/41% (disposable/
+Zibbo/SurvL, fvis.py); right thumb held 37/55 -> 22/40 deg from rest; left thumb tip max 44 deg (b15 44-49, b16 63-74 from a bad rest fallback,
+replaced by Tools.easy_thumb); Zibbo/SurvL left thumb j2 55 -> 49/48; no frame > 60. Zibbo/SurvL shield cup sits ~1 cm deeper (cleared the
+re-seated left hand): wind cover 86 -> 60% / 60 -> 38%; pose unchanged. Pre-existing (b15 too, not reported): left wrist flips 542/427 deg/s at
+the stow, stop 5.37-5.53 s. Previews: .work/pass18/previews (grip_old_new.png, lightup_start/zibbo_old_new.gif). frame_check fc15/fc17.txt.
+NEXT: Joel looks at previews; install only on his word (EFT closed), bundle + client together.
 
 ## PICK UP HERE (2026-12-05 02:40, home PC): BUILD 15 (MOUTH WRIST) + ITEM BLOCK + FLEA SEARCH INSTALLED, NOT RUN IN GAME
 
