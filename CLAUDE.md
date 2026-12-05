@@ -40,7 +40,7 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## PICK UP HERE (2026-12-04 night, home PC): EXTRA EFFECTS + DESCRIPTION CLEANUP. BUILT, COMMITTED LOCALLY, NOT PUSHED, NOT INSTALLED
+## PICK UP HERE (2026-12-04 night, home PC): EXTRA EFFECTS + DESCRIPTION CLEANUP. BUILT, COMMITTED + PUSHED (Joel's word, 2026-12-04), NOT INSTALLED
 
 NOT INSTALLED (installed by mistake ~21:35 without Joel's word, then put back): installed is still server 8f2a1170 (2026-12-03) + client
 18b60664 + bundle 66add35e. The new pair, when Joel says install (EFT + server closed): server 35706237 (85,504 bytes,
@@ -63,6 +63,8 @@ Until then the creator flags packs with effects as an error (the installed serve
 - Verified: 281 tests (18 new: SmokeEffectsTests, PackDescriptionTests rewritten, ConfigMirror); a scratch SPT server copy (port 6979, only
   Smoker, Joel's 4 variant files + an e2e variant) started: buffs in /client/globals, StimulatorBuffs + RadExposure on the item,
   energyDrain in /smoker/config, descriptions without "Smokable" for all 10 packs, blank shortName -> name.
+NEXT: Joel says install -> the pair above (hard gate on EFT / SPT.Server closed, hashes). Then the open hand-fit list (NOT FIXED, below): Joel
+has not asked for it; the Zibbo needs a regrip he judges from previews; the other three need refits + a full rebuild (overnight).
 GAME TEST: smoke a pack with effects to the end: the buffs show in the health screen with the set length (not 1/20 of it); a second
 cigarette while they run: back to full length, not longer; cancel mid-smoke: no buffs, no "energy drains" log line; energyDrain log
 lines ("energy drains X% slower", "slower energy drain on (x0.75)", "... over", "... cleared" at raid end); pack descriptions without
