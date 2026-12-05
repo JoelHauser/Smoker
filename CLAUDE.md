@@ -42,8 +42,9 @@ Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an
 
 ## PICK UP HERE (2026-12-05, home PC): ENERGY DRAIN STATUS ICON. BUILT, COMMITTED LOCALLY, NOT INSTALLED, NOT PUSHED
 
-Joel picked option C (bolt + hourglass, stim-buff green ground) of four drawn in the game's effect-icon style (tools/icons/energy_icons.py;
-the game's own icons, exported for reference: .work/icons/ref, sheet .work/icons/options_sheet.png). 24x22 like the game's, embedded
+Joel picked bolt + hourglass, then "as close to vanilla as possible": tools/icons/energy_drain_icon.py builds it ON the game's Exhausted
+icon (frame, slate ground, bolt kept pixel for pixel; the red empty-energy bar replaced by an hourglass, AMBER sand: Joel's pick). Source
+texture exported to .work/icons/ref (not in the repo); comparison .work/icons/vanilla_variants.png. 24x22 like the game's, embedded
 (Icons/energy_drain.png -> Smoker.Icons.energy_drain.png). EnergyDrainIcon.cs: filed in the game's icon table (StaticIcons.EffectIcons,
 keyed by type) under ISmokerSlowerEnergyDrain; postfixes add our EffectDescription after the game builds its lists: CharacterHealthPanel.
 UpdateActiveEffects (the in-raid health panel's strip) and EffectsPanel.UpdateEffects on the Head row only (where the game files
