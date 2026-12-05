@@ -130,6 +130,28 @@ namespace Smoker.Client
             return 1f - Mathf.Clamp(strongest, 0f, MaxPercent) / 100f;
         }
 
+        /// <summary>The player whose energy the doses slow (null: none).</summary>
+        internal static ActiveHealthController Health => _health;
+
+        /// <summary>The dose in effect now (the strongest; the latest end among equals), for the status icon.</summary>
+        internal static Dose Current(float now) => Current(Doses, now);
+
+        /// <summary>Pure, for tests.</summary>
+        internal static Dose Current(List<Dose> doses, float now)
+        {
+            Dose best = null;
+            foreach (var d in doses)
+            {
+                if (now >= d.Start && now < d.End && d.Percent > 0f &&
+                    (best == null || d.Percent > best.Percent || d.Percent == best.Percent && d.End > best.End))
+                {
+                    best = d;
+                }
+            }
+
+            return best;
+        }
+
         /// <summary>The raid ended (or another player is yours): every dose goes.</summary>
         public static void Clear()
         {

@@ -115,6 +115,25 @@ namespace Smoker.Tests
         }
 
         [Fact]
+        public void IconShowsTheDoseInEffect()
+        {
+            var doses = new List<EnergyDrain.Dose>();
+            EnergyDrain.Add(doses, "a", 25, 0, 600, 0);
+            EnergyDrain.Add(doses, "b", 60, 30, 100, 0);
+            Assert.Equal("a", EnergyDrain.Current(doses, 10)!.Kind);   // b not started yet
+            Assert.Equal("b", EnergyDrain.Current(doses, 50)!.Kind);   // the strongest
+            Assert.Equal("a", EnergyDrain.Current(doses, 200)!.Kind);  // b over
+            Assert.Null(EnergyDrain.Current(doses, 600));               // all over: no icon
+        }
+
+        [Theory]
+        [InlineData(25f, 252, "Energy drains 25% slower (252)")]
+        [InlineData(12.5f, 0, "Energy drains 12.5% slower")]
+        [InlineData(25f, 9000, "Energy drains 25% slower")]           // the game's own rule: no seconds past two hours
+        public void IconTextIsTheGamesWording(float percent, int left, string text) =>
+            Assert.Equal(text, EnergyDrainIcon.Text(percent, left));
+
+        [Fact]
         public void NeverStopsOrReversesTheDrain()
         {
             var doses = new List<EnergyDrain.Dose>();
