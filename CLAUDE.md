@@ -40,6 +40,18 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## NEXT PASS: ZIBBO PHOTO GRIP (Joel 2026-12-05, photo .work/pass18/ref/zibbo_grip_ref.png; his b17 screenshot zibbo_floating_b17.png)
+Joel: "the left pointer finger is sticking straight out basically the zibbo is floating"; photo: the case upright OUT IN THE FINGERS, all four
+curled from the knuckle round its front (pads on it, stacked), its back on the thumb's base, the thumb on top: flick the lid open, then roll
+down the wheel (both motions exist already). FOUND (lab .work/pass18/zlab, z1.py; zgrip.py): in build 15's seat and every seat tried near it the
+middle / ring / little fingers close to a full fist (102/124/81, closure 1.3) WITHOUT touching the case (gaps 2.6 / 19 / 39 mm): the case sits up
+between thumb and index (raised ZIBBO_RAISE 14 mm for the flick), pressed on the index's base, so the index can only hook its tip (no knuckle
+bend fits: 1254/1254 into the case) and the case reads as floating. Tried and rejected (2026-12-05): wide thumb seat (b17: floated), + finger-gap
+cost (case over the index), + index-room cost, zgrip photo-curl search (index 6 mm into the case, ring/little still unclosed). NEEDED: a hand-posed
+grip like shield.py: the case LOWER across all four fingers (bottom at the little finger), fingers fitted round its front on the gloves, then the
+thumb's flick / wheel roll re-fitted from there (touch / roll keys in start_zibbo), lid / flame / shield clearances re-checked. Build 18 keeps
+build 15's Zibbo hold (+ easy resting thumb).
+
 ## PICK UP HERE (2026-12-05 day, home PC): JOEL'S 4-POINT POLISH PASS (armed hold, flame, V grip, energy icon). IN PROGRESS, NOT INSTALLED
 
 Joel's brief (2026-12-05) + reference photo (cigarette across index/middle middle phalanges, thumb relaxed along the index). Work in .work/pass18.
