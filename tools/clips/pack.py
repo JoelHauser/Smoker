@@ -204,7 +204,7 @@ M_SHUT0, M_SHUT, M_LOWER = (t - WAY_CUT for t in (4.22, 4.58, 4.70))
 # are"): the lips sit below the undipped view (the game mostly drops the dip), so the pack is held along the cigarette's own line, in front
 # of the mouth instead of under it; the lips take the cigarette straight out (no swing). Lab c6.py, no dip, at the hand-over: 45 -> 62% of
 # the pack in view, centre at -0.06 of the screen's height; 0 -> 88%, 0.15 (the most there is: +-5 lower). Left wrist bend 27 (was 18).
-MOUTH_PITCH, MOUTH_ROLL, MOUTH_DIP = 0.0, 195.0, 10.0
+MOUTH_PITCH, MOUTH_ROLL, MOUTH_DIP = 30.0, 240.0, 10.0      # 2026-12-05 (Joel: the left wrist bent oddly at the mouth): was 0, 195: the hand came over the pack, wrist cocked down (fold 28-41, twist 33); now from below (17-32, 6)
 # Joel in game, 2026-12-01: "everything needs to be higher up so the player can see what is going on, not too high but not too low". The
 # head dip can't do it (the game mostly drops a clip's dip: Head Bobbing, see style_classic.DIP_LIGHT): through the pack's part both hands
 # are raised together by this much (camera frame, m), so every touch between them, the pack and the cigarette is as it was; it eases out
