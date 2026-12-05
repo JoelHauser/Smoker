@@ -40,6 +40,22 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-05 02:40, home PC): BUILD 15 (MOUTH WRIST) + ITEM BLOCK + FLEA SEARCH INSTALLED, NOT RUN IN GAME
+
+STATE: INSTALLED 2026-12-05 02:39 (Joel's word, EFT + server closed, hashes checked): bundle ba1c12f1 (83,881,764; build 15) + client c9370afa; server unchanged 913b552d. Rollback: H:/SPTMods/_backups/smoker-installed-before-build15-2026-12-05 (client 784cd70d + bundle 66add35e). NOT RUN IN GAME. Build 15 checked: 154 clips, no errors, continuity worst 0.41 cm / 79 sign flips (= build 14), min |q| unchanged, left hand max deg/step lower (5.4 -> 3.5); frame_check old vs new on smoker_start, _zibbo, _surv, _last x default/thickest: identical (.work/pass17/fc_old.txt, fc_new.txt; it does not test pack vs hand: the lab did, 0.6 mm); left wrist fold at the mouth from the bundle 28-42 -> 17-32 deg. unity/Build/smoker.bundle = build 15.
+Pushed to smoker main up to 50b58dd (+ this notes commit). Installed before this: client 784cd70d (flame + icon), bundle 66add35e (build 14),
+server 913b552d. Rollback of that: H:/SPTMods/_backups/smoker-installed-before-flame-icon-2026-12-05 + the bundle backup named below.
+- BUILD 15 = build 14 + pack.MOUTH_PITCH/ROLL 30/240 (971b493): .work/pass17/frozen (frozen copy of 971b493's tools/unity) -> build15.log,
+  dump15.npz, bundle at .work/pass17/frozen/unity/Build/smoker.bundle. Joel picked 240 from .work/pass17/mouth_old_new.gif.
+- CLIENT to go with it: c9370afa (3,730,944), built from 50b58dd: item block (afe1859) + flea "cigs" search (50b58dd).
+- Flea search (FleaSearch.cs): BrowseCategoriesPanel's name predicate (found by shape: nested class with string "value" + a
+  HandbookNode->bool method whose IL calls string.IndexOf) also accepts any Backend.PackIds item when the text is "cig".."cigs" or
+  "cig".."cigarettes" (Joel: "just cigs / cigarette"). Not seen in game.
+GAME TEST (Joel): mouth start: the left wrist coming up from below to the mouth; armed cigarette in the mouth: eating / quick-slot med /
+UseLooseLoot item refused with "Toss your cigarette first ..."; flea search "cigs" lists custom packs; the flame pass + energy icon list
+in the sections below (not yet reported on).
+SmokerCreator (private, own repo): vanilla packs' effects window incl. "Save to all four packs", committed locally e08cea2, exe republished.
+
 ## PICK UP HERE (2026-12-05 later, home PC): INSTALLED FLAME + ICON; ITEM BLOCK BUILT; MOUTH WRIST IN PROGRESS
 
 INSTALLED 2026-12-05 (Joel's word, EFT + server closed): client 784cd70d (3,727,872; flame pass ddb6da2 + energy icon e88787a), server and
