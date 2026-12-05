@@ -1028,7 +1028,9 @@ class Tools(Classic):
         spots = [((-0.006, side * hy0, 0.010), (0, side, 0)), ((-hx0 + 0.006, side * hy0, -0.011), (0.0, side, 0.0)),
                  wheel_at(12.0), wheel_at(-95.0)]
         if ZIBBO_GRIP:
-            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0, wrap="zibbo")
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", rolls=(-20.0, 0.0, 20.0))
+            # (build 15's seat, kept: the wider one, even paying for the fingers' gap, sat the case over the index: all 363 wraps went into the
+            # case or by the lid / flame (2026-12-05), and build 17's floated the case with the index straight out. The SurvL's stays wide.)
             l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo regripped")
             for d in (4, 5):
                 l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]} regripped", digit=d)
