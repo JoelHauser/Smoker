@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
+using Comfort.Common;
 using Diz.Binding;
 using EFT.HealthSystem;
 using EFT.UI;
@@ -21,7 +22,11 @@ namespace Smoker.Client
     /// list is built as usual and our entry added after (a postfix on the method that builds it). The icon (tools/icons/energy_icons.py,
     /// option C: bolt and hourglass, 24x22 like the game's) goes into the game's icon table (StaticIcons.EffectIcons, keyed by type)
     /// under ISmokerSlowerEnergyDrain. Hover: "Energy drains 25% slower (252)": the game's own stimulator wording (seconds left).
-    /// Panels only rebuild when told: Tick marks every panel we have seen for a rebuild when the drain starts, changes or ends.</summary>
+    /// Panels only rebuild when told: Tick marks every panel we have seen for a rebuild when the drain starts, changes or ends.
+    /// The in-raid strip hides itself (the game's default HUD setting): the game pulls it up for an effect that starts
+    /// (IEffectTriggersUIPanel ones) and for any that ends. Ours raises no game event, so the drain's start and end pull it up the
+    /// same way (BattleUIScreen.DecideHealthVisibility, which keeps the player's setting: Never stays hidden, auto-hide fades again).
+    /// Without that the icon sat in a hidden strip (2026-12-05: "I still do not see our energy icon").</summary>
     internal static class EnergyDrainIcon
     {
         private const string Resource = "Smoker.Icons.energy_drain.png";
@@ -30,6 +35,7 @@ namespace Smoker.Client
         private static EffectDescription _shown;
         private static EnergyDrain.Dose _shownDose;
         private static float _shownPercent, _shownEnd;
+        private static bool _loggedRaid, _loggedScreen;
         private static readonly List<WeakReference> Panels = new List<WeakReference>();
 
         private static readonly AccessTools.FieldRef<CharacterHealthPanel, IHealthController> RaidHealth =
@@ -81,11 +87,36 @@ namespace Smoker.Client
                 return;
             }
 
+            var startsOrEnds = (dose == null) != (_shownDose == null);
             _shownDose = dose;
             _shownPercent = dose?.Percent ?? 0f;
             _shownEnd = dose?.End ?? 0f;
             _shown = null;
+            _loggedRaid = _loggedScreen = false;
             MarkPanels();
+            if (startsOrEnds)
+            {
+                PullUp();
+            }
+        }
+
+        /// <summary>The in-raid health strip shown the way the game shows it for its own effects (and marked for a rebuild).</summary>
+        private static void PullUp()
+        {
+            var screen = MonoBehaviourSingleton<CommonUI>.Instantiated ? MonoBehaviourSingleton<CommonUI>.Instance.EftBattleUIScreen : null;
+            if (screen == null || !screen.gameObject.activeSelf)
+            {
+                return;
+            }
+
+            var panel = screen._characterHealthPanel;
+            if (panel != null)
+            {
+                Remember(panel);
+                RaidDirty(panel) = true;
+            }
+
+            screen.DecideHealthVisibility(true);
         }
 
         /// <summary>The raid's over (or the plugin is unloading): no icon, nothing kept.</summary>
@@ -262,6 +293,11 @@ namespace Smoker.Client
                     if (entry != null && list != null)
                     {
                         list.Add(entry);
+                        if (!_loggedRaid)
+                        {
+                            _loggedRaid = true;
+                            SmokerPlugin.Log.LogInfo("Smoker: energy drain icon on the in-raid health strip");
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -308,6 +344,11 @@ namespace Smoker.Client
                     if (entry != null && list != null)
                     {
                         list.Add(entry);
+                        if (!_loggedScreen)
+                        {
+                            _loggedScreen = true;
+                            SmokerPlugin.Log.LogInfo("Smoker: energy drain icon on the health screen (Head row)");
+                        }
                     }
                 }
                 catch (Exception ex)

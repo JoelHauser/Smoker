@@ -568,13 +568,13 @@ namespace Smoker.Client
                         var next = _discardDue ? ArmedGesture.Discard : forcedLook ? ArmedGesture.Inspect : PickGesture(now);
                         if (next == ArmedGesture.Ash && _lookBlock != null)
                         {
-                            next = ArmedGesture.Drag;       // (out in front with the weapon held so: no; the ash drops by itself if it must)
+                            next = ArmedGesture.DragOut;    // (out in front with the weapon held so: no; the ash drops by itself if it must)
                         }
 
                         if (next == ArmedGesture.Inspect && _lookBlock != null)
                         {
                             Note($"look not taken: {_lookBlock}");
-                            next = ArmedGesture.Drag;
+                            next = ArmedGesture.DragOut;
                         }
 
                         Begin(next);
@@ -677,6 +677,11 @@ namespace Smoker.Client
 
         private void Begin(ArmedGesture gesture)
         {
+            if (gesture == ArmedGesture.Drag)
+            {
+                gesture = ArmedGesture.DragOut;     // (the hold at the lips is gone: F12's forced "Drag" too takes it out for the exhale)
+            }
+
             _gesture = _lastGesture = gesture;
             _lookElbow = 0f;
             _isDiscard = gesture == ArmedGesture.Discard;
