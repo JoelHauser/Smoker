@@ -364,9 +364,6 @@ class PackStart:
         self.l_hold = Hand(left["pos"], left["fingers"], left["palmar"], left["hint"], dict(h["curls"]), {}, h["ty"])
         self.report = {"left wrist": [float(x) for x in style.wrist("L", self.l_hold)]}
         self.thumb = {w: {float(k): v for k, v in d.get("thumb_" + w, {}).items()} for w in ("open", "close")}
-        # the right palm on the empty pack's top through the crumple (packlab/lastpack/fit_r.py), by crush
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pack_last.json")
-        self.crush_r = {float(c): pose(j) for c, j in json.load(open(path)).items()} if os.path.exists(path) else {}
 
     def pack_pose(self, h):
         return self.s.tool_pose(h, self.grip)
@@ -916,12 +913,6 @@ class PackStart:
                 best = (c, h)
         return best[1]
 
-    def crush_mix(self, c):
-        """The right hand's pose on the top at crush c (pack frame), between the fitted ones."""
-        ks = sorted(self.crush_r)
-        i = min(max(int(np.searchsorted(ks, c, "right")) - 1, 0), len(ks) - 2)
-        return dict(self.mix(self.crush_r[ks[i]], self.crush_r[ks[i + 1]], min(max((c - ks[i]) / (ks[i + 1] - ks[i]), 0.0), 1.0)), hint=HINT)
-
     def crush_at(self, t):
         """Pack.crush at t (the client's timeline: smoothstep between its keys)."""
         ks = self.crush_keys()
@@ -943,14 +934,6 @@ class PackStart:
     def lid_c(t):
         """_c: the thumb shuts the lid before the squeeze."""
         return LID_OPEN * (1.0 - sc.ease((t - (X_PRESS0 - 0.26)) / 0.36))
-
-    @staticmethod
-    def bottom_in(c):
-        """How far the crushed pack's bottom (its lowest points, toward the right palm under it) has come up the pack, m."""
-        import packcrush
-        xs, ys = np.meshgrid(np.linspace(X0, X1, 13), np.linspace(Y0, Y1, 7))
-        P = np.stack([xs.ravel(), ys.ravel(), np.full(xs.size, Z1)], 1)
-        return float(Z1 - packcrush.crushed(P, c, (X0, X1, Y0, Y1, Z0, Z1), CRUSH_SEED)[:, 2].max())
 
     def build_mouth(self, base, name, golden=False, last=False):
         s, rig, D = self.s, self.rig, (LAST_PACKED if last else PACKED)

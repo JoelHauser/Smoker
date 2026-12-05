@@ -48,7 +48,13 @@ namespace Smoker.Client
         }
 
         /// <summary>What this smoke is made of (brand, golden, lighter, grip...): "new" if not met before this session.</summary>
-        public static void What(string key) => _what = (_what == null ? "" : _what + ", ") + (Seen.Add(key) ? "NEW " : "") + key;
+        public static void What(string key)
+        {
+            if (On)
+            {
+                _what = (_what == null ? "" : _what + ", ") + (Seen.Add(key) ? "NEW " : "") + key;
+            }
+        }
 
         public static void End()
         {

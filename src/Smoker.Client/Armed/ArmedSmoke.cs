@@ -113,8 +113,7 @@ namespace Smoker.Client
         // them came within 2 mm while aiming, at 30 mm 3 do
         private static readonly Vector3 CornerDir = new Vector3(-0.55f, -0.10f, 0.83f);   // (only if the light-up's place was never seen)
         private const float LipDepth = 0.006f;                 // the filter end this far into the lips
-        private float _freelookAtTakeover;
-        private float _lookedAt = float.NegativeInfinity;          // when the last inspection began                     // deg the freelook had the camera turned as it was taken over
+        private float _freelookAtTakeover;                     // deg the freelook had the camera turned as it was taken over
         private int _grip;                  // the session's (0 V, 1 pinch, 2 cupped): the left hand takes it the same way
 
         private Player _player;
@@ -691,7 +690,6 @@ namespace Smoker.Client
             if (gesture == ArmedGesture.Inspect)
             {
                 _asked = false;
-                _lookedAt = Time.time;
                 _plan.Taken(Time.time);
                 _wristWorst = 0f;
             }

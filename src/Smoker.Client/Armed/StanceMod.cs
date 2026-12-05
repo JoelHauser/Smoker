@@ -95,12 +95,13 @@ namespace Smoker.Client
 
                     if (state != null && weight != null)
                     {
-                        var patrol = Enum.Parse(getter.ReturnType, "PatrolStance");
-                        var shortStock = Enum.Parse(getter.ReturnType, "ShortStock");
+                        // (the arguments made once: this is asked every frame of an armed smoke)
+                        var patrol = new[] { Enum.Parse(getter.ReturnType, "PatrolStance") };
+                        var shortStock = new[] { Enum.Parse(getter.ReturnType, "ShortStock") };
                         _weights = o =>
                         {
                             var st = state.GetValue(o);
-                            return st == null ? (0f, 0f) : ((float)weight.Invoke(st, new[] { patrol }), (float)weight.Invoke(st, new[] { shortStock }));
+                            return st == null ? (0f, 0f) : ((float)weight.Invoke(st, patrol), (float)weight.Invoke(st, shortStock));
                         };
                     }
                 }
