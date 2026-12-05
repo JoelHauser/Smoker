@@ -20,6 +20,16 @@
     <Error Text="SPT server not found: no $(SptServerDir)\SPTarkov.Server.Core.dll. Pass the install with -p:SptRoot=H:/SPT4.1.X." />
   </Target>
 
+  <!-- never deploy into a running game or server (2026-12-04: a build copied an unreviewed client in while EFT was about to start).
+       Build without installing: -p:DeployToSpt=false -->
+  <Target Name="RefuseDeployWhileRunningServer" BeforeTargets="DeploySmokerServer" Condition="'$(DeployToSpt)' == 'true' And '$(OS)' == 'Windows_NT' And Exists('$(SptServerDir)\user\mods')">
+    <Exec Command="powershell -NoProfile -Command &quot;if (Get-Process EscapeFromTarkov,SPT.Server -ErrorAction SilentlyContinue) { exit 1 }&quot;"
+          ContinueOnError="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="SmokerGameRunning" />
+    </Exec>
+    <Error Condition="'$(SmokerGameRunning)' != '0'" Text="EFT or the SPT server is running: not deploying into $(SptRoot). Close them, or build with -p:DeployToSpt=false." />
+  </Target>
+
   <Target Name="DeploySmokerServer" AfterTargets="Build" Condition="'$(DeployToSpt)' == 'true' And Exists('$(SptServerDir)\user\mods')">
     <PropertyGroup>
       <SmokerModDir>$(SptServerDir)\user\mods\Smoker</SmokerModDir>

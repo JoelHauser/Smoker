@@ -40,6 +40,63 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-04 night, home PC): BUILD 14 + CLIENT INSTALLED, NOT RUN IN GAME
+
+INSTALLED ~20:40 (Joel's word, EFT closed, hashes checked): client c9c335d7 (3,711,488 bytes, this commit) + bundle 66add35e (build 14,
+83,886,986). Rollback: H:/SPTMods/_backups/smoker-installed-build12-2026-12-04-evening (client 3d066c76 + bundle 6af805a4).
+Remote: JoelHauser/Smoker is the `smoker` remote (added again 2026-12-04; `nonsmoking` is an old repo, don't push there).
+
+TWO MISTAKES TONIGHT, both guarded now:
+1. `dotnet build src/Smoker.Client -c Release -p:SptRoot=...` DEPLOYS (DeployToSpt defaults true): three compiles put an unreviewed client in
+   while Joel was about to play. Compile with -p:DeployToSpt=false. Both csproj now refuse to deploy while EFT or SPT.Server runs.
+2. A client built in a git worktree has no src/Smoker.Client/Generated/toolparts.bin (not committed): no game parts, NO PACK IN THE HANDS
+   ("no box for the ... pack in the part file"), 3,427,328 bytes. Any build outside this tree: copy Generated/ first; the DLL is ~3.7 MB.
+
+JOEL'S TEST LIST (this install): packs in the hands (stock + custom); ARMED 5-min smoke: no looks in Fontaine patrol / short brace (also
+right after leaving; a look cut by entering patrol goes back to the lips), ~1-3 looks in 5 min, the look's wrist, the cigarette 12 deg further
+left after lighting, long ash + the left-hand flick (none in patrol: it falls by itself); LOWERED: V thumb along the fingers, the Tap idle when ash
+built up; LAST CIGARETTE: the crumple's thumb pressing, little finger not through the palm, all three crush variants. Log lines to read:
+"looks blocked: ... (active X, chosen Y, patrol pose w)", "look due but put off", "inspection wrist: worst X deg", "ashing: X mm", "ash tapped off".
+
+CLIENT (this commit, 255 tests):
+- PATROL LOOKS: cause in the 17:09 log: "stance PatrolStance" then a look with _weaponStance None. Fontaine 0.1.1's CurrentStanceType is the slot
+  heading to / at its pose: patrol held back (aim settling, reload pause, an item) or easing out reads None. StanceMod also reads the chosen stance
+  (_inputHandler._chosen) and the pose weights (_stanceState.GetPoseWeight). StanceMod.BlocksLook() is the one test (active, chosen, or shown
+  > 0.03 patrol / short stock, or ShowsCigarette false), asked once a frame in ArmedSmoke.Update; used when picking, at the start and every frame
+  of a look or ashing (blocked mid-look: Abort put back, never dropped).
+- FREQUENCY: InspectPlan (ArmedSchedule.cs), F12 General "Weapon-up inspections (per 5 minutes)" default 2: first >= 35 s, >= 70 s apart, one
+  pending at most (blocked: put off 25-50 s, never made up), quiet 8 s after a blocking stance, 4 s after a puff. Test: 1000 smokes of 300 s,
+  none with 4+, >= 95% with 1-3. ArmedSchedule.Pick only alternates drags now.
+- WRIST: EaseWrist: the elbow solved as the limb IK will (ArmedGrip.ElbowFor), the palm swung toward the forearm past 30 deg, twist kept,
+  blended with the look's elbow weight. The cause (a stance moving the arms' root away from where the look was fitted) is a theory.
+- ANGLE: F12 "Weapon-up cigarette angle" 12: the lips turn it further left about the filter's 6 mm in the mouth, 0.27 s after the takeover,
+  over 0.9 s (the light-up itself can't: the right arm is out of reach past 10 deg, ArmedSide).
+- ASH: ~0.85 mm of ash per mm burnt (growth 12.5-16 units; was 1.8-2.7), falls by itself at 10-17 mm, 1.4-2.5 mm stub after a tap, cupped capped
+  at 7 mm (lit end in the hand); the ash map mirrors past 9 mm (CigaretteArt.AshMapV; was clamped to one grey band). Dedicated: the Tap idle only
+  when CigaretteBurn.AshWantsTap (62% of the break length), then preferred. Armed: ArmedGesture.Ash (out, two wrist flicks, ash off at the first
+  tap's bottom), only if BlocksLook allows, 30 s apart; else the passive fall. FallingAsh: 16 live at most.
+
+BUNDLE BUILD 14 (.work/pass16/frozen2 -> build14.log, dump14.npz; worst join 0.41 cm; frame_check vs build 12 on 10 touched clips x 3 gloves:
+177 measures, 0 worse, 1 better):
+- tools/clips/self_check.py (NEW): a thumb inside its own glove, and fingertips in the palm (frame_check only tests one hand against the other:
+  no fit ever checked this). --only / --grep v, per-span times.
+- V THUMB (Joel's screenshot): Rthumb2 6.0 mm in the palm through the whole held V. grip_v_thumb.py refit against index..little + palm:
+  CIG_CURLS[1] (45, 50, 40), CIG_THUMB_Y -65 (was (70, 50, 40) / -50): along the curled fingers ~1 mm, nothing inside on any glove. Held V now
+  1.0 mm, 0 frames; the V light-ups 40-99 frames -> 4-5 (left: 8.8-9.3 s, into the new V rest the thumb crosses the palm, 5.8 mm).
+- CRUMPLE: pack.py CRUSH_THUMB: the thumb follows its wall in (held still it ended 5.1 mm off the card): base presses mid-squeeze, the press rolls
+  to the tip at the end; reference glove <= 1.3 mm off, thickest <= 2.5 mm in at every 0.025 of crush (.work/pass16/lab/thumbfit.py, final.py).
+  LITTLE_KEEP 0.55 (all of CRUSH_FIT put the little tip 5.1-5.9 mm into the palm; littlecap.py). The crumple window is clean.
+NOT FIXED (pre-existing, found by self_check; common cause: no fit checks a finger against its own hand: add self_check to close_fingers,
+hook_finger, index_wrap, open_keys):
+- ZIBBO: middle / ring / little at curl_pattern(1.3) = 102/124/81 through every hold (the search's end: they never meet the case), index
+  10/84/63 (straight knuckle), thumb 45/49 on the wheel -> 0/20 in 0.2 s and rigid; tips in the palm 4 frames at 5.0 s. ZIBBO_RAISE test 1.4 /
+  0.6 / 0 cm (lab out): the little finger never reaches (13-30 mm), the ring only partly, the resting thumb 4 -> 12-15 mm off the case. Needs a
+  new place for the case in the hand (a real regrip), not a parameter. Kept at 1.4. Measured with .work/pass16/zibbo_fingers.py.
+- Open light-ups' resting right hand (CIG_OPEN): thumb in the palm 5.7-9.3 s (zibbo_o 56 frames, 5.9 mm).
+- Disposable's left ring tip in the palm 5.6-9.1 s (4.2 mm).
+- V light-up -> V rest transition (above).
+Pack lab: .work/pass15/lab (lab2.py, run.sh; ~12 min to start); tonight's scripts in .work/pass16/lab.
+
 ## PICK UP HERE (2026-12-04 ~16:45, home PC): BUILD 12 INSTALLED (client b3e483a7 + bundle 6af805a4), NOT RUN IN GAME
 
 Rollback: _backups/smoker-installed-543acfa4-build11-2026-12-04 (client 543acfa4 + build 11 bundle c6607d18). Uncommitted tree. 252 tests.

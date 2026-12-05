@@ -76,6 +76,7 @@ namespace Smoker.Client
         internal static ConfigEntry<KeyboardShortcut> SpotKey;
         internal static ConfigEntry<PackShadingTest> PackShading;
         internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
+        internal static ConfigEntry<float> ArmedLooks, ArmedAngle;
 
         private void Awake()
         {
@@ -194,6 +195,15 @@ namespace Smoker.Client
                 "in the game's notifications. It doesn't start a smoke or touch the weapon. A cigarette already lit keeps the mode it was lit " +
                 "in: the switch is for the next one. Unbound by default.");
             DefaultMode.SettingChanged += (_, __) => SmokeStart.ModeChanged();
+            ArmedLooks = Config.Bind("General", "Weapon-up inspections (per 5 minutes)", 2f,
+                new ConfigDescription("Smoking with the weapon up: about how often the left hand takes the cigarette out for a look, on average over " +
+                                      "five minutes. 2: usually one to three in a five-minute cigarette, never within 70 s of each other or in the first " +
+                                      "35 s. A look that can't be taken (patrol or short brace, the hand busy) is skipped, never made up for later. Drags " +
+                                      "and puffs aren't affected. 0: no looks. Takes effect on the next cigarette.", new AcceptableValueRange<float>(0f, 6f)));
+            ArmedAngle = Config.Bind("General", "Weapon-up cigarette angle", 12f,
+                new ConfigDescription("Smoking with the weapon up: how many degrees further to the left (away from the weapon) the lips turn the " +
+                                      "cigarette once the lighting hand has let go of it, on top of the 10 degrees it is lit at. Takes effect on the " +
+                                      "next cigarette.", new AcceptableValueRange<float>(0f, 25f)));
             MouthOpen = Config.Bind("Compatibility", "Gear that leaves the mouth free", "",
                 "Item ids (template ids), separated by commas: worn items you can smoke in although the mod thinks they cover the mouth. " +
                 "For modded masks and helmets. See docs/mouth-gear.md.");

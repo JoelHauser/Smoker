@@ -141,6 +141,8 @@ namespace Smoker.Client
             b._burnSeed = _burnSeed;
             b._shape = _shape;
             b._coal = _coal;
+            b._ashStub = _ashStub;
+            b.AshCap = AshCap;
             b._ashFrom = _ashFrom;
             b._everLit = _everLit;
             b._litTime = _litTime;
@@ -171,14 +173,18 @@ namespace Smoker.Client
             Burnt = 0f;
             _coal.Reset();
             _ashFrom = 0f;
+            _ashStub = -1f;
             _everLit = false;
 
             var random = Random.state;
             Random.InitState((int)seed);
             // this cigarette's look, the same every time it is the one being smoked: how its ash builds and breaks, how unevenly it burns, its coal and char
             _ashFresh = Random.Range(0.25f, 0.45f);
-            _ashGrowth = Random.Range(1.8f, 2.7f);
-            _breakAt = Random.Range(1.7f, 3.0f);
+            // (Joel 2026-12-04: "longer smoking sessions should give ash time to visibly accumulate". It grew 2.2 units (2.8 mm) per unit
+            // burnt, ~5 mm over a whole cigarette; a real one holds about as much ash as paper burnt, a little shrunk: ~0.85 mm a mm.
+            // 49 mm of paper: 14.9 units per unit burnt.)
+            _ashGrowth = Random.Range(12.5f, 16f);
+            _breakAt = BreakLength();
             _ashVariant = Random.Range(0, CigaretteArt.AshVariants);
             _canoeMax = Random.value < 0.35f ? Random.Range(0.5f, 1.5f) : Random.Range(2.5f, 5f);
             _canoe = 0f;
@@ -248,14 +254,30 @@ namespace Smoker.Client
         private void NewAsh()
         {
             _ashFrom = Burnt;
+            _ashStub = Random.Range(0.5f, 0.9f);        // a little stays on the coal (1.4-2.5 mm)
             _shape++;
-            _breakAt = Random.Range(1.7f, 3.0f);
+            _breakAt = BreakLength();
             _ashU = Random.value;
             _droop = 0f;
             _tip?.Stale();
         }
 
-        private float AshUnits => _ashFresh + _ashGrowth * Mathf.Max(0f, Burnt - _ashFrom);
+        private float _ashStub = -1f;           // ash left after a tap or a fall (units); -1: the fresh ash of the light
+
+        private float AshUnits => (_ashStub >= 0f ? _ashStub : _ashFresh) + _ashGrowth * Mathf.Max(0f, Burnt - _ashFrom);
+
+        /// <summary>The most ash this cigarette's holder allows (units): the cupped grip turns the lit end into the hand, a long ash would
+        /// go through the palm. Set by the owner; infinity: no limit.</summary>
+        public float AshCap { get; set; } = float.PositiveInfinity;
+
+        /// <summary>Where it falls off by itself if never tapped (units; 10-17 mm: longer would hang unsupported).</summary>
+        private float BreakLength() => Mathf.Min(AshCap, Random.Range(3.6f, 6.0f));
+
+        /// <summary>Ash in mm past the coal, now.</summary>
+        public float AshMm => _everLit ? AshUnits * AshLength * 1000f : 0f;
+
+        /// <summary>Enough has built up to be worth tapping off (a gesture's cue): most of the way to where it would fall.</summary>
+        public bool AshWantsTap => _everLit && Burnt - _ashFrom > 0.1f && AshUnits >= Mathf.Max(1.6f, Mathf.Min(AshCap, _breakAt) * 0.62f);
 
         /// <summary>Debug: the parts' live sizes, to compare consecutive smokes.</summary>
         public string Describe() =>
@@ -295,7 +317,7 @@ namespace Smoker.Client
                 _droop = Mathf.MoveTowards(_droop, bend, dt * 4f);
 
                 // now and then, just after a drag, a flake lets go of a longish ash (its own steady chance, not a timer)
-                if (_wasDrawing && !drawing && AshUnits > 1.3f && Random.value < 0.22f)
+                if (_wasDrawing && !drawing && AshUnits > 2.5f && Random.value < 0.22f)
                 {
                     FallingAsh.Flake(_cigarette, TipLocal, handVelocity, _ashTone);
                 }
@@ -303,7 +325,7 @@ namespace Smoker.Client
                 _wasDrawing = drawing;
 
                 // never tapped: it drops off by itself once long enough (not mid-drag: the lips would be on it)
-                if (!drawing && Burnt - _ashFrom > 0.08f && AshUnits >= _breakAt)
+                if (!drawing && Burnt - _ashFrom > 0.08f && AshUnits >= Mathf.Min(_breakAt, AshCap))
                 {
                     FallingAsh.Drop(_ash, handVelocity);
                     NewAsh();

@@ -14,7 +14,7 @@ namespace Smoker.Client
 
     /// <summary>What the left hand comes up for (F12 Debug "Force armed gesture": all but Discard). (No Adjust since 2026-12-04: the light-up
     /// leaves the cigarette at its place for the whole smoke; Joel: "they should not need to reposition it".)</summary>
-    internal enum ArmedGesture { Auto, Drag, DragOut, Inspect, Discard }
+    internal enum ArmedGesture { Auto, Drag, DragOut, Inspect, Discard, Ash }
 
     /// <summary>Smoking with the weapon ready (F12 "Default smoking mode", "Smoke with weapon ready"): the PMC lights up as usual,
     /// leaves the cigarette in the lips and gets the weapon back; it burns on while they move, the left hand now and then
@@ -112,6 +112,7 @@ namespace Smoker.Client
         // 30 mm: measured against the own meshes of 191 weapon containers, about 150 firearms (.work/lab/clearance.py, docs/armed-smoking.md): at 18 mm, 21 of
         // them came within 2 mm while aiming, at 30 mm 3 do
         private static readonly Vector3 CornerDir = new Vector3(-0.55f, -0.10f, 0.83f);   // (only if the light-up's place was never seen)
+        private const float LipDepth = 0.006f;                 // the filter end this far into the lips
         private float _freelookAtTakeover;
         private float _lookedAt = float.NegativeInfinity;          // when the last inspection began                     // deg the freelook had the camera turned as it was taken over
         private int _grip;                  // the session's (0 V, 1 pinch, 2 cupped): the left hand takes it the same way
@@ -145,6 +146,10 @@ namespace Smoker.Client
         private ArmedGesture _lastGesture;
         private float _lookSeconds, _lookSide = 1f;
         private ArmedSchedule _schedule;
+        private InspectPlan _plan;
+        private string _lookBlock;                             // why no look may be taken this frame (StanceMod.BlocksLook), or null
+        private string _lookBlockLogged;
+        private float _lipsEaseSeconds = 0.35f;
         private bool _inspected;                               // this cigarette has been looked at (a look that got out into view)
         private bool _asked;                                   // F12 Debug "Inspect now": as soon as the hand is free
         private float _askedUntil;
@@ -250,7 +255,7 @@ namespace Smoker.Client
             if (!drawn)
             {
                 s._lipsRot = Quaternion.LookRotation(CornerDir, Vector3.up);
-                s._lipsPos = Mouth - s._lipsRot * new Vector3(0f, 0f, 0.006f);
+                s._lipsPos = Mouth - s._lipsRot * new Vector3(0f, 0f, LipDepth);
             }
             else
             {
@@ -268,15 +273,31 @@ namespace Smoker.Client
             // comes back to move it (2026-12-04).
             s._homePos = s._lipsPos;
             s._homeRot = s._lipsRot;
+            // (Joel 2026-12-04, screenshot: "cig needs to be angled more". The light-up can only turn it 10 deg: the right arm is out of reach
+            // past that (ArmedSide). The rest is done by the lips once that hand has let go: turned about where the lips hold it, the filter end
+            // staying in the mouth, away from the weapon.)
+            var extra = SmokerPlugin.ArmedAngle != null ? SmokerPlugin.ArmedAngle.Value : 0f;
+            if (drawn && extra > 0.1f)
+            {
+                var pivot = s._homePos + s._homeRot * new Vector3(0f, 0f, LipDepth);
+                s._homeRot = Quaternion.AngleAxis(-extra, Vector3.up) * s._homeRot;
+                s._homePos = pivot - s._homeRot * new Vector3(0f, 0f, LipDepth);
+            }
             // (freelooking as it was taken over: from where it was drawn to its place in the head, 0.35 s; otherwise the two are the same)
             s._lipsFromPos = drawn ? drawnAt : s._lipsPos;
             s._lipsFromRot = drawn ? drawnRot : s._lipsRot;
             s._lipsEase = drawn && s._freelookAtTakeover > 0.5f ? 0f : 1f;
+            if (drawn && extra > 0.1f)
+            {
+                s._lipsEaseSeconds = 0.9f;
+                s._lipsEase = -0.3f;            // (about 0.27 s still: the fingers are off it first)
+            }
             s._grip = Mathf.Clamp(grip, 0, SessionGrip.Count - 1);
             var now = Time.time;
             s._endsAt = now + Mathf.Max(8f, seconds);
             s._schedule = new ArmedSchedule(() => UnityEngine.Random.value, seconds);
             s._nextGestureAt = now + s._schedule.First();
+            s._plan = new InspectPlan(() => UnityEngine.Random.value, SmokerPlugin.ArmedLooks != null ? SmokerPlugin.ArmedLooks.Value : 2f, now);
             s._puffs = new ArmedPuffs(now, () => UnityEngine.Random.value);
             s._lastCigPos = s._cig.position;
             Current = s;
@@ -462,6 +483,20 @@ namespace Smoker.Client
                 _stanceAt = now;
             }
 
+            // the one test of whether a look may be taken (StanceMod.BlocksLook): asked here once a frame, used when a look is picked, as it
+            // begins and on every frame of it. A frame it blocks keeps the plan quiet for a while (no look the moment a stance is left).
+            _lookBlock = StanceMod.BlocksLook();
+            if (_lookBlock != null)
+            {
+                _plan.Quiet(now, InspectPlan.AfterBlock);
+            }
+
+            if (SmokerPlugin.DebugLog.Value && _lookBlock != _lookBlockLogged)
+            {
+                Note(_lookBlock != null ? $"looks blocked: {_lookBlock} ({StanceMod.Describe()})" : $"looks allowed again ({StanceMod.Describe()})");
+                _lookBlockLogged = _lookBlock;
+            }
+
             var settled = free && now - _stanceAt > 0.7f;
             _freeSince = !settled ? -1f : _freeSince < 0f ? now : _freeSince;
             WatchCamera();
@@ -479,6 +514,12 @@ namespace Smoker.Client
                 {
                     Abort(why ?? "the hand is needed", true);
                 }
+            }
+            else if (_lookBlock != null && (_gesture == ArmedGesture.Inspect || _gesture == ArmedGesture.Ash) && !_isDiscard && _phase != ArmedPhase.None &&
+                     _phase != ArmedPhase.Abort && _phase != ArmedPhase.Home)
+            {
+                // a blocking stance taken mid-look: back in the lips (put back if there is time, else as Abort decides), the hand to the weapon
+                Abort($"look blocked: {_lookBlock}", false);      // (a stance never needs the hand this instant: put back, never dropped)
             }
             else if (_phase != ArmedPhase.None && _phase != ArmedPhase.Abort && _phase != ArmedPhase.Home)
             {
@@ -507,11 +548,11 @@ namespace Smoker.Client
                 // not while a breath is in, nor a gesture that the cigarette would end in the middle of; only once the hand has been
                 // free for a moment (between two shots, or just out of the sights, it is about to be needed again)
                 var forcedLook = _asked && now < _askedUntil;
-                if (forcedLook && !StanceMod.AllowsInspection(StanceMod.Current))
+                if (forcedLook && _lookBlock != null)
                 {
                     _asked = false;                 // (not kept for when the stance is left: no look replayed then)
                     forcedLook = false;
-                    Note($"inspection asked for: not in the {StanceMod.Current} stance");
+                    Note($"inspection asked for: blocked ({_lookBlock})");
                 }
                 var room = _endsAt - now;
                 var due = _discardDue || room > ArmedSchedule.Room && (forcedLook || now >= _nextGestureAt);
@@ -525,10 +566,16 @@ namespace Smoker.Client
 
                     if (free && _freeSince >= 0f && now - _freeSince >= (_cancelled ? 0.05f : ArmedSchedule.Settle))
                     {
-                        var next = _discardDue ? ArmedGesture.Discard : forcedLook ? ArmedGesture.Inspect : PickGesture();
-                        if (next == ArmedGesture.Inspect && !StanceMod.AllowsInspection(StanceMod.Current))
+                        var next = _discardDue ? ArmedGesture.Discard : forcedLook ? ArmedGesture.Inspect : PickGesture(now);
+                        if (next == ArmedGesture.Ash && _lookBlock != null)
                         {
-                            next = ArmedGesture.Drag;       // (checked again as it begins: the stance may have changed since the pick)
+                            next = ArmedGesture.Drag;       // (out in front with the weapon held so: no; the ash drops by itself if it must)
+                        }
+
+                        if (next == ArmedGesture.Inspect && _lookBlock != null)
+                        {
+                            Note($"look not taken: {_lookBlock}");
+                            next = ArmedGesture.Drag;
                         }
 
                         Begin(next);
@@ -544,8 +591,11 @@ namespace Smoker.Client
         }
 
         private float _deferLogged = -10f;
+        private float _ashTappedAt = -100f, _ashBlockedLogged = -100f;
+        private bool _ashTapped;
 
-        private ArmedGesture PickGesture()
+        /// <summary>The next gesture: a look when the plan has one due and nothing blocks it, otherwise a drag.</summary>
+        private ArmedGesture PickGesture(float now)
         {
             var forced = SmokerPlugin.ForceArmedGesture != null ? SmokerPlugin.ForceArmedGesture.Value : ArmedGesture.Auto;
             if (forced != ArmedGesture.Auto && forced != ArmedGesture.Discard)
@@ -553,8 +603,37 @@ namespace Smoker.Client
                 return forced;
             }
 
-            var pick = _schedule.Pick(_lastGesture, _inspected, Time.time - _lookedAt);
-            return pick == ArmedGesture.Inspect && !StanceMod.AllowsInspection(StanceMod.Current) ? ArmedGesture.Drag : pick;
+            // the ash, when enough has built up: tapped off out in front (not every gesture: a quiet half minute between two)
+            if (_burn != null && _burn.AshWantsTap && now - _ashTappedAt > 30f)
+            {
+                if (_lookBlock == null)
+                {
+                    return ArmedGesture.Ash;
+                }
+
+                if (SmokerPlugin.DebugLog.Value && now - _ashBlockedLogged > 20f)
+                {
+                    _ashBlockedLogged = now;
+                    Note($"ash {_burn.AshMm:0.0} mm wants tapping, not now ({_lookBlock}): it drops by itself past its length");
+                }
+            }
+
+            if (_plan.Due(now))
+            {
+                var why = _lookBlock ?? (now - _puffs.LastBreathAt < InspectPlan.AfterPuff ? "just after a puff" : null);
+                if (why == null)
+                {
+                    return ArmedGesture.Inspect;
+                }
+
+                _plan.PutOff(now);
+                if (SmokerPlugin.DebugLog.Value)
+                {
+                    Note($"look due but put off ({why}): next from {_plan.DueAt - now:0} s");
+                }
+            }
+
+            return _schedule.Pick(_lastGesture);
         }
 
         /// <summary>F12 Debug "Inspect now" (and its key): an inspection as soon as the hand is free, for the next 20 s.</summary>
@@ -613,6 +692,8 @@ namespace Smoker.Client
             {
                 _asked = false;
                 _lookedAt = Time.time;
+                _plan.Taken(Time.time);
+                _wristWorst = 0f;
             }
 
             _weaponStance = StanceMod.Current;
@@ -622,7 +703,9 @@ namespace Smoker.Client
             _poseLevel = _player.MovementContext != null ? _player.MovementContext.PoseLevel : 0f;
             SetPhase(ArmedPhase.Reach, gesture == ArmedGesture.Discard ? ReachSeconds * 0.92f : About(ReachSeconds));
             Note(_isDiscard ? $"discard ({ArmedToss.All[_toss].Name}): the left hand comes up for it"
-                : gesture == ArmedGesture.Inspect ? "inspecting: the left hand takes it out for a look"
+                : gesture == ArmedGesture.Inspect ? $"inspecting: the left hand takes it out for a look ({StanceMod.Describe()}; next look from " +
+                                                    $"{_plan.DueAt - Time.time:0} s)"
+                : gesture == ArmedGesture.Ash ? $"ashing: {(_burn != null ? _burn.AshMm : 0f):0.0} mm of ash built up, the left hand taps it off"
                 : _withExhaleTrip ? "drag, out of the lips for the exhale" : "drag at the lips");
         }
 
@@ -681,6 +764,7 @@ namespace Smoker.Client
             // at the lips (standing off them by _off while the fingers are open), and out for the exhale or a look
             var lipsPalm = PalmAt(Vector3.zero, Quaternion.identity);
             var away = _gesture == ArmedGesture.Inspect ? LookPose(_phase == ArmedPhase.Away ? Time.time - _phaseAt : 0f)
+                : _gesture == ArmedGesture.Ash ? AshPose(_phase == ArmedPhase.Away ? Time.time - _phaseAt : 0f)
                 : OutPose(_phase == ArmedPhase.Away ? Time.time - _phaseAt : 0f);
             pos = lipsPalm.Item1;
             rot = lipsPalm.Item2;
@@ -724,6 +808,11 @@ namespace Smoker.Client
 
                             SetPhase(ArmedPhase.Out, CarrySeconds);
                         }
+                        else if (_gesture == ArmedGesture.Ash)
+                        {
+                            _ashTapped = false;
+                            SetPhase(ArmedPhase.Out, 0.60f);
+                        }
                         else if (_gesture == ArmedGesture.Inspect)
                         {
                             _lookSeconds = UnityEngine.Random.Range(1.6f, 2.4f);
@@ -760,7 +849,8 @@ namespace Smoker.Client
                             Seen();
                         }
 
-                        SetPhase(ArmedPhase.Away, _gesture == ArmedGesture.Inspect ? _lookSeconds : UnityEngine.Random.Range(0.9f, 1.4f));
+                        SetPhase(ArmedPhase.Away, _gesture == ArmedGesture.Inspect ? _lookSeconds : _gesture == ArmedGesture.Ash ? AshSeconds
+                            : UnityEngine.Random.Range(0.9f, 1.4f));
                     }
 
                     break;
@@ -769,9 +859,23 @@ namespace Smoker.Client
                     _fingers = 1f;
                     pos = away.Item1;
                     rot = away.Item2;
+                    if (_gesture == ArmedGesture.Ash && !_ashTapped && Time.time - _phaseAt >= AshFirstTap)
+                    {
+                        // the ash lets go at the bottom of the first tap, moving the way the hand was going
+                        _ashTapped = true;
+                        _ashTappedAt = Time.time;
+                        var mm = _burn != null ? _burn.AshMm : 0f;
+                        _burn?.TapAsh(_head.rotation * new Vector3(0f, -0.45f, 0.05f));
+                        Note($"ash tapped off: {mm:0.0} mm, {(_burn != null ? _burn.AshMm : 0f):0.0} mm left on it");
+                    }
+
                     if (u >= 1f)
                     {
                         SetPhase(ArmedPhase.In, _gesture == ArmedGesture.Inspect ? 0.75f : 0.64f);
+                        if (_gesture == ArmedGesture.Ash && !_ashTapped)
+                        {
+                            _ashTappedAt = Time.time;   // (cut short before the tap: not again at once)
+                        }
                     }
 
                     break;
@@ -988,6 +1092,26 @@ namespace Smoker.Client
             return PalmAt(ArmedGrip.OutAt[_grip] + life, Quaternion.Euler(0.9f * ease * Mathf.Sin(1.9f * t), 0.7f * ease * Mathf.Sin(1.5f * t), 0f) * ArmedGrip.OutTurn[_grip]);
         }
 
+        private const float AshSeconds = 1.05f, AshFirstTap = 0.32f, AshSecondTap = 0.62f;
+
+        /// <summary>Ashing (Joel 2026-12-04: "a small tap or flick that dislodges accumulated ash"): held out where a drag's exhale holds it,
+        /// then two short flicks of the wrist, tip down (the second lighter); the grip doesn't change, the hand moves as one.</summary>
+        private (Vector3, Quaternion) AshPose(float t)
+        {
+            float Tap(float at, float width)
+            {
+                var x = (t - at) / width;
+                return x <= -1f || x >= 1f ? 0f : (1f - x * x) * (1f - x * x);
+            }
+
+            var tap = Tap(AshFirstTap, 0.11f) + 0.6f * Tap(AshSecondTap, 0.10f);
+            var (pos, rot) = OutPose(t);
+            var q = _head.rotation;
+            // down a few millimetres and the wrist flicked: the tip, out past the fingers, dips most
+            return (pos + ArmedGrip.Unsquash(q * new Vector3(0f, -0.007f * tap, 0.002f * tap), SquashAxis, SquashK),
+                q * Quaternion.AngleAxis(11f * tap, Vector3.right) * Quaternion.Inverse(q) * rot);
+        }
+
         /// <summary>Where a discard is made: out in front, where the hand holds the cigarette after a drag (its wrist is at ease there,
         /// ArmedGrip.OutAt). With the weapon raised in front of the face it stays near the lips.</summary>
         private (Vector3, Quaternion) TossPose(Vector3 offset, Quaternion turn) =>
@@ -1011,6 +1135,7 @@ namespace Smoker.Client
             _w = 0f;
             _fingers = 0f;
             _lastGestureEnd = Time.time;
+            ReportWrist();
             if (!_discarded && SmokerPlugin.DebugLog.Value)
             {
                 Note($"hand back on the weapon, stance {_weaponStance}{CameraNote()}");
@@ -1235,8 +1360,8 @@ namespace Smoker.Client
             var camera = _head.rotation;
             if (_lipsEase < 1f)
             {
-                _lipsEase = Mathf.MoveTowards(_lipsEase, 1f, Time.deltaTime / 0.35f);
-                var e = Ease(_lipsEase);
+                _lipsEase = Mathf.MoveTowards(_lipsEase, 1f, Time.deltaTime / _lipsEaseSeconds);
+                var e = Ease(Mathf.Clamp01(_lipsEase));
                 _lipsPos = Vector3.Lerp(_lipsFromPos, _homePos, e);
                 _lipsRot = Quaternion.Slerp(_lipsFromRot, _homeRot, e);
             }
@@ -1373,12 +1498,14 @@ namespace Smoker.Client
                 return;
             }
 
+            var look = LookElbowWeight();
             SteerElbow(solver);
 
             // off the weapon along the back of the hand, round it, then to the mouth; back the same way, to its grip as it is now
             var live = solver.IKRotation;
             solver.SetIKPosition(Vector3.Lerp(solver.IKPosition, pos, _w) + ArmedGrip.Detour(_grip, _w, _head.rotation, live * Vector3.up));
-            solver.SetIKRotation(ArmedGrip.Turned(_grip, live, rot, _head.rotation, ArmedGrip.Turn(_w)));
+            var turned = ArmedGrip.Turned(_grip, live, rot, _head.rotation, ArmedGrip.Turn(_w));
+            solver.SetIKRotation(look > 0f ? EaseWrist(solver, solver.IKPosition, turned, look) : turned);
             _steered = solver.IKPosition - _head.position;
             _steeredFrame = Time.frameCount;
         }
@@ -1411,7 +1538,7 @@ namespace Smoker.Client
             var weight = _w;
             if (want == Vector3.zero && ArmedGrip.LookElbow[_grip] != Vector3.zero)
             {
-                var k = LookElbowWeight();
+                var k = _lookElbow;             // (LookElbowWeight, this frame)
                 if (k > 0f)
                 {
                     want = ArmedGrip.LookElbow[_grip];
@@ -1462,6 +1589,88 @@ namespace Smoker.Client
             _elbowTheirs = null;
         }
 
+        // --- the look's wrist (Joel 2026-12-04, screenshot: "the wrist still bends roughly 90 degrees", the back of the glove filling the
+        // view, fingers hanging toward the camera). The look's palm was fitted in the lab with the arm's root where it is with the weapon
+        // held normally; a stance or another weapon carries the shoulder elsewhere (the arms hang from the weapon's root), and the IK then
+        // reaches the same palm from another side: the wrist takes up the difference. So the arm is solved here as the limb IK will solve
+        // it (shoulder, the two bone lengths, the bend goal), and where the hand would bend more than WristLimit off the forearm, the palm
+        // is swung toward the forearm about the wrist: the forearm's own twist presents the cigarette, the hand stays where it was put.
+        private const float WristLimit = 30f;
+        private float _wristAsked, _wristWorst;
+        private Transform _forearmBone;
+
+        private Quaternion EaseWrist(IKSolverLimb solver, Vector3 target, Quaternion rot, float k)
+        {
+            var b1 = solver.bone1?.transform;
+            var b2 = solver.bone2?.transform;
+            var b3 = solver.bone3?.transform;
+            FindDigits();
+            var mid = _digits[2, 0];
+            if (b1 == null || b2 == null || b3 == null || mid == null || _palm == null)
+            {
+                return rot;
+            }
+
+            _forearmBone = b2;
+            var elbow = ArmedGrip.ElbowFor(b1.position, target, (b2.position - b1.position).magnitude, (b3.position - b2.position).magnitude,
+                solver.bendGoal != null ? solver.bendGoal.position : b2.position);
+            var forearm = (target - elbow).normalized;
+            var hand = rot * (Quaternion.Inverse(_palm.rotation) * (mid.position - _palm.position)).normalized;
+            var bend = Vector3.Angle(forearm, hand);
+            _wristAsked = Mathf.Max(_wristAsked, bend * (k >= 0.99f ? 1f : 0f));
+            if (bend <= WristLimit)
+            {
+                return rot;
+            }
+
+            var want = Vector3.RotateTowards(forearm, hand, WristLimit * Mathf.Deg2Rad, 0f);
+            return Quaternion.Slerp(rot, ArmedGrip.FromTo(hand, want) * rot, k);
+        }
+
+        /// <summary>After the IK (VisualPass): how far the drawn hand is bent off the drawn forearm, worst over the look.</summary>
+        private void MeasureWrist()
+        {
+            if (!SmokerPlugin.DebugLog.Value || _gesture != ArmedGesture.Inspect || _isDiscard || _phase != ArmedPhase.Away ||
+                _forearmBone == null || _palm == null || _digits[2, 0] == null)
+            {
+                return;
+            }
+
+            var bend = Vector3.Angle(_palm.position - _forearmBone.position, _digits[2, 0].position - _palm.position);
+            _wristWorst = Mathf.Max(_wristWorst, bend);
+        }
+
+        private void ReportWrist()
+        {
+            if (SmokerPlugin.DebugLog.Value && _gesture == ArmedGesture.Inspect && !_isDiscard && _wristWorst > 0f)
+            {
+                Note($"inspection wrist: worst {_wristWorst:0} deg off the forearm as drawn (the look's pose asked for up to {_wristAsked:0} deg; " +
+                     $"limit {WristLimit:0}, the hand swung toward the forearm past it); grip {_grip}, {StanceMod.Describe()}");
+            }
+
+            _wristWorst = _wristAsked = 0f;
+        }
+
+        private void FindDigits()
+        {
+            if (_digitsFound || _palm == null)
+            {
+                return;
+            }
+
+            _digitsFound = true;
+            for (var d = 0; d < 5; d++)
+            {
+                var parent = _palm;
+                for (var j = 0; j < 3 && parent != null; j++)
+                {
+                    var t = FindDeep(parent, $"Base HumanLDigit{d + 1}{j + 1}");
+                    _digits[d, j] = t;
+                    parent = t;
+                }
+            }
+        }
+
         private readonly Transform[,] _digits = new Transform[5, 3];
         private bool _digitsFound;
 
@@ -1473,20 +1682,8 @@ namespace Smoker.Client
                 return;
             }
 
-            if (!_digitsFound)
-            {
-                _digitsFound = true;
-                for (var d = 0; d < 5; d++)
-                {
-                    var parent = _palm;
-                    for (var j = 0; j < 3 && parent != null; j++)
-                    {
-                        var t = FindDeep(parent, $"Base HumanLDigit{d + 1}{j + 1}");
-                        _digits[d, j] = t;
-                        parent = t;
-                    }
-                }
-            }
+            FindDigits();
+            MeasureWrist();
 
             for (var d = 0; d < 5; d++)
             {

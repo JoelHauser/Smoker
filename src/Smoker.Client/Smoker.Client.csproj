@@ -59,6 +59,16 @@
     <Warning Text="Generated/toolparts.bin is missing: the ignition tools will be the procedural models. Build it with tools/art/gameart.py (see CLAUDE.md)." />
   </Target>
 
+  <!-- never deploy into a running game or server (2026-12-04: a build copied an unreviewed client in while EFT was about to start).
+       Build without installing: -p:DeployToSpt=false -->
+  <Target Name="RefuseDeployWhileRunningClient" BeforeTargets="DeploySmokerClient" Condition="'$(DeployToSpt)' == 'true' And '$(OS)' == 'Windows_NT' And Exists('$(SptPluginsDir)')">
+    <Exec Command="powershell -NoProfile -Command &quot;if (Get-Process EscapeFromTarkov,SPT.Server -ErrorAction SilentlyContinue) { exit 1 }&quot;"
+          ContinueOnError="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="SmokerGameRunning" />
+    </Exec>
+    <Error Condition="'$(SmokerGameRunning)' != '0'" Text="EFT or the SPT server is running: not deploying into $(SptRoot). Close them, or build with -p:DeployToSpt=false." />
+  </Target>
+
   <Target Name="DeploySmokerClient" AfterTargets="Build" Condition="'$(DeployToSpt)' == 'true' And Exists('$(SptPluginsDir)')">
     <Copy SourceFiles="$(OutDir)$(AssemblyName).dll" DestinationFolder="$(SptPluginsDir)\Smoker" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\unity\Build\smoker.bundle" DestinationFolder="$(SptPluginsDir)\Smoker"

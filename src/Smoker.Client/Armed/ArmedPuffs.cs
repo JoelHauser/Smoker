@@ -23,6 +23,9 @@ namespace Smoker.Client
 
         public bool Drawing { get; private set; }
 
+        /// <summary>When the last breath was let out (a look isn't taken right after one).</summary>
+        public float LastBreathAt { get; private set; } = -100f;
+
         /// <summary>Drawing, or the breath still in.</summary>
         public bool Busy => Drawing || _exhaleAt >= 0f;
 
@@ -66,6 +69,7 @@ namespace Smoker.Client
             if (_exhaleAt >= 0f && now >= _exhaleAt)
             {
                 _exhaleAt = -1f;
+                LastBreathAt = now;
                 _next = now + Between(PauseMin, PauseMax);
                 return _strength;
             }
