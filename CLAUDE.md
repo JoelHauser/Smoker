@@ -42,13 +42,13 @@ Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an
 
 ## LEAVING OFF HERE (2026-12-05 ~18:25, home PC). PUSHED; NOTHING FROM THIS PASS INSTALLED (installed = build 15 + client c9370afa)
 
-RUNNING when left (frozen copies, logs in .work/pass18):
-- BUILD 18b (b18b worktree, = 2ca4dcd): build 18 + the SurvL seat fix -> .work/pass18/build18b.bundle, then frame_check on the SurvL + key
-  clips -> fc18b.txt (build18b.log ends "FCDONE"). Compare with fc15.txt (tools/clips/packlab/reach2/fc_cmp.py fc15.txt fc18b.txt 0.5): the
-  SurvL "tool_in_hand ... Lmiddle1" must be gone (build 18: 5.6-5.9 mm all light-up). If clean: 18b is the install candidate.
-- ZIBBO PHOTO CHECK (q6 worktree, = 1c56446): author --check --lightups-only --only smoker_start_zibbo -> qcheck6.log, la_q6.txt. Read its
-  "zibbo photo grip" line, the "chose zibbo ..." thumb contacts (rest / flick / wind / roll: pad to target and thumb bends) and "cup for the
-  zibbo". If good: BUILD 19 = HEAD (photo grip + all of 18b), then frame_check + previews (.work/pass18/after18.sh is the pattern).
+RUNNING (19:00): BUILD 19 only (b19 worktree = ca02adc: all of 18b + Zibbo photo grip + its thumb resting on the lid by the wheel), AboveNormal
+priority -> build19.log / build19.bundle; after19.sh (queued) then runs frame_check (fc19.txt, 16 clips, 2 gloves), fvis19, fingers19 and the
+preview GIFs in parallel. Build 18b was STOPPED on purpose (19 holds the same SurvL fix); .work/pass18/build18b.bundle is a MISLABELLED COPY OF
+BUILD 15 (left by the stopped chain, locked when deleting): never install it, delete it. Zibbo photo stills (lab): previews/zibbo_photo_grip_stills.png.
+In build 19: Zibbo rest thumb on the lid by the wheel, skin 0.7 / pad 4.4 mm, 25/23 deg (thickest glove 2.6 mm in: watch); flick -0 pad 15.1,
+flick -35 0.8, wind / roll 12 2.3, roll -95 3.4 mm. NEXT BUILDS: use tools/clips/split_build.py (one worker per grip, ~half the time; it says
+how to prove it equals author.py: --check --dump both and compare).
 INSTALL (only on Joel's word, EFT + server closed): back up the installed client + bundle, copy the bundle (18b or 19) + a client built from
 the same commit with -p:DeployToSpt=false, check hashes. The client is unchanged since a362d2c except match gating (981f862): build from HEAD.
 
