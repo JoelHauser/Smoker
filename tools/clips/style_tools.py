@@ -623,7 +623,7 @@ class Tools(Classic):
     WIDE_ROLLS = (-40.0, -20.0, 0.0, 20.0, 40.0)
 
     @_once
-    def thumb_grip(self, h, grip, spots, label, shifts=None, rolls=(0.0,), bend_w=0.3, wrap=None):
+    def thumb_grip(self, h, grip, spots, label, shifts=None, rolls=(0.0,), bend_w=0.3, wrap=None, index_room=False):
         """The grip (tool in the palm's frame) whose natural thumb reaches every spot best, the tool kept exactly where it is
         (at h with `grip`) and the palm re-solved round it: returns (hand, grip). The hand-set grips needed 70-75 deg at both
         outer thumb joints (the Zibbo and SurvL, every frame) or reached nothing (the Crickent's thumb struck the air)."""
@@ -652,6 +652,14 @@ class Tools(Classic):
             for k, w in ((0, 1.0), (1, 1.0), (2, 0.5)):          # index, middle, ring
                 d, _ = wrap_tree.query(np.array([fp[3 * k + 1], fp[3 * k + 2]]))
                 gap += w * max(0.0, float(d.min()) - 0.010) * 1000
+            if index_room:
+                # the index must be able to curl from the knuckle round the case (2026-12-05: build 15's seat pressed the case against the index's
+                # base: every pose with the knuckle at 30 deg or more went into it, 1254 of 1254, and the wrap could only hook the tip). A natural
+                # curl, knuckle 45: its first two segments clear of the case by a finger's half-thickness, its last joint within reach of it.
+                bent = self.finger_points("L", *palm, {**dict(hh.curls), 2: (45.0, 55.0, 35.0)})
+                b0, b1, b2 = (np.asarray(x, float) for x in bent[0:3])
+                d, _ = wrap_tree.query(np.array([(b0 + b1) / 2, b1, (b1 + b2) / 2, b2]))
+                gap += sum(max(0.0, 0.009 - float(x)) for x in d[:3]) * 1000 * 2.0 + max(0.0, float(d[3]) - 0.016) * 1000
             return gap
         shifts = shifts or [(x, y, z) for x in (-0.008, -0.004, 0.0, 0.004, 0.008) for y in (-0.006, 0.0, 0.006) for z in (-0.008, -0.004, 0.0, 0.004, 0.008)]
         rows = []
@@ -1033,9 +1041,11 @@ class Tools(Classic):
         spots = [((-0.006, side * hy0, 0.010), (0, side, 0)), ((-hx0 + 0.006, side * hy0, -0.011), (0.0, side, 0.0)),
                  wheel_at(12.0), wheel_at(-95.0)]
         if ZIBBO_GRIP:
-            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", rolls=(-20.0, 0.0, 20.0))
-            # (build 15's seat, kept: the wider one, even paying for the fingers' gap, sat the case over the index: all 363 wraps went into the
-            # case or by the lid / flame (2026-12-05), and build 17's floated the case with the index straight out. The SurvL's stays wide.)
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0, wrap="zibbo",
+                                             index_room=True)
+            # (the wide seat paying for the fingers' gap alone sat the case over the index (all 363 wraps into it or by the lid / flame), build
+            # 17's floated it with the index straight out, build 15's pressed it against the index's base (no knuckle bend fits): this one also
+            # needs room for the index to curl from the knuckle, index_room)
             l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo regripped")
             for d in (4, 5):
                 l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]} regripped", digit=d)
