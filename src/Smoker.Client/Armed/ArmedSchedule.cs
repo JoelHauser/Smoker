@@ -34,12 +34,11 @@ namespace Smoker.Client
         /// <summary>A gesture cut short: the next drag comes a little sooner than an ordinary pause.</summary>
         public float AfterInterruption(bool inspected) => Between(5f, 9f);
 
-        /// <summary>A drag at the lips, now and then one taken out for the exhale; never the same twice running.</summary>
-        public ArmedGesture Pick(ArmedGesture last)
-        {
-            var r = _roll();
-            return last == ArmedGesture.Drag ? (r < 0.6f ? ArmedGesture.DragOut : ArmedGesture.Drag) : ArmedGesture.Drag;
-        }
+        /// <summary>A drag, taken out of the lips for the exhale and put back. (Until 2026-12-05 most were a drag "at the lips": the hand
+        /// came up, rested on the cigarette for a second and went back, the cigarette never moving, while the lips already draw on their
+        /// own (ArmedPuffs). Joel: "reaches for the cigarette and simply holds it without doing anything".) Looks and ashing come
+        /// from their own plans, not from here.</summary>
+        public ArmedGesture Pick(ArmedGesture last) => ArmedGesture.DragOut;
     }
 
     /// <summary>When an armed cigarette may be looked at (Joel 2026-12-04: roughly 1-3 in an uninterrupted five-minute smoke, varied, a real

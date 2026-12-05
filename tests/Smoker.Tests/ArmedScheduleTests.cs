@@ -106,6 +106,21 @@ public class ArmedScheduleTests
         Assert.NotEqual(ArmedGesture.Inspect, s.Pick(ArmedGesture.Drag));
     }
 
+    /// <summary>Joel 2026-12-05: no reach that only holds the cigarette at the lips; every drag takes it out for the exhale.</summary>
+    [Fact]
+    public void EveryDragTakesTheCigaretteOut()
+    {
+        var rng = new Random(3);
+        var s = new ArmedSchedule(() => (float)rng.NextDouble(), 300f);
+        foreach (var last in new[] { ArmedGesture.Auto, ArmedGesture.Drag, ArmedGesture.DragOut, ArmedGesture.Inspect, ArmedGesture.Ash })
+        {
+            for (var n = 0; n < 50; n++)
+            {
+                Assert.Equal(ArmedGesture.DragOut, s.Pick(last));
+            }
+        }
+    }
+
     /// <summary>ArmedGrip.ElbowFor: both bones keep their lengths and the elbow bends toward the goal.</summary>
     [Theory]
     [InlineData(0.30f, 0.27f, 0.35f)]
