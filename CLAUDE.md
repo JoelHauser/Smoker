@@ -62,6 +62,10 @@ Joel's brief (2026-12-05) + reference photo (cigarette across index/middle middl
    LEFT THUMB: SurvL held its lever hooked (MCP 44-54, IP 39-45 deg from rest, 3+ s), Zibbo strike 44/38: Zibbo/SurvL thumb_grip now
    WIDE_SHIFTS +-16 mm / WIDE_ROLLS +-40, bend_w 1.0 (Crickent unchanged). Zibbo seat at the search edge on two axes: miss 22-36 -> 5-12 mm.
    Shield fingers left as Joel picked (2026-11-30 photo).
+CLEANUP (2026-12-05, Joel's go-ahead): .work 9.1 -> 3.7 GB. Removed only what no note, doc, tool or memory names: old frozen copies
+(pass11-16, the pass16/head84 worktree), old dumps/bundles/GIFs/art copies, lab/clearance_cache.npz (clearance.py rebuilds it). The full list
+is .work/pass18/cleanup_deleted.txt. Kept: every path named anywhere, lab/ (armed-grip data), _archive, dump15/dump12_split, pass13/art, art_flap2.
+BUILD 16 (no matches) written to .work/pass18/frozen/unity/Build/smoker.bundle (82,452,238), dump .work/pass18/dump16.npz.
 STATE: check build (.work/pass18/frozen = 6dc627d, --lightups-only --views views_new --light-audit) running -> check1.log. THEN: look at
 views_new vs views/grips_before.png, fvis.py on the new bundle (before numbers above), lthumb.py / fingers.py, full build from a frozen copy,
 frame_check, previews for Joel (close-ups + a full shielded light-up GIF). Install only on Joel's word, EFT closed.
