@@ -469,7 +469,7 @@ class Tools(Classic):
     @_once
     def index_wrap(self, tool, h, grip, state, label, keep_local=(), keep_min=0.02, press=0.0008, margin=0.001):
         """index_wrap_fit, kept in the fit cache by its inputs."""
-        key = grasp._key("index_wrap v4", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
+        key = grasp._key("index_wrap v5", tool, h, np.asarray(grip[0]), np.asarray(grip[1]), sorted(state.items()),
                          [np.asarray(p, float) for p in keep_local], keep_min, press, margin, grasp.Probe.SQUASH, len(self.probe.hands))
         hand, report = grasp._cached(key, lambda: self.index_wrap_fit(tool, h, grip, state, label, keep_local, keep_min, press, margin))
         self.reports.setdefault("index wrap", {})[label] = report
@@ -517,8 +517,11 @@ class Tools(Classic):
                     # (2026-12-05, Joel: "fix the knuckle too if it's still straight": the fullest wrap alone always came out with the knuckle at
                     # the grid's floor, 10 deg, and the outer joints hooked 84 / 63: a straight finger with a bent tip. The knuckle now pays 3 a
                     # degree under 30 and an outer joint past 80, so a curl that starts at the knuckle wins wherever one fits.)
-                    score = (a + b + c - 400.0 * max(0.0, tip - 0.0008) - 3.0 * max(0.0, 30.0 - a) - 2.0 * max(0.0, b - 80.0)
-                             - 0.5 * abs(sp))                                     # (a finger swung aside only when it buys a better wrap)
+                    # (the bent-knuckle preference and the swing aside picked 17 / 92 / 69 swung 20 deg: a tighter hook, no better: on this seat
+                    # no knuckle bend fits. Build 15's fullest wrap, unswung, until the photo grip.)
+                    if sp != 0.0:
+                        continue
+                    score = a + b + c - 400.0 * max(0.0, tip - 0.0008)
                     if best is None or score > best[0]:
                         best = (score, hh, (a, b, round(c), sp), tip)
                     if a >= 30 and (bent is None or score > bent[0]):
@@ -1041,11 +1044,10 @@ class Tools(Classic):
         spots = [((-0.006, side * hy0, 0.010), (0, side, 0)), ((-hx0 + 0.006, side * hy0, -0.011), (0.0, side, 0.0)),
                  wheel_at(12.0), wheel_at(-95.0)]
         if ZIBBO_GRIP:
-            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", shifts=self.WIDE_SHIFTS, rolls=self.WIDE_ROLLS, bend_w=1.0, wrap="zibbo",
-                                             index_room=True)
-            # (the wide seat paying for the fingers' gap alone sat the case over the index (all 363 wraps into it or by the lid / flame), build
-            # 17's floated it with the index straight out, build 15's pressed it against the index's base (no knuckle bend fits): this one also
-            # needs room for the index to curl from the knuckle, index_room)
+            l_light, grip = self.thumb_grip(l_light, grip, spots, "zibbo", rolls=(-20.0, 0.0, 20.0))
+            # (build 15's seat, for now: the wide one floated the case (build 17) or sat it over the index; even asking for room for the index
+            # to curl from the knuckle (index_room) no seat round this one held it, reached the wheel and let the knuckle bend (2026-12-05).
+            # Joel's photo grip (the case out in the fingers, all four curled round its front, the thumb on top) replaces it: next pass.)
             l_light, grip = self.seat("zibbo", l_light, grip, {}, "zibbo regripped")
             for d in (4, 5):
                 l_light = self.hook_finger("zibbo", l_light, grip, f"zibbo {('ring', 'little')[d - 4]} regripped", digit=d)
