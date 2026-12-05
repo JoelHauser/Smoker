@@ -655,6 +655,13 @@ class Tools(Classic):
             for k, w in ((0, 1.0), (1, 1.0), (2, 0.5)):          # index, middle, ring
                 d, _ = wrap_tree.query(np.array([fp[3 * k + 1], fp[3 * k + 2]]))
                 gap += w * max(0.0, float(d.min()) - 0.010) * 1000
+            # ... and never INTO it (build 18: the SurvL sat 5.6-5.9 mm inside the left middle finger's first segment through the whole
+            # light-up, frame_check: the gap cost alone pulled the hand onto it). Each finger's three segments, a finger's half-thickness off
+            # the tool's surface, 3 mm of cost a mm.
+            for k in range(4):
+                a_, b_, c_ = (np.asarray(x, float) for x in fp[3 * k:3 * k + 3])
+                d, _ = wrap_tree.query(np.array([a_, (a_ + b_) / 2, b_, (b_ + c_) / 2, c_]))
+                gap += 3.0 * sum(max(0.0, 0.0085 - float(x)) for x in d) * 1000
             if index_room:
                 # the index must be able to curl from the knuckle round the case (2026-12-05: build 15's seat pressed the case against the index's
                 # base: every pose with the knuckle at 30 deg or more went into it, 1254 of 1254, and the wrap could only hook the tip). A natural

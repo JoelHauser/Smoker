@@ -1,0 +1,91 @@
+"""Joel's Zibbo photo grip, as a pose (2026-12-05, .work/pass18/ref/zibbo_grip_ref.png): the hinge side against the palm, the case's height
+across the hand (index to little), its broad front face in the curl of the fingers, all four wrapped across it from the hinge side, pads on
+it, every knuckle bent; its back face free; the thumb on top over the wheel. Build 15's seat held it deep in the fist, raised 14 mm: the
+middle / ring / little closed to a full fist under it touching nothing and the index pressed on its base (zgrip.py / CLAUDE.md).
+
+Zibbo frame (tools.json): x across the case (hinge +x, wheel -x), y through it (thickness 12.8 mm), z down (top -0.008, bottom +0.032).
+Palm frame: fingers -X, palmar -Y. The case stays where fit_light aimed it (under the tip); the palm is solved round it.
+
+fit(style, h, grip, spots, keep_local) -> (hand, grip, report)."""
+import itertools
+
+import numpy as np
+
+import choreo
+import rigfk
+import zgrip
+
+
+def q_from_cols(x, y, z):
+    M = np.stack([x, y, z], axis=1)
+    t = np.trace(M)
+    if t > 0:
+        s = np.sqrt(t + 1.0) * 2
+        return rigfk.qnorm(np.array([(M[2, 1] - M[1, 2]) / s, (M[0, 2] - M[2, 0]) / s, (M[1, 0] - M[0, 1]) / s, 0.25 * s]))
+    i = int(np.argmax(np.diag(M)))
+    j, k = (i + 1) % 3, (i + 2) % 3
+    s = np.sqrt(1.0 + M[i, i] - M[j, j] - M[k, k]) * 2
+    q = np.zeros(4)
+    q[i] = 0.25 * s
+    q[j] = (M[j, i] + M[i, j]) / s
+    q[k] = (M[k, i] + M[i, k]) / s
+    q[3] = (M[k, j] - M[j, k]) / s
+    return rigfk.qnorm(q)
+
+
+def designs():
+    """Tool-in-palm rotations: tool +x (hinge) -> palm +Y (into the palm), tool z (down the case) -> +-Z (across the hand), tool y -> the rest."""
+    out = []
+    for sz in (1.0, -1.0):
+        for sy in (1.0, -1.0):
+            tx = np.array([0.0, 1.0, 0.0])
+            tz = np.array([0.0, 0.0, sz])
+            ty = np.cross(tz, tx) * sy
+            if np.linalg.det(np.stack([tx, ty, tz], axis=1)) < 0:
+                continue
+            out.append(((sz, sy), q_from_cols(tx, ty, tz)))
+    return out
+
+
+def fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top=20):
+    probe = style.probe
+    pos, rot = style.tool_pose(h, grip)
+    tree = zgrip.case_tree(style, tool, (pos, rot))
+    rows = []
+    # where the case's centre sits in the palm frame: out toward the fingers, a hand's thickness in front of the palm
+    for (key, q0), x, y, z, a, b in itertools.product(designs(), (-0.095, -0.105, -0.115, -0.125), (-0.028, -0.036, -0.044),
+                                                     (-0.03, -0.015, 0.0, 0.015), (-15.0, 0.0, 15.0), (-15.0, 0.0, 15.0)):
+        q = rigfk.qmul(rigfk.qmul(q0, rigfk.qaxis((0.0, 1.0, 0.0), a)), rigfk.qaxis((1.0, 0.0, 0.0), b))
+        centre_tool = np.array([0.0, 0.0, 0.012])                 # the case body's middle, tool frame
+        g = (np.array([x, y, z]) - rigfk.qrot(q, centre_tool), q)
+        palm = style.palm_from_prop(pos, rot, g)
+        hh = style.hand_from_palm("L", *palm, {**dict(h.curls), **zgrip.PHOTO}, dict(h.spreads), thumb_y=h.thumb_y, hint=h.hint)
+        fc, det = zgrip.finger_cost(style, tree, hh)
+        rows.append((fc + 0.5 * style.cost("L", hh), (key, x, y, z, a, b), hh, g, det))
+    rows.sort(key=lambda r: r[0])
+    keep = np.asarray([style.tool_point((pos, rot), p) for p in keep_local], float) if len(keep_local) else None
+    best, tried = None, []
+    for pre, desc, hh, g, det in rows[:top]:
+        hs, gs = style.seat(tool, hh, g, {}, f"{tool} photo try")
+        closure = style.reports["seat"][f"{tool} photo try"]["fingers (closure, mm)"]
+        gaps = {d: (v[1] if v else 99.0) for d, v in closure.items()}
+        fists = sum(1 for d, v in closure.items() if v and v[0] >= 1.25)          # clenched past the case: touched nothing
+        knuckle = float(hs.curls[2][0])
+        near = 0.0
+        if keep is not None:
+            pts = np.asarray(style.hand_points_cam("L", hs)[9:17])
+            near = float(np.min(np.linalg.norm(pts[:, None, :] - keep[None, :, :], axis=2)))
+        reach = style.natural_reach(hs, (pos, rot), spots)
+        miss = max(r_[0] for r_ in reach)
+        bend = sum(r_[1] for r_ in reach) / len(reach)
+        score = (sum(min(gaps[d], 20.0) * w for d, w in ((2, 1.0), (3, 1.0), (4, 1.0), (5, 0.5))) + 15.0 * fists
+                 + 0.6 * max(0.0, 40.0 - knuckle) + 2000.0 * max(0.0, keep_min - near) + miss + bend + 0.5 * style.cost("L", hs))
+        tried.append((round(score, 1), desc, {d: round(v, 1) for d, v in gaps.items()}, fists, round(knuckle), round(miss, 1)))
+        if best is None or score < best[0]:
+            best = (score, hs, gs, desc, gaps, fists, knuckle, reach, near)
+    score, hs, gs, desc, gaps, fists, knuckle, reach, near = best
+    report = {"design (case down, face), x y z mm, turn": [desc[0], round(desc[1] * 1000), round(desc[2] * 1000), round(desc[3] * 1000), desc[4], desc[5]],
+              "finger gap mm": {d: round(v, 1) for d, v in gaps.items()}, "clenched past it": fists, "index knuckle": round(knuckle),
+              "thumb miss mm (bend)": [(round(m, 1), round(b_)) for m, b_ in reach], "index to lid / flame mm": round(near * 1000, 1),
+              "wrist": [round(float(v)) for v in style.wrist("L", hs)], "tried": sorted(tried)[:8]}
+    return hs, gs, report
