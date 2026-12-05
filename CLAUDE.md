@@ -40,6 +40,29 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-05, home PC): FLAME MEETS THE TIP. BUILT, COMMITTED LOCALLY, NOT INSTALLED, NOT PUSHED, NOT SEEN IN GAME
+
+Joel: "only the very tip of the flame touches the cigarette"; wanted it to wrap the tobacco end while the PMC draws, not oversized, no
+paper / filter / fingers in it, shield pose kept, lighting kept even. MEASURED first (.work/pass17/tipmeasure.py, installed bundle, every
+light-up variant): the tip already sits in the upper flame (centre 1.73 cm over the disposable's root of a 2.4 cm flame, Zibbo 2.25 / 3.4,
+SurvL 2.07 / 2.6; within 2.5 mm of its axis; cigarette pitched up 21-26 deg). So NO clip, lighter or shield change. The cause is the view:
+the ribbon is a flat sheet through the root facing the eye and the cigarette's nearer body hides its upper part.
+FIX (FlameFx.cs FlameContact + flame.py contact/bend, line for line; no tip = bit for bit the old flame, proven against HEAD's flame.py):
+SmokeEvents.TouchFlame gives FlameFx the burning tip, axis, radius each frame, and the draw (lighting puffs once lit; the catching draw
+before, only while the tip is in the flame). Near a tip: the line bends onto it; rows coming up widen past the cigarette's sides at the
+flame's own depth (hidden where they cross the cigarette: never over the paper); rows at/above the tip come forward 0.75 r over the coal's
+face and stay bright; a draw stretches it up to FlameStyle.Stretch (Gas 1.14, Petrol 1.06, Jet 1.10), straightens it, yellows it at the
+tobacco, tugs it a little; pull in 0.1 s / out 0.2 s, gaps under DrawHold 0.08 s ignored (the catch -> first puff hand-over). Lights:
+position unchanged, energy +<=8% while drawing (smoothed as before); still no shadows. Third person (ObservedSmoke) and matches: unchanged.
+CHECKED OFFLINE: renders old|new from the game camera + 1080p real-pixel crops (.work/pass17/r3, r4: disposable a/b/c, Zibbo, Zibbo_b,
+SurvL, SurvL_b, pinch, three goldens; flamelab.py BUNDLE OUT clips); clearance.py: shield glove to flame 1.25-2.1 cm on default + thickest
+(within 1.5 mm of before); left thumb 0.7-2.8 mm from the flame's ROOT (at the wheel / gas lever), unchanged; hand glow 2.3-4.3 cm from any
+skin, never inside a glove (not the black spots' cause). Timeline printout: pull follows catching draw -> ember -> puffs. 301 tests.
+NOT CHECKABLE OFFLINE: how bright it reads with the game's HDR / bloom, the armed light-ups' look (same code path), Fika observers.
+GAME TEST: each lighter (disposable, Zibbo, SurvL), with the shield (start, b) and without (c), a golden if it comes: during the draws the
+flame wraps the coal end and licks up past it; between puffs it relaxes; paper, filter and fingers stay out of it; no flicker or jump as
+the ember catches; the light on the hands stays even.
+
 ## PICK UP HERE (2026-12-05, home PC): ENERGY DRAIN STATUS ICON. BUILT, COMMITTED LOCALLY, NOT INSTALLED, NOT PUSHED
 
 Joel picked bolt + hourglass, then "as close to vanilla as possible": tools/icons/energy_drain_icon.py builds it ON the game's Exhausted
