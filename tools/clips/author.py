@@ -73,8 +73,9 @@ for _n in LAST_STARTS:
             VARIANTS[_n + _g + "_last" + _k] = "smoker_start"           # (pack.LAST_KINDS)
             VARIANTS[_n + _g + "_goldencig" + _k] = "smoker_start"      # (golden.KINDS, the mouth start)
 
-# the match light-ups: held back from release (Ignition.Supported, F12 "Experimental: matches"); --skip-matches keeps the
-# bundle's current curves for these instead of re-solving them (the slowest part of a build)
+# the match light-ups (matches and hunting matches, golden ones too). Joel 2026-12-05: "the matches of all sort should never go into the
+# build unless I say so": by default they are neither solved nor in the bundle (bundle_clean drops them, its check refuses a bundle
+# that has one); --with-matches builds them. (--skip-matches, keeping the previous bundle's curves, is only meaningful with it.)
 MATCH_CLIPS = ("smoker_start_match", "smoker_start_hunt")
 MATCH_ALL = MATCH_CLIPS + tuple(n + "_goldencig" for n in MATCH_CLIPS)
 
@@ -238,7 +239,7 @@ def tool_plan(style, args, matches=True, surv_style=None):
     """The tool light-ups to build: all of them, or (checking only) just the ones asked for. The SurvL's by surv_style."""
     surv = surv_style if surv_style is not None else style
     want = {n[:-10] if n.endswith("_goldencig") else n for n in args.only.split(",")} if (args.only and args.check) else set(TOOL_STARTS)
-    if getattr(args, "skip_matches", False) or not matches:
+    if getattr(args, "skip_matches", False) or not matches or not getattr(args, "with_matches", False):
         want -= set(MATCH_CLIPS)
     makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": surv.start_surv,
               "smoker_start_zibbo_b": lambda: style.start_zibbo(double=True), "smoker_start_surv_b": lambda: surv.start_surv(double=True),
@@ -271,6 +272,8 @@ def main():
     ap.add_argument("--stall-minutes", type=float, default=8.0, help="exit with the stack of every thread (code 3) if "
                     "nothing is printed for this long (stall.py; 0 disables)")
     ap.add_argument("--views", help="grip views (FP camera + side close-ups) of the clips just built into this folder (grip_views.py)")
+    ap.add_argument("--with-matches", action="store_true", help="build the match light-ups and put them in the bundle (off by default: "
+                    "Joel's word only)")
     ap.add_argument("--skip-matches", action="store_true", help="don't re-solve the match light-ups (held back from release): "
                     "keep their curves from the current unity/Build/smoker.bundle")
     ap.add_argument("--audit", help="hand-cigarette contact over every held-cigarette clip on several gloves (grip_audit.py) "
@@ -330,7 +333,8 @@ def main():
         # the hands where the game first shows them (the shipped light-up's frame 0; the shipped abort holds the same pose)
         st.set_entry(rigfk.Pose(rest, parent, chans["smoker_start"], decoded["smoker_start"][1]))
         st.probe = probe
-        st.fit_match_grip()
+        if args.with_matches:
+            st.fit_match_grip()             # (only the match light-ups use it)
         return st
     style = make_style()
     surv_style = make_style(style_classic.LIP_DIR_SURV) if tuple(style_classic.LIP_DIR_SURV) != tuple(style.lip_dir_light) else None
@@ -572,7 +576,10 @@ def finish(args, rest, parent, rig, env, objs, chans, decoded, order, raw, style
         stepped = [ix[0] for p, a, ix in clip_chans[name] if a == "active"]
         cliplib.encode(tree, values, events=[event(*e) for e in events], stepped=stepped)
         obj.save_typetree(tree)
-    if args.skip_matches:
+    import bundle_clean
+    if not args.with_matches:
+        bundle_clean.UNUSED_CLIPS = set(bundle_clean.UNUSED_CLIPS) | set(MATCH_ALL)
+    if args.skip_matches and args.with_matches:
         # the held-back match light-ups as the current build has them (curves and events), so the experimental setting still
         # has them; they keep the grips they were built with
         prev = UnityPy.load(OUT)
@@ -584,7 +591,6 @@ def finish(args, rest, parent, rig, env, objs, chans, decoded, order, raw, style
                     objs[t["m_Name"]].save_typetree(t)
                     kept.append(t["m_Name"])
         print(f"kept from the previous build (not re-solved): {sorted(kept)}", flush=True)
-    import bundle_clean
     print(f"bundle: {bundle_clean.clean(env)}")   # clips, shaders and carrier materials only (props are built in code)
     data = env.file.save(packer="original")
     with open(OUT, "wb") as fh:

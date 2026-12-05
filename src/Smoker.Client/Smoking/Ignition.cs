@@ -112,10 +112,10 @@ namespace Smoker.Client
         }
 
         /// <summary>Whether a tool may light up in this build. The two match light-ups (classic and hunting) are unfinished
-        /// and held back from release: off unless the F12 Debug setting "Experimental: matches" is on. Their clips, art
-        /// and authoring scripts stay in the bundle and repo; with the setting off they can't be chosen, forced or count
-        /// as something to light with.</summary>
-        public static bool Supported(Tool tool) => Supported(tool, MatchesOn);
+        /// and held back from release: off unless the F12 Debug setting "Experimental: matches" is on AND the bundle has their
+        /// clip (Joel 2026-12-05: builds leave the matches out unless he asks; author.py --with-matches puts them in). With
+        /// either missing they can't be chosen, forced or count as something to light with.</summary>
+        public static bool Supported(Tool tool) => Supported(tool, MatchesOn && (!IsMatch(tool) || ClipLibrary.Has(LightClip(tool))));
 
         /// <summary>The release default of "Experimental: matches" (the F12 entry binds it): off.</summary>
         public const bool MatchesDefault = false;
