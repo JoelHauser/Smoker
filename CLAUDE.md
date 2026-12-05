@@ -40,6 +40,19 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-05, home PC): ENERGY DRAIN STATUS ICON. BUILT, COMMITTED LOCALLY, NOT INSTALLED, NOT PUSHED
+
+Joel picked option C (bolt + hourglass, stim-buff green ground) of four drawn in the game's effect-icon style (tools/icons/energy_icons.py;
+the game's own icons, exported for reference: .work/icons/ref, sheet .work/icons/options_sheet.png). 24x22 like the game's, embedded
+(Icons/energy_drain.png -> Smoker.Icons.energy_drain.png). EnergyDrainIcon.cs: filed in the game's icon table (StaticIcons.EffectIcons,
+keyed by type) under ISmokerSlowerEnergyDrain; postfixes add our EffectDescription after the game builds its lists: CharacterHealthPanel.
+UpdateActiveEffects (the in-raid health panel's strip) and EffectsPanel.UpdateEffects on the Head row only (where the game files
+Exhaustion; filtered panels skipped). RaidTracker ticks it: panels marked for a rebuild when the dose starts / changes / ends. Hover:
+"Energy drains 25% slower (252)" (the game's stimulator wording, seconds left). 285 tests (4 new). Decompiled 0.16.9: .work/decomp/asm.
+GAME TEST: smoke a pack with energyDrain to the end: the icon in the in-raid health strip (bottom left, when it shows) and on the Head row
+of the inventory health screen; hover: % and seconds counting down; it goes when the dose ends and at raid end; a delayed dose shows only
+once it starts. Not seen in game: the icon's size/position in the strip.
+
 ## PICK UP HERE (2026-12-04 night, home PC): EXTRA EFFECTS + DESCRIPTION CLEANUP. BUILT, COMMITTED + PUSHED (Joel's word, 2026-12-04), INSTALLED 2026-12-04 23:50
 
 INSTALLED 2026-12-04 ~23:50 (Joel's word, EFT + server closed, 281 tests): rebuilt from ae69339: server 913b552d (85,504) + client 90e5e286

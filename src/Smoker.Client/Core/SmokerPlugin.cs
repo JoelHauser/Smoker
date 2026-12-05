@@ -245,6 +245,7 @@ namespace Smoker.Client
         {
             ArmedSmoke.EndAll();
             SmokeAudio.Silence();
+            EnergyDrainIcon.Unload();
         }
     }
 }

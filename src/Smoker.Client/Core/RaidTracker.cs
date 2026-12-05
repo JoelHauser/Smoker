@@ -41,7 +41,22 @@ namespace Smoker.Client
                     SmokerPlugin.Log.LogError($"Smoker: raid tracker failed, raid cleanup is off until restart: {ex}");
                 }
             }
+
+            try
+            {
+                EnergyDrainIcon.Tick();
+            }
+            catch (Exception ex)
+            {
+                if (!_iconFailed)
+                {
+                    _iconFailed = true;
+                    SmokerPlugin.Log.LogWarning($"Smoker: the slower energy drain's status icon stopped updating: {ex}");
+                }
+            }
         }
+
+        private bool _iconFailed;
 
         private void OnDestroy() => End();
 

@@ -46,6 +46,7 @@
   <!-- the smoking sounds: CC0 recordings mastered by tools/audio/master.py (tools/audio/CREDITS.md) -->
   <ItemGroup>
     <EmbeddedResource Include="Audio/*.wav" LogicalName="Smoker.Audio.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Icons/energy_drain.png" LogicalName="Smoker.Icons.energy_drain.png" />
   </ItemGroup>
 
   <!-- fail early and say why: a wrong SptRoot otherwise shows as dozens of unresolved references -->
