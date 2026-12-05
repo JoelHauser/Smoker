@@ -1020,7 +1020,12 @@ class Tools(Classic):
         def rest_at(h, pose_, label=None):
             """The thumb resting on the case, the hand at h (its tool at pose_), fitted there."""
             (p0, n0), alts = rest_spots[0], rest_spots[1:]
-            return self.touch(h, pose_, "zibbo", {}, p0, n0, label, clear=True, alts=alts)
+            hh = self.touch(h, pose_, "zibbo", {}, p0, n0, label, clear=True, alts=alts)
+            # a rest that only reaches the case with a hooked thumb (the wider seat, 2026-12-05: MCP / IP 55 / 55 to get within 24 mm) rests
+            # relaxed beside it instead, as build 15 did: a thumb bent to touch at rest is the "unnatural left thumb" Joel reported
+            if grasp.thumb_bend(hh.curls[1][1], hh.curls[1][2]) > 10.0:
+                return h
+            return hh
         # the thumb resting on the case's side between moves, its skin on the case: at the light, beside the cigarette. Lit, it is off
         # the flame: from the end of the strike to the lid's close (thumb_off_flame; the struck wheel and chimney are the flame's)
         flame_col = [wick + np.array([0.0, 0.0, -dz]) for dz in (0.0, 0.008, 0.016, 0.024, 0.032)] + [W]
@@ -1200,7 +1205,8 @@ class Tools(Classic):
         pose_r, pose_a = self.tool_pose(l_ready, grip), self.tool_pose(l_away, grip)
 
         def rest_at(h, pose_, label=None):
-            return self.touch(h, pose_, "surv", {}, lever + np.array([0.0, 0.0, 0.010]), (-1, 0, 0), label, clear=True)
+            hh = self.touch(h, pose_, "surv", {}, lever + np.array([0.0, 0.0, 0.010]), (-1, 0, 0), label, clear=True)
+            return h if grasp.thumb_bend(hh.curls[1][1], hh.curls[1][2]) > 10.0 else hh     # (as the Zibbo's: never a hooked thumb at rest)
         rest_at(l_light, pose, "surv rest")
         rest_r = rest_at(l_ready, pose_r, "surv rest beside")
         on_lever_r = self.touch(l_ready, pose_r, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv on the lever")
