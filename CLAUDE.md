@@ -40,6 +40,21 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## PICK UP HERE (2026-12-05 later, home PC): INSTALLED FLAME + ICON; ITEM BLOCK BUILT; MOUTH WRIST IN PROGRESS
+
+INSTALLED 2026-12-05 (Joel's word, EFT + server closed): client 784cd70d (3,727,872; flame pass ddb6da2 + energy icon e88787a), server and
+bundle unchanged (913b552d, 66add35e). Rollback: H:/SPTMods/_backups/smoker-installed-before-flame-icon-2026-12-05 (90e5e286 + 913b552d).
+ITEM BLOCK (afe1859, NOT installed): Joel found eating / meds possible with an armed cigarette in the mouth (DrakiaXYZ UseLooseLoot calls
+HealthController.ApplyItem off the ground; the inventory too; both end in Player.Proceed(Meds|FoodDrink)). LighterRule now patches the
+Meds overload as well and refuses any non-pack item while ArmedSmoke.HasCigarette (a burnt-out butt just falls: MakeWay), note
+"Toss your cigarette first (KEY)." / "(use the pack again)." / "Wait until the cigarette is thrown away." 304 tests.
+GAME TEST: armed smoke, cigarette in the lips: eat from the inventory, a quick-slot med, a loose item with UseLooseLoot: all refused with
+the note; the put-out key then the item: works; normal (lowered) smoking unchanged.
+MOUTH WRIST (Joel: "the left wrist when bringing the pack up to the mouth is bent at a weird angle"): measured from the bundle + pack lab
+(.work/pass17/lab m1-m3.py, lab = .work/pass15/lab lab2.py): at pack.MOUTH_ROLL 195 / PITCH 0 the left hand comes OVER the pack, wrist
+cocked down (fold 28-41 deg, twist 33). Candidate ROLL 225 / PITCH 30: forearm from below, wrist in line (fold 15-31, twist 18). Pending:
+contact check, Joel's pick from the old|new GIF (.work/pass17/mouth_old_new.gif), then a FULL bundle rebuild (every mouth start).
+
 ## PICK UP HERE (2026-12-05, home PC): FLAME MEETS THE TIP. BUILT, COMMITTED LOCALLY, NOT INSTALLED, NOT PUSHED, NOT SEEN IN GAME
 
 Joel: "only the very tip of the flame touches the cigarette"; wanted it to wrap the tobacco end while the PMC draws, not oversized, no
