@@ -6,6 +6,7 @@ using Comfort.Common;
 using EFT;
 using EFT.Communications;
 using EFT.InventoryLogic;
+using EFT.NetworkPackets;
 using HarmonyLib;
 
 namespace Smoker.Client
@@ -19,6 +20,7 @@ namespace Smoker.Client
     internal static class LighterRule
     {
         private static readonly Type[] ProceedArgs = { typeof(FoodDrink), typeof(float), typeof(Callback<IMedsController>), typeof(int), typeof(bool) };
+        private static readonly Type[] MedsArgs = { typeof(Meds), typeof(OneAndList<EBodyPart>), typeof(Callback<IMedsController>), typeof(int), typeof(bool) };
         private static readonly HashSet<MethodBase> Patched = new HashSet<MethodBase>();
         private static Harmony _harmony;
 
@@ -40,6 +42,12 @@ namespace Smoker.Client
             {
                 foreach (var type in Types(assembly).Where(t => typeof(Player).IsAssignableFrom(t)))
                 {
+                    var meds = type.GetMethod("Proceed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly, null, MedsArgs, null);
+                    if (meds != null && !meds.IsAbstract && Patched.Add(meds))
+                    {
+                        _harmony.Patch(meds, prefix: new HarmonyMethod(typeof(LighterRule), nameof(MedsPrefix)));
+                    }
+
                     var method = type.GetMethod("Proceed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly, null, ProceedArgs, null);
                     if (method == null || method.IsAbstract || !Patched.Add(method))
                     {
@@ -82,9 +90,14 @@ namespace Smoker.Client
 
         private static bool Prefix(Player __instance, FoodDrink foodDrink, Callback<IMedsController> callback)
         {
-            if (__instance == null || !__instance.IsYourPlayer || !SmokePatch.IsPack(foodDrink))
+            if (__instance == null || !__instance.IsYourPlayer)
             {
                 return true;
+            }
+
+            if (!SmokePatch.IsPack(foodDrink))
+            {
+                return !MouthBusy(__instance, callback);
             }
 
             var why = SmokeStart.Refusal(__instance, foodDrink);
@@ -107,6 +120,32 @@ namespace Smoker.Client
             ArmedSmoke.Plan(__instance, foodDrink);
             return true;
         }
+
+        private static bool MedsPrefix(Player __instance, Callback<IMedsController> callback) =>
+            __instance == null || !__instance.IsYourPlayer || !MouthBusy(__instance, callback);
+
+        /// <summary>Anything else eaten, drunk or used on the body (the inventory, the quick slots, a mod using loose loot straight off
+        /// the ground: all end in Player.Proceed) while an armed cigarette is still in the lips or the hand: refused with a note. The
+        /// weapon kept the hands, so the game itself would have let it happen with the cigarette in the mouth. A burnt-out butt
+        /// left in the lips just falls (ArmedSmoke.MakeWay), as for a new pack.</summary>
+        private static bool MouthBusy(Player player, Callback<IMedsController> callback)
+        {
+            var armed = ArmedSmoke.Current;
+            if (armed == null || !armed.Owns(player) || !armed.HasCigarette || armed.MakeWay())
+            {
+                return false;
+            }
+
+            var key = SmokerPlugin.PutOutKey != null ? SmokerPlugin.PutOutKey.Value : BepInEx.Configuration.KeyboardShortcut.Empty;
+            Refuse(callback, "Smoking", MouthBusyText(armed.Cancelled, key.MainKey == UnityEngine.KeyCode.None ? null : key.ToString()), false);
+            return true;
+        }
+
+        /// <summary>The note (pure, for tests).</summary>
+        internal static string MouthBusyText(bool tossing, string key) =>
+            tossing ? "Wait until the cigarette is thrown away."
+            : key != null ? $"Toss your cigarette first ({key})."
+            : "Toss your cigarette first (use the pack again).";
 
         internal static bool NeedsLighter(FoodDrink pack) =>
             Backend.VariantOf(pack.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter;
