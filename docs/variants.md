@@ -65,6 +65,28 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
 | `gameplay.durationScale` | 0.25-4, x the smoke's length whichever sets it (0.8 burns 20% faster; the burn-down follows) |
 | `gameplay.requireLighter` | overrides `packs.requireLighter` |
 | `gameplay.energyPerCigarette`, `hydrationPerCigarette`, `painReliefSeconds` | override the shared `packs` values |
+| `gameplay.effects` | extra effects of a cigarette smoked to the end (below); none by default |
+
+### Extra effects (`gameplay.effects`)
+
+A list of `{ "type", "value", "delay", "duration", "skill" }`. Each starts `delay` seconds after a cigarette is **finished**
+(one put out or cancelled gives none) and lasts `duration` seconds. At most 16, one of each type (one per skill).
+Another cigarette of the same pack while they last starts them again at one full duration: they never add up.
+
+| type | value | what it is |
+|---|---|---|
+| `healthRate` | -2 to 5 HP a second | health regeneration over time (the game's stim effect) |
+| `energyRate`, `hydrationRate` | -1 to 1 a second | energy / hydration restored (or lost) over time |
+| `skill` + `skill` | -10 to 10 levels, whole | a temporary skill boost: Attention, Charisma, Endurance, Health, Immunity, Intellect, MagDrills, Memory, Metabolism, Perception, Strength, StressResistance, Vitality |
+| `maxStamina` | -50 to 50 points | more (or less) stamina |
+| `staminaRate` | -3 to 3 a second | faster (or slower) stamina recovery |
+| `weightLimit` | -0.5 to 0.5 | carry weight limit, as a fraction (0.15 = 15% more) |
+| `energyDrain` | 1 to 90 % | energy drains this much slower (60-3600 s). Done by the client, not a game effect: the strongest one in effect applies |
+| `tremor`, `tunnelVision` | none | side effects for `duration` seconds |
+| `stopBleeding` | none | stops every bleeding at once (after `delay`) |
+| `cureContusion`, `cureIntoxication`, `cureRadiation` | none | removed when the cigarette is finished |
+
+All but `energyDrain` and the cures are the game's own stimulator buffs, so the item lists them like a drink's or a stim's.
 | `loot.rarity`, `loot.looseLootRarity` | container / loose-loot weight relative to the base pack at the same spot (loose defaults to `rarity`) |
 | `loot.containers`, `loot.looseLoot` | on/off |
 | `loot.maps` | database map names (`bigmap`, `factory4_day`...); empty = all |

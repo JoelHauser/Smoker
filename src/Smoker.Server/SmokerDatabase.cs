@@ -20,6 +20,7 @@ public sealed class SmokerDatabase(
     SmokerContext context,
     TemplateTable templates,
     LocaleTable locales,
+    GlobalTable globals,
     LocationTable locations,
     TradersTable traders,
     BotTable bots,
@@ -100,6 +101,7 @@ public sealed class SmokerDatabase(
                 }
 
                 PackItem.MakeSmokable(item, v, config.Packs);
+                RegisterBuffs(item, v);
                 PackItem.ApplyStats(item, v.Item);
                 used.Add(v);
                 Resolved.Add(Resolve(v, v.ItemId));
@@ -177,6 +179,9 @@ public sealed class SmokerDatabase(
         BackgroundColor = Variants.IsHexColor(v.Item?.BackgroundColor) ? v.Item!.BackgroundColor : null,
         DurationScale = v.Gameplay?.DurationScale,
         RequireLighter = v.Gameplay?.RequireLighter,
+        EnergyDrainPercent = SmokeEffects.EnergyDrain(v.Gameplay?.Effects)?.Value,
+        EnergyDrainDelay = SmokeEffects.EnergyDrain(v.Gameplay?.Effects)?.Delay,
+        EnergyDrainDuration = SmokeEffects.EnergyDrain(v.Gameplay?.Effects)?.Duration,
     };
 
     /// <summary>config.json's variants, a plain variant for every legacy packs.ids entry no variant covers, then the variant
@@ -437,11 +442,34 @@ public sealed class SmokerDatabase(
         assort.LoyalLevelItems[offerId] = t.LoyaltyLevel;
     }
 
-    /// <summary>Every language's description of each pack gets the smoking text under its own (written in English). The
+    /// <summary>A variant's stimulator buffs (SmokeEffects) as the game's own: listed in the globals under its own name, which
+    /// the pack's StimulatorBuffs names. A variant without any clears the name (MakeSmokable already did).</summary>
+    private void RegisterBuffs(TemplateItem item, VariantConfig v)
+    {
+        var buffs = SmokeEffects.Buffs(v.Gameplay?.Effects);
+        if (buffs.Count == 0)
+        {
+            return;
+        }
+
+        var stimulator = globals.Configuration.Health.Effects.Stimulator;
+        stimulator.Buffs[SmokeEffects.BuffsName(v)] = buffs;
+        item.Properties!.StimulatorBuffs = SmokeEffects.BuffsName(v);
+        logger.Info($"[Smoker] Variant '{v.Id}': {buffs.Count} effect(s) after a finished cigarette ({string.Join(", ", buffs.Select(b => b.BuffType == "SkillRate" ? b.SkillName : b.BuffType))}).");
+    }
+
+    /// <summary>Every language's description of a pack gets the lines PackDescription adds under its own (written in English). The
     /// game's locales load lazily, so this runs as each one is first read.</summary>
     private void RegisterDescriptions(SmokerConfig config, List<VariantConfig> used)
     {
-        var texts = used.ToDictionary(v => $"{v.ItemId} Description", v => PackDescription.For(config, v));
+        // (a pack with nothing to add keeps its own text untouched: nothing is registered for it)
+        var texts = used.Select(v => (Key: $"{v.ItemId} Description", Text: PackDescription.For(config, v)))
+            .Where(t => t.Text.Length > 0).ToDictionary(t => t.Key, t => t.Text);
+        if (texts.Count == 0)
+        {
+            return;
+        }
+
         foreach (var language in locales.Global.Values)
         {
             language.AddTransformer(strings =>
@@ -450,7 +478,7 @@ public sealed class SmokerDatabase(
                 {
                     foreach (var (key, text) in texts)
                     {
-                        strings[key] = PackDescription.Under(strings.TryGetValue(key, out var own) ? own : null, text);
+                        strings[key] = PackDescription.Under(strings.TryGetValue(key, out var own) ? own : null, text) ?? "";
                     }
                 }
 

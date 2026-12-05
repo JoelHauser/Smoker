@@ -145,6 +145,9 @@ public sealed class VariantGameplay
     public double? EnergyPerCigarette { get; set; }
     public double? HydrationPerCigarette { get; set; }
     public double? PainReliefSeconds { get; set; }
+
+    /// <summary>Extra effects of a finished cigarette (SmokeEffects): stimulator buffs, cures, slower energy drain. Empty: none.</summary>
+    public List<VariantEffect>? Effects { get; set; }
 }
 
 public sealed class VariantLoot
@@ -231,6 +234,12 @@ public sealed class ResolvedVariant
 
     public double? DurationScale { get; set; }
     public bool? RequireLighter { get; set; }
+
+    /// <summary>Slower energy drain after a finished cigarette (SmokeEffects energyDrain), done by the client: percent slower,
+    /// seconds before it starts, seconds it lasts. Null: none.</summary>
+    public double? EnergyDrainPercent { get; set; }
+    public double? EnergyDrainDelay { get; set; }
+    public double? EnergyDrainDuration { get; set; }
 }
 
 public static class Variants
@@ -408,6 +417,8 @@ public static class Variants
         {
             errors.Add("gameplay.painReliefSeconds must be 0-1800");
         }
+
+        SmokeEffects.Validate(g.Effects, errors);
 
         CheckLoot(v.Loot ?? new VariantLoot(), "loot", errors);
         CheckTrade(v.Trade, "trade", errors);
