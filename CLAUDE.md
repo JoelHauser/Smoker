@@ -40,6 +40,10 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+BUILD 21 INSTALLED 2026-12-06 ~00:20 (Joel's word, EFT + server closed, hashes checked): bundle f8d8a7ad (82,355,175) + client 39760c2c
+(3,738,112, built from 1d93779's code, -p:SptRoot=H:/SPT4.1.X); server unchanged. Rollback: H:/SPTMods/_backups/smoker-installed-before-build21-2026-12-06
+(client 3e4f177d + bundle 4ee8dbaa = build 20). NOT RUN IN GAME. Test: SurvL press; flame capture (F12 Debug) per lighter shielded/unshielded.
+
 ZIBBO DECISION (2026-12-06, Joel): REVERTED TO BUILD 15's HOLD. The contact-first attempt (tools/clips/zgrip3.py, ZIBBO_CONTACT, now default
 OFF) and zgrip/zgrip2 never matched his mockup from the game camera. Do not ship any of them. Build 21 (.work/pass18/build21.bundle) already
 carries build 15's Zibbo. Only revisit the Zibbo if Joel asks, and then hand-pose it (Blender/animimport) from the GAME CAMERA, never side views.
