@@ -446,7 +446,8 @@ namespace Smoker.Client
             }
 
             var preview = instance.GetComponent<PreviewSmoke>() ?? instance.AddComponent<PreviewSmoke>();
-            preview.Begin(live, animator, cigarette, exhale.GetComponent<ParticleSystem>(), head, facing);
+            preview.Begin(live, animator, cigarette, exhale.GetComponent<ParticleSystem>(), head, facing, hand,
+                Hierarchy.Find(root, "weapon_L_IK_marker"), Hierarchy.Find(root, "Bend_Goal_Right"), Hierarchy.Find(root, "Bend_Goal_Left"));
             return null;
         }
 

@@ -24,6 +24,23 @@ namespace Smoker.Client
         // the exhale from the menu body's head bone: forward and a little down, as ObservedSmoke does for other players
         private const float MouthForward = 0.11f, MouthDown = 0.035f, BreathDip = 0.25f;
 
+        // The menu body has no meds/food states of its own (in raid the body's meds layer moves the weapon root): the snack's markers
+        // land at the hips (Joel 2026-12-06 screenshot, client 26). So the hands are placed here, in the body's frame, just before the
+        // menu poser solves its IK (MenuPlayerPoser.LateUpdate prefix): the right hand holds it in front of the chest and brings it to
+        // the mouth at each of your drags, the left hangs at the side. Head-relative metres: up, forward, right.
+        private static readonly Vector3 RightRest = new Vector3(-0.34f, 0.24f, 0.09f);
+        private static readonly Vector3 RightMouth = new Vector3(-0.08f, 0.11f, 0.03f);
+        private static readonly Vector3 LeftRest = new Vector3(-0.64f, 0.05f, -0.21f);
+        private const float RaiseSeconds = 0.6f, HoldSeconds = 1.3f, LowerSeconds = 0.7f;
+
+        internal static readonly System.Collections.Generic.List<PreviewSmoke> Active = new System.Collections.Generic.List<PreviewSmoke>();
+        private Transform _rightMarker, _leftMarker, _rightBend, _leftBend;
+        private static readonly Vector3 RightElbow = new Vector3(-0.50f, -0.12f, 0.36f);
+        private static readonly Vector3 LeftElbow = new Vector3(-0.48f, -0.08f, -0.34f);
+        private Quaternion _rightTurn, _leftTurn;     // the hands' orientation in the body's frame, as the snack's pose first had them
+        private bool _turnsKnown;
+        private float _raiseAt = -10f;
+
         private SmokeEvents _live;
         private Animator _animator;
         private Transform _cigarette, _ember, _head, _facing;
@@ -32,8 +49,20 @@ namespace Smoker.Client
         private int _draws, _exhales;
         private bool _hasThirdPerson;
 
-        public void Begin(SmokeEvents live, Animator animator, Transform cigarette, ParticleSystem exhale, Transform head, Transform facing)
+        public void Begin(SmokeEvents live, Animator animator, Transform cigarette, ParticleSystem exhale, Transform head, Transform facing,
+            Transform rightMarker, Transform leftMarker, Transform rightBend, Transform leftBend)
         {
+            _rightMarker = rightMarker;
+            _leftMarker = leftMarker;
+            _rightBend = rightBend;
+            _leftBend = leftBend;
+            _turnsKnown = false;
+            _raiseAt = -10f;
+            if (!Active.Contains(this))
+            {
+                Active.Add(this);
+            }
+
             _live = live;
             _facing = facing;
             _animator = animator;
@@ -88,8 +117,63 @@ namespace Smoker.Client
 
             _live = null;
             _burn = null;
+            Active.Remove(this);
             enabled = false;
         }
+
+        /// <summary>The menu poser this preview's hands are on (its root is the facing we were given).</summary>
+        internal bool On(Transform poser) => _facing != null && ReferenceEquals(_facing, poser);
+
+        /// <summary>MenuPlayerPoser.LateUpdate prefix: the IK markers where the hands should be this frame.</summary>
+        internal void PlaceHands()
+        {
+            if (_live == null || _head == null || _facing == null || _rightMarker == null)
+            {
+                return;
+            }
+
+            var body = Quaternion.LookRotation(Vector3.ProjectOnPlane(_facing.forward, Vector3.up).normalized, Vector3.up);
+            if (!_turnsKnown)
+            {
+                var back = Quaternion.Inverse(body);
+                _rightTurn = back * _rightMarker.rotation;
+                _leftTurn = _leftMarker != null ? back * _leftMarker.rotation : Quaternion.identity;
+                _turnsKnown = true;
+            }
+
+            var raise = 0f;
+            var since = Time.time - _raiseAt;
+            if (since >= 0f && !_live.CigaretteAway)
+            {
+                raise = since < RaiseSeconds ? Ease(since / RaiseSeconds)
+                    : since < RaiseSeconds + HoldSeconds ? 1f
+                    : since < RaiseSeconds + HoldSeconds + LowerSeconds ? 1f - Ease((since - RaiseSeconds - HoldSeconds) / LowerSeconds)
+                    : 0f;
+            }
+
+            var right = Vector3.Lerp(RightRest, RightMouth, raise);
+            _rightMarker.SetPositionAndRotation(At(body, right), body * _rightTurn);
+            if (_leftMarker != null)
+            {
+                _leftMarker.SetPositionAndRotation(At(body, LeftRest), body * _leftTurn);
+            }
+
+            // the elbows: out and down behind the hands, as the poser blends its bend goals toward these
+            if (_rightBend != null)
+            {
+                _rightBend.position = At(body, RightElbow);
+            }
+
+            if (_leftBend != null)
+            {
+                _leftBend.position = At(body, LeftElbow);
+            }
+        }
+
+        private Vector3 At(Quaternion body, Vector3 upForwardRight) =>
+            _head.position + Vector3.up * upForwardRight.x + body * new Vector3(upForwardRight.z, 0f, upForwardRight.y);
+
+        private static float Ease(float u) => u * u * (3f - 2f * u);
 
         private void ThirdPerson()
         {
@@ -130,9 +214,9 @@ namespace Smoker.Client
             if (_live.Draws != _draws)
             {
                 _draws = _live.Draws;
-                if (shown)
+                if (shown && (_rightMarker == null || Time.time - _raiseAt > RaiseSeconds + HoldSeconds))
                 {
-                    _animator.CrossFadeInFixedTime(UseState, DrawBlend, HandsLayer, 0f);
+                    _raiseAt = Time.time;
                 }
             }
 

@@ -133,3 +133,40 @@ namespace Smoker.Client
         }
     }
 }
+
+namespace Smoker.Client
+{
+    /// <summary>Just before the menu body solves its hand IK: a smoking preview on it puts the markers where the hands go
+    /// (PreviewSmoke.PlaceHands; the menu body has no meds states to place them itself).</summary>
+    [HarmonyLib.HarmonyPatch(typeof(MenuPlayerPoser), nameof(MenuPlayerPoser.LateUpdate))]
+    internal static class PreviewHandsPatch
+    {
+        private static bool _failed;
+
+        [HarmonyLib.HarmonyPrefix]
+        private static void Prefix(MenuPlayerPoser __instance)
+        {
+            if (_failed || PreviewSmoke.Active.Count == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                var root = __instance.transform;
+                foreach (var preview in PreviewSmoke.Active)
+                {
+                    if (preview != null && preview.On(root))
+                    {
+                        preview.PlaceHands();
+                    }
+                }
+            }
+            catch (System.Exception ex)
+            {
+                _failed = true;
+                SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's hands can't be placed (off until restart): {ex}");
+            }
+        }
+    }
+}
