@@ -42,13 +42,15 @@ Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an
 
 ## LEAVING OFF HERE (2026-12-05 ~18:25, home PC). PUSHED; NOTHING FROM THIS PASS INSTALLED (installed = build 15 + client c9370afa)
 
-RUNNING (19:00): BUILD 19 only (b19 worktree = ca02adc: all of 18b + Zibbo photo grip + its thumb resting on the lid by the wheel), AboveNormal
-priority -> build19.log / build19.bundle; after19.sh (queued) then runs frame_check (fc19.txt, 16 clips, 2 gloves), fvis19, fingers19 and the
-preview GIFs in parallel. Build 18b was STOPPED on purpose (19 holds the same SurvL fix); .work/pass18/build18b.bundle is a MISLABELLED COPY OF
-BUILD 15 (left by the stopped chain, locked when deleting): never install it, delete it. Zibbo photo stills (lab): previews/zibbo_photo_grip_stills.png.
-In build 19: Zibbo rest thumb on the lid by the wheel, skin 0.7 / pad 4.4 mm, 25/23 deg (thickest glove 2.6 mm in: watch); flick -0 pad 15.1,
-flick -35 0.8, wind / roll 12 2.3, roll -95 3.4 mm. NEXT BUILDS: use tools/clips/split_build.py (one worker per grip, ~half the time; it says
-how to prove it equals author.py: --check --dump both and compare).
+INSTALL CANDIDATE (20:55): BUILD 20 = .work/pass18/build20.bundle (82,426,318, sha256 4ee8dbaa; from aa3ab92, split build: workers 38 min,
+gather 41 total), dump20.npz. = build 18 + SurvL seat fix + Zibbo photo grip + its thumb resting on the lid by the wheel + the thumb off the case
+top while the lid snaps shut. CHECKED vs build 15 (fc15 / fc20, fvis20, fingers20, light_audit20, tipin.py): SurvL finger-in-lighter gone (max
+2.6 mm thickest, 0 frames over); Zibbo lid-through-thumb gone (b19 had 4.5-6.9 mm); flame light seen 42/64/41%; Zibbo tip in the flame 43/74 lit
+frames = build 15 (the audit's 1.5 cm "at the tip" count misreads the sideways flame); Zibbo left thumb 0 frames > 60, wind cover 84% (b15 86).
+Left, minor: Zibbo thumb base into its palm 3.7 mm (16 frames, b15 2.6), middle tip 3.0 mm on the case 3 frames (thickest), V index 3.2 mm
+press 0.3 s in smoker_flick. Previews: previews/_new_zibbo.gif, _new_start.gif, grip_old_new.png, zibbo_photo_grip_stills.png; views20.
+Builds from now: split_build.py WITHOUT --views/--light-audit (the gather refuses them: run light_audit.py / grip_views.py on the bundle);
+after20.sh is the post-build pattern. zgrip2.fit is cached (the 10-min search ran 9x in one build before).
 INSTALL (only on Joel's word, EFT + server closed): back up the installed client + bundle, copy the bundle (18b or 19) + a client built from
 the same commit with -p:DeployToSpt=false, check hashes. The client is unchanged since a362d2c except match gating (981f862): build from HEAD.
 
