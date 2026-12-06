@@ -44,6 +44,11 @@ Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an
 
 CONFIRMED IN GAME on build 20 (Joel, 2026-12-05): armed drags (every reach takes the cigarette out), V grip (fingertips + relaxed thumb), energy
 icon, mouth-start wrist (build 15), eat/med block with a lit cigarette, flea "cigs". PRESERVE THESE.
+ZIBBO (2026-12-05 late): the automated photo-grip search (zgrip2 + view_cost / arm_cost) kept producing unnatural poses (b20 in game: fist
+filling the view, forearm from the right; lab zv3: palm-up hand, case tilted 45 deg: Joel "what the heck is going on here"). STOPPED that
+approach: ZIBBO_PHOTO now defaults OFF (build 15's hold). NEXT: hand-pose the Zibbo WITH Joel like the shield (shield.py style constants:
+case placement + finger curls set deliberately from his photo .work/pass18/ref/zibbo_grip_ref.png, game-camera stills each step, no search).
+Remember: his photo is from IN FRONT of the holder; first person sees the case's near face, lid, wheel and thumb, the fist below/behind.
 OPEN (Joel): (1) shielded lighting: the flame still DISAPPEARS when held to the cigarette ("almost looks as though the shadow inside the right
 palm masks the flame's color"); visible on the approach. (2) SurvL: the thumb does not visibly press the button (needs approach, contact, a small
 press, button travel if the model has it, ignition + click on the press, natural release). (3) Zibbo: his screenshot .work/pass18/ref (build 20):
