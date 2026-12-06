@@ -46,7 +46,7 @@ Joel (client 28): armed -> unarmed "still a little weird", "always the same grip
 rising hand covering it or the jump at the take; NOT proven. If client 30 still blinks: ask Joel for a short video (probe lesson).
 Client 30: PickResumeDrag random over all drags, never the last (static _lastSwitchDrag); ArmedSmoke.PullToward eases the lips'
 cigarette into the hands' hidden one from 6 cm to 12 mm (LipsPosition = unpulled, used for distance); take also at the nearest
-approach (< 4 cm, then leaving by 3 mm). .work/pass22/client30 (sha256 in commit notes below), tests 320/320. NOT RUN.
+approach (< 4 cm, then leaving by 3 mm). .work/pass22/client30 (3,773,952, sha256 a76ea257), tests 320/320. NOT RUN.
 
 ## EARLIER: LEAVING OFF HERE (2026-12-06 ~13:40, home PC). CLIENT 29 BUILT, NOT INSTALLED (client 28 installed)
 Joel's client 28 Overall tab screenshot: unarmed "almost - the hand is looking better" (fist at chest, cigarette across it);
