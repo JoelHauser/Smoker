@@ -174,11 +174,17 @@ namespace Smoker.Client
             // from the item, whatever made the hands again), dressed as the one taken; a golden one is the hands' own cigarette, gold
             // in the pack already. The last cigarette's pack is cut to crumple (ClipLibrary.Last: rolled as the use started)
             PackModel pack = null;
+            // (the armed cigarette smoked on with the weapon down, SmokeSwitch: no pack comes out, the hands take it from the lips)
+            var resume = SmokeSwitch.For(controller.Item);
             try
             {
-                pack = PackModel.Dress(Hierarchy.Find(root, LeftMarker), controller.Item,
-                    controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, brand, variant, wear, golden, opaque,
-                    ClipLibrary.LeftOf(controller.Item), ClipLibrary.Last, (int)seed);
+                if (resume == null)
+                {
+                    pack = PackModel.Dress(Hierarchy.Find(root, LeftMarker), controller.Item,
+                        controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, brand, variant, wear, golden, opaque,
+                        ClipLibrary.LeftOf(controller.Item), ClipLibrary.Last, (int)seed);
+                }
+
                 var layer = HandsLayer(instance);
                 if (pack != null && layer >= 0)
                 {
@@ -220,6 +226,12 @@ namespace Smoker.Client
                 grip = 0;
             }
 
+            if (resume != null && ClipLibrary.Has(ClipLibrary.SmokeClips[Mathf.Clamp(resume.Grip, 0, ClipLibrary.SmokeClips.Length - 1)]))
+            {
+                grip = Mathf.Clamp(resume.Grip, 0, ClipLibrary.SmokeClips.Length - 1);
+            }
+
+            events.Resume = resume;
             events.Seed = seed;
             events.Tool = tool;
             events.ToolRig = rig;

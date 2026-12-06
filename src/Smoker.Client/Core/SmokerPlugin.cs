@@ -187,8 +187,8 @@ namespace Smoker.Client
 
             DefaultMode = Config.Bind("General", "Default smoking mode", SmokingMode.WeaponReady,
                 "What using a pack does. WeaponReady: light up, then the cigarette stays in your lips and the weapon comes back; your left " +
-                "hand takes it when it's free, and tosses the butt. WeaponLowered: the whole smoke with the weapon away. A cigarette keeps " +
-                "the mode it was started in. Without a gun in your hands, or left-shouldered or mounted, it is always WeaponLowered. " +
+                "hand takes it when it's free, and tosses the butt. WeaponLowered: the whole smoke with the weapon away. Changed here, a " +
+                "cigarette already lit keeps its mode (the toggle key changes it over too). Without a gun in your hands, or left-shouldered or mounted, it is always WeaponLowered. " +
                 "Other players in Fika don't see the cigarette while your weapon is up.");
             ReadyKey = Config.Bind("General", "Smoke with weapon ready", KeyboardShortcut.Empty,
                 "Light a cigarette from your pockets, rig or backpack, then smoke it with the weapon up. Takes the pack you used last; otherwise " +
@@ -197,8 +197,9 @@ namespace Smoker.Client
                 "The same, smoking with the weapon away for the whole cigarette. Unbound by default.");
             ToggleModeKey = Config.Bind("General", "Toggle smoking mode", KeyboardShortcut.Empty,
                 "Switches \"Default smoking mode\" between weapon up (WeaponReady) and weapon down (WeaponLowered), once per press, and says which " +
-                "in the game's notifications. It doesn't start a smoke or touch the weapon. A cigarette already lit keeps the mode it was lit " +
-                "in: the switch is for the next one. Unbound by default.");
+                "in the game's notifications. It doesn't start a smoke. Pressed with a cigarette lit, that one changes over too: weapon up, it stays " +
+                "in your lips at the next drag and the weapon comes back; weapon down, your hands come up and take it from your lips (a pack " +
+                "on you is needed for that, but no cigarette is taken from it). Unbound by default.");
             DefaultMode.SettingChanged += (_, __) => SmokeStart.ModeChanged();
             ArmedLooks = Config.Bind("General", "Weapon-up inspections (per 5 minutes)", 2f,
                 new ConfigDescription("Smoking with the weapon up: about how often the left hand takes the cigarette out for a look, on average over " +

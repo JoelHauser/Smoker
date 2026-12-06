@@ -103,6 +103,24 @@ namespace Smoker.Client
 
         public static readonly Vector3 Mouth = new Vector3(0f, -0.058f, 0.084f);
 
+        /// <summary>A place in the lips (camera axes, true metres) as the armed light-up would have left it: moved about the mouth as
+        /// Apply moves the whole rig at full weight. For a cigarette that went armed mid-smoke (SmokeSwitch), whose light-up stayed in the
+        /// middle of the mouth.</summary>
+        public static void ToSide(ref Vector3 pos, ref Quaternion rot)
+        {
+            var turn = Quaternion.AngleAxis(Yaw, Vector3.up);
+            pos = Mouth + turn * (pos - Mouth) + Offset;
+            rot = turn * rot;
+        }
+
+        /// <summary>ToSide undone: the middle of the mouth, where the ordinary smoke's hand takes the cigarette (SmokeSwitch, weapon down).</summary>
+        public static void FromSide(ref Vector3 pos, ref Quaternion rot)
+        {
+            var back = Quaternion.Inverse(Quaternion.AngleAxis(Yaw, Vector3.up));
+            pos = Mouth + back * (pos - Offset - Mouth);
+            rot = back * rot;
+        }
+
         public Vector3 MouthNow => Mouth + Offset * Weight;
     }
 

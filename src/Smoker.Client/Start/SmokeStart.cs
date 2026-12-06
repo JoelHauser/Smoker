@@ -76,7 +76,7 @@ namespace Smoker.Client
                 r = l = false;
                 if (Playing(player))
                 {
-                    ToggleMode();
+                    ToggleMode(player);
                 }
 
                 return;
@@ -168,7 +168,7 @@ namespace Smoker.Client
         }
 
         /// <summary>What the hands or the body are in the middle of (the game would queue the pack behind it, or drop it unsaid).</summary>
-        private static string Busy(Player player)
+        internal static string Busy(Player player)
         {
             var hands = player.HandsController;
             var mc = player.MovementContext;
@@ -240,10 +240,11 @@ namespace Smoker.Client
 
         // --- the mode ----------------------------------------------------------------------------------------------
         private static float _toggledAt = -10f;
+        private static string _switch;          // what the toggle did to the cigarette lit now (SmokeSwitch.Try), for ModeChanged's note
 
-        /// <summary>The toggle key: the one setting flipped (F12 "Default smoking mode", saved with the config as any setting is). Nothing
-        /// else: no smoke started, no weapon moved. ModeChanged says it.</summary>
-        private static void ToggleMode()
+        /// <summary>The toggle key: the setting flipped (F12 "Default smoking mode", saved with the config as any setting is), and a
+        /// cigarette lit now changes over too (Joel 2026-12-06: SmokeSwitch). No smoke is started. ModeChanged says it.</summary>
+        private static void ToggleMode(Player player)
         {
             if (Time.unscaledTime - _toggledAt < 0.25f || SmokerPlugin.DefaultMode == null)
             {
@@ -251,13 +252,78 @@ namespace Smoker.Client
             }
 
             _toggledAt = Time.unscaledTime;
-            SmokerPlugin.DefaultMode.Value = SmokerPlugin.DefaultMode.Value == SmokingMode.WeaponReady ? SmokingMode.WeaponLowered : SmokingMode.WeaponReady;
+            var to = SmokerPlugin.DefaultMode.Value == SmokingMode.WeaponReady ? SmokingMode.WeaponLowered : SmokingMode.WeaponReady;
+            try
+            {
+                _switch = SmokeSwitch.Try(player, to);
+            }
+            catch (Exception ex)
+            {
+                _switch = "something went wrong";
+                SmokerPlugin.Log.LogWarning($"Smoker: changing over the cigarette in hand failed: {ex}");
+            }
+
+            if (_switch != null)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: toggle to {to} with a cigarette lit: {(_switch.Length == 0 ? "it changes over" : "it stays: " + _switch)}");
+            }
+
+            SmokerPlugin.DefaultMode.Value = to;
+            _switch = null;
+        }
+
+        /// <summary>A pack on your body for an armed cigarette to be smoked on with the weapon down (SmokeSwitch): the shortcuts' choice and
+        /// checks, but no lighter needed and no "already smoking" (it is that cigarette).</summary>
+        internal static FoodDrink PackForResume(Player player, out string why)
+        {
+            why = Busy(player);
+            if (why != null)
+            {
+                return null;
+            }
+
+            var pack = Choose(player, out why);
+            if (pack == null)
+            {
+                why = "you need a cigarette pack on you to smoke with the weapon down";
+                return null;
+            }
+
+            if (!player.HealthController.CanApplyItem(pack, EBodyPart.Common))
+            {
+                why = "you can't use the pack now";
+                return null;
+            }
+
+            return pack;
+        }
+
+        /// <summary>The inventory's own Use of the pack, smoked with the weapon down (SmokeSwitch's resume). Null when asked.</summary>
+        internal static string UseLowered(Player player, FoodDrink pack)
+        {
+            _startedAt = Time.time;
+            _asked = SmokingMode.WeaponLowered;
+            try
+            {
+                player.HealthController.ApplyItem(pack, EBodyPart.Common, 1f / Mathf.Max(1f, pack.FoodDrinkComponent.MaxResource));
+                return null;
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: weapon down: the pack couldn't be used: {ex.Message}");
+                return "the pack couldn't be used";
+            }
+            finally
+            {
+                _asked = null;
+            }
         }
 
         private static SmokingMode? _said;
 
         /// <summary>The setting changed (the toggle key or the F12 menu): in a raid, the game's own notification says the mode, once per real
-        /// change. A cigarette already lit keeps its mode (there is no switch mid-smoke): then it says the change is for the next one.</summary>
+        /// change. From the F12 menu a cigarette already lit keeps its mode: then it says the change is for the next one. The toggle key changes
+        /// it over too (SmokeSwitch) and says whether it could.</summary>
         public static void ModeChanged()
         {
             var mode = SmokerPlugin.DefaultMode.Value;
@@ -269,6 +335,14 @@ namespace Smoker.Client
 
             _said = mode;
             var text = mode == SmokingMode.WeaponReady ? "Smoking with weapon UP" : "Smoking with weapon DOWN";
+            if (_switch != null)
+            {
+                // (the toggle key with a cigarette lit: SmokeSwitch said whether it changes over)
+                Say(_switch.Length == 0 ? text : $"{text} from the next cigarette ({_switch})", false);
+                SmokerPlugin.Log.LogInfo($"Smoker: smoking mode {mode}{(_switch.Length == 0 ? " (this cigarette too)" : $" (for the next cigarette: {_switch})")}");
+                return;
+            }
+
             var world = Singleton<GameWorld>.Instance;
             var me = world != null ? world.MainPlayer : null;
             var lit = ArmedSmoke.Current != null || SmokeEvents.Live != null && me != null && ReferenceEquals(SmokeEvents.Live.Owner, me);
@@ -283,6 +357,8 @@ namespace Smoker.Client
         public static void Reset()
         {
             _asked = null;
+            _switch = null;
+            SmokeSwitch.Reset();
             _startedAt = -10f;
             MouthAccess.Forget();
         }

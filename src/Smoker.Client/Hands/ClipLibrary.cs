@@ -33,6 +33,9 @@ namespace Smoker.Client
 
         public static bool Has(string clip) => clip != null && Clips.ContainsKey(clip);
 
+        /// <summary>A loaded clip by name, or null.</summary>
+        public static AnimationClip Get(string clip) => clip != null && Clips.TryGetValue(clip, out var c) ? c : null;
+
         /// <summary>Whether the loaded bundle's light-ups start with the pack (pack.py: their timeline places it). An older bundle's
         /// don't, and a smoke then keeps its length (SmokeDurationPatch).</summary>
         public static bool HasPack => Load() && Clips.TryGetValue(LightClips[0], out var clip) && ToolTimeline.For(clip)?.HasPackGrip == true;
