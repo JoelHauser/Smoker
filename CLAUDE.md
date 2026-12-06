@@ -40,7 +40,24 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~12:00, home PC). CLIENT 25 INSTALLED on Joel's word (a7f187d8, bundle 8a72fd76), NOT YET RUN. Local commit 6f14c3d, NOT pushed. Rollback = .work/pass22/installed-client24 (b3970e34)
+## LEAVING OFF HERE (2026-12-06 ~12:30, home PC). CLIENT 26 BUILT (local 40852d7, NOT pushed), NOT INSTALLED (client 25 installed)
+Joel's client 25 test: (1) Overall tab still empty; log "Overall tab not dressed: the preview's hands prefab has no object".
+(2) armed -> down at the press: much faster, good. Wants down -> up fast too (log: "weapon up ... at the next drag").
+(3) up -> down: "when the player goes to grab the cig the cig briefly disappears".
+Client 26 (.work/pass22/client26/Smoker.Client.dll, 3,768,320, sha256 e2ab67c2; tests 320/320; csproj now references AnimationSystem.Types):
+1. ROOT CAUSE of the empty Overall tab: PlayerModelLoader.CreateWeapon -> ObjectsFactory.CreateItem builds item.Prefab = a food
+   item's LOOT model, no WeaponPrefab -> _weaponPrefab null, nothing in hand (the old notes' "it copies the pack's hands prefab" was
+   wrong). PreviewPatch.MakeHands: CreateItemUsablePrefab(item, null) (as ItemHandsController), on poser ribcage, Init(null,true),
+   loader._weaponPrefab/_weaponAnimator set, poser.ChangeWeapon(..links..), layers; then DressPreview as before. NOT RUN.
+2. Weapon up: SmokeEvents.HurryToDrag at the press: idle (or a drag >= 0.55 through) CrossFades (0.3 s) into PickResumeDrag
+   (Classic); a drag early on its way is let reach the lips; hold/grip-in/out wait. Log "weapon up asked for while smoking: X cut short: into Classic now".
+3. Blink at the take: UNPROVEN theory: HandsContainer.CameraTransform still the pooled (inactive) weapon's Cam between weapon
+   away and smoking hands -> lips pose follows it off screen. ArmedSmoke.ResolveHead: inactive Cam -> stand-in on Camera.main at
+   the last live offset. Diagnostics: "the hand has it (...); ... went unseen N of M frames, the camera stand-in was used K frames"
+   and "the hand's cigarette went unseen N of M frames in the 0.6 s after it took it". Read these to finish (3).
+Rollback: .work/pass22/installed-client24 (b3970e34) or client 25 (.work/pass22/client25, a7f187d8).
+
+## EARLIER: LEAVING OFF HERE (2026-12-06 ~12:00, home PC). CLIENT 25 INSTALLED on Joel's word (a7f187d8, bundle 8a72fd76), NOT YET RUN. Local commit 6f14c3d, NOT pushed. Rollback = .work/pass22/installed-client24 (b3970e34)
 Joel's client 24 test: Overall tab character held nothing (hands posed, no cigarette); no "Overall tab" log line at all.
 And: weapon-down switch from armed felt late ("switches once an animation is complete").
 1. Overall tab: DressPreview bailed silently. Most likely the tab built its model before SmokeEvents.Live was set (smoke started
