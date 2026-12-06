@@ -97,7 +97,8 @@ namespace Smoker.Client
 
             if (!SmokePatch.IsPack(foodDrink))
             {
-                return !MouthBusy(__instance, callback);
+                MakeWayToEat(__instance, foodDrink);
+                return true;
             }
 
             if (SmokeSwitch.IsResume(foodDrink))
@@ -127,24 +128,36 @@ namespace Smoker.Client
             return true;
         }
 
-        private static bool MedsPrefix(Player __instance, Callback<IMedsController> callback) =>
-            __instance == null || !__instance.IsYourPlayer || !MouthBusy(__instance, callback);
-
-        /// <summary>Anything else eaten, drunk or used on the body (the inventory, the quick slots, a mod using loose loot straight off
-        /// the ground: all end in Player.Proceed) while an armed cigarette is still in the lips or the hand: refused with a note. The
-        /// weapon kept the hands, so the game itself would have let it happen with the cigarette in the mouth. A burnt-out butt
-        /// left in the lips just falls (ArmedSmoke.MakeWay), as for a new pack.</summary>
-        private static bool MouthBusy(Player player, Callback<IMedsController> callback)
+        /// <summary>Meds used with an armed cigarette in the lips (Joel 2026-12-06: "they should be able to use the item"): allowed; the
+        /// cigarette stays in the lips while the hands do it (ArmedSmoke has no hand free then and waits). A burnt-out butt just falls.</summary>
+        private static bool MedsPrefix(Player __instance, Callback<IMedsController> callback)
         {
+            var armed = __instance != null && __instance.IsYourPlayer ? ArmedSmoke.Current : null;
+            if (armed != null && armed.Owns(__instance) && armed.HasCigarette)
+            {
+                armed.MakeWay();
+            }
+
+            return true;
+        }
+
+        /// <summary>Food or drink (not a pack) with an armed cigarette in the mouth: the cigarette falls and the food goes ahead
+        /// (Joel 2026-12-06). The inventory, quick slots, or a mod using loose loot off the ground: all end in Player.Proceed.</summary>
+        private static void MakeWayToEat(Player player, FoodDrink food)
+        {
+            if (player == null || !player.IsYourPlayer)
+            {
+                return;
+            }
+
             var armed = ArmedSmoke.Current;
             if (armed == null || !armed.Owns(player) || !armed.HasCigarette || armed.MakeWay())
             {
-                return false;
+                return;
             }
 
-            var key = SmokerPlugin.PutOutKey != null ? SmokerPlugin.PutOutKey.Value : BepInEx.Configuration.KeyboardShortcut.Empty;
-            Refuse(callback, "Smoking", MouthBusyText(armed.Cancelled, key.MainKey == UnityEngine.KeyCode.None ? null : key.ToString()), false);
-            return true;
+            armed.DropToEat(food.ShortName.Localized());
+            SmokeStart.Say("You spit out your cigarette.", false);
         }
 
         /// <summary>The note (pure, for tests).</summary>

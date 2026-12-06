@@ -406,9 +406,11 @@ namespace Smoker.Client
             // (a shot isn't idle either: for a moment after the trigger, not idle means the shot)
             var firing = Time.time - _triggerAt < 0.45f;
             // a light / laser / scope-mode switch plays the weapon's mod-toggle state (not idle) for a moment: the hand is wanted,
-            // not this instant: the cigarette goes back in the lips (Rescue), never dropped (Joel 2026-12-04: a toggle mid-look threw it)
+            // not this instant: the cigarette goes back in the lips (Rescue), never dropped (Joel 2026-12-04: a toggle mid-look threw it).
+            // So does inspecting the weapon, and opening the inventory (Joel 2026-12-06: both threw a cigarette being looked at).
             return !(p.HandsController is Player.FirearmController fc) || fc.FirearmsAnimator == null ||
-                   !firing && !ModToggleWatch.Recent(fc.FirearmsAnimator) && !fc.FirearmsAnimator.IsIdling() || firing && fc.IsInReloadOperation() || p.IsInventoryOpened ||
+                   !firing && !ModToggleWatch.Recent(fc.FirearmsAnimator) && !LookWatch.Recent(fc.FirearmsAnimator) && !fc.FirearmsAnimator.IsIdling() ||
+                   firing && fc.IsInReloadOperation() ||
                    p.LeftHandInteractionTarget != null && !StanceMod.Owns(p.LeftHandInteractionTarget) || mc == null || mc.IsInMountedState || mc.IsStationaryWeaponInHands ||
                    mc.LeftStanceEnabled || mc.PlayerAnimator != null && mc.PlayerAnimator.AnimatedInteractions != null &&
                    mc.PlayerAnimator.AnimatedInteractions.IsInteractionPlaying ||
@@ -1322,6 +1324,32 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>Something to eat or drink used with the cigarette in the mouth (Joel 2026-12-06: "if its a food or drink item they
+        /// automatically discard the cig"): it falls from the lips (a hand that has it lets go) and the food goes ahead.</summary>
+        public void DropToEat(string what)
+        {
+            if (_cig == null || _discarded)
+            {
+                return;
+            }
+
+            Note($"{what} used in {_phase}: the cigarette falls to make way");
+            _puffs?.Cut(Time.time);
+            _exhale?.Hush();
+            SmokeAudio.Breathless();
+            var resting = _phase == ArmedPhase.None;
+            if (_phase != ArmedPhase.None && _phase != ArmedPhase.Abort)
+            {
+                Abort("eating", true);
+            }
+
+            Drop();
+            if (resting)
+            {
+                End();
+            }
+        }
+
         /// <summary>A cigarette still in the lips or a hand (not yet thrown away).</summary>
         public bool HasCigarette => _cig != null && !_discarded;
 
@@ -2080,6 +2108,31 @@ namespace Smoker.Client
             if (s != null && SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Log.LogInfo("Smoker: armed: the weapon's mod toggle (light / laser / scope mode) played");
+            }
+        }
+    }
+
+    /// <summary>When the weapon was last inspected (FirearmsAnimator.LookTrigger): an armed gesture is put back in the lips for it, not
+    /// dropped (Joel 2026-12-06: inspecting the weapon while the cigarette was being looked at tossed it).</summary>
+    [HarmonyPatch(typeof(FirearmsAnimator), nameof(FirearmsAnimator.LookTrigger))]
+    internal static class LookWatch
+    {
+        /// <summary>The look's state starting, and the quarter second the cigarette takes to go back: never a drop in it.</summary>
+        internal const float Window = 1.2f;
+
+        private static FirearmsAnimator _last;
+        private static float _at = -10f;
+
+        internal static bool Recent(FirearmsAnimator animator) => animator != null && ReferenceEquals(animator, _last) && Time.time - _at < Window;
+
+        [HarmonyPostfix]
+        private static void Postfix(FirearmsAnimator __instance)
+        {
+            _last = __instance;
+            _at = Time.time;
+            if (ArmedSmoke.Current != null && SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo("Smoker: armed: the weapon is being inspected");
             }
         }
     }

@@ -29,7 +29,8 @@ namespace Smoker.Client
         // menu poser solves its IK (MenuPlayerPoser.LateUpdate prefix): the right hand holds it in front of the chest and brings it to
         // the mouth at each of your drags, the left hangs at the side. Head-relative metres: up, forward, right.
         private static readonly Vector3 RightRest = new Vector3(-0.34f, 0.28f, 0.09f);   // (0.24 forward pressed the fist into the chest: Joel's client 28 screenshot)
-        private static readonly Vector3 RightMouth = new Vector3(-0.08f, 0.11f, 0.03f);
+        private static readonly Vector3 CigaretteOut = new Vector3(0.28f, -0.22f, 1f);    // at a drag, from the lips: right, up, forward
+        private const float LipsGrip = 0.006f;                                            // the filter this far between the lips
         private static readonly Vector3 LeftRest = new Vector3(-0.64f, 0.05f, -0.21f);
         private const float RaiseSeconds = 0.6f, HoldSeconds = 1.3f, LowerSeconds = 0.7f;
 
@@ -151,8 +152,25 @@ namespace Smoker.Client
                     : 0f;
             }
 
-            var right = Vector3.Lerp(RightRest, RightMouth, raise);
-            _rightMarker.SetPositionAndRotation(At(body, right), body * _rightTurn);
+            // At the mouth the hand goes wherever puts the cigarette's filter at the lips, the cigarette pointing out and down from
+            // them (Joel's client 30 screenshot: a fixed hand place put the fist on the chin and the cigarette out of sight).
+            var restRot = body * _rightTurn;
+            var rot = restRot;
+            var pos = At(body, RightRest);
+            if (raise > 0f && _cigarette != null)
+            {
+                var forward = body * Vector3.forward;
+                var cigDir = restRot * (_cigarette.localRotation * Vector3.forward);
+                var want = body * CigaretteOut.normalized;
+                var mouthRot = Quaternion.FromToRotation(cigDir, want) * restRot;
+                rot = Quaternion.Slerp(restRot, mouthRot, raise);
+                _rightMarker.rotation = rot;
+                var lips = _head.position + forward * MouthForward + Vector3.down * MouthDown - want * LipsGrip;
+                var mouthPos = lips - _rightMarker.TransformVector(_cigarette.localPosition);
+                pos = Vector3.Lerp(pos, mouthPos, raise);
+            }
+
+            _rightMarker.SetPositionAndRotation(pos, rot);
             if (_leftMarker != null)
             {
                 _leftMarker.SetPositionAndRotation(At(body, LeftRest), body * _leftTurn);
