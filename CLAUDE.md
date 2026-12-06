@@ -40,7 +40,7 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~14:00, home PC). CLIENT 30 BUILT (= 29 + below), NOT INSTALLED (client 28 installed)
+## LEAVING OFF HERE (2026-12-06 ~14:00, home PC). CLIENT 30 INSTALLED on Joel's word (a76ea257, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client28 (197fb38c)
 Joel (client 28): armed -> unarmed "still a little weird", "always the same grip", "cig will disappear still". Log: unseen 0/120
 (lips) and 0/40 (hand) frames, take 11 mm at 0.99 s: isVisible says drawn (shadow passes count too), so the blink is likely the
 rising hand covering it or the jump at the take; NOT proven. If client 30 still blinks: ask Joel for a short video (probe lesson).
