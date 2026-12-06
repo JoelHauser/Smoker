@@ -40,7 +40,40 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~00:30, home PC). BUILD 21 INSTALLED, NOT RUN IN GAME. PUSHED TO smoker main
+## LEAVING OFF HERE (2026-12-06 ~03:00, home PC). BUILD 22 + CLIENT BUILT, NOT INSTALLED. PUSHED TO smoker main
+Joel's build 21 test (2026-12-06 00:35): everything good except the shielded flame (SurvL press, regressions all fine). Then two jobs:
+1. SHIELD vs FLAME (DONE, in build 22). His flame capture (H:/SPT4.1.X/BepInEx/SmokerFlameCapture, 5 light-ups; grid .work/pass19/flame_capture_b21.png):
+   only "hands hidden" brought the flame back (shielded: x2 brightness), never shadows / lights / effects / the cigarette. Cause: the game draws
+   the cigarette at true length, so tip + flame stand ~10% farther from the eye than the squashed hands (offline tip 15.4 cm, game 16.9); the
+   shield's fingers were only ~8 mm behind the flame offline, so in game they are IN FRONT of it. Fix: shield.flame_cover (right-hand skin
+   within 11 mm of the flame column, 15 mm under the tip to 40 mm over, not >= 2 cm behind it at GAME_DEPTH 1.10); shield.py constants moved
+   3/-9/12 mm + 8 deg about up (fingers/curls unchanged; old values in the comment), cover 669 -> 0, no hands crossing on 7 gloves, wrist
+   20/20/2; style_tools.cup_for pays 4 per covered point (cache key "cup_for v3"): Zibbo cup cover 0 (left 11.8 mm, tool 34.9, wrist 19/20/2),
+   SurvL cover 0 (left 18.4, tool 50, wrist 21/19/2). The hand now sits ~4 cm from the flame (was ~2). Lab: .work/pass19/lab (c4.py search,
+   c5.png old|new with the game flame column).
+   NOTE: the offline flame renderer (fvis / fvis_game) draws a ~1.5 cm flame that never reaches the fingers, so its % did not move
+   (40/38/62/38 b21 = b22): it can't judge this fix. The game is the judge.
+2. TOGGLE KEY SWITCHES THE LIT CIGARETTE (Joel: "the switching would be the keybind they set to toggle"). Client only, NOT RUN IN GAME:
+   SmokeSwitch.cs (coordination), SmokeEvents.Switch.cs (partial), ArmedSmoke RequestLower/ToCentre/GiveToHands, ArmedSide.ToSide/FromSide,
+   PackRefund resume, SmokeDurationPatch resume, LighterRule lets the resume through, HandsSetup (no pack, armed grip). docs/armed-smoking.md
+   "Switching mid-smoke" has the design. Up: before the light-up handoff -> armed at the handoff (no side move; lips ease to the corner);
+   while smoking -> next drag with the cigarette within 12 mm of the handoff lips place (25 s, then 3 cm). Down: waits for the left hand
+   home, uses a pack on the body as a "resume" (use = burn left + 1.5 s; residue forced interrupted + resource restored: no 2nd cigarette,
+   no effects/drain twice), smoking clip entered on the Classic drag from off-screen, the armed copy eased to the middle of the lips, the
+   hand takes it there (or after 4 s). Gives up after 9 s ("Couldn't lower the weapon"). Needs a pack on the body.
+
+BUILT, NOT INSTALLED (install only on Joel's word, EFT + server closed, back up first, check hashes after):
+- bundle .work/pass19/build22.bundle (82,357,207, sha256 8a72fd76) = build 21 + shield/cups clear of the flame. Checks: continuity worst
+  0.54 cm / 79 (= b21), between keys = b21, frame_check (fc22.txt, 14 clips x 2 gloves) = fc21 within 0.1 mm. Previews old|new:
+  .work/pass19/cmp_old_new.png, old_/new_*.png.
+- client .work/pass19/client22/Smoker.Client.dll (3,748,352, sha256 a0227267, built from 758a8e5; the mode switch). Server unchanged 913b552d.
+  Rollback after install = the installed build 21 pair (back it up first: client 39760c2c + bundle f8d8a7ad).
+GAME TEST (Joel, once installed): (a) each lighter shielded: flame visible in front of the cupped hand, hand not floating too far
+(it moved ~2 cm out); (b) toggle key mid light-up (weapon down -> up), mid smoke (at a drag), and weapon up -> down (hands come up, take
+it from the lips; pack count unchanged, no second energy/stim); toggle with no pack on you; toggle while the left hand is out (waits).
+Turn F12 Debug "Flame capture at the tip" OFF (still on from build 21's test).
+
+## EARLIER (2026-12-06 ~00:30, home PC). BUILD 21 INSTALLED, GAME-TESTED BY JOEL 00:35 (all good but the shielded flame)
 NEXT, when Joel has played build 21:
 1. SurvL: thumb onto the button, presses it in (button travels, Lever.tx), click + flame on the press, natural release. Confirm or fix.
 2. Flame vanishing at the cigarette (still open): Joel turns on F12 > Debug > "Flame capture at the tip", lights each lighter shielded +
