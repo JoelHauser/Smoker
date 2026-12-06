@@ -17,7 +17,8 @@ namespace Smoker.Client
     {
         /// <summary>The hands coming up for the armed cigarette, on top of the rest of its burn (SmokeDurationPatch).</summary>
         public const float ResumeRaiseSeconds = 1.5f;
-        private const float ResumeBlend = 0.45f;          // real seconds from the off-screen pose into the drag
+        private const float ResumeBlend = 0.45f;
+        private const float ResumeReachLeft = 0.12f;      // of the drag's length before its lips point: where the pickup enters it          // real seconds from the off-screen pose into the drag
         private const float ResumeLongest = 4f;           // the hand never came within reach: it takes it where it is
         private const float LipsNear = 0.012f;
         private const float PullFrom = 0.06f;            // weapon down: the hands' cigarette this near, the lips' one starts into its fingers            // the drag's cigarette this close to its place in the lips: there
@@ -361,7 +362,12 @@ namespace Smoker.Client
                     _current = drag;
                     _lastDrag = _segments[drag].Name;
                     _history.Add(_segments[drag].Name);
-                    _animator.CrossFade(UseState, ResumeBlend / Mathf.Max(state.length, 0.1f), HandsLayer, _segments[drag].Start / total);
+                    // into the drag part-way up its reach, not from its start (Joel 2026-12-06: the switch down "a bit clunky": the hand
+                    // took ~1 s to come for it): the blend from off-screen is the reach
+                    var seg = _segments[drag];
+                    var into = Mathf.Max(0f, LipsFraction(seg.Name, out _) - ResumeReachLeft);
+                    _jumpedAt = Time.time;
+                    _animator.CrossFade(UseState, ResumeBlend / Mathf.Max(state.length, 0.1f), HandsLayer, (seg.Start + into * (seg.End - seg.Start)) / total);
                 }
                 else
                 {
