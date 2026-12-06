@@ -40,7 +40,15 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~13:40, home PC). CLIENT 29 BUILT, NOT INSTALLED (client 28 installed)
+## LEAVING OFF HERE (2026-12-06 ~14:00, home PC). CLIENT 30 BUILT (= 29 + below), NOT INSTALLED (client 28 installed)
+Joel (client 28): armed -> unarmed "still a little weird", "always the same grip", "cig will disappear still". Log: unseen 0/120
+(lips) and 0/40 (hand) frames, take 11 mm at 0.99 s: isVisible says drawn (shadow passes count too), so the blink is likely the
+rising hand covering it or the jump at the take; NOT proven. If client 30 still blinks: ask Joel for a short video (probe lesson).
+Client 30: PickResumeDrag random over all drags, never the last (static _lastSwitchDrag); ArmedSmoke.PullToward eases the lips'
+cigarette into the hands' hidden one from 6 cm to 12 mm (LipsPosition = unpulled, used for distance); take also at the nearest
+approach (< 4 cm, then leaving by 3 mm). .work/pass22/client30 (sha256 in commit notes below), tests 320/320. NOT RUN.
+
+## EARLIER: LEAVING OFF HERE (2026-12-06 ~13:40, home PC). CLIENT 29 BUILT, NOT INSTALLED (client 28 installed)
 Joel's client 28 Overall tab screenshot: unarmed "almost - the hand is looking better" (fist at chest, cigarette across it);
 "when the weapon is up there is no cig displayed at all". Client 29: Smoking/PreviewLips.cs (+ Armed/ArmedSmoke.Preview.cs
 read-only accessors): PreviewPatch.Lips on CreateWeapon of the weapon in the armed smoker's hands -> copy of the armed cigarette
