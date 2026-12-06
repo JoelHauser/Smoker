@@ -154,7 +154,7 @@ namespace Smoker.Client
         /// <summary>Something used while the pack is smoked in the hands (no weapon up): the game would refuse it (a meds use won't give up
         /// the hands). Food/drink: the cigarette is put out and the item used after; meds: it goes to the lips first (SwitchToArmed) and
         /// the meds follow (PendingUse). True when it is handled so (this use is held back for now).</summary>
-        private static bool WhileSmokingInHands(Player player, Item item, bool meds, Callback<IMedsController> callback)
+        internal static bool WhileSmokingInHands(Player player, Item item, bool meds, Callback<IMedsController> callback)
         {
             if (player == null || !player.IsYourPlayer || item == null || !SmokingFreedom.Smoking(player))
             {
