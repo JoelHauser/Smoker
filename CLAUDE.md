@@ -48,7 +48,7 @@ NEXT, when Joel has played build 21:
    whichever brings the flame back is the culprit. Fix that, keep flame luminous, no global shadow disable. Then remind him to turn it off.
 3. Regression check (unchanged from build 20, all confirmed): armed drags, V grip, energy icon, mouth wrist, eat/med block, flea "cigs".
 4. Zibbo: build 15's hold, final unless Joel reopens it (see ZIBBO DECISION).
-Folder cleanup: the referenced-files scan (5.05 GB droppable, 1.48 GB kept) was never acted on; ask Joel before deleting anything.
+Folder cleanup: done earlier (Joel approved; only unreferenced files dropped, referenced ones kept); .work is now 4.5 GB. Ask before deleting more.
 
 BUILD 21 INSTALLED 2026-12-06 ~00:20 (Joel's word, EFT + server closed, hashes checked): bundle f8d8a7ad (82,355,175) + client 39760c2c
 (3,738,112, built from 1d93779's code, -p:SptRoot=H:/SPT4.1.X); server unchanged. Rollback: H:/SPTMods/_backups/smoker-installed-before-build21-2026-12-06
