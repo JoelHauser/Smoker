@@ -40,7 +40,28 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~03:00, home PC). BUILD 22 + CLIENT INSTALLED (Joel's word), NOT RUN IN GAME. PUSHED TO smoker main
+## LEAVING OFF HERE (2026-12-06 ~09:50, home PC). CLIENT 23 BUILT, NOT INSTALLED (EFT was running)
+Joel's build 22 test (09:30): (1) shielded flame FIXED (confirmed). (2) toggle works, BUT after a weapon-up switch the cigarette was
+invisible in the lips while its tip smoke went on; seen again when inspected (in the hand). (3) a large lag spike on the first smoke of a raid.
+CAUSES + FIXES (client only; bundle 22 unchanged):
+- Invisible after weapon up: ArmedSmoke.Start took the DRAG's angle (only the drag's position was checked, 12 mm). The drag's right hand
+  angles it right, into the raised weapon's stock: hidden but for the tip. Now it settles (0.9 s ease) at the lips' own pose: the light-up
+  handoff's pos+rot (RememberLips keeps the rot now), or after a weapon-down the armed copy's centre pose (ArmedSmoke.CentrePose), then
+  ArmedSide.ToSide as before. Takeover log line adds "settles at the lips' own pose, N deg and M mm off the drag's".
+  Also ArmedSmoke.Visible.cs: a 4 Hz guard re-shows Paper/Filter/FilterStain/Band if disabled / inactive / forceRenderingOff /
+  ShadowsOnly / off the hands' layer / material destroyed, warning once with the cause; logs once if drawn but no camera saw it for 0.5 s.
+- First-smoke spike (log: setup 304 ms incl. brand 141 / pack 57 / begin smoke 84, then a 762 ms frame: the 82 MB bundle was
+  LoadFromFile'd synchronously before StartTimer even began, + 49 sounds): Start/SmokeWarmup.cs, started by RaidTracker.Begin (stopped at
+  End): ClipLibrary.LoadAsync (LoadFromFileAsync + async asset loads; Load() mid-way takes the request's bundle), sounds + smoke/puff
+  materials, waits for the matchbox donor, then per carried pack kind all 8 wears of its cigarette (GameFinish glossed textures, ~20 ms
+  each: they were why every later smoke's "brand" step cost ~22 ms) + the pack, one step per frame. Logs "warm-up done ... (longest X ms)".
+  NOT RUN IN GAME. If the first smoke still hitches, the StartTimer line shows what is left (shader compile on first draw is next suspect).
+- client .work/pass20/client23/Smoker.Client.dll (3,757,056, sha256 2526b6a6). Tests 317/317. Install only on Joel's word, EFT + server
+  closed; back up the installed client a0227267 first. Bundle stays 8a72fd76.
+GAME TEST: first smoke of a raid (no spike; log "warm-up done" + "start setup took"); weapon up at a drag + weapon down then up again
+(cigarette visible in the lips, at the armed corner angle); no "was hidden:" warnings expected.
+
+## EARLIER (2026-12-06 ~03:00, home PC). BUILD 22 + CLIENT INSTALLED (Joel's word), NOT RUN IN GAME. PUSHED TO smoker main
 INSTALLED 2026-12-06 (EFT + server closed, hashes checked): bundle 8a72fd76 (82,357,207) + client a0227267 (3,748,352); server unchanged.
 Rollback: H:/SPTMods/_backups/smoker-installed-before-build22-2026-12-06 (client 39760c2c + bundle f8d8a7ad = build 21). Next: Joel's game test below.
 Joel's build 21 test (2026-12-06 00:35): everything good except the shielded flame (SurvL press, regressions all fine). Then two jobs:

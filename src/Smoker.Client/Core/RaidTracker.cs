@@ -19,6 +19,7 @@ namespace Smoker.Client
         private ActiveHealthController _health;
         private GameWorld _reported;            // the last world the log has a line about (one line per world)
         private bool _failed;
+        private Coroutine _warmup;             // SmokeWarmup: the first cigarette's makings, as the raid starts
 
         private void Start() => SmokerPlugin.Log.LogInfo("Smoker: raid tracker running");
 
@@ -137,6 +138,7 @@ namespace Smoker.Client
             GameModels.PreloadLighter();
             GameModels.PreloadTools();
             GameModels.PreloadPacks();
+            _warmup = StartCoroutine(SmokeWarmup.Run(player));
             SmokerPlugin.Log.LogInfo($"Smoker: raid on '{raid.LocationId}' started");
         }
 
@@ -145,6 +147,12 @@ namespace Smoker.Client
             if (_raid is null)
             {
                 return;
+            }
+
+            if (_warmup != null)
+            {
+                StopCoroutine(_warmup);
+                _warmup = null;
             }
 
             var health = _health;

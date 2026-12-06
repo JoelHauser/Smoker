@@ -43,7 +43,7 @@ namespace Smoker.Client
     ///   blocked). A cigarette out of the lips then: put back first, quickly (aiming, firing, a step: Rescue), or dropped
     ///   when the left hand is needed at once (reload, inventory, a door, another weapon).
     /// Local player only: other players (Fika) see the light-up, then nothing.</summary>
-    internal sealed class ArmedSmoke : MonoBehaviour
+    internal sealed partial class ArmedSmoke : MonoBehaviour
     {
         public static ArmedSmoke Current;
 
@@ -200,7 +200,7 @@ namespace Smoker.Client
         /// <summary>SmokeEvents at SmokerHandoff (armed smoke): take the cigarette over. False when anything is missing:
         /// the smoke then goes on the normal way.</summary>
         public static bool Start(Player player, Transform held, CigaretteBurn burn, Transform head, Material particles,
-            float seconds, int grip, bool toSide = false)
+            float seconds, int grip, bool toSide = false, Vector3? lipsPos = null, Quaternion? lipsRot = null)
         {
             if (Current != null || player == null || held == null || burn == null || head == null || player.PlayerBones == null ||
                 player.PlayerBones.LeftPalm == null)
@@ -272,6 +272,15 @@ namespace Smoker.Client
             // comes back to move it (2026-12-04).
             s._homePos = s._lipsPos;
             s._homeRot = s._lipsRot;
+            if (toSide && drawn && lipsPos.HasValue && lipsRot.HasValue)
+            {
+                // (Joel 2026-12-06: switched up at a drag, it sat at the drag's angle, pointing right into the raised weapon's stock: hidden
+                // behind it but for the tip's smoke, seen only when inspected. Only the drag's position was ever checked. It settles at the
+                // pose the lips held it in at the light-up's handoff, or the armed one's centre after a weapon-down: the eased move takes it there.)
+                s._homePos = lipsPos.Value;
+                s._homeRot = lipsRot.Value;
+            }
+
             if (toSide && drawn)
             {
                 // (weapon up asked for mid-smoke, SmokeSwitch: that light-up, or the drag the hand was in, left it in the middle of the
@@ -309,7 +318,9 @@ namespace Smoker.Client
             Current = s;
             _planned = null;
             s.Note($"took the cigarette over{(toSide ? " (weapon up, mid-smoke)" : "")}: {s._burn?.Describe() ?? "no burn"}; burns {seconds:0.0}s; grip {s._grip}, in the lips at " +
-                   $"{Cm(s._lipsPos)} (from the camera), size {s._cig.localScale.z:0.000}");
+                   $"{Cm(s._lipsPos)} (from the camera), size {s._cig.localScale.z:0.000}" +
+                   (toSide && lipsRot.HasValue && drawn ? $"; settles at the lips' own pose, {Quaternion.Angle(drawnRot, lipsRot.Value):0} deg and " +
+                       $"{(drawnAt - lipsPos.Value).magnitude * 1000f:0} mm off the drag's" : ""));
             return true;
         }
 
@@ -1377,6 +1388,7 @@ namespace Smoker.Client
                 return;
             }
 
+            GuardVisible();
             // (before rendering: the hands are squashed now, so the palm's matrix is where the glove is drawn)
             MeasureError();
             var camera = _head.rotation;
@@ -1833,6 +1845,13 @@ namespace Smoker.Client
 
         /// <summary>The hands are coming for it: the lips move it back to the middle of the mouth, where the ordinary smoke's hand takes it
         /// (the armed corner and the extra angle undone).</summary>
+        /// <summary>Its place in the middle of the lips (camera axes, true metres), as ToCentre set it: where the hands' smoke goes on from.</summary>
+        public void CentrePose(out Vector3 pos, out Quaternion rot)
+        {
+            pos = _homePos;
+            rot = _homeRot;
+        }
+
         public void ToCentre()
         {
             var extra = SmokerPlugin.ArmedAngle != null ? SmokerPlugin.ArmedAngle.Value : 0f;

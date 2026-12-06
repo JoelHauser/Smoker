@@ -35,6 +35,7 @@ namespace Smoker.Client
         private float _switchAskedAt;
         private bool _lipsKnown;
         private Vector3 _lipsInHead;                      // where the lips held it at the handoff (camera axes, true metres)
+        private Quaternion _lipsRotInHead = Quaternion.identity;   // and at what angle
 
         /// <summary>The light-up moves to the side of the mouth (armed from its start).</summary>
         private bool SideArmed => Armed && !_armedBySwitch;
@@ -65,9 +66,10 @@ namespace Smoker.Client
 
         private void RememberLips()
         {
-            if (Cigarette != null && TrueLength.DrawnInHead(Cigarette, out var pos, out _))
+            if (Cigarette != null && TrueLength.DrawnInHead(Cigarette, out var pos, out var rot))
             {
                 _lipsInHead = pos;
+                _lipsRotInHead = rot;
                 _lipsKnown = true;
             }
         }
@@ -273,6 +275,7 @@ namespace Smoker.Client
                 return;
             }
 
+            from.CentrePose(out var centrePos, out var centreRot);       // (before the session ends: the lips' pose, not the drag's)
             var burn = from.GiveToHands(Cigarette);
             if (burn != null)
             {
@@ -282,7 +285,9 @@ namespace Smoker.Client
             ShowResumeHidden();
             _resumeStep = 2;
             SmokeSwitch.Done();
-            RememberLips();
+            _lipsInHead = centrePos;
+            _lipsRotInHead = centreRot;
+            _lipsKnown = true;
             SmokerPlugin.Log.LogInfo($"Smoker: weapon down: the hand took it {d * 1000f:0} mm from where the lips held it, {since:0.00}s after the hands came");
         }
 

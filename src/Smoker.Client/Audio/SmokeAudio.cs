@@ -33,6 +33,9 @@ namespace Smoker.Client
 
         private static float Master => SmokerPlugin.SoundVolume != null ? SmokerPlugin.SoundVolume.Value : 1f;
 
+        /// <summary>The sounds loaded and the voices made now (SmokeWarmup, as a raid starts), not on the first cigarette.</summary>
+        public static void Warm() => Host();
+
         private static SmokeAudio Host()
         {
             if (_host != null || _failed)

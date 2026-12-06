@@ -1949,7 +1949,8 @@ namespace Smoker.Client
         /// or a switch to the weapon up mid-smoke (SmokeSwitch). False when ArmedSmoke couldn't take it (the smoke goes on).</summary>
         private bool TakeOverArmed(ActiveHealthController.MedEffect med, float seconds, int abortState, string why)
         {
-            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, seconds, Grip, _armedBySwitch))
+            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, seconds, Grip, _armedBySwitch,
+                    _armedBySwitch && _lipsKnown ? _lipsInHead : (Vector3?)null, _armedBySwitch && _lipsKnown ? _lipsRotInHead : (Quaternion?)null))
             {
                 return false;
             }

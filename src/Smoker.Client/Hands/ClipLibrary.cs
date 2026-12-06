@@ -40,8 +40,12 @@ namespace Smoker.Client
         /// don't, and a smoke then keeps its length (SmokeDurationPatch).</summary>
         public static bool HasPack => Load() && Clips.TryGetValue(LightClips[0], out var clip) && ToolTimeline.For(clip)?.HasPackGrip == true;
 
+        private static AssetBundleCreateRequest _loading;
+
+        private static string BundlePath => Path.Combine(Path.GetDirectoryName(typeof(SmokerPlugin).Assembly.Location) ?? ".", "smoker.bundle");
+
         /// <summary>Loads the bundle and builds the props, once. False if either failed (logged once): smoking then keeps
-        /// the game's snack look and animation.</summary>
+        /// the game's snack look and animation. While LoadAsync is still reading it, this finishes that load now.</summary>
         public static bool Load()
         {
             if (_bundle != null)
@@ -54,8 +58,53 @@ namespace Smoker.Client
                 return false;
             }
 
-            var path = Path.Combine(Path.GetDirectoryName(typeof(SmokerPlugin).Assembly.Location) ?? ".", "smoker.bundle");
-            _bundle = File.Exists(path) ? AssetBundle.LoadFromFile(path) : null;
+            var path = BundlePath;
+            // (the raid-start load not done yet: its bundle, waited for here, never a second copy of it)
+            var bundle = _loading != null ? _loading.assetBundle : File.Exists(path) ? AssetBundle.LoadFromFile(path) : null;
+            return Finish(bundle, path, bundle != null ? bundle.LoadAllAssets<AnimationClip>() : null);
+        }
+
+        /// <summary>The bundle read off the main thread as a raid starts (SmokeWarmup), so the first cigarette doesn't stop the game for
+        /// it (Joel 2026-12-06: "upon first time smoking in raid there is a large lagspike": the 82 MB bundle was read in that frame).</summary>
+        public static System.Collections.IEnumerator LoadAsync()
+        {
+            if (_bundle != null || _failed || _loading != null)
+            {
+                yield break;
+            }
+
+            var path = BundlePath;
+            if (!File.Exists(path))
+            {
+                yield break;            // (Load says so, once)
+            }
+
+            var started = Time.realtimeSinceStartup;
+            _loading = AssetBundle.LoadFromFileAsync(path);
+            yield return _loading;
+            if (_bundle != null || _loading == null || _loading.assetBundle == null)
+            {
+                yield break;            // a smoke came first and finished it (or it couldn't be read: Load says so)
+            }
+
+            var bundle = _loading.assetBundle;
+            var clips = bundle.LoadAllAssetsAsync<AnimationClip>();
+            yield return clips;
+            var materials = bundle.LoadAllAssetsAsync<Material>();
+            yield return materials;         // (PropKit.Build's own load of them is then at once)
+            if (_bundle != null)
+            {
+                yield break;
+            }
+
+            Finish(bundle, path, clips.allAssets.OfType<AnimationClip>());
+            SmokerPlugin.Log.LogInfo($"Smoker: bundle read at the raid's start in {(Time.realtimeSinceStartup - started) * 1000f:0} ms (off the main thread)");
+        }
+
+        private static bool Finish(AssetBundle bundle, string path, IEnumerable<AnimationClip> clips)
+        {
+            _loading = null;
+            _bundle = bundle;
             if (_bundle == null)
             {
                 _failed = true;
@@ -63,7 +112,7 @@ namespace Smoker.Client
                 return false;
             }
 
-            foreach (var clip in _bundle.LoadAllAssets<AnimationClip>())
+            foreach (var clip in clips ?? Enumerable.Empty<AnimationClip>())
             {
                 Clips[clip.name] = clip;
             }
