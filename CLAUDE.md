@@ -40,7 +40,14 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-05 ~21:00, home PC). BUILD 20 INSTALLED, NOT RUN IN GAME
+## LEAVING OFF HERE (2026-12-05 ~21:00, home PC). BUILD 20 INSTALLED, GAME-TESTED BY JOEL ~21:30
+
+CONFIRMED IN GAME on build 20 (Joel, 2026-12-05): armed drags (every reach takes the cigarette out), V grip (fingertips + relaxed thumb), energy
+icon, mouth-start wrist (build 15), eat/med block with a lit cigarette, flea "cigs". PRESERVE THESE.
+OPEN (Joel): (1) shielded lighting: the flame still DISAPPEARS when held to the cigarette ("almost looks as though the shadow inside the right
+palm masks the flame's color"); visible on the approach. (2) SurvL: the thumb does not visibly press the button (needs approach, contact, a small
+press, button travel if the model has it, ignition + click on the press, natural release). (3) Zibbo: his screenshot .work/pass18/ref (build 20):
+left hand fills the view, back of the fist toward the eye, forearm in from the RIGHT, case hidden: zgrip2 view_cost / arm_cost in progress.
 
 INSTALLED 2026-12-05 ~21:00 (Joel's word, EFT + server closed, hashes checked): bundle build 20 4ee8dbaa (82,426,318) + client 3e4f177d (3,731,456,
 built from d885e76 = aa3ab92's code); server unchanged 913b552d. Rollback: H:/SPTMods/_backups/smoker-installed-before-build20-2026-12-05
