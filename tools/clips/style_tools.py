@@ -228,7 +228,7 @@ class Tools(Classic):
     THUMB_PROBES = [((a, b, c), float(ty)) for a, b, c, ty in itertools.product((-30, -10, 10), (10, 30, 50), (20, 45), (0, 20, 40))]
 
     def fit_light(self, nozzle, above, grip=LIGHTER_GRIP, curls=LIGHTER_CURLS, thumb_y=LIGHTER_THUMB_Y, margin=0.012, reach=None, yaw_step=15,
-                  kind="petrol"):
+                  kind="petrol", extra=None):
         """Where the left hand holds a tool so the tip sits `above` m over its flame root: an easy wrist, the knuckles
         below the flame, nothing between the eye and the tip."""
         rig = self.rig
@@ -248,7 +248,7 @@ class Tools(Classic):
             flame_mid = rig.to_cam(pos + rigfk.qrot(rot, nozzle) + self.up * 0.012)
             for hint in [(-0.8, -0.55, 0.0), (-0.6, -0.8, 0.1), (-0.9, -0.3, -0.3)]:
                 h = self.hand_from_palm("L", *palm, curls, thumb_y=thumb_y, hint=hint)
-                cost = self.cost("L", h) + hidden
+                cost = self.cost("L", h) + hidden + (extra(h) if extra is not None else 0.0)
                 if best is not None and cost >= best[0]:
                     continue
                 if reach is not None:
@@ -1326,10 +1326,21 @@ class Tools(Classic):
                 return self.touch(h, pose_, "surv", {}, lever + np.array([0.0, 0.0, 0.010]), (-1, 0, 0), label, clear=True)
         rest_at(l_light, pose, "surv rest")
         rest_r = rest_at(l_ready, pose_r, "surv rest beside")
-        on_lever_r = self.touch(l_ready, pose_r, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv on the lever")
-        pressed_r = self.touch(l_ready, pose_r, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv lever pressed", press=0.0015)
-        on_lever = self.touch(l_light, pose, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv on the lever at the tip")
-        pressed = self.touch(l_light, pose, "surv", {"Cap.ry": OPEN}, lever, (-1, 0, 0), "surv lever pressed at the tip", press=0.0015)
+        # the lever is a 23 mm ribbed tab: the pad presses wherever along it the thumb reaches best (one spot, chosen once, kept for the
+        # whole press: no sliding), and the tab goes in under it (Lever.tx, its own part since 2026-12-05). Before, one point on it was
+        # aimed at and the pad stopped ~8 mm off it, and nothing moved: "the thumb does not appear to operate the lighter" (Joel).
+        travel = 0.8 * float(G.get("SurvLeverTravel", 0.0025))
+        lever_spots = [(lever + np.array([0.0, dy, dz]), (-1, 0, 0)) for dz in (0.0, -0.004, 0.004, -0.008, 0.008) for dy in (0.0, -0.002, 0.002)]
+        pick_l = []
+        on_lever_r = self.touch(l_ready, pose_r, "surv", {"Cap.ry": OPEN}, lever_spots[0][0], lever_spots[0][1], "surv on the lever",
+                                alts=lever_spots[1:], pick=pick_l)
+        spot = lever_spots[pick_l[0]][0]
+        spot_in = spot + np.array([travel, 0.0, 0.0])
+        down = {"Cap.ry": OPEN, "Lever.tx": travel}
+        pressed_r = self.touch(l_ready, pose_r, "surv", down, spot_in, (-1, 0, 0), "surv lever pressed", press=0.0008)
+        on_lever = self.touch(l_light, pose, "surv", {"Cap.ry": OPEN}, spot, (-1, 0, 0), "surv on the lever at the tip")
+        pressed = self.touch(l_light, pose, "surv", down, spot_in, (-1, 0, 0), "surv lever pressed at the tip", press=0.0008)
+        lever_t = {}                                        # Lever.tx keys (0 out, travel in)
         # the flip: the pad under the cap's free (-x) rim pushes it up through the first 45 deg; it flips on over by
         # itself on its hinge, the thumb following through up and off
         flip_spots = [((-cap_r, 0.0, -0.0105), (-1.0, 0.0, 0.0)), ((-cap_r * 0.8, 0.006, -0.0102), (-0.8, 0.6, 0.0)),
@@ -1352,11 +1363,13 @@ class Tools(Classic):
         thumb.append((T_flip1 + FRAME, with_(thumb[-1][1], move=tuple(up * 0.008)), same))
         thumb.append((T_flip1 + 0.14, rest_r, same))
         thumb += [(T_lever - 0.02, on_lever_r, same), (F - 0.02, pressed_r, same)]
+        lever_t.update({T_lever - 0.02: 0.0, F - 0.02: travel})
         if double:
             # pressed once (a spark, no jet), let up, off it, the hand sinking a little; then pressed again
             low = lambda h: with_(h, move=(-0.004, -0.012, -0.003))
             thumb += [(T_lever - D - 0.02, on_lever_r, same), (F - D - 0.02, pressed_r, same), (F - D + 0.10, pressed_r, same),
                       (F - D + 0.20, on_lever_r, same), (F - D + 0.34, rest_r, same), (F - D + 0.50, low(rest_r), same), (T_lever - 0.16, rest_r, same)]
+            lever_t.update({T_lever - D - 0.02: 0.0, F - D - 0.02: travel, F - D + 0.10: travel, F - D + 0.20: 0.0})
         # closing: a snap of the wrist about the cap hinge's axis swings the cap shut (it lags as the body turns away
         # under it); the thumb rests by the lever. (Thumbing the open cap back went 5 mm into it: it hangs past the
         # hinge, out of the left thumb's reach.)
@@ -1391,6 +1404,9 @@ class Tools(Classic):
         lkeys += [key(T_shut + 0.14, with_(rest_a, move=(-0.06, -0.09, -0.02)), "out")] + self.left_stow(T_shut + 0.14, stowed, length, hold=rest_a)
         tl = Timeline()
         tl.keys("Cap", "ry", [(T_flip0 - FRAME, 0.0)] + sorted(cap.items()))
+        # the lever: in with the thumb's press, held while the jet burns, out as the thumb lets go (E: the jet is out)
+        lever_t.update({E - 0.06: travel, E: 0.0})
+        tl.keys("Lever", "tx", [(0.0, 0.0)] + sorted(lever_t.items()))
         events = [(F - D, "SmokerLighterClick")] if double else []
         events += [(T_flip0 + 0.05, "SmokerToolSound", "", 2), (F, "SmokerLighterClick"), (T_shut, "SmokerToolSound", "", 3),
                   (take + 0.6, "SmokerExhale")]

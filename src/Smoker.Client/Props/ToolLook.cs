@@ -261,14 +261,25 @@ namespace Smoker.Client
         /// is a flip cap on a hinge (the SurvL's real mechanism); the procedural fallback keeps its screw cap.</summary>
         internal sealed class Rig
         {
-            public Transform Lid, Cap, Tray, Wheel, Slot, Flap;
+            public Transform Lid, Cap, Tray, Wheel, Slot, Flap, Lever;
             public Vector3 Wick;
             public bool HasFlame, Game;
             public FlameKind Flame = FlameKind.Gas;
             public float LidOpen = ToolGeometry.ZibboLidOpen, CapOpen = -180f;
-            private Vector3 _capRest;
+            private Vector3 _capRest, _leverRest;
 
-            internal void Remember() => _capRest = Cap != null ? Cap.localPosition : Vector3.zero;
+            internal void Remember()
+            {
+                _capRest = Cap != null ? Cap.localPosition : Vector3.zero;
+                _leverRest = Lever != null ? Lever.localPosition : Vector3.zero;
+            }
+
+            /// <summary>The SurvL's side lever pressed in `depth` metres (along +x, into the body; 0 = out). Its own part since 2026-12-05
+            /// (gameart.py cuts the ribbed tab from the body): Joel, "the thumb does not appear to operate the lighter".</summary>
+            public void SetLever(float depth)
+            {
+                if (Lever != null) Lever.localPosition = _leverRest + Vector3.right * depth;
+            }
 
             public void SetLid(float deg)
             {
@@ -345,6 +356,7 @@ namespace Smoker.Client
                 SetTray(0f);
                 SetSlot(true);
                 SetFlap(0f);
+                SetLever(0f);
             }
         }
 
@@ -525,6 +537,11 @@ namespace Smoker.Client
                     P("Body");
                     P("Bail");
                     rig.Cap = P("Cap");
+                    if (GameParts.Get(key, "Lever") != null)
+                    {
+                        rig.Lever = P("Lever");             // (part files cut before 2026-12-05 have none: the lever stays in the body)
+                    }
+
                     rig.Wick = GameParts.Point("SurvJet", V(ToolGeometry.SurvWick));
                     rig.CapOpen = -GameParts.Scalar("SurvCapOpen", 180f);
                     rig.HasFlame = true;

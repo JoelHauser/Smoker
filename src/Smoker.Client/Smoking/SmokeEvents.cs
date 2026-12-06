@@ -2560,6 +2560,16 @@ namespace Smoker.Client
                 _flameFx.Touch(Cigarette.TransformPoint(TipNow), Cigarette.TransformDirection(Vector3.forward),
                     Cigarette.TransformVector(new Vector3(PropLayout.Radius, 0f, 0f)).magnitude);
                 _flameFx.Drawing(_lit && _wasDrawing, !_lit && !_ignition.Caught);
+                if (SmokerPlugin.FlameCapture != null && SmokerPlugin.FlameCapture.Value && _flameFx.Near > 0.5f && _flameFx.Pull > 0.3f &&
+                    _animator != null)
+                {
+                    _animator.GetCurrentAnimatorClipInfo(HandsLayer, ClipInfo);
+                    var clipName = ClipInfo.Count > 0 && ClipInfo[0].clip != null ? ClipInfo[0].clip.name : "unknown";
+                    if (FlameCaptured.Add(clipName))
+                    {
+                        SpotCapture.RunFlame(this, clipName, Cigarette, Lighter, _flameFx.Ribbon, _flameFx.Near, _flameFx.Pull);
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -2572,6 +2582,7 @@ namespace Smoker.Client
         }
 
         private static bool _touchWarned;
+        private static readonly HashSet<string> FlameCaptured = new HashSet<string>();
 
         private static bool _toolWarned;
 
@@ -2631,6 +2642,7 @@ namespace Smoker.Client
                 if (rig.Game)
                 {
                     rig.SetCap(_timeline.At("Cap.ry", t));          // the flip cap about its hinge
+                    rig.SetLever(_timeline.At("Lever.tx", t));      // the SurvL's side lever, pressed in by the thumb
                 }
                 else if (rig.Cap != null)
                 {

@@ -298,9 +298,20 @@ def surv(raw):
     offset = M @ np.array([axis_x, ring_top, axis_z]) - np.array([0.0, 0.0, -0.010])
     T = lambda p: to_tool(np.asarray(p, float)[None], M, offset)[0]
     keep_body = (lab != cap) & ~np.isin(lab, bail)
-    parts = [Part("Body", raw, tri_mask(raw, keep_body), M, offset, (0, 0, 0)),
+    # the ignition lever: the ribbed tab under the head on -x, standing ~1.2-2 mm proud of the round body (its face: every vertex there more
+    # than 15 mm off the axis, 55-78 mm up). Cut from the body as its own part so the thumb can press it in (Joel 2026-12-05: "the thumb does
+    # not appear to operate the lighter"); its side walls stay with the body, so pressed in it sinks between them.
+    rr = np.hypot(raw.v[:, 0] - axis_x, raw.v[:, 2] - axis_z)
+    lever_v = keep_body & (raw.v[:, 0] < axis_x) & (rr > 0.0150) & (raw.v[:, 1] > 0.050) & (raw.v[:, 1] < 0.082)
+    lever_tris = tri_mask(raw, lever_v)
+    if int(lever_v.sum()) < 20 or sum(int(m.sum()) for m in lever_tris) < 10:
+        sys.exit(f"SurvL lever not found where expected ({int(lever_v.sum())} vertices): refit its region")
+    body_tris = [m & ~l for m, l in zip(tri_mask(raw, keep_body), lever_tris)]
+    lever_c = raw.v[lever_v].mean(0)
+    parts = [Part("Body", raw, body_tris, M, offset, (0, 0, 0)),
              Part("Cap", raw, tri_mask(raw, lab == cap), M, offset, T(hinge), pre=(R.T, hinge)),
-             Part("Bail", raw, tri_mask(raw, np.isin(lab, bail)), M, offset, T(pivot_b), pre=(Rb, pivot_b))]
+             Part("Bail", raw, tri_mask(raw, np.isin(lab, bail)), M, offset, T(pivot_b), pre=(Rb, pivot_b)),
+             Part("Lever", raw, lever_tris, M, offset, T(lever_c))]
     # the jet: the round port on the head's raised step (its highest flat), the lever: the ribbed black tab on -x
     top_y = head_p[:, 1].max()
     port = head_p[head_p[:, 1] > top_y - 0.0004]
@@ -311,7 +322,9 @@ def surv(raw):
     geo = {"SurvRadius": float((body_p[:, 2].max() - body_p[:, 2].min()) / 2), "SurvBodyTop": -0.010,
            "SurvBodyBottom": float(body_t[:, 2].max()), "SurvHeadTop": float(T(np.array([0, top_y, 0]))[2]),
            "SurvJet": T(jet).tolist(), "SurvLever": T(lever).tolist(), "SurvCapHinge": T(hinge).tolist(), "SurvCapOpen": 180.0,
-           "SurvCapTop": float(cap_t[:, 2].min()), "SurvCapRadius": float((cap_p[:, 2].max() - cap_p[:, 2].min()) / 2)}
+           "SurvCapTop": float(cap_t[:, 2].min()), "SurvCapRadius": float((cap_p[:, 2].max() - cap_p[:, 2].min()) / 2),
+           # the lever pressed in: along +x (into the body), as far as its face stands proud of the body (less a hair, so it stays visible)
+           "SurvLeverTravel": float(max(0.0008, rr[lever_v].mean() - 0.0146))}
     return parts, geo
 
 
@@ -687,7 +700,7 @@ def classic_match_part(G):
 
 # --- output ----------------------------------------------------------------------------------------------------------
 POINTS = ("ZibboWick", "ZibboWheel", "ZibboHinge", "SurvJet", "SurvLever", "SurvCapHinge")
-SCALARS = ("ZibboLidOpen", "ZibboWheelRadius", "SurvCapOpen", "TrayOpen", "MatchLength", "MatchHeadLength", "HuntLength",
+SCALARS = ("ZibboLidOpen", "ZibboWheelRadius", "SurvCapOpen", "SurvLeverTravel", "TrayOpen", "MatchLength", "MatchHeadLength", "HuntLength",
            "HuntCoatLength")
 
 
