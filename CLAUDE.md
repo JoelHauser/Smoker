@@ -40,7 +40,20 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~12:30, home PC). CLIENT 26 INSTALLED on Joel's word (e2ab67c2, bundle 8a72fd76), NOT YET RUN. Local 40852d7, NOT pushed. Rollback = .work/pass22/installed-client25 (a7f187d8)
+## LEAVING OFF HERE (2026-12-06 ~13:00, home PC). CLIENT 27 BUILT (local 0ff17b9, NOT pushed), NOT INSTALLED (client 26 installed)
+Joel's client 26 test: Overall tab now shows the cigarette in the hand (dressed, log "the character smokes along"), but the arms sat at
+the hips ("hands are bugged"). Cause: the menu body has no meds/food states; in raid the body's meds layer moves the weapon root
+(ShiftWeaponRoot, WEAPON_ROOT_3RD) and the hands prefab sits at the ribcage with HandsRotation; in the menu the snack's markers land
+at the hips. Client 27: PreviewHandsPatch (prefix MenuPlayerPoser.LateUpdate) -> PreviewSmoke.PlaceHands sets weapon_R/L_IK_marker
++ Bend_Goal_Right/Left in the body's frame (head-relative up/forward/right: RightRest (-0.34,0.24,0.09), RightMouth (-0.08,0.11,0.03),
+LeftRest (-0.64,0.05,-0.21), elbows); hand turns = the snack pose's at the first frame. Each live drag: raise 0.6 s, hold 1.3, lower 0.7
+(the "Hands.USE" crossfade is gone). Tune those constants from Joel's screenshots. NOT RUN.
+Client 26 switch logs: weapon up hurry WORKS ("still cut short: into classic now", "on this drag (double, 0.48 through)").
+Up->down blink: camera stand-in used 0 frames (theory WRONG, stand-in harmless); lips cigarette unseen 0 of 116/100 frames; the hand's
+cigarette unseen 1 of 39 frames after the take in one switch, 0 of 28 in the other. Ask Joel if he still sees the blink.
+Client 27 = .work/pass22/client27/Smoker.Client.dll (3,770,368, sha256 4e785cb3), tests 320/320. Rollback: installed-client25 or client26 dir.
+
+## EARLIER: LEAVING OFF HERE (2026-12-06 ~12:30, home PC). CLIENT 26 INSTALLED on Joel's word (e2ab67c2, bundle 8a72fd76), NOT YET RUN. Local 40852d7, NOT pushed. Rollback = .work/pass22/installed-client25 (a7f187d8)
 Joel's client 25 test: (1) Overall tab still empty; log "Overall tab not dressed: the preview's hands prefab has no object".
 (2) armed -> down at the press: much faster, good. Wants down -> up fast too (log: "weapon up ... at the next drag").
 (3) up -> down: "when the player goes to grab the cig the cig briefly disappears".
