@@ -25,7 +25,13 @@ namespace Smoker.Client
         [HarmonyPatch(nameof(PlayerModelLoader.CreateWeapon))]
         private static void AfterCreateWeapon(PlayerModelLoader __instance, Item weapon, int layer, bool animateWeapon)
         {
-            if (_failed || weapon == null || !SmokePatch.IsPack(weapon))
+            if (!_failed && weapon != null && !SmokePatch.IsPack(weapon))
+            {
+                Lips(__instance, weapon, layer);
+                return;
+            }
+
+            if (_failed || weapon == null)
             {
                 return;
             }
@@ -61,6 +67,29 @@ namespace Smoker.Client
             {
                 _failed = true;
                 SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's character can't smoke along (off until restart): {ex}");
+            }
+        }
+
+        /// <summary>Weapon up with a cigarette in your lips (ArmedSmoke): the tab's character, holding that weapon, gets it in its lips too.</summary>
+        private static void Lips(PlayerModelLoader loader, Item weapon, int layer)
+        {
+            try
+            {
+                var armed = ArmedSmoke.Current;
+                var owner = armed != null ? armed.PreviewOwner : null;
+                if (armed == null || armed.PreviewCigarette == null || owner == null || owner.HandsController == null ||
+                    !ReferenceEquals(owner.HandsController.Item, weapon))
+                {
+                    return;
+                }
+
+                var poser = loader.ModelPlayerPoser;
+                var head = poser != null && poser.PBones != null && poser.PBones.Head != null ? poser.PBones.Head.Original : null;
+                PreviewLips.Begin(armed, head, poser != null ? poser.transform : null, layer);
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's character couldn't take your armed cigarette: {ex.Message}");
             }
         }
 
@@ -124,6 +153,7 @@ namespace Smoker.Client
         {
             try
             {
+                PreviewLips.Remove(__instance.ModelPlayerPoser != null ? __instance.ModelPlayerPoser.transform : null);
                 HandsSetup.UndressPreview(__instance._weaponPrefab);
             }
             catch (Exception ex)

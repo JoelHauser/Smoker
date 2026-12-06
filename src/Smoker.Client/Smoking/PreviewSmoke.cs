@@ -28,7 +28,7 @@ namespace Smoker.Client
         // land at the hips (Joel 2026-12-06 screenshot, client 26). So the hands are placed here, in the body's frame, just before the
         // menu poser solves its IK (MenuPlayerPoser.LateUpdate prefix): the right hand holds it in front of the chest and brings it to
         // the mouth at each of your drags, the left hangs at the side. Head-relative metres: up, forward, right.
-        private static readonly Vector3 RightRest = new Vector3(-0.34f, 0.24f, 0.09f);
+        private static readonly Vector3 RightRest = new Vector3(-0.34f, 0.28f, 0.09f);   // (0.24 forward pressed the fist into the chest: Joel's client 28 screenshot)
         private static readonly Vector3 RightMouth = new Vector3(-0.08f, 0.11f, 0.03f);
         private static readonly Vector3 LeftRest = new Vector3(-0.64f, 0.05f, -0.21f);
         private const float RaiseSeconds = 0.6f, HoldSeconds = 1.3f, LowerSeconds = 0.7f;
