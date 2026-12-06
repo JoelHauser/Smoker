@@ -46,6 +46,10 @@ namespace Smoker.Client
         /// <summary>The hands haven't taken the armed cigarette yet: nothing of the hands' own one burns or shows.</summary>
         private bool ResumeWaiting => Resume != null && _resumeStep < 2;
 
+        /// <summary>Smoking (past the light-up, not ending): the left hand holds nothing and may reach for a door (DoorReach).</summary>
+        internal bool LeftHandFree =>
+            SmokingNow && _animator != null && _animator.GetCurrentAnimatorStateInfo(HandsLayer).fullPathHash == UseState && !ResumeWaiting;
+
         /// <summary>A smoke in the hands that could still change over.</summary>
         public bool SmokingNow => _open && isActiveAndEnabled && !_ending && !_handedOff && !_released && Cigarette != null;
 

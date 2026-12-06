@@ -52,3 +52,151 @@ namespace Smoker.Client
         }
     }
 }
+
+namespace Smoker.Client
+{
+    /// <summary>An item used while the pack is smoked in the hands (Joel 2026-12-06: "not able to use items on the ground while smoking":
+    /// the game won't take the hands from a meds use, so UseLooseLoot's "Use" and the inventory's did nothing). Food or drink: the
+    /// cigarette is put out (as a click does: tossed) and the item used once the hands are free. Meds: the cigarette goes to the lips as
+    /// at a weapon-up switch (SmokeEvents.SwitchToArmed) and the meds are used as soon as the lips have it (meds with an armed cigarette
+    /// are allowed); no gun to bring up: put out as for food. Given up after a few seconds.</summary>
+    internal sealed class PendingUse : UnityEngine.MonoBehaviour
+    {
+        private const float GiveUp = 8f;
+
+        private EFT.Player _player;
+        private EFT.InventoryLogic.Item _item;
+        private bool _toLips;
+        private float _since;
+
+        private static PendingUse _current;
+
+        internal static bool Waiting => _current != null;
+
+        internal static void Begin(EFT.Player player, EFT.InventoryLogic.Item item, bool toLips)
+        {
+            if (_current != null)
+            {
+                Destroy(_current.gameObject);
+            }
+
+            var go = new UnityEngine.GameObject("SmokerPendingUse");
+            _current = go.AddComponent<PendingUse>();
+            _current._player = player;
+            _current._item = item;
+            _current._toLips = toLips;
+            _current._since = UnityEngine.Time.time;
+        }
+
+        internal static void Cancel()
+        {
+            if (_current != null)
+            {
+                Destroy(_current.gameObject);
+                _current = null;
+            }
+        }
+
+        private void Update()
+        {
+            if (_player == null || _item == null || _player.HealthController == null || !_player.HealthController.IsAlive ||
+                UnityEngine.Time.time - _since > GiveUp)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: the {(_item != null ? _item.ShortName.Localized() : "item")} wasn't used after the smoke (gave up)");
+                Cancel();
+                return;
+            }
+
+            bool ready;
+            if (_toLips)
+            {
+                var armed = ArmedSmoke.Current;
+                ready = armed != null && armed.Owns(_player) && armed.HasCigarette;     // the lips have it: meds may come
+            }
+            else
+            {
+                ready = !SmokingFreedom.Smoking(_player);                              // the smoking hands are gone
+            }
+
+            if (!ready)
+            {
+                return;
+            }
+
+            var item = _item;
+            Cancel();
+            SmokerPlugin.Log.LogInfo($"Smoker: now using the {item.ShortName.Localized()} (asked for while smoking)");
+            _player.HealthController.ApplyItem(item, EBodyPart.Common);
+        }
+
+        private void OnDestroy()
+        {
+            if (ReferenceEquals(_current, this))
+            {
+                _current = null;
+            }
+        }
+    }
+}
+
+namespace Smoker.Client
+{
+    /// <summary>A door opened while the pack is smoked in the hands (Joel 2026-12-06: "the door just opens without any left hand
+    /// animation"). The door state's hand animation (MovementContext.SetInteractInHands) only plays on an idle weapon, so with the smoking
+    /// hands nothing played and the weight that takes the left hand to the door's grip (Player.ThirdIkWeight, IkProcess) stayed 0. Here
+    /// it is raised when the grip is set and let down after the push: the left hand (free once the light-up is over) reaches the handle.</summary>
+    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SetIKInteraction))]
+    internal static class DoorReachPatch
+    {
+        private const float Hold = 0.55f;
+
+        [HarmonyPostfix]
+        private static void Postfix(GripPose grip, Player ____player)
+        {
+            if (grip == null || !SmokingFreedom.Smoking(____player))
+            {
+                return;
+            }
+
+            var live = SmokeEvents.Live;
+            if (live == null || !ReferenceEquals(live.Owner, ____player) || !live.LeftHandFree)
+            {
+                return;
+            }
+
+            ____player.ThirdIkWeight.Target = 1f;
+            DoorReach.LetDownAfter(____player, Hold);
+            if (SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo("Smoker: a door while smoking: the left hand reaches for it");
+            }
+        }
+    }
+
+    internal sealed class DoorReach : UnityEngine.MonoBehaviour
+    {
+        private Player _player;
+        private float _at;
+
+        internal static void LetDownAfter(Player player, float seconds)
+        {
+            var go = new UnityEngine.GameObject("SmokerDoorReach");
+            var r = go.AddComponent<DoorReach>();
+            r._player = player;
+            r._at = UnityEngine.Time.time + seconds;
+        }
+
+        private void Update()
+        {
+            if (_player == null || UnityEngine.Time.time >= _at)
+            {
+                if (_player != null)
+                {
+                    _player.ThirdIkWeight.Target = 0f;
+                }
+
+                Destroy(gameObject);
+            }
+        }
+    }
+}

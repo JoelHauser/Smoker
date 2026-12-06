@@ -97,6 +97,11 @@ namespace Smoker.Client
 
             if (!SmokePatch.IsPack(foodDrink))
             {
+                if (WhileSmokingInHands(__instance, foodDrink, false, callback))
+                {
+                    return false;
+                }
+
                 MakeWayToEat(__instance, foodDrink);
                 return true;
             }
@@ -130,14 +135,62 @@ namespace Smoker.Client
 
         /// <summary>Meds used with an armed cigarette in the lips (Joel 2026-12-06: "they should be able to use the item"): allowed; the
         /// cigarette stays in the lips while the hands do it (ArmedSmoke has no hand free then and waits). A burnt-out butt just falls.</summary>
-        private static bool MedsPrefix(Player __instance, Callback<IMedsController> callback)
+        private static bool MedsPrefix(Player __instance, Meds __0, Callback<IMedsController> callback)
         {
+            if (WhileSmokingInHands(__instance, __0, true, callback))
+            {
+                return false;
+            }
+
             var armed = __instance != null && __instance.IsYourPlayer ? ArmedSmoke.Current : null;
             if (armed != null && armed.Owns(__instance) && armed.HasCigarette)
             {
                 armed.MakeWay();
             }
 
+            return true;
+        }
+
+        /// <summary>Something used while the pack is smoked in the hands (no weapon up): the game would refuse it (a meds use won't give up
+        /// the hands). Food/drink: the cigarette is put out and the item used after; meds: it goes to the lips first (SwitchToArmed) and
+        /// the meds follow (PendingUse). True when it is handled so (this use is held back for now).</summary>
+        private static bool WhileSmokingInHands(Player player, Item item, bool meds, Callback<IMedsController> callback)
+        {
+            if (player == null || !player.IsYourPlayer || item == null || !SmokingFreedom.Smoking(player))
+            {
+                return false;
+            }
+
+            var armed = ArmedSmoke.Current;
+            if (armed != null && armed.Owns(player) && armed.HasCigarette)
+            {
+                return false;           // (the lips have it already, the hands only lowering: the armed rules apply)
+            }
+
+            var live = SmokeEvents.Live;
+            if (live == null || !ReferenceEquals(live.Owner, player) || live.Controller == null || live.HandedOff)
+            {
+                return false;
+            }
+
+            var name = item.ShortName.Localized();
+            string lipsWhy = null;
+            if (meds && live.SmokingNow)
+            {
+                lipsWhy = live.SwitchToArmed();
+                if (lipsWhy == null)
+                {
+                    PendingUse.Begin(player, item, true);
+                    SmokerPlugin.Log.LogInfo($"Smoker: {name} used while smoking: the cigarette to the lips first");
+                    callback?.Invoke(new Result<IMedsController>(null, "smoking: to the lips first"));
+                    return true;
+                }
+            }
+
+            PendingUse.Begin(player, item, false);
+            SmokerPlugin.Log.LogInfo($"Smoker: {name} used while smoking: the cigarette put out first{(lipsWhy != null ? $" (not to the lips: {lipsWhy})" : "")}");
+            live.Controller.Remove();         // (PutOutPatch: tossed, as a click does)
+            callback?.Invoke(new Result<IMedsController>(null, "smoking: put out first"));
             return true;
         }
 
