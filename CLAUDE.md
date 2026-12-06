@@ -40,7 +40,7 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~16:50, home PC). CLIENT 37 BUILT, NOT INSTALLED. INSTALLED CLIENT 36 IS BROKEN (Smoker unpatched)
+## LEAVING OFF HERE (2026-12-06 ~16:50, home PC). CLIENT 37 INSTALLED on Joel's word (ec8a9f6a, patchcheck bad 0), NOT YET RUN. Backup of the broken client 36 = .work/pass22/installed-client36; last working = installed-client34 (b658d15f)
 Joel (client 36): custom packs showed base icons after a flea visit, then "the animations broke - it reverted back to the beef jerky".
 Cause (Player.log, not LogOutput): ArgumentException "Undefined target method for patch method ... SmokingPickupPatch::Postfix" in
 Harmony.PatchAll from SmokerPlugin.Awake: MedsController doesn't DECLARE SupportPickup (AbstractHandsController does). PatchAll aborted,
