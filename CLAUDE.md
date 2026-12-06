@@ -40,7 +40,29 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~09:50, home PC). CLIENT 23 INSTALLED (client 2526b6a6, bundle 8a72fd76), CONFIRMED IN GAME by Joel (~10:30): no first-smoke spike (setup 39 ms + worst frame 69 ms, was 304 + 762), cigarette visible after weapon up. Warm-up: 5.1 s, longest step 169 ms at raid start (the bundle finish), 8 pack kinds. Rollback: H:/SPTMods/_backups/smoker-installed-before-client23-2026-12-06 (client a0227267)
+## LEAVING OFF HERE (2026-12-06 afternoon, home PC). CLIENT 24 BUILT, NOT INSTALLED (install only on Joel's word)
+Client 24 = .work/pass21/client24/Smoker.Client.dll (3,762,176, sha256 b3970e34), from ca00cb7. Bundle unchanged (build 22, 8a72fd76),
+now ALSO the committed unity/Build/smoker.bundle (it was still build 15: a pack or plain build would have shipped it). Tests 320/320.
+1. OVERALL TAB (Joel: "the character model does nothing" smoking unarmed). Cause: EFT.UI.PlayerModelLoader builds its own menu body
+   (menuplayer.bundle, MenuPlayerPoser: own Animator + LimbIK to the item prefab's IK markers) and CreateWeapon makes a fresh copy of
+   ItemInHands = the pack's snack prefab: never dressed (HandsSetup only runs on MedsController.Setup) and it plays "PATROL", which the
+   snack controller lacks. Fix: Hands/PreviewPatch.cs (postfix CreateWeapon, prefix Clear) -> HandsSetup.DressPreview (Restore, then
+   the ThirdPerson look: cigarette on the right marker, same brand/wear/golden, snack sounds muted, original controller, ThirdPerson=1)
+   + Smoking/PreviewSmoke.cs (each frame: live burn CopyTo, coal, shown/hidden; at each live drag CrossFade "Hands.USE"; exhale from the
+   menu head along the body's facing). Reads SmokeEvents.Preview.cs only (Draws/Exhales counters etc.). UndressPreview before Clear
+   (the prefab returns to the pool the real hands use); BeforeSetup ends any preview driver on real hands. Representation, not sync:
+   first-person clips can't drive the menu body; drags line up. Armed: the item in hands is the weapon, the preview is untouched.
+   NOT RUN IN GAME. Debug log line: "Overall tab: the character smokes along (...)".
+2. Perf/cleanup: warm-up logs its longest step's name; per-gesture armed Note behind diagnostics; energy-drain patch no closure per
+   tick; CigaretteBurn.CopyTo also carries _wasDrawing (IL test found it). SmokerCreator (local c113e0e): DLL capability checks
+   memoized (2.46 ms + 7.6 MB/validation -> 0.06 ms + 0), image cache LRU 48.
+3. Tests: tests/Smoker.Tests/IlNames.cs reads the client DLL's IL by name (no dependency loading); PreviewTests: preview never calls
+   SmokeAudio/health/use/pack/switch code nor writes outside itself; CopyTo carries every field Reset/Update/TapAsh write.
+GAME TEST: Overall tab while smoking unarmed (cigarette in hand, lit as yours, raises to mouth at your drags, breath; close/reopen;
+finish/cancel with the tab open; then a normal smoke and an armed smoke after it (pooled prefab clean); no snack sounds; ModProfiler F11
+for Smoker's per-frame cost if wanted.
+
+## EARLIER (2026-12-06 ~09:50, home PC). CLIENT 23 INSTALLED (client 2526b6a6, bundle 8a72fd76), CONFIRMED IN GAME by Joel (~10:30): no first-smoke spike (setup 39 ms + worst frame 69 ms, was 304 + 762), cigarette visible after weapon up. Warm-up: 5.1 s, longest step 169 ms at raid start (the bundle finish), 8 pack kinds. Rollback: H:/SPTMods/_backups/smoker-installed-before-client23-2026-12-06 (client a0227267)
 Joel's build 22 test (09:30): (1) shielded flame FIXED (confirmed). (2) toggle works, BUT after a weapon-up switch the cigarette was
 invisible in the lips while its tip smoke went on; seen again when inspected (in the hand). (3) a large lag spike on the first smoke of a raid.
 CAUSES + FIXES (client only; bundle 22 unchanged):
