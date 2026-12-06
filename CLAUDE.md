@@ -40,17 +40,39 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~17:10, home PC). CLIENT 37 INSTALLED (ec8a9f6a) and CONFIRMED IN GAME by Joel ("works great!"; logs clean, take/use/door paths fired). Backup of the broken client 36 = .work/pass22/installed-client36; last working = installed-client34 (b658d15f)
-Joel (client 36): custom packs showed base icons after a flea visit, then "the animations broke - it reverted back to the beef jerky".
-Cause (Player.log, not LogOutput): ArgumentException "Undefined target method for patch method ... SmokingPickupPatch::Postfix" in
-Harmony.PatchAll from SmokerPlugin.Awake: MedsController doesn't DECLARE SupportPickup (AbstractHandsController does). PatchAll aborted,
-so nearly no Smoker patch was applied (no pack art on icons, snack animations, nothing in raid logs).
-Client 37 (3782656, sha256 ec8a9f6a): SupportPickup patched on AbstractHandsController (MedsController only); SmokerPlugin.PatchEach applies
-each patch class in its own try/catch (LogError + continue). Tests 320/320.
-RULE: before any install run tools/patchcheck on the built DLL:
-  dotnet run --project tools/patchcheck -- <Smoker.Client.dll> H:/SPT4.1.X/EscapeFromTarkov_Data/Managed H:/SPT4.1.X/BepInEx/core
-  must print "bad 0" (client 37: ok 26, bad 0; client 36: bad 1). TargetMethods-based patches are skipped by it (runtime).
-After install, check Player.log for "Smoker" exceptions on the first launch.
+## LEAVING OFF HERE (2026-12-06 ~17:15, home PC). CLIENT 37 INSTALLED + CONFIRMED IN GAME ("works great!"). PUSHED to smoker main.
+Installed in H:\SPT4.1.X\BepInEx\plugins\Smoker: client ec8a9f6a (.work/pass22/client37) + bundle 8a72fd76 (build 22, unchanged) + server
+unchanged. Backups of every earlier client this round: .work/pass22/installed-clientNN (24..36; 36 is the BROKEN one).
+
+What this round (clients 25-37, 2026-12-06) added, all confirmed in game by 37 unless marked:
+- Overall tab (Hands/PreviewPatch.cs, PreviewWait.cs, Smoking/PreviewSmoke.cs, PreviewLips.cs, Armed/ArmedSmoke.Preview.cs):
+  unarmed: the menu's CreateWeapon gives a food item's LOOT model, so we build the pack's hands prefab (CreateItemUsablePrefab) and
+  dress it; the menu body has no meds states, so PreviewHandsPatch (MenuPlayerPoser.LateUpdate prefix) places the IK markers: rest
+  hold at the chest, drag = hand moved (never turned: HoldPosition is 12 cm off the marker) so the filter sits in the lips, cigarette
+  eased from fingers to lips. Weapon up: PreviewLips puts a copy of the armed cigarette at the menu body's mouth. Both follow the head
+  (head->body turn taken at the first frame). Lip/mouth offsets are estimates: tune from Joel's close-ups if he asks.
+- Weapon down (armed -> hands): the press cuts the gesture short (Abort, cigarette back in the lips); the pickup uses a random drag
+  (never the last), entered 0.12 before its lips point; the lips cigarette is eased into the hidden hand one from 6 cm (PullToward),
+  taken at 12 mm or the drag's nearest approach. Joel called it "a bit clunky" before the last two changes: ask again.
+- Weapon up (hands -> armed): HurryToDrag jumps to the drag's learned lips point (LipsAt, from where draws start; 0.3 guessed),
+  the hands lower at 1.8x after the takeover (_fastLower).
+- Armed: weapon inspect (LookWatch) and opening the inventory put a looked-at cigarette back in the lips instead of dropping it.
+  Meds allowed with an armed cigarette in the lips; food/drink makes it fall (DropToEat, "You spit out your cigarette.").
+- Smoking with the pack in the hands (Hands/SmokingFreedom.cs): interactions allowed (MedsController.CanInteract), "Take" offered
+  (AbstractHandsController.SupportPickup for MedsController), the body's interaction animation played (SetInteractInHands bypass:
+  the door push / take frees the left arm through LEFT_HAND_WEIGHT), grip doors also lerp the hand (DoorReachPatch), stand up from
+  prone (CanStandAt), items used (ApplyItem prefix: ReadyToApplyItem refuses any item while the smoke's meds effect runs; food puts
+  the cigarette out, meds take it to the lips first, PendingUse retries ApplyItem every 0.2 s, 8 s cap).
+- Startup safety: SmokerPlugin.PatchEach applies each patch class in its own try/catch (client 36's single bad target made PatchAll
+  abort: packs went back to beef jerky and base icons). RULE: run tools/patchcheck on the built DLL before every install, it must say
+  "bad 0"; after an install check Player.log (not LogOutput.log) for Smoker exceptions on the first launch.
+- Diagnostics added (log lines): weapon up/down switch steps, unseen frames around the take, Overall tab dressed / not dressed + why,
+  item use while smoking, interaction animation while smoking.
+
+Install routine this round: Joel says "install"; hard-check EFT AND SPT.Server closed (an install was refused once for the server),
+back up the installed client to .work/pass22/installed-clientNN, copy, compare sha256. Joel asked to batch: build everything he
+reported, then one install.
+OPEN: weapon-down switch feel (ask Joel what is still clunky; a video beats a 4th theory); Overall tab lip placement (unverified close up).
 
 ## EARLIER: LEAVING OFF HERE (2026-12-06 ~16:30, home PC). CLIENT 36 INSTALLED on Joel's word (ded45ab2, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client34 (b658d15f)
 Joel: "i should be able to take items or use them if im smoking while not armed". Why "Use" never reached Proceed: ReadyToApplyItem
