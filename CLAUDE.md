@@ -40,7 +40,7 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~15:00, home PC). CLIENT 32 BUILT, NOT INSTALLED (client 31 installed)
+## LEAVING OFF HERE (2026-12-06 ~15:00, home PC). CLIENT 32 INSTALLED on Joel's word (c26abb01, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client31 (402e1b24)
 Joel (client 31): armed Overall cigarette floats when the head turns, not on the lips; unarmed Overall "completely bugged out"
 (arms knotted at a drag); weapon up -> down "a bit clunky still, lets refine" (asked for a video); prone: should be able to get up
 while smoking; doors: should open while smoking.
