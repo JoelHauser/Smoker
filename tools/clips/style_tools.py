@@ -1210,6 +1210,14 @@ class Tools(Classic):
         U_WIND, U_PEAK, U_SHUT = 0.25, 0.45, 0.48
         close = frames(T_close0, E)
         sm = lambda x: x * x * (3 - 2 * x)
+        close_thumb = None
+        if ZIBBO_PHOTO:
+            # the photo grip's lit rest is on the case's top: the closing lid swept 4.5-6.9 mm through the thumb's tip (build 19 frame_check,
+            # 8.4-9.2 s). While the wrist snaps it shut the thumb eases off the top, relaxed beside the case (lab: 24 mm clear of the lid at
+            # every angle of its close)
+            with self.easy_thumb():
+                off = self.touch(l_away, pose_a, "zibbo", {}, (-0.006, side * hy, 0.010), (0, side, 0), "zibbo photo close", clear=True)
+            close_thumb = (off.curls[1], off.thumb_y)
         for k, t in enumerate(close):
             u = k / (len(close) - 1)
             if u <= U_WIND:
@@ -1219,7 +1227,10 @@ class Tools(Classic):
             else:
                 deg = SNAP * (1.0 - sm((u - U_PEAK) / (1.0 - U_PEAK)))
             h_s = self.snap(l_away, pose_a, (0.0, 0.0, 0.012), (0.0, 1.0, 0.0), deg)
-            thumb.append((t, with_(rest_at(h_s, self.tool_pose(h_s, grip)), curls={1: rest.curls[1]}, thumb_y=rest.thumb_y), same))
+            if close_thumb is not None:
+                thumb.append((t, with_(h_s, curls={1: close_thumb[0]}, thumb_y=close_thumb[1]), same))
+            else:
+                thumb.append((t, with_(rest_at(h_s, self.tool_pose(h_s, grip)), curls={1: rest.curls[1]}, thumb_y=rest.thumb_y), same))
             lid[t] = OPEN if u <= 0.3 else OPEN * (1.0 - ease(min(1.0, (u - 0.3) / (U_SHUT - 0.3)), "in"))
         lid[E] = 0.0
         T_slam = T_close0 + (E - T_close0) * U_SHUT
