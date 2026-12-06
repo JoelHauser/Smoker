@@ -39,7 +39,13 @@ namespace Smoker.Client
             }
             var resource = pack.FoodDrinkComponent;
             var live = SmokeEvents.Live;
-            PackRefund.Started(pack, resource.HpPercent, live != null && live.Controller != null && ReferenceEquals(live.Controller.Item, pack));
+            var resume = SmokeSwitch.IsResume(pack);
+            if (resume)
+            {
+                SmokeSwitch.Pending.Started = true;
+            }
+
+            PackRefund.Started(pack, resource.HpPercent, live != null && live.Controller != null && ReferenceEquals(live.Controller.Item, pack), resume);
             if (resource.MaxResource > 0f && resource.HpPercent > 0f)
             {
                 amount = OneCigarette(resource.HpPercent, resource.MaxResource);
@@ -167,6 +173,13 @@ namespace Smoker.Client
             var n = food.FoodDrinkComponent != null ? food.FoodDrinkComponent.MaxResource : 0f;
             if (n <= 0f)
             {
+                return;
+            }
+
+            // the armed cigarette smoked on with the weapon down (SmokeSwitch): what was left of it, plus the hands coming up for it
+            if (ReferenceEquals(SmokePatch.Starting, food) && SmokeSwitch.IsResume(food))
+            {
+                __result = (SmokeSwitch.Pending.Seconds + SmokeEvents.ResumeRaiseSeconds) * n;
                 return;
             }
 

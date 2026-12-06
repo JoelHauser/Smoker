@@ -115,6 +115,16 @@ speed, what the wrist's turn adds at the cigarette, and the fingers' push.
 - A shot puts the cigarette back in the lips; only a reload, the inventory, a door or another weapon drops it. Putting it out: use a
   pack again, or the F12 key (`CancelByPlayer`).
 
+## Switching mid-smoke (2026-12-06, SmokeSwitch)
+
+The "Toggle smoking mode" key changes the lit cigarette over too. Weapon up: before the light-up's handoff, the smoke becomes armed and
+hands over there (no side move: the lips take it to the corner afterwards, ArmedSide.ToSide); while smoking, at the next drag with the
+cigarette within 12 mm of where the lips held it (`SmokeEvents.StepSwitchArmed`), through the same takeover as the handoff. Weapon down:
+the pack is used again as a "resume" (`ArmedSmoke.RequestLower`, after the left hand is home): no light-up, the smoking clip is entered on
+a drag from the off-screen pose, the armed cigarette eased to the middle of the lips, and the drag's hand takes it there (burn and look
+moved over, `GiveToHands`). That use lasts the burn left + 1.5 s, and counts as interrupted at its residue (no second cigarette, no
+effects twice). Needs a pack on the body. Not seen in game yet.
+
 ## Not done / not known (prototype)
 
 - The elbow's path and whether the IK reaches the lips from every weapon pose have only been seen with a few weapons.

@@ -200,7 +200,7 @@ namespace Smoker.Client
         /// <summary>SmokeEvents at SmokerHandoff (armed smoke): take the cigarette over. False when anything is missing:
         /// the smoke then goes on the normal way.</summary>
         public static bool Start(Player player, Transform held, CigaretteBurn burn, Transform head, Material particles,
-            float seconds, int grip)
+            float seconds, int grip, bool toSide = false)
         {
             if (Current != null || player == null || held == null || burn == null || head == null || player.PlayerBones == null ||
                 player.PlayerBones.LeftPalm == null)
@@ -272,6 +272,12 @@ namespace Smoker.Client
             // comes back to move it (2026-12-04).
             s._homePos = s._lipsPos;
             s._homeRot = s._lipsRot;
+            if (toSide && drawn)
+            {
+                // (weapon up asked for mid-smoke, SmokeSwitch: that light-up, or the drag the hand was in, left it in the middle of the
+                // mouth; the lips take it to the corner the armed light-up would have left it at)
+                ArmedSide.ToSide(ref s._homePos, ref s._homeRot);
+            }
             // (Joel 2026-12-04, screenshot: "cig needs to be angled more". The light-up can only turn it 10 deg: the right arm is out of reach
             // past that (ArmedSide). The rest is done by the lips once that hand has let go: turned about where the lips hold it, the filter end
             // staying in the mouth, away from the weapon.)
@@ -286,12 +292,13 @@ namespace Smoker.Client
             s._lipsFromPos = drawn ? drawnAt : s._lipsPos;
             s._lipsFromRot = drawn ? drawnRot : s._lipsRot;
             s._lipsEase = drawn && s._freelookAtTakeover > 0.5f ? 0f : 1f;
-            if (drawn && extra > 0.1f)
+            if (drawn && (extra > 0.1f || toSide))
             {
                 s._lipsEaseSeconds = 0.9f;
                 s._lipsEase = -0.3f;            // (about 0.27 s still: the fingers are off it first)
             }
-            s._grip = Mathf.Clamp(grip, 0, SessionGrip.Count - 1);
+            // (a V cigarette gone armed mid-smoke: armed smoking has no V grip, the left hand takes it in the pinch, as HandsSetup does)
+            s._grip = Mathf.Clamp(toSide && grip == 0 ? 1 : grip, 0, SessionGrip.Count - 1);
             var now = Time.time;
             s._endsAt = now + Mathf.Max(8f, seconds);
             s._schedule = new ArmedSchedule(() => UnityEngine.Random.value, seconds);
@@ -301,7 +308,7 @@ namespace Smoker.Client
             s._lastCigPos = s._cig.position;
             Current = s;
             _planned = null;
-            s.Note($"took the cigarette over: {s._burn?.Describe() ?? "no burn"}; burns {seconds:0.0}s; grip {s._grip}, in the lips at " +
+            s.Note($"took the cigarette over{(toSide ? " (weapon up, mid-smoke)" : "")}: {s._burn?.Describe() ?? "no burn"}; burns {seconds:0.0}s; grip {s._grip}, in the lips at " +
                    $"{Cm(s._lipsPos)} (from the camera), size {s._cig.localScale.z:0.000}");
             return true;
         }
@@ -532,6 +539,12 @@ namespace Smoker.Client
             else if (_phase == ArmedPhase.Home && !free)
             {
                 Abort(why, true);           // already on its way back: just sooner
+            }
+
+            if (_phase == ArmedPhase.None && (_lowerWanted || _lowering))
+            {
+                StepLower(now);
+                return;
             }
 
             if (_phase == ArmedPhase.None)
@@ -1729,6 +1742,134 @@ namespace Smoker.Client
             }
 
             return null;
+        }
+
+        // --- weapon down mid-smoke (the mode toggle key: SmokeSwitch) ------------------------------------------------
+        private const float MinLowerSeconds = 8f;      // less left than this: not worth the hands coming up for it
+        private const float LowerGiveUp = 9f;          // the hands never came for it (the game refused the pack, or never spawned them)
+        private bool _lowerWanted;                     // asked while the left hand was out: done once it is back on the weapon
+        private bool _lowering;                        // the pack's use is under way: no gestures, it stays in the lips till the hands take it
+        private float _loweringAt;
+
+        /// <summary>Going to smoke the rest with the weapon down (or waiting to).</summary>
+        public bool Lowering => _lowering || _lowerWanted;
+
+        /// <summary>Where the cigarette is drawn (world): the ordinary smoke's hand takes it there.</summary>
+        public Vector3 CigarettePosition => _cig != null ? _cig.position : Vector3.zero;
+
+        /// <summary>The toggle key, weapon down: the hands come up and take this cigarette from the lips, and it is smoked the ordinary way
+        /// to its end (no second cigarette, its effects once). Null when it goes ahead, now or once the left hand is back on the
+        /// weapon; otherwise why not.</summary>
+        public string RequestLower()
+        {
+            if (_lowering || _lowerWanted)
+            {
+                return null;
+            }
+
+            if (_cig == null || _discarded || _discardDue || _cancelled)
+            {
+                return "it's on its way out";
+            }
+
+            if (_endsAt - Time.time < MinLowerSeconds)
+            {
+                return "it's almost finished";
+            }
+
+            if (_phase != ArmedPhase.None)
+            {
+                _lowerWanted = true;
+                Note("weapon down asked for: once the hand is back on the weapon");
+                return null;
+            }
+
+            return Lower();
+        }
+
+        private string Lower()
+        {
+            _lowerWanted = false;
+            if (_cig == null || _discarded || _discardDue || _cancelled || _endsAt - Time.time < MinLowerSeconds)
+            {
+                return "it's almost finished";
+            }
+
+            var why = SmokeSwitch.BeginResume(_player, this, _endsAt - Time.time, _grip);
+            if (why != null)
+            {
+                Note($"weapon down: not now ({why})");
+                return why;
+            }
+
+            _lowering = true;
+            _loweringAt = Time.time;
+            Note($"weapon down: the hands come up for it ({_endsAt - Time.time:0.0}s of it left)");
+            return null;
+        }
+
+        private void StepLower(float now)
+        {
+            if (_lowerWanted)
+            {
+                var why = Lower();
+                if (why != null)
+                {
+                    SmokeStart.Say($"Weapon stays up: {why}.", false);
+                }
+
+                return;
+            }
+
+            if (now - _loweringAt > LowerGiveUp)
+            {
+                _lowering = false;
+                SmokeSwitch.Clear(this);
+                _nextGestureAt = now + 2f;
+                Note("weapon down: the hands never came for it; it stays in the lips, armed");
+                SmokeStart.Say("Couldn't lower the weapon: still smoking with it up.", false);
+            }
+        }
+
+        /// <summary>The hands are coming for it: the lips move it back to the middle of the mouth, where the ordinary smoke's hand takes it
+        /// (the armed corner and the extra angle undone).</summary>
+        public void ToCentre()
+        {
+            var extra = SmokerPlugin.ArmedAngle != null ? SmokerPlugin.ArmedAngle.Value : 0f;
+            var pos = _homePos;
+            var rot = _homeRot;
+            if (extra > 0.1f)
+            {
+                var pivot = pos + rot * new Vector3(0f, 0f, LipDepth);
+                rot = Quaternion.AngleAxis(extra, Vector3.up) * rot;
+                pos = pivot - rot * new Vector3(0f, 0f, LipDepth);
+            }
+
+            ArmedSide.FromSide(ref pos, ref rot);
+            _lipsFromPos = _lipsPos;
+            _lipsFromRot = _lipsRot;
+            _homePos = pos;
+            _homeRot = rot;
+            _lipsEase = 0f;
+            _lipsEaseSeconds = 0.7f;
+        }
+
+        /// <summary>The ordinary smoke's hand has it: its look and burn go onto the hands' cigarette and this session ends, nothing
+        /// thrown. Null if there is nothing left to give.</summary>
+        public CigaretteBurn GiveToHands(Transform cigarette)
+        {
+            if (_cig == null || cigarette == null)
+            {
+                return null;
+            }
+
+            CigaretteBurn.CopyLook(_cig, cigarette);
+            var burn = _burn != null ? _burn.MoveTo(cigarette) : null;
+            _burn = null;
+            _lowering = false;
+            Note($"weapon down: the hand has it ({burn?.Describe() ?? "no burn"})");
+            End();
+            return burn;
         }
 
         // --- the end ----------------------------------------------------------------------------------------------

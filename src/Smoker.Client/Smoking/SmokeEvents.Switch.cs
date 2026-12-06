@@ -1,0 +1,345 @@
+using System;
+using System.Collections.Generic;
+using EFT.HealthSystem;
+using EFT.InventoryLogic;
+using UnityEngine;
+
+namespace Smoker.Client
+{
+    /// <summary>The mode toggle key mid-smoke (SmokeSwitch), the hands' side of it.
+    /// Weapon up: in the light-up before its handoff, this smoke simply becomes armed (the light-up stays in the middle of the mouth; the
+    /// lips take the cigarette to the armed corner after the handoff). Past it, at the next drag that has the cigarette at the lips: the same
+    /// takeover as the light-up's handoff, from the smoking clip.
+    /// Weapon down (a resume: the pack used again for an armed cigarette): no light-up. The smoking clip is entered on a drag straight from
+    /// the off-screen pose, the hands' own cigarette hidden; the armed one is eased to the middle of the lips, and when the drag's hand
+    /// reaches it the burn and look move onto the hands' cigarette and the armed session ends.</summary>
+    internal sealed partial class SmokeEvents
+    {
+        /// <summary>The hands coming up for the armed cigarette, on top of the rest of its burn (SmokeDurationPatch).</summary>
+        public const float ResumeRaiseSeconds = 1.5f;
+        private const float ResumeBlend = 0.45f;          // real seconds from the off-screen pose into the drag
+        private const float ResumeLongest = 4f;           // the hand never came within reach: it takes it where it is
+        private const float LipsNear = 0.012f;            // the drag's cigarette this close to its place in the lips: there
+        private const float SwitchArmedLongest = 25f;     // no drag came that near: a looser test from then on
+
+        /// <summary>This smoke is an armed cigarette smoked on with the weapon down (HandsSetup), or null.</summary>
+        public SmokeSwitch.Resume Resume;
+        private int _resumeStep;                          // 0 entering the smoke, 1 the hand on its way to the lips, 2 done
+        private float _resumeAt;
+        private bool _resumeZeroed;
+        private readonly List<Renderer> _hiddenForResume = new List<Renderer>();
+
+        private bool _armedBySwitch;                      // armed by the toggle mid-smoke: no side move in the light-up, the lips do it
+        private bool _switchArmed;                        // weapon up asked for while smoking: at the next drag at the lips
+        private float _switchAskedAt;
+        private bool _lipsKnown;
+        private Vector3 _lipsInHead;                      // where the lips held it at the handoff (camera axes, true metres)
+
+        /// <summary>The light-up moves to the side of the mouth (armed from its start).</summary>
+        private bool SideArmed => Armed && !_armedBySwitch;
+
+        /// <summary>The hands haven't taken the armed cigarette yet: nothing of the hands' own one burns or shows.</summary>
+        private bool ResumeWaiting => Resume != null && _resumeStep < 2;
+
+        /// <summary>A smoke in the hands that could still change over.</summary>
+        public bool SmokingNow => _open && isActiveAndEnabled && !_ending && !_handedOff && !_released && Cigarette != null;
+
+        private void BeginSwitch()
+        {
+            ShowResumeHidden();
+            _resumeStep = 0;
+            _resumeAt = -1f;
+            _resumeZeroed = false;
+            _armedBySwitch = false;
+            _switchArmed = false;
+            _lipsKnown = false;
+            if (Resume != null)
+            {
+                _handoffPassed = true;          // (no light-up: its cancel paths and its burn budget don't apply)
+                _cigOut = true;
+                SmokerPlugin.Log.LogInfo($"Smoker: weapon down: the hands come up for the armed cigarette ({Resume.Seconds:0.0}s of it left, grip {Grip})");
+            }
+        }
+
+        private void RememberLips()
+        {
+            if (Cigarette != null && TrueLength.DrawnInHead(Cigarette, out var pos, out _))
+            {
+                _lipsInHead = pos;
+                _lipsKnown = true;
+            }
+        }
+
+        /// <summary>The toggle key, weapon up. Null when it goes ahead (now or at the next drag), else why not.</summary>
+        internal string SwitchToArmed()
+        {
+            if (Armed || _switchArmed)
+            {
+                return null;
+            }
+
+            if (ResumeWaiting)
+            {
+                return "the hands are still taking it";
+            }
+
+            if (!SmokingNow || _cancel != CancelStep.None || PlayingDiscard() || Owner == null || _animator == null)
+            {
+                return "it's on its way out";
+            }
+
+            var gun = Owner.LastEquippedWeaponOrKnifeItem as Weapon;
+            if (gun == null || !Owner.IsItemCanBeEquipped(gun))
+            {
+                return "no gun to bring up";
+            }
+
+            var mc = Owner.MovementContext;
+            if (mc != null && (mc.LeftStanceEnabled || mc.IsInMountedState))
+            {
+                return "the weapon can't stay up like this";
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            if (state.fullPathHash == LightState && !_handoffPassed)
+            {
+                Armed = true;
+                _armedBySwitch = true;
+                SmokerPlugin.Log.LogInfo("Smoker: weapon up asked for in the light-up: armed from its handoff");
+                return null;
+            }
+
+            if (_lastLeftAt >= 0f && SecondsLeft() - Lead() < 8f)
+            {
+                return "it's almost finished";
+            }
+
+            _switchArmed = true;
+            _switchAskedAt = Time.time;
+            SmokerPlugin.Log.LogInfo("Smoker: weapon up asked for while smoking: at the next drag with the cigarette at the lips");
+            return null;
+        }
+
+        private void StepSwitch()
+        {
+            try
+            {
+                if (Resume != null && _resumeStep < 2)
+                {
+                    StepResume();
+                }
+                else if (_switchArmed)
+                {
+                    StepSwitchArmed();
+                }
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogWarning($"Smoker: changing over mid-smoke failed: {ex}");
+                _switchArmed = false;
+                if (ResumeWaiting)
+                {
+                    _resumeStep = 2;
+                    ShowResumeHidden();
+                    SmokeSwitch.Done();
+                }
+            }
+        }
+
+        // --- weapon up, mid-smoke --------------------------------------------------------------------------------------------
+        private void StepSwitchArmed()
+        {
+            if (_handedOff || _ending || _released || _cancel != CancelStep.None || PlayingDiscard() || Cigarette == null)
+            {
+                _switchArmed = false;
+                return;
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            if (state.fullPathHash != UseState || _animator.IsInTransition(HandsLayer) || _current < 0 || _segments == null || !_segments[_current].Drag)
+            {
+                return;
+            }
+
+            if (!TrueLength.DrawnInHead(Cigarette, out var pos, out _))
+            {
+                return;
+            }
+
+            var mouth = _lipsKnown ? _lipsInHead : (Vector3)ArmedSide.Mouth;
+            var near = _lipsKnown && Time.time - _switchAskedAt < SwitchArmedLongest ? LipsNear : 0.03f;
+            if (Vector3.Distance(pos, mouth) > near)
+            {
+                return;
+            }
+
+            var med = UseEffect();
+            if (med == null || med.State != EEffectState.Started)
+            {
+                return;
+            }
+
+            _switchArmed = false;
+            _armedBySwitch = true;
+            Armed = true;
+            var seconds = Mathf.Max(6f, SecondsLeft() - (DiscardLeadClip - DiscardReleaseClip) / Mathf.Max(_speed, 0.1f));
+            if (!TakeOverArmed(med, seconds, AbortState, "weapon up mid-smoke: the cigarette stays in the lips, the weapon comes back"))
+            {
+                Armed = false;
+                _armedBySwitch = false;
+                SmokeStart.Say("Couldn't bring the weapon up: still smoking with both hands.", false);
+            }
+        }
+
+        // --- weapon down: the hands take the armed cigarette ----------------------------------------------------------------
+        private void StepResume()
+        {
+            var med = UseEffect();
+            if (med != null && !_resumeZeroed)
+            {
+                // (no energy or water from this use: the cigarette gave its own when it went armed)
+                med._energyPoints = 0f;
+                med._hydrationPoints = 0f;
+                _resumeZeroed = true;
+            }
+
+            var from = Resume.From;
+            if (from == null || !ReferenceEquals(ArmedSmoke.Current, from) || !from.HasCigarette)
+            {
+                // (it fell meanwhile: a covered mouth, death) nothing to take: the hands go down again
+                SmokerPlugin.Log.LogInfo("Smoker: weapon down: the armed cigarette is gone, the hands go down");
+                _resumeStep = 2;
+                SmokeSwitch.Done();
+                _released = true;
+                Cancel(_animator.GetCurrentAnimatorStateInfo(HandsLayer).fullPathHash == UseState ? AbortState : AbortLightState, "the cigarette is gone");
+                Controller?.Remove();
+                return;
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            if (_resumeStep == 0)
+            {
+                if (state.fullPathHash != LightState || _animator.IsInTransition(HandsLayer))
+                {
+                    return;
+                }
+
+                HideForResume();
+                var clip = ClipLibrary.Get(SmokeClipName);
+                if (_segments == null && clip != null)
+                {
+                    foreach (var e in clip.events)
+                    {
+                        if (e.functionName == nameof(SmokerSegment))
+                        {
+                            ParseSegments(e.stringParameter);
+                            break;
+                        }
+                    }
+                }
+
+                var drag = PickResumeDrag();
+                var total = _segments != null && _segments.Length > 0 ? _segments[_segments.Length - 1].End : 0f;
+                _smokeEntered = true;
+                _prevIdle = false;
+                if (drag >= 0 && total > 0f)
+                {
+                    _current = drag;
+                    _lastDrag = _segments[drag].Name;
+                    _history.Add(_segments[drag].Name);
+                    _animator.CrossFade(UseState, ResumeBlend / Mathf.Max(state.length, 0.1f), HandsLayer, _segments[drag].Start / total);
+                }
+                else
+                {
+                    _smokeEntered = false;      // (no table: the smoke picks its first segment as after a light-up)
+                    _animator.CrossFade(UseState, ResumeBlend / Mathf.Max(state.length, 0.1f), HandsLayer, 0f);
+                }
+
+                from.ToCentre();
+                _resumeStep = 1;
+                _resumeAt = Time.time;
+                SmokerPlugin.Log.LogInfo($"Smoker: weapon down: into the smoke on {(drag >= 0 ? _segments[drag].Name : "its start")}");
+                return;
+            }
+
+            var since = Time.time - _resumeAt;
+            var d = Vector3.Distance(TrueLength.DrawnPosition(Cigarette), from.CigarettePosition);
+            if (!(since > ResumeBlend && d < 0.015f) && since < ResumeLongest)
+            {
+                return;
+            }
+
+            var burn = from.GiveToHands(Cigarette);
+            if (burn != null)
+            {
+                _burn = burn;
+            }
+
+            ShowResumeHidden();
+            _resumeStep = 2;
+            SmokeSwitch.Done();
+            RememberLips();
+            SmokerPlugin.Log.LogInfo($"Smoker: weapon down: the hand took it {d * 1000f:0} mm from where the lips held it, {since:0.00}s after the hands came");
+        }
+
+        /// <summary>A drag to come up on: the classic one if the library has it, else the first.</summary>
+        private int PickResumeDrag()
+        {
+            if (_segments == null)
+            {
+                return -1;
+            }
+
+            var first = -1;
+            for (var i = 0; i < _segments.Length; i++)
+            {
+                if (!_segments[i].Drag)
+                {
+                    continue;
+                }
+
+                if (string.Equals(_segments[i].Name, "Classic", StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+
+                if (first < 0)
+                {
+                    first = i;
+                }
+            }
+
+            return first;
+        }
+
+        private void HideForResume()
+        {
+            if (Cigarette == null || _hiddenForResume.Count > 0)
+            {
+                return;
+            }
+
+            foreach (var r in Cigarette.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.enabled)
+                {
+                    r.enabled = false;
+                    _hiddenForResume.Add(r);
+                }
+            }
+        }
+
+        private void ShowResumeHidden()
+        {
+            foreach (var r in _hiddenForResume)
+            {
+                if (r != null)
+                {
+                    r.enabled = true;
+                }
+            }
+
+            _hiddenForResume.Clear();
+        }
+    }
+}

@@ -100,6 +100,12 @@ namespace Smoker.Client
                 return !MouthBusy(__instance, callback);
             }
 
+            if (SmokeSwitch.IsResume(foodDrink))
+            {
+                // the armed cigarette going on with the weapon down (SmokeSwitch): it is that cigarette, not a new one
+                return true;
+            }
+
             var why = SmokeStart.Refusal(__instance, foodDrink);
             var armed = ArmedSmoke.Current;
             if (armed != null && armed.Owns(__instance) && !(why == null && armed.MakeWay()))

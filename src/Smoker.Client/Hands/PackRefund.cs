@@ -14,15 +14,18 @@ namespace Smoker.Client
         private static Item _pack;
         private static float _start;
         private static bool _inPack;
+        private static bool _resume;
 
         /// <summary>SmokePatch, as the game applies the pack: its resource before any of it is drained, the cigarette still in it. Only
         /// when our hands play this smoke (tracked: SmokeEvents says when the cigarette leaves the pack); the game's own snack animation
-        /// (no bundle) costs what the game says.</summary>
-        public static void Started(Item pack, float hpPercent, bool tracked)
+        /// (no bundle) costs what the game says. resume: an armed cigarette smoked on with the weapon down (SmokeSwitch): it was
+        /// counted at its own handoff, so this use costs nothing and gives no effects, however it ends.</summary>
+        public static void Started(Item pack, float hpPercent, bool tracked, bool resume = false)
         {
             _pack = pack;
             _start = hpPercent;
             _inPack = pack != null && tracked;
+            _resume = pack != null && resume;
         }
 
         /// <summary>The cigarette has left the pack (or the light-up has none: an old bundle), or the smoke is past its light-up: from here
@@ -53,8 +56,24 @@ namespace Smoker.Client
 
                 var food = __instance._foodDrink;
                 var inPack = _inPack;
+                var resume = _resume;
                 _pack = null;               // (one use, one residue)
                 _inPack = false;
+                _resume = false;
+                if (resume)
+                {
+                    // (the cigarette and its effects were given when it went armed: the pack keeps every one it has, and the use counts
+                    // as interrupted, so no stimulant, no energy drain and no "smoked" a second time: RaidTracker reads the same flag)
+                    __instance._interrupted = true;
+                    if (food != null && food.HpPercent < _start)
+                    {
+                        food.HpPercent = _start;
+                    }
+
+                    SmokerPlugin.Log.LogInfo("Smoker: weapon down: the rest of the armed cigarette, no second one taken");
+                    return;
+                }
+
                 if (food == null)
                 {
                     return;

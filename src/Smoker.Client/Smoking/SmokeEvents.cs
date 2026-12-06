@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Smoker.Client
 {
-    internal sealed class SmokeEvents : MonoBehaviour
+    internal sealed partial class SmokeEvents : MonoBehaviour
     {
         public Transform Lighter;
         public ParticleSystem Exhale;
@@ -138,6 +138,11 @@ namespace Smoker.Client
         /// "thump ... THUMP": its first plays softer; the pull's one clap is a full one.</summary>
         public void SmokerPackSound(int kind)
         {
+            if (ResumeWaiting)
+            {
+                return;                 // (weapon down mid-smoke: the light-up's first frames play on under the blend, with no pack)
+            }
+
             var at = Pack != null && Pack.Root != null ? Pack.Root : Lighter;
             switch (kind)
             {
@@ -580,6 +585,7 @@ namespace Smoker.Client
             _wasDrawing = false;
             ResetPuffs();
             _history.Clear();
+            BeginSwitch();
             // the effects are cosmetic: a failure here must never stop the smoke being set up (pass 5's first build
             // threw from a texture upload here and the animation never got swapped in)
             try
@@ -1860,7 +1866,7 @@ namespace Smoker.Client
 
         internal void MoveToSide()
         {
-            if (!_open || _suspended || _animator == null || Head == null || !Armed && _side.Weight <= 0f)
+            if (!_open || _suspended || _animator == null || Head == null || !SideArmed && _side.Weight <= 0f)
             {
                 return;
             }
@@ -1868,7 +1874,7 @@ namespace Smoker.Client
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
             var light = state.fullPathHash == LightState && !_animator.IsInTransition(HandsLayer);
             var seconds = light && _animator.GetCurrentAnimatorClipInfoCount(HandsLayer) > 0 ? state.normalizedTime * ClipSeconds() : -1f;
-            _side.Step(seconds, !Armed || state.fullPathHash == UseState, Time.deltaTime);
+            _side.Step(seconds, !SideArmed || state.fullPathHash == UseState, Time.deltaTime);
             _side.Apply(Head, FreeLook.Unturned(Owner, Head));
         }
 
@@ -1918,6 +1924,7 @@ namespace Smoker.Client
         public void SmokerHandoff()
         {
             _handoffPassed = true;
+            RememberLips();
             if (!Armed || _handedOff || _ending || !isActiveAndEnabled || Cigarette == null || _burn == null || Owner == null || _lipsTarget < 0.5f)
             {
                 return;
@@ -1935,10 +1942,16 @@ namespace Smoker.Client
                 return;
             }
 
-            var seconds = ArmedSeconds();
-            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, seconds, Grip))
+            TakeOverArmed(med, ArmedSeconds(), AbortLightState, "armed smoking: the cigarette stays in the lips, the weapon comes back");
+        }
+
+        /// <summary>The cigarette to ArmedSmoke, the hands lowered (abortState) and the use ended naturally right after: the light-up's handoff,
+        /// or a switch to the weapon up mid-smoke (SmokeSwitch). False when ArmedSmoke couldn't take it (the smoke goes on).</summary>
+        private bool TakeOverArmed(ActiveHealthController.MedEffect med, float seconds, int abortState, string why)
+        {
+            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, seconds, Grip, _armedBySwitch))
             {
-                return;
+                return false;
             }
 
             _handedOff = true;
@@ -1957,7 +1970,8 @@ namespace Smoker.Client
             // (the game waits another 0.6 s of its own after the use ends: MedsController.Drop; it runs while the hands go down)
             var lower = Mathf.Max(0.15f, LowerClip / Mathf.Max(_speed, 0.1f) + MidSegmentBlend + 0.15f - 0.6f);
             EndUseIn(med, lower);
-            Cancel(AbortLightState, "armed smoking: the cigarette stays in the lips, the weapon comes back");
+            Cancel(abortState, why);
+            return true;
         }
 
         /// <summary>Ends the running use naturally in `seconds` (MedEffect.AddWorkTime from now: not an interruption, so the
@@ -2014,7 +2028,7 @@ namespace Smoker.Client
         {
             // (handed over: the burn is the armed copy's. Going on here put the hidden one's char and ash back on screen, a second
             // set beside the copy, and burned it down too)
-            if (_burn == null || _handedOff)
+            if (_burn == null || _handedOff || ResumeWaiting)
             {
                 _lit = false;
                 return;
@@ -2501,6 +2515,7 @@ namespace Smoker.Client
             }
 
             KeepSmoking();
+            StepSwitch();
             Hear();
             var bodyUp = transform.TransformVector(BodyUp).normalized;
             try
