@@ -26,6 +26,7 @@ namespace Smoker.Client
         public SmokeSwitch.Resume Resume;
         private int _resumeStep;                          // 0 entering the smoke, 1 the hand on its way to the lips, 2 done
         private float _resumeAt;
+        private float _resumeBegan;
         private bool _resumeZeroed;
         private readonly List<Renderer> _hiddenForResume = new List<Renderer>();
 
@@ -49,6 +50,7 @@ namespace Smoker.Client
             ShowResumeHidden();
             _resumeStep = 0;
             _resumeAt = -1f;
+            _resumeBegan = Time.time;
             _resumeZeroed = false;
             _armedBySwitch = false;
             _switchArmed = false;
@@ -219,12 +221,14 @@ namespace Smoker.Client
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
             if (_resumeStep == 0)
             {
-                if (state.fullPathHash != LightState || _animator.IsInTransition(HandsLayer))
+                HideForResume();            // (from the first frame: the hands' own fresh cigarette never shows)
+                // the light-up's state as the hands spawn; anything else for a second (a state the game put first): into the smoke anyway
+                var waited = Time.time - _resumeBegan > 1f;
+                if (state.fullPathHash != LightState && !waited || _animator.IsInTransition(HandsLayer) && !waited)
                 {
                     return;
                 }
 
-                HideForResume();
                 var clip = ClipLibrary.Get(SmokeClipName);
                 if (_segments == null && clip != null)
                 {
