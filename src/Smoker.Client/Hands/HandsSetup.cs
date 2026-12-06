@@ -74,6 +74,13 @@ namespace Smoker.Client
                 var instance = prefab != null ? prefab._objectInstance : null;
                 var animator = instance != null ? instance.GetComponent<Animator>() : null;
                 var pack = SmokePatch.IsPack(item);
+                // (a pooled prefab the Overall tab's character last held: its preview driver never runs on real hands)
+                var preview = instance != null ? instance.GetComponent<PreviewSmoke>() : null;
+                if (preview != null && preview.enabled)
+                {
+                    preview.End();
+                }
+
                 if (animator == null)
                 {
                     if (pack)
@@ -363,6 +370,83 @@ namespace Smoker.Client
             smoke.Match = match;
             smoke.ParticleTemplate = PropKit.Particles;
             smoke.BeginSmoke();
+        }
+
+        /// <summary>The Overall tab's character (PlayerModelLoader.CreateWeapon) holding the pack being smoked: its own copy of the hands
+        /// prefab, on the menu body's ribcage, dressed as other players' smoke is (ThirdPerson: the cigarette in the right hand, the
+        /// game's third-person controller, which the menu body's IK follows) and kept to the smoke in your hands by PreviewSmoke. Anything
+        /// else (no smoke, another item) leaves the preview as the game made it. Returns whether it was dressed.</summary>
+        internal static bool DressPreview(WeaponPrefab prefab, Item item, Transform head, Transform facing, int layer)
+        {
+            var instance = prefab != null ? prefab._objectInstance : null;
+            var animator = instance != null ? instance.GetComponent<Animator>() : null;
+            var live = SmokeEvents.Live;
+            if (animator == null || item == null || !SmokePatch.IsPack(item) || live == null || live.Over || live.Controller == null ||
+                !ReferenceEquals(live.Controller.Item, item) || !ClipLibrary.Load())
+            {
+                return false;
+            }
+
+            var root = instance.transform;
+            var hand = Hierarchy.Find(root, RightMarker);
+            if (hand == null)
+            {
+                return false;
+            }
+
+            // a pooled prefab: whatever a past smoke (yours in first person, or another player's) left on it put back the way Restore
+            // does for any other use; then their drivers stay off on the preview
+            Restore(prefab, instance, animator, null);
+            var events = instance.GetComponent<SmokeEvents>();
+            if (events != null)
+            {
+                events.enabled = false;
+            }
+
+            var observed = instance.GetComponent<ObservedSmoke>();
+            if (observed != null)
+            {
+                observed.enabled = false;
+            }
+
+            var opaque = PropKit.Opaque;
+            var cigarette = Attach(instance, hand, PropKit.Cigarette, ObservedCigarette, false);
+            cigarette.localPosition = HoldPosition;
+            cigarette.localRotation = HoldRotation;
+            var variant = SmokerPlugin.ForceBrand.Value == BrandChoice.Auto ? Backend.VariantOf(item.TemplateId.ToString()) : null;
+            var wear = WearOf(live.Seed);
+            ToolLook.ApplyBrand(cigarette, Ignition.BrandOf(item, true), variant, opaque, wear);
+            ToolLook.ApplyGolden(cigarette, live.Golden, opaque, wear);
+            var exhale = Attach(instance, root, PropKit.Exhale, ObservedExhale, false);
+            Hierarchy.SetLayer(cigarette, layer);
+            Hierarchy.SetLayer(exhale, layer);
+            ShowSnack(instance, false);
+            if (prefab.AnimatorController != null)
+            {
+                Play(prefab, animator, prefab.AnimatorController, null);     // (the first-person override a past smoke left on it: the game's own)
+            }
+
+            var preview = instance.GetComponent<PreviewSmoke>() ?? instance.AddComponent<PreviewSmoke>();
+            preview.Begin(live, animator, cigarette, exhale.GetComponent<ParticleSystem>(), head, facing);
+            return true;
+        }
+
+        /// <summary>The preview's prefab going back to the pool (PlayerModelLoader.Clear): ours off it, the snack's look and controller back.</summary>
+        internal static void UndressPreview(WeaponPrefab prefab)
+        {
+            var instance = prefab != null ? prefab._objectInstance : null;
+            var preview = instance != null ? instance.GetComponent<PreviewSmoke>() : null;
+            if (preview == null)
+            {
+                return;
+            }
+
+            preview.End();
+            var animator = instance.GetComponent<Animator>();
+            if (animator != null)
+            {
+                Restore(prefab, instance, animator, null);
+            }
         }
 
         /// <summary>A pooled prefab we dressed, used for something else (or a smoke the props couldn't be built for): our
