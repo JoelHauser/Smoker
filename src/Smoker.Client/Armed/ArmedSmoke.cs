@@ -1481,6 +1481,16 @@ namespace Smoker.Client
                 _arm = at - back * (_palm.position - _head.position);
             }
 
+            _lipsWorld = _head.position + camera * at;
+            if (_pullTo != null && _pull > 0f)
+            {
+                // weapon down: the hand coming for it draws it into its fingers over the last centimetres (no jump at the take)
+                var inv = Quaternion.Inverse(camera);
+                var e = Ease(Mathf.Clamp01(_pull));
+                at = Vector3.Lerp(at, inv * (TrueLength.DrawnPosition(_pullTo) - _head.position), e);
+                turned = Quaternion.Slerp(turned, inv * TrueLength.DrawnRotation(_pullTo), e);
+            }
+
             CigaretteShading.Tick(_cig, CigaretteLook.PaperMaterial);
             _drawnPos = at;
             _drawnRot = turned;
@@ -1827,6 +1837,20 @@ namespace Smoker.Client
 
         /// <summary>Where the cigarette is drawn (world): the ordinary smoke's hand takes it there.</summary>
         public Vector3 CigarettePosition => _cig != null ? _cig.position : Vector3.zero;
+
+        /// <summary>Where the lips hold it this frame (world), before any pull toward the hand.</summary>
+        public Vector3 LipsPosition => _cig != null ? _lipsWorld : Vector3.zero;
+
+        private Vector3 _lipsWorld;
+        private Transform _pullTo;
+        private float _pull;
+
+        /// <summary>Weapon down, the hands' (hidden) cigarette near: drawn this much (0..1) toward its pose, so it is in the fingers when taken.</summary>
+        public void PullToward(Transform handsCigarette, float weight)
+        {
+            _pullTo = handsCigarette;
+            _pull = weight;
+        }
 
         /// <summary>The toggle key, weapon down: the hands come up and take this cigarette from the lips, and it is smoked the ordinary way
         /// to its end (no second cigarette, its effects once). Null when it goes ahead, now or once the left hand is back on the
