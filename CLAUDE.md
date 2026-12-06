@@ -40,7 +40,9 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~03:00, home PC). BUILD 22 + CLIENT BUILT, NOT INSTALLED. PUSHED TO smoker main
+## LEAVING OFF HERE (2026-12-06 ~03:00, home PC). BUILD 22 + CLIENT INSTALLED (Joel's word), NOT RUN IN GAME. PUSHED TO smoker main
+INSTALLED 2026-12-06 (EFT + server closed, hashes checked): bundle 8a72fd76 (82,357,207) + client a0227267 (3,748,352); server unchanged.
+Rollback: H:/SPTMods/_backups/smoker-installed-before-build22-2026-12-06 (client 39760c2c + bundle f8d8a7ad = build 21). Next: Joel's game test below.
 Joel's build 21 test (2026-12-06 00:35): everything good except the shielded flame (SurvL press, regressions all fine). Then two jobs:
 1. SHIELD vs FLAME (DONE, in build 22). His flame capture (H:/SPT4.1.X/BepInEx/SmokerFlameCapture, 5 light-ups; grid .work/pass19/flame_capture_b21.png):
    only "hands hidden" brought the flame back (shielded: x2 brightness), never shadows / lights / effects / the cigarette. Cause: the game draws
