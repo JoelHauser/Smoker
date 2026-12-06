@@ -282,6 +282,11 @@ namespace Smoker.Client
         private bool _drawing, _catching;
         private float _pull;
         private float _near;
+
+        /// <summary>How much the cigarette's tip is in the flame (last frame) and the draw's pull: for the flame capture.</summary>
+        internal float Near => _near;
+        internal float Pull => _pull;
+        internal Transform Ribbon => _ribbon != null ? _ribbon.transform : null;
         private float _drewAt = -10f;
 
         /// <summary>A pause in drawing this short doesn't let the flame go (the catching draw hands over to the first lighting puff

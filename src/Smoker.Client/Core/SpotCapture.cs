@@ -21,9 +21,31 @@ namespace Smoker.Client
             if (!_running)
             {
                 _running = true;
-                on.StartCoroutine(Guard(Series()));
+                on.StartCoroutine(Guard(Series(null)));
             }
         }
+
+        /// <summary>The flame at the cigarette (2026-12-05, Joel: "the flame is visible during the approach, but disappears when the lighter is
+        /// held up to the cigarette"): the same series at the moment the tip first meets a drawing flame, time held still, with the
+        /// cigarette, the lighter (not its flame) and the hands each hidden in turn, and the flame alone; into BepInEx/SmokerFlameCapture.</summary>
+        public static void RunFlame(MonoBehaviour on, string clip, Transform cig, Transform lighter, Transform ribbon, float near, float pull)
+        {
+            if (!_running)
+            {
+                _running = true;
+                on.StartCoroutine(Guard(Series(new FlameShot { Clip = clip, Cig = cig, Lighter = lighter, Ribbon = ribbon, Near = near, Pull = pull })));
+            }
+        }
+
+        private sealed class FlameShot
+        {
+            public string Clip;
+            public Transform Cig, Lighter, Ribbon;
+            public float Near, Pull;
+        }
+
+        private static bool IsFlame(Renderer r, FlameShot f) =>
+            f.Ribbon != null && (r.transform == f.Ribbon || r.transform.IsChildOf(f.Ribbon)) || r.name.IndexOf("Flame", StringComparison.OrdinalIgnoreCase) >= 0;
 
         private static IEnumerator Guard(IEnumerator series)
         {
@@ -49,7 +71,7 @@ namespace Smoker.Client
             _running = false;
         }
 
-        private static IEnumerator Series()
+        private static IEnumerator Series(FlameShot flame)
         {
             var cam = Camera.main;
             if (cam == null)
@@ -57,14 +79,15 @@ namespace Smoker.Client
                 yield break;
             }
 
-            var dir = Path.Combine(BepInEx.Paths.BepInExRootPath, "SmokerBlackSpots", DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
+            var dir = Path.Combine(BepInEx.Paths.BepInExRootPath, flame != null ? "SmokerFlameCapture" : "SmokerBlackSpots",
+                DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + (flame != null ? "_" + Clean(flame.Clip) : ""));
             Directory.CreateDirectory(dir);
             var eye = cam.transform.position;
             var near = UnityEngine.Object.FindObjectsOfType<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy &&
                 !(r is ParticleSystemRenderer) && r.bounds.SqrDistance(eye) < 0.9f * 0.9f && r.bounds.size.magnitude < 4f).ToArray();
             var lights = UnityEngine.Object.FindObjectsOfType<Light>().Where(l => l.isActiveAndEnabled && l.intensity > 0f &&
                 (l.type == LightType.Directional || Vector3.Distance(l.transform.position, eye) < l.range + 1f)).ToArray();
-            File.WriteAllText(Path.Combine(dir, "report.txt"), Report(cam, near, lights));
+            File.WriteAllText(Path.Combine(dir, "report.txt"), (flame != null ? FlameReport(cam, flame, near) : "") + Report(cam, near, lights));
 
             // ours: the smoking props; hands: the skinned meshes about the eye
             var ours = near.Where(r => r.sharedMaterials.Any(m => m != null && m.name.StartsWith("smoker_", StringComparison.Ordinal))).ToArray();
@@ -83,6 +106,19 @@ namespace Smoker.Client
                 ("09_no_light_casts_shadows", () => Each(lights, l => l.shadows, (l, v) => l.shadows = v, LightShadows.None)),
                 ("10_flame_lights_off", () => Each(lights.Where(l => l.name.StartsWith("Flame", StringComparison.Ordinal)).ToArray(), l => l.enabled, (l, v) => l.enabled = v, false)),
             };
+            if (flame != null)
+            {
+                Renderer[] Under(Transform t) => t == null ? new Renderer[0]
+                    : t.GetComponentsInChildren<Renderer>(false).Where(r => r.enabled && !IsFlame(r, flame)).ToArray();
+                steps.InsertRange(1, new List<(string, Func<Action>)>
+                {
+                    ("F1_cigarette_hidden", () => Each(Under(flame.Cig), r => r.enabled, (r, v) => r.enabled = v, false)),
+                    ("F2_lighter_hidden_flame_kept", () => Each(Under(flame.Lighter), r => r.enabled, (r, v) => r.enabled = v, false)),
+                    ("F3_hands_hidden", () => Each(hands.Where(r => r.shadowCastingMode != ShadowCastingMode.ShadowsOnly).ToArray(), r => r.enabled, (r, v) => r.enabled = v, false)),
+                    ("F4_flame_alone", () => Each(near.Where(r => !IsFlame(r, flame)).ToArray(), r => r.enabled, (r, v) => r.enabled = v, false)),
+                });
+            }
+
             for (var i = 0; i < Mathf.Min(lights.Length, 8); i++)
             {
                 var light = lights[i];
@@ -98,6 +134,12 @@ namespace Smoker.Client
 
             steps.Add(("99_unchanged_again", () => null));
             Action undo = null;
+            var scale = Time.timeScale;
+            if (flame != null)
+            {
+                Time.timeScale = 0f;              // the pose and the flame held still for the whole series
+            }
+
             try
             {
                 foreach (var (name, change) in steps)
@@ -117,9 +159,13 @@ namespace Smoker.Client
             finally
             {
                 undo?.Invoke();
+                if (flame != null)
+                {
+                    Time.timeScale = scale;
+                }
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: black spot capture done: {steps.Count} pictures and report.txt in {dir}");
+            SmokerPlugin.Log.LogInfo($"Smoker: {(flame != null ? "flame" : "black spot")} capture done: {steps.Count} pictures and report.txt in {dir}");
         }
 
         private static Action Each<T, V>(T[] on, Func<T, V> get, Action<T, V> set, V value) where T : UnityEngine.Object
@@ -187,6 +233,43 @@ namespace Smoker.Client
         {
             const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
             return new[] { "OnRenderImage", "OnPreRender", "OnPreCull", "OnPostRender" }.Any(m => b.GetType().GetMethod(m, any, null, m == "OnRenderImage" ? new[] { typeof(RenderTexture), typeof(RenderTexture) } : Type.EmptyTypes, null) != null);
+        }
+
+        private static string FlameReport(Camera cam, FlameShot f, Renderer[] near)
+        {
+            var s = new StringBuilder();
+            s.AppendLine($"FLAME CAPTURE: clip {f.Clip}; tip in the flame {f.Near:0.00}, draw pull {f.Pull:0.00}");
+            var ribbon = f.Ribbon != null ? f.Ribbon.GetComponent<Renderer>() : null;
+            if (ribbon != null)
+            {
+                var mat = ribbon.sharedMaterial;
+                var c = ribbon.bounds.center;
+                var v = cam.WorldToViewportPoint(c);
+                s.AppendLine($"  ribbon: enabled {ribbon.enabled}, visible {ribbon.isVisible}, layer {ribbon.gameObject.layer}, shader {(mat != null ? mat.shader.name : "none")}, " +
+                             $"queue {(mat != null ? mat.renderQueue : -1)}, bounds {ribbon.bounds.size * 100f} cm, centre on screen ({v.x:0.000}, {v.y:0.000}) {v.z * 100f:0.0} cm from the eye");
+                var mf = ribbon.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null)
+                {
+                    var cols = mf.sharedMesh.colors;
+                    s.AppendLine($"  ribbon vertex alpha: max {(cols.Length > 0 ? cols.Max(x => x.a) : 0f):0.00}, mean {(cols.Length > 0 ? cols.Average(x => x.a) : 0f):0.00}");
+                }
+            }
+
+            if (f.Cig != null)
+            {
+                var tip = f.Cig.TransformPoint(new Vector3(0f, 0f, TrueLength.TipZ));
+                var v = cam.WorldToViewportPoint(tip);
+                s.AppendLine($"  cigarette tip on screen ({v.x:0.000}, {v.y:0.000}) {v.z * 100f:0.0} cm from the eye");
+            }
+
+            foreach (var r in near.Where(r => r is SkinnedMeshRenderer).Take(4))
+            {
+                var v = cam.WorldToViewportPoint(r.bounds.ClosestPoint(cam.transform.position));
+                s.AppendLine($"  hands mesh {r.name}: nearest point {v.z * 100f:0.0} cm from the eye");
+            }
+
+            s.AppendLine();
+            return s.ToString();
         }
 
         private static string Clean(string s) => new string(s.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());

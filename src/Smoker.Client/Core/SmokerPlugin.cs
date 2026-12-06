@@ -74,6 +74,7 @@ namespace Smoker.Client
         internal static ConfigEntry<GoldenSequence> ForceGoldenSequence;
         internal static ConfigEntry<CrumpleChoice> ForceCrumple;
         internal static ConfigEntry<KeyboardShortcut> SpotKey;
+        internal static ConfigEntry<bool> FlameCapture;
         internal static ConfigEntry<PackShadingTest> PackShading;
         internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
         internal static ConfigEntry<float> ArmedLooks, ArmedAngle;
@@ -169,6 +170,10 @@ namespace Smoker.Client
                 "the mouth (\"Force pack start\") and it isn't the pack's last cigarette.");
             ForceCrumple = Config.Bind("Debug", "Force pack crumple", CrumpleChoice.Auto,
                 "Testing: how the empty pack is crushed (with \"Force cigarettes left\" at 1). A golden last cigarette always plays the first.");
+            FlameCapture = Config.Bind("Debug", "Flame capture at the tip", false,
+                "Temporary (2026-12-05, the flame that vanishes at the cigarette): the first time each light-up's flame meets the tip during a puff, " +
+                "the game pauses a moment and takes a series of screenshots (cigarette hidden, lighter hidden, hands hidden, shadows / lights / " +
+                "camera effects off one at a time) into BepInEx/SmokerFlameCapture. Light each lighter once, shielded and unshielded. Off by default.");
             SpotKey = Config.Bind("Debug", "Black spot capture", KeyboardShortcut.Empty,
                 "Temporary: press while black spots show and hold still for a few seconds. Takes one screenshot per suspect (shadows, lights, " +
                 "materials, camera effects, hands), each put back, into BepInEx/SmokerBlackSpots. The screen flickers meanwhile. Unbound by default.");

@@ -50,6 +50,37 @@ def designs():
     return out
 
 
+def arm_cost(hh):
+    """The left forearm, from the wrist, should run down and to the LEFT of the screen (the left arm comes up from the left): its direction is
+    about the reverse of the palm's finger direction (camera frame: x right, y up)."""
+    f = np.asarray(hh.fingers, float)
+    f = f / max(float(np.linalg.norm(f)), 1e-9)
+    return 300.0 * max(0.0, -float(f[0]) + 0.25) + 100.0 * max(0.0, -float(f[1]) + 0.2)
+
+
+def view_cost(style, hh, tool, pose):
+    """How the hold looks from the eye (Joel's build 20 screenshot, 2026-12-05: the left forearm came in from the RIGHT of the screen and the
+    back of the fist hid the case): the palm left of the case on screen (the left arm from the left), the case not hidden behind the hand,
+    the fist below the case's top. Returns (cost, detail)."""
+    rig = style.rig
+    parts = style.parts_root(tool, {}, pose, merge=True)[0][0]
+    case = np.array([rig.to_cam(p) for p in parts[:: max(1, len(parts) // 60)]])
+    hand = np.asarray(style.hand_points_cam("L", hh), float)
+    cc = case.mean(axis=0)
+    # screen position (x / z, y / z)
+    scr = lambda P: np.stack([P[:, 0] / np.maximum(P[:, 2], 1e-3), P[:, 1] / np.maximum(P[:, 2], 1e-3)], axis=1)
+    sc, sh = scr(case), scr(hand)
+    arm_right = arm_cost(hh) / 300.0
+    # a case point is hidden when some hand point lies within ~1.5 deg of it on screen and nearer the eye
+    d = np.linalg.norm(sc[:, None, :] - sh[None, :, :], axis=2)
+    nearer = hand[None, :, 2] < case[:, None, 2]
+    hidden = float(np.mean(((d < 0.026) & nearer).any(axis=1)))
+    top = float(np.max(sc[:, 1]))
+    above = float(np.mean(np.maximum(0.0, sh[:, 1] - top)))
+    cost = 400.0 * arm_right + 60.0 * hidden + 300.0 * above
+    return cost, {"arm from the right": round(arm_right, 3), "case hidden": round(hidden, 2), "hand above the case top": round(above, 3)}
+
+
 def wrist_cost(style, hh):
     """The wrist as a person holds a lighter up to their face: flex under 50, sideways under 25, twist under 60 (deg), then steeply."""
     fl, dv, tw = (abs(float(x)) for x in style.wrist("L", hh))
@@ -60,7 +91,7 @@ def fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top=
     """Cached by its inputs (in memory and in the fit cache): every Zibbo light-up of every grip asks the same question, and the search is
     ~10 minutes (build 19 ran it 9 times)."""
     import grasp
-    key = grasp._key("zgrip2 v1", tool, h, np.asarray(grip[0]), np.asarray(grip[1]),
+    key = grasp._key("zgrip2 v3", tool, h, np.asarray(grip[0]), np.asarray(grip[1]),
                      [(np.asarray(p_, float), np.asarray(n_, float)) for p_, n_ in spots], [np.asarray(p_, float) for p_ in keep_local],
                      keep_min, top, np.zeros(3) if nozzle is None else np.asarray(nozzle, float), above, grasp.Probe.SQUASH,
                      len(style.probe.hands))
@@ -91,7 +122,7 @@ def _fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top
     for pre, desc, hh, g, det in rows[:top]:
         if nozzle is not None:
             # the lighter re-aimed for this grip (its flame still under the tip): the wrist the person would use, not one forced by the old aim
-            (pos_n, rot_n), hh = style.fit_light(nozzle, above, grip=g, curls={**dict(h.curls), **PHOTO_FULL}, thumb_y=h.thumb_y)
+            (pos_n, rot_n), hh = style.fit_light(nozzle, above, grip=g, curls={**dict(h.curls), **PHOTO_FULL}, thumb_y=h.thumb_y, extra=arm_cost)
             pos, rot = pos_n, rot_n
             tree = zgrip.case_tree(style, tool, (pos, rot))
             keep = np.asarray([style.tool_point((pos, rot), p) for p in keep_local], float) if len(keep_local) else None
@@ -110,9 +141,9 @@ def _fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top
         bend = sum(r_[1] for r_ in reach) / len(reach)
         score = (sum(min(gaps[d], 20.0) * w for d, w in ((2, 1.0), (3, 1.0), (4, 1.0), (5, 0.5))) + 15.0 * fists
                  + 0.6 * max(0.0, 40.0 - knuckle) + 2000.0 * max(0.0, keep_min - near) + miss + bend + 0.5 * style.cost("L", hs)
-                 + wrist_cost(style, hs))
+                 + wrist_cost(style, hs) + view_cost(style, hs, tool, (pos, rot))[0])
         tried.append((round(score, 1), desc, {d: round(v, 1) for d, v in gaps.items()}, fists, round(knuckle), round(miss, 1),
-                      [round(float(v)) for v in style.wrist("L", hs)]))
+                      [round(float(v)) for v in style.wrist("L", hs)], view_cost(style, hs, tool, (pos, rot))[1]))
         if best is None or score < best[0]:
             best = (score, hs, gs, desc, gaps, fists, knuckle, reach, near, (pos, rot))
     score, hs, gs, desc, gaps, fists, knuckle, reach, near, pose = best
@@ -120,5 +151,6 @@ def _fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top
               "finger gap mm": {d: round(v, 1) for d, v in gaps.items()}, "clenched past it": fists, "index knuckle": round(knuckle),
               "thumb miss mm (bend)": [(round(m, 1), round(b_)) for m, b_ in reach], "index to lid / flame mm": round(near * 1000, 1),
               "wrist": [round(float(v)) for v in style.wrist("L", hs)], "tried": sorted(tried)[:8]}
+    report["view"] = view_cost(style, hs, tool, pose)[1]
     report["tool pose"] = pose
     return hs, gs, report

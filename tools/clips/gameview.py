@@ -108,6 +108,8 @@ class GameTools:
             tex = TEXTURE["surv"]
             items += self._item("surv", "body", I, Z, tex) + self._item("surv", "bail", I, Z, tex)
             items += self._item("surv", "cap", *about(G["SurvCapHinge"], ry(state.get("Cap.ry", 0.0))), tex)
+            if ("surv", "lever") in self.parts:             # (the side lever, its own part since 2026-12-05: pressed in along +x)
+                items += self._item("surv", "lever", I, np.array([state.get("Lever.tx", 0.0), 0.0, 0.0]), tex)
         elif tool == "match":
             items += self._item("match", "sleeve", I, Z, TEXTURE["match"])
             items += self._item("match", "tray", I, np.array([state.get("Tray.tx", 0.0), 0, 0]), TEXTURE["match"])
