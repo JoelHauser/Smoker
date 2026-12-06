@@ -38,9 +38,5 @@ namespace Smoker.Client
             var off = Offset(pwa);
             return camera.rotation * Quaternion.Inverse(Quaternion.Euler(cr + head) * off) * (Quaternion.Euler(cr) * off);
         }
-
-        /// <summary>How far the freelook has the camera turned now (deg): 0 when not freelooking.</summary>
-        public static float Degrees(Player player, Transform camera) =>
-            camera == null ? 0f : Quaternion.Angle(camera.rotation, Unturned(player, camera));
     }
 }

@@ -123,7 +123,12 @@ cigarette within 12 mm of where the lips held it (`SmokeEvents.StepSwitchArmed`)
 the pack is used again as a "resume" (`ArmedSmoke.RequestLower`, after the left hand is home): no light-up, the smoking clip is entered on
 a drag from the off-screen pose, the armed cigarette eased to the middle of the lips, and the drag's hand takes it there (burn and look
 moved over, `GiveToHands`). That use lasts the burn left + 1.5 s, and counts as interrupted at its residue (no second cigarette, no
-effects twice). Needs a pack on the body. Not seen in game yet.
+effects twice). Needs a pack on the body. Confirmed in game 2026-12-06 (client 23).
+
+A cigarette taken over at a drag settles (0.9 s) at the pose the lips held it in, position and angle, not the drag's: the light-up
+handoff's (`SmokeEvents.RememberLips`) or, after a weapon down, the armed centre (`ArmedSmoke.CentrePose`). The drag's right hand angles it
+into the raised weapon's stock, where it was hidden but for its tip smoke (fixed in client 23). `ArmedSmoke.Visible.cs` re-shows the
+cigarette in the lips if anything switches it off, and says what did.
 
 ## Not done / not known (prototype)
 
