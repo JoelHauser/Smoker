@@ -27,7 +27,22 @@ namespace Smoker.Client
             {
                 var poser = __instance.ModelPlayerPoser;
                 var head = poser != null && poser.PBones != null && poser.PBones.Head != null ? poser.PBones.Head.Original : null;
-                HandsSetup.DressPreview(__instance._weaponPrefab, weapon, head, poser != null ? poser.transform : null, layer);
+                var prefab = __instance._weaponPrefab;
+                var facing = poser != null ? poser.transform : null;
+                var why = HandsSetup.DressPreview(prefab, weapon, head, facing, layer, out var waiting);
+                if (why == null)
+                {
+                    return;
+                }
+
+                if (waiting && prefab != null && prefab._objectInstance != null)
+                {
+                    PreviewWait.Begin(prefab._objectInstance, prefab, weapon, head, facing, layer, why);   // (the smoke starting in the same moment)
+                }
+                else
+                {
+                    SmokerPlugin.Log.LogInfo($"Smoker: Overall tab not dressed: {why}");
+                }
             }
             catch (Exception ex)
             {

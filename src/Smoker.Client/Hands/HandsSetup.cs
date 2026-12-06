@@ -375,23 +375,41 @@ namespace Smoker.Client
         /// <summary>The Overall tab's character (PlayerModelLoader.CreateWeapon) holding the pack being smoked: its own copy of the hands
         /// prefab, on the menu body's ribcage, dressed as other players' smoke is (ThirdPerson: the cigarette in the right hand, the
         /// game's third-person controller, which the menu body's IK follows) and kept to the smoke in your hands by PreviewSmoke. Anything
-        /// else (no smoke, another item) leaves the preview as the game made it. Returns whether it was dressed.</summary>
-        internal static bool DressPreview(WeaponPrefab prefab, Item item, Transform head, Transform facing, int layer)
+        /// else (no smoke, another item) leaves the preview as the game made it. Returns null once dressed, otherwise why not; waiting
+        /// is true when only the smoke isn't live yet (the tab built in the same moment the smoke starts: PreviewWait tries again).</summary>
+        internal static string DressPreview(WeaponPrefab prefab, Item item, Transform head, Transform facing, int layer, out bool waiting)
         {
+            waiting = false;
             var instance = prefab != null ? prefab._objectInstance : null;
             var animator = instance != null ? instance.GetComponent<Animator>() : null;
-            var live = SmokeEvents.Live;
-            if (animator == null || item == null || !SmokePatch.IsPack(item) || live == null || live.Over || live.Controller == null ||
-                !ReferenceEquals(live.Controller.Item, item) || !ClipLibrary.Load())
+            if (animator == null)
             {
-                return false;
+                return instance == null ? "the preview's hands prefab has no object" : "the preview's hands prefab has no Animator";
+            }
+
+            if (item == null || !SmokePatch.IsPack(item))
+            {
+                return "the item isn't a pack";
+            }
+
+            var live = SmokeEvents.Live;
+            if (live == null || live.Over || live.Controller == null || !ReferenceEquals(live.Controller.Item, item))
+            {
+                waiting = true;
+                return live == null ? "no smoke live yet" : live.Over ? "the smoke is ending" : live.Controller == null
+                    ? "the live smoke has no controller" : "the live smoke is another pack";
+            }
+
+            if (!ClipLibrary.Load())
+            {
+                return "the clip bundle didn't load";
             }
 
             var root = instance.transform;
             var hand = Hierarchy.Find(root, RightMarker);
             if (hand == null)
             {
-                return false;
+                return "no " + RightMarker + " on the preview's hands prefab";
             }
 
             // a pooled prefab: whatever a past smoke (yours in first person, or another player's) left on it put back the way Restore
@@ -429,13 +447,14 @@ namespace Smoker.Client
 
             var preview = instance.GetComponent<PreviewSmoke>() ?? instance.AddComponent<PreviewSmoke>();
             preview.Begin(live, animator, cigarette, exhale.GetComponent<ParticleSystem>(), head, facing);
-            return true;
+            return null;
         }
 
         /// <summary>The preview's prefab going back to the pool (PlayerModelLoader.Clear): ours off it, the snack's look and controller back.</summary>
         internal static void UndressPreview(WeaponPrefab prefab)
         {
             var instance = prefab != null ? prefab._objectInstance : null;
+            PreviewWait.Cancel(instance);
             var preview = instance != null ? instance.GetComponent<PreviewSmoke>() : null;
             if (preview == null)
             {

@@ -1764,7 +1764,7 @@ namespace Smoker.Client
         // --- weapon down mid-smoke (the mode toggle key: SmokeSwitch) ------------------------------------------------
         private const float MinLowerSeconds = 8f;      // less left than this: not worth the hands coming up for it
         private const float LowerGiveUp = 9f;          // the hands never came for it (the game refused the pack, or never spawned them)
-        private bool _lowerWanted;                     // asked while the left hand was out: done once it is back on the weapon
+        private bool _lowerWanted;                     // asked while the left hand was out: that gesture is cut short, done once it is back
         private bool _lowering;                        // the pack's use is under way: no gestures, it stays in the lips till the hands take it
         private float _loweringAt;
 
@@ -1796,8 +1796,19 @@ namespace Smoker.Client
 
             if (_phase != ArmedPhase.None)
             {
+                if (_isDiscard)
+                {
+                    return "it's on its way out";
+                }
+
+                // Joel 2026-12-06: the switch starts at the press, not after the gesture plays out. The drag is cut short as an aim
+                // would cut it (the cigarette put back in the lips, the hand home in 0.15-0.26 s, sooner if already on its way); StepLower goes on from there.
                 _lowerWanted = true;
-                Note("weapon down asked for: once the hand is back on the weapon");
+                Note($"weapon down asked for in {_phase}: the gesture cut short, as soon as the hand is back on the weapon");
+                if (_phase != ArmedPhase.Abort && _phase != ArmedPhase.Rescue)
+                {
+                    Abort("weapon down", false);
+                }
                 return null;
             }
 
