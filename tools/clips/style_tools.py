@@ -917,7 +917,7 @@ class Tools(Classic):
             self.light_thumbs(self.l_light)
         base = self.shield
         rep = []
-        out = grasp._cached(grasp._key("cup_for v2", base, tool, np.asarray(grip[0]), np.asarray(grip[1]),
+        out = grasp._cached(grasp._key("cup_for v3", base, tool, np.asarray(grip[0]), np.asarray(grip[1]),
                                        *[h for h, _ in frames_], *[sorted(st.items()) for _, st in frames_]),
                             lambda: self._cup_for(tool, grip, frames_, base, rep))
         h, report = out
@@ -927,6 +927,7 @@ class Tools(Classic):
 
     def _cup_for(self, tool, grip, frames_, base, rep):
         from scipy.spatial import cKDTree
+        import shield
         import frame_check
         rig, probe = self.rig, self.probe
         clouds, trees = [], []
@@ -983,11 +984,14 @@ class Tools(Classic):
             mv = np.asarray(h.pos) - np.asarray(base.pos)
             c += 3000 * max(0.0, -float(mv[2]))                      # (never nearer the eye)
             c += 900 * float(np.linalg.norm(mv)) + 300 * max(0.0, abs(float(mv[1])) - 0.015)
+            # (2026-12-06: the flame seen past the cup, at the game's depth: shield.flame_cover)
+            cover = shield.flame_cover(self, h)
+            c += 4.0 * cover
             c += 0.9 * math.degrees(math.acos(max(-1, min(1, float(np.dot(h.palmar, base.palmar)))))) + 0.9 * math.degrees(
                 math.acos(max(-1, min(1, float(np.dot(h.fingers, base.fingers))))))
             if full:
                 return c, dict(moved_mm=[round(float(x) * 1000) for x in mv], left_mm=round(worst_l * 1000, 1), tool_mm=round(worst_t * 1000, 1),
-                               clear_of_view_deg=round(see, 1), wrist=[round(x) for x in (fl, dv, tw)])
+                               clear_of_view_deg=round(see, 1), flame_cover=cover, wrist=[round(x) for x in (fl, dv, tw)])
             return c
         best = (cost(base), base)
         for dx, dy, dz in itertools.product((0.0, 0.012, 0.024, 0.036, 0.048), (-0.012, 0.0, 0.012, 0.024), (-0.012, 0.0, 0.015, 0.03, 0.045)):
