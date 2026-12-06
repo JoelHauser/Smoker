@@ -55,6 +55,7 @@ namespace Smoker.Client
             _resumeZeroed = false;
             _armedBySwitch = false;
             _switchArmed = false;
+            _fastLower = false;
             _lipsKnown = false;
             if (Resume != null)
             {
@@ -155,9 +156,15 @@ namespace Smoker.Client
                 {
                     var at = Mathf.Repeat(state.normalizedTime, 1f) * total;
                     var into = s.End > s.Start ? (at - s.Start) / (s.End - s.Start) : 1f;
-                    if (into < 0.55f)
+                    var lips = LipsFraction(s.Name, out var learned);
+                    if (into >= lips - LipsEarly && into < 0.55f)
                     {
-                        return $"on this drag ({s.Name}, {into:0.00} through)";
+                        return $"on this drag ({s.Name}, {into:0.00} through, at the lips from {lips:0.00})";
+                    }
+
+                    if (into < lips - LipsEarly)
+                    {
+                        return JumpToLips(_current, state, total, $"{s.Name} at {into:0.00}", learned);     // (the rest of its reach skipped)
                     }
                 }
             }
@@ -168,14 +175,55 @@ namespace Smoker.Client
                 return "at the next drag with the cigarette at the lips (no drag in the table)";
             }
 
-            var from = _current >= 0 ? _segments[_current].Name : "-";
+            LipsFraction(_segments[drag].Name, out var known);
+            return JumpToLips(drag, state, total, _current >= 0 ? _segments[_current].Name + " cut short" : "-", known);
+        }
+
+        // Where in each drag the cigarette reaches the lips (the fraction of the segment its draw starts at: LearnLips, from every
+        // drag smoked), so weapon up can go straight to the lips instead of playing the reach (Joel 2026-12-06: still slow).
+        private static readonly Dictionary<string, float> LipsAt = new Dictionary<string, float>();
+        private const float LipsGuess = 0.3f, LipsEarly = 0.06f;
+
+        private float LipsFraction(string segment, out bool learned)
+        {
+            learned = LipsAt.TryGetValue(SmokeClipName + "/" + segment, out var f);
+            return learned ? f : LipsGuess;
+        }
+
+        private void LearnLips()
+        {
+            if (_segments == null || _current < 0 || _current >= _segments.Length || !_segments[_current].Drag || _animator == null ||
+                Time.time - _jumpedAt < 0.5f)
+            {
+                return;         // (a drag just jumped into can start its draw anywhere: not a measure)
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            if (state.fullPathHash != UseState)
+            {
+                return;
+            }
+
+            var s = _segments[_current];
+            var total = _segments[_segments.Length - 1].End;
+            var into = s.End > s.Start ? (Mathf.Repeat(state.normalizedTime, 1f) * total - s.Start) / (s.End - s.Start) : -1f;
+            if (into > 0.02f && into < 0.9f)
+            {
+                LipsAt[SmokeClipName + "/" + s.Name] = into;
+            }
+        }
+
+        private string JumpToLips(int drag, AnimatorStateInfo state, float total, string from, bool learned)
+        {
+            var s = _segments[drag];
+            var f = Mathf.Max(0f, LipsFraction(s.Name, out _) - LipsEarly);
             _current = drag;
-            _lastDrag = _segments[drag].Name;
-            _history.Add(_segments[drag].Name);
+            _lastDrag = s.Name;
+            _history.Add(s.Name);
             _prevIdle = false;
             _jumpedAt = Time.time;
-            _animator.CrossFade(UseState, SwitchBlend / Mathf.Max(state.length, 0.1f), HandsLayer, _segments[drag].Start / total);
-            return $"{from} cut short: into {_segments[drag].Name} now";
+            _animator.CrossFade(UseState, SwitchBlend / Mathf.Max(state.length, 0.1f), HandsLayer, (s.Start + f * (s.End - s.Start)) / total);
+            return $"{from}: into {s.Name} at {f:0.00} (the lips {(learned ? "as measured" : "guessed")}) now";
         }
 
         private void StepSwitch()

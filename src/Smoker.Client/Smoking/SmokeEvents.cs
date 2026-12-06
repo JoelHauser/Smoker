@@ -800,6 +800,10 @@ namespace Smoker.Client
             {
                 tempo = EmptyHandsTempo;
             }
+            else if (_fastLower && _ending)
+            {
+                tempo = FastLowerTempo;         // weapon up mid-smoke: the hands get out of the way quickly (SmokeEvents.Switch)
+            }
 
             var want = SmokerPlugin.Pace.Value * tempo / stateSpeed;
             _appliedTempo = tempo;
@@ -1372,13 +1376,16 @@ namespace Smoker.Client
             }
         }
 
-        private void Cancel(int abortState, string why)
+        private const float FastLowerTempo = 1.8f, FastLowerBlend = 0.22f;
+        private bool _fastLower;
+
+        private void Cancel(int abortState, string why, float? blend = null)
         {
             _ending = true;
             // the lowering clip starts on the relaxed pose; from mid-drag (hand at the lips) or mid light-up, take longer
             // to get there than from the rest
             var rest = abortState == AbortState && AtRest();
-            _animator.CrossFadeInFixedTime(abortState, rest ? CancelBlend : MidSegmentBlend, HandsLayer, 0f);
+            _animator.CrossFadeInFixedTime(abortState, blend ?? (rest ? CancelBlend : MidSegmentBlend), HandsLayer, 0f);
             if (SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Log.LogInfo($"Smoker: smoke cancelled ({why}): lowering the hands ({StateName(abortState)}, " +
@@ -1970,9 +1977,13 @@ namespace Smoker.Client
             }
 
             // (the game waits another 0.6 s of its own after the use ends: MedsController.Drop; it runs while the hands go down)
-            var lower = Mathf.Max(0.15f, LowerClip / Mathf.Max(_speed, 0.1f) + MidSegmentBlend + 0.15f - 0.6f);
+            // A switch to weapon up mid-smoke lowers faster (Joel 2026-12-06: "the animation hung around for a little then switches").
+            _fastLower = _armedBySwitch;
+            var blend = _fastLower ? FastLowerBlend : MidSegmentBlend;
+            var pace = Mathf.Max(_speed, 0.1f) * (_fastLower ? FastLowerTempo : 1f);
+            var lower = Mathf.Max(0.15f, LowerClip / pace + blend + 0.15f - 0.6f);
             EndUseIn(med, lower);
-            Cancel(abortState, why);
+            Cancel(abortState, why, _fastLower ? blend : (float?)null);
             return true;
         }
 
@@ -2062,6 +2073,7 @@ namespace Smoker.Client
             if (drawing && !_wasDrawing)
             {
                 Draws++;
+                LearnLips();
             }
 
             _wasDrawing = drawing;
