@@ -1,14 +1,21 @@
 using System;
+using AnimationSystem;
+using Comfort.Common;
+using EFT;
+using EFT.AssetsManager;
 using EFT.InventoryLogic;
 using EFT.UI;
 using HarmonyLib;
+using UnityEngine;
 
 namespace Smoker.Client
 {
-    /// <summary>The Overall tab's character (EFT.UI.PlayerModelLoader, the menu body): CreateWeapon makes its own copy of the item in your
-    /// hands; with a cigarette being smoked that is the pack's hands prefab, standing still with nothing in hand (Joel 2026-12-06: "the
-    /// character model does nothing"). Dressed after the game sets it up, undressed before Clear gives it back to the pool the real hands
-    /// draw from (HandsSetup.DressPreview / UndressPreview, PreviewSmoke).</summary>
+    /// <summary>The Overall tab's character (EFT.UI.PlayerModelLoader, the menu body) while you smoke with no weapon up (Joel 2026-12-06:
+    /// "the character model does nothing"). CreateWeapon makes its item with ObjectsFactory.CreateItem, which for a food item is the
+    /// loot model, not a hands prefab: no WeaponPrefab, so the menu body holds nothing at all (client 25's log: "the preview's hands prefab
+    /// has no object"). So we make the pack's hands prefab the way the game makes the real one (CreateItemUsablePrefab, as
+    /// ItemHandsController does), set it up as CreateWeapon sets up a weapon's, and dress it (HandsSetup.DressPreview, PreviewSmoke).
+    /// Undressed before Clear gives it back to the pool the real hands draw from.</summary>
     [HarmonyPatch(typeof(PlayerModelLoader))]
     internal static class PreviewPatch
     {
@@ -16,7 +23,7 @@ namespace Smoker.Client
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(PlayerModelLoader.CreateWeapon))]
-        private static void AfterCreateWeapon(PlayerModelLoader __instance, Item weapon, int layer)
+        private static void AfterCreateWeapon(PlayerModelLoader __instance, Item weapon, int layer, bool animateWeapon)
         {
             if (_failed || weapon == null || !SmokePatch.IsPack(weapon))
             {
@@ -26,8 +33,14 @@ namespace Smoker.Client
             try
             {
                 var poser = __instance.ModelPlayerPoser;
-                var head = poser != null && poser.PBones != null && poser.PBones.Head != null ? poser.PBones.Head.Original : null;
+                if (__instance._weaponPrefab == null && !MakeHands(__instance, weapon, layer, animateWeapon, out var whyNot))
+                {
+                    SmokerPlugin.Log.LogInfo($"Smoker: Overall tab not dressed: {whyNot}");
+                    return;
+                }
+
                 var prefab = __instance._weaponPrefab;
+                var head = poser != null && poser.PBones != null && poser.PBones.Head != null ? poser.PBones.Head.Original : null;
                 var facing = poser != null ? poser.transform : null;
                 var why = HandsSetup.DressPreview(prefab, weapon, head, facing, layer, out var waiting);
                 if (why == null)
@@ -49,6 +62,60 @@ namespace Smoker.Client
                 _failed = true;
                 SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's character can't smoke along (off until restart): {ex}");
             }
+        }
+
+        /// <summary>The pack's hands prefab on the menu body, set up as CreateWeapon sets up a weapon's (on the ribcage, Init, its
+        /// animator to the poser's IK).</summary>
+        private static bool MakeHands(PlayerModelLoader loader, Item item, int layer, bool animate, out string why)
+        {
+            why = null;
+            var poser = loader.ModelPlayerPoser;
+            var ribcage = poser != null && poser.PBones != null && poser.PBones.Ribcage != null ? poser.PBones.Ribcage.Original : null;
+            if (ribcage == null)
+            {
+                why = "the menu body has no ribcage bone";
+                return false;
+            }
+
+            if (item.UsePrefab == null || !Singleton<ObjectsFactory>.Instantiated)
+            {
+                why = "the pack has no hands prefab";
+                return false;
+            }
+
+            var go = Singleton<ObjectsFactory>.Instance.CreateItemUsablePrefab(item, null);
+            var prefab = go != null ? go.GetComponent<WeaponPrefab>() : null;
+            if (prefab == null)
+            {
+                if (go != null)
+                {
+                    AssetPoolObject.ReturnToPool(go);
+                }
+
+                why = "the pack's hands prefab couldn't be made";
+                return false;
+            }
+
+            var t = prefab.transform;
+            t.SetParent(ribcage, false);
+            t.localPosition = Vector3.zero;
+            t.localRotation = Quaternion.identity;
+            go.SetActive(true);
+            prefab.Init(null, true);
+            var links = prefab.Hierarchy != null ? prefab.Hierarchy
+                : prefab._objectInstance != null ? prefab._objectInstance.GetComponent<TransformLinks>() : null;
+            var animator = links != null ? links.GetComponent<Animator>()
+                : prefab._objectInstance != null ? prefab._objectInstance.GetComponent<Animator>() : null;
+            loader._weaponPrefab = prefab;
+            loader._weaponAnimator = animator != null ? UnityAnimatorWrapper.Create(animator) : null;
+            if (loader._weaponAnimator != null)
+            {
+                loader._weaponAnimator.enabled = true;
+            }
+
+            poser.ChangeWeapon(prefab.AnimationEventsEmitter, loader._weaponAnimator, links, false, false, animate);
+            TransformTools.SetLayersRecursively(poser.gameObject, layer);
+            return true;
         }
 
         [HarmonyPrefix]

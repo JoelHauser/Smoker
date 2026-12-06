@@ -120,8 +120,62 @@ namespace Smoker.Client
 
             _switchArmed = true;
             _switchAskedAt = Time.time;
-            SmokerPlugin.Log.LogInfo("Smoker: weapon up asked for while smoking: at the next drag with the cigarette at the lips");
+            var how = HurryToDrag();
+            SmokerPlugin.Log.LogInfo($"Smoker: weapon up asked for while smoking: {how}");
             return null;
+        }
+
+        private const float SwitchBlend = 0.3f;          // real seconds from wherever the hand is into the drag (the resume uses 0.45 from off-screen)
+
+        /// <summary>Joel 2026-12-06: weapon up has to be quick, not wait for the next drag the smoke would choose. An idle (or a drag
+        /// too far along to still reach the lips) is cut short: into a drag now; a drag on its way to the lips is let reach them.</summary>
+        private string HurryToDrag()
+        {
+            if (_segments == null || _segments.Length == 0 || _animator == null)
+            {
+                return "at the next drag with the cigarette at the lips (no segment table)";
+            }
+
+            var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
+            if (state.fullPathHash != UseState || _animator.IsInTransition(HandsLayer))
+            {
+                return "at the next drag with the cigarette at the lips (the hands are between clips)";
+            }
+
+            var total = _segments[_segments.Length - 1].End;
+            if (_current >= 0)
+            {
+                var s = _segments[_current];
+                if (s.Hold || s.GripIn || s.GripOut)
+                {
+                    return $"at the next drag with the cigarette at the lips ({s.Name} can't be cut)";
+                }
+
+                if (s.Drag)
+                {
+                    var at = Mathf.Repeat(state.normalizedTime, 1f) * total;
+                    var into = s.End > s.Start ? (at - s.Start) / (s.End - s.Start) : 1f;
+                    if (into < 0.55f)
+                    {
+                        return $"on this drag ({s.Name}, {into:0.00} through)";
+                    }
+                }
+            }
+
+            var drag = PickResumeDrag();
+            if (drag < 0 || total <= 0f)
+            {
+                return "at the next drag with the cigarette at the lips (no drag in the table)";
+            }
+
+            var from = _current >= 0 ? _segments[_current].Name : "-";
+            _current = drag;
+            _lastDrag = _segments[drag].Name;
+            _history.Add(_segments[drag].Name);
+            _prevIdle = false;
+            _jumpedAt = Time.time;
+            _animator.CrossFade(UseState, SwitchBlend / Mathf.Max(state.length, 0.1f), HandsLayer, _segments[drag].Start / total);
+            return $"{from} cut short: into {_segments[drag].Name} now";
         }
 
         private void StepSwitch()
@@ -135,6 +189,10 @@ namespace Smoker.Client
                 else if (_switchArmed)
                 {
                     StepSwitchArmed();
+                }
+                else if (_afterGiveUntil > 0f)
+                {
+                    WatchAfterGive();
                 }
             }
             catch (Exception ex)
@@ -285,10 +343,46 @@ namespace Smoker.Client
             ShowResumeHidden();
             _resumeStep = 2;
             SmokeSwitch.Done();
+            _afterGiveUntil = Time.time + 0.6f;
+            _afterGiveFrames = _afterGiveUnseen = 0;
+            _afterGivePaper = null;
             _lipsInHead = centrePos;
             _lipsRotInHead = centreRot;
             _lipsKnown = true;
             SmokerPlugin.Log.LogInfo($"Smoker: weapon down: the hand took it {d * 1000f:0} mm from where the lips held it, {since:0.00}s after the hands came");
+        }
+
+        // the hands' cigarette just after it took the armed one's burn: drawn every frame? (Joel: "the cig briefly disappears")
+        private float _afterGiveUntil;
+        private int _afterGiveFrames, _afterGiveUnseen;
+        private Renderer _afterGivePaper;
+
+        private void WatchAfterGive()
+        {
+            if (Cigarette == null)
+            {
+                _afterGiveUntil = 0f;
+                return;
+            }
+
+            if (_afterGivePaper == null)
+            {
+                var part = Hierarchy.Find(Cigarette, "Paper");
+                _afterGivePaper = part != null ? part.GetComponent<Renderer>() : null;
+            }
+
+            _afterGiveFrames++;
+            if (_afterGivePaper != null && (!_afterGivePaper.enabled || !_afterGivePaper.gameObject.activeInHierarchy || !_afterGivePaper.isVisible))
+            {
+                _afterGiveUnseen++;
+            }
+
+            if (Time.time >= _afterGiveUntil)
+            {
+                _afterGiveUntil = 0f;
+                SmokerPlugin.Log.LogInfo($"Smoker: weapon down: the hand's cigarette went unseen {_afterGiveUnseen} of {_afterGiveFrames} frames in the 0.6 s after it took it" +
+                                         (_afterGivePaper == null ? " (no Paper found)" : ""));
+            }
         }
 
         /// <summary>A drag to come up on: the classic one if the library has it, else the first.</summary>
