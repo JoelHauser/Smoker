@@ -40,6 +40,10 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+ZIBBO DECISION (2026-12-06, Joel): REVERTED TO BUILD 15's HOLD. The contact-first attempt (tools/clips/zgrip3.py, ZIBBO_CONTACT, now default
+OFF) and zgrip/zgrip2 never matched his mockup from the game camera. Do not ship any of them. Build 21 (.work/pass18/build21.bundle) already
+carries build 15's Zibbo. Only revisit the Zibbo if Joel asks, and then hand-pose it (Blender/animimport) from the GAME CAMERA, never side views.
+
 ## LEAVING OFF HERE (2026-12-05 ~21:00, home PC). BUILD 20 INSTALLED, GAME-TESTED BY JOEL ~21:30
 
 CONFIRMED IN GAME on build 20 (Joel, 2026-12-05): armed drags (every reach takes the cigarette out), V grip (fingertips + relaxed thumb), energy

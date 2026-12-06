@@ -98,6 +98,7 @@ PICK_MESH = os.environ.get("PICK_MESH", "1") == "1"   # the pick also scores the
 ZIBBO_GRIP = os.environ.get("ZIBBO_GRIP", "1") == "1"   # stage 3 grip refit for a natural thumb (0: the 2026-11-27 grips)
 SURV_GRIP = os.environ.get("SURV_GRIP", "1") == "1"
 ZIBBO_RAISE = float(os.environ.get("ZIBBO_RAISE", "0.014"))
+ZIBBO_CONTACT = os.environ.get("ZIBBO_CONTACT", "0") == "1"   # experimental contact grip (zgrip3.py), OFF: Joel 2026-12-06 reverted the Zibbo to build 15's hold
 ZIBBO_PHOTO = os.environ.get("ZIBBO_PHOTO", "0") == "1"   # the automated photo grip (zgrip2.py), OFF: its poses looked wrong in game (b20) and in the lab (2026-12-05); build 15 seat until the Zibbo is hand-posed with Joel
 
 PINCH_GAP = float(os.environ.get("PINCH_GAP", "0.0185"))   # thumb tip to index tip, pinching a match (m)
@@ -1051,7 +1052,19 @@ class Tools(Classic):
                                 np.array([math.sin(math.radians(phi)), 0.0, -math.cos(math.radians(phi))]))
         spots = [((-0.006, side * hy0, 0.010), (0, side, 0)), ((-hx0 + 0.006, side * hy0, -0.011), (0.0, side, 0.0)),
                  wheel_at(12.0), wheel_at(-95.0)]
-        if ZIBBO_PHOTO:
+        hold_thumb = None
+        if ZIBBO_CONTACT:
+            # Joel's photo grip built from its contacts (zgrip3.py; validated with him as pose v5, 2026-12-05): the thumb pad across the upper
+            # broad face, the fingers stacked down the case behind it, each touching; the case upright, its flame root where fit_light put it
+            import zgrip3
+            root_w = pose[0] + rigfk.qrot(pose[1], np.asarray(G["ZibboWick"], float))
+            l_light, grip, rep = zgrip3.fit(self, l_light, root_w)
+            self.reports["zibbo contact grip"] = rep
+            print(f"  zibbo contact grip: {rep}", flush=True)
+            pose = self.tool_pose(l_light, grip)
+            side = self._thumb_side(pose, l_light)
+            hold_thumb = (l_light.curls[1], l_light.thumb_y)       # the lit holding pose's thumb (it rests there before and after)
+        elif ZIBBO_PHOTO:
             # Joel's photo grip (2026-12-05, .work/pass18/ref/zibbo_grip_ref.png; zgrip2.py): the case upright in the curl of the fingers, the
             # wheel side toward the thumb, all four fingers on its face with bent knuckles, the lighter re-aimed for an easy wrist (its flame
             # still under the tip). Lab: fingers 0.9 / 0.9 / 7.2 / 0.6 mm off it, none clenched past it, index knuckle 40, wrist -9 / -6 / -59;
@@ -1128,6 +1141,8 @@ class Tools(Classic):
         def rest_at(h, pose_, label=None):
             """The thumb resting on the case, the hand at h (its tool at pose_), fitted there."""
             (p0, n0), alts = rest_spots[0], rest_spots[1:]
+            if hold_thumb is not None:
+                return with_(h, curls={1: hold_thumb[0]}, thumb_y=hold_thumb[1])     # the photo grip's thumb on the broad face
             # a resting thumb is an easy one (2026-12-05: the wider seat bent it 55 / 55 to reach the case, and handing back the hand's own
             # thumb instead held the tip joint at 64 deg: the "unnatural left thumb"): searched with bends past an easy rest costly
             with self.easy_thumb():
@@ -1191,7 +1206,8 @@ class Tools(Classic):
         F = roll[len(roll) // 2 + 1]                          # sparks reach the wick as the roll passes the top
         # off the wheel and away from the flame as it catches: down the case's side, not resting over the chimney. Fitted from where the
         # strike left it; the hand and the case move as one, so the same thumb is right at the tip (rest)
-        rest_lit = self.thumb_off_flame("zibbo", rest_r, grip, {"Lid.ry": OPEN}, "zibbo lit", flame_col, from_h=struck)
+        rest_lit = (rest_at(rest_r, None) if hold_thumb is not None      # back onto the broad face (19 mm of skin clear of the flame)
+                    else self.thumb_off_flame("zibbo", rest_r, grip, {"Lid.ry": OPEN}, "zibbo lit", flame_col, from_h=struck))
         rest = with_(rest, curls={1: rest_lit.curls[1]}, thumb_y=rest_lit.thumb_y)
         lift = getattr(self, "_thumb_lift", None) or (np.asarray(struck.curls[1], float) - np.array([0.0, 20.0, 20.0]), struck.thumb_y + 15.0)
         thumb.append((T_roll1 + 0.08, with_(rest_lit, curls={1: tuple(lift[0])}, thumb_y=lift[1]), same))
