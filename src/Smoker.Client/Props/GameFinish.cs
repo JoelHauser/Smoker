@@ -95,6 +95,9 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>The matchbox's material is loaded: cigarettes can be put in the game's shader (SmokeWarmup waits for it).</summary>
+        public static bool HasDonor => !_failed && Donor() != null;
+
         private static Material Donor()
         {
             var m = ToolLook.GameMaterials.TryGetValue(Tool.Matches, out var mats) && mats != null && mats.Length > 0 ? mats[0] : null;
