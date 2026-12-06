@@ -40,7 +40,7 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~12:00, home PC). CLIENT 25 BUILT (local commit 6f14c3d, NOT pushed), NOT INSTALLED
+## LEAVING OFF HERE (2026-12-06 ~12:00, home PC). CLIENT 25 INSTALLED on Joel's word (a7f187d8, bundle 8a72fd76), NOT YET RUN. Local commit 6f14c3d, NOT pushed. Rollback = .work/pass22/installed-client24 (b3970e34)
 Joel's client 24 test: Overall tab character held nothing (hands posed, no cigarette); no "Overall tab" log line at all.
 And: weapon-down switch from armed felt late ("switches once an animation is complete").
 1. Overall tab: DressPreview bailed silently. Most likely the tab built its model before SmokeEvents.Live was set (smoke started
