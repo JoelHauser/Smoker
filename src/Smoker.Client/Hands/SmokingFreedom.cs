@@ -200,3 +200,62 @@ namespace Smoker.Client
         }
     }
 }
+
+namespace Smoker.Client
+{
+    /// <summary>Picking things up while the pack is smoked in the hands (Joel 2026-12-06: "cant ... pick anything up in general"): the
+    /// game offers "Take" only when HandsController.SupportPickup(), false for meds hands. The pickup itself is the body's PickUpState
+    /// (the item moves after 0.6 s), which needs nothing of the hands.</summary>
+    [HarmonyPatch(typeof(Player.MedsController), nameof(Player.MedsController.SupportPickup))]
+    internal static class SmokingPickupPatch
+    {
+        [HarmonyPostfix]
+        private static void Postfix(Player.MedsController __instance, ref bool __result)
+        {
+            if (!__result && __instance != null && SmokingFreedom.Smoking(__instance._player) && ReferenceEquals(__instance._player.HandsController, __instance))
+            {
+                __result = true;
+            }
+        }
+    }
+
+    /// <summary>The body's interaction animation (a door pushed or pulled, an item taken) while the pack is smoked in the hands (Joel
+    /// 2026-12-06: the door "just opens without any left hand animation"). MovementContext.SetInteractInHands plays it only when the hands'
+    /// FirearmsAnimator is idle, which the smoking hands never are; the left arm's push is that body animation. Once the light-up is over
+    /// (the left hand holds nothing) it is played here with the game's other conditions kept.</summary>
+    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SetInteractInHands))]
+    internal static class SmokingInteractAnimPatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(MovementContext __instance, EInteraction interaction, Player ____player)
+        {
+            if (____player == null || ____player.UsedSimplifiedSkeleton || !SmokingFreedom.Smoking(____player))
+            {
+                return true;
+            }
+
+            var live = SmokeEvents.Live;
+            if (live == null || !ReferenceEquals(live.Owner, ____player) || !live.LeftHandFree)
+            {
+                return true;            // (the light-up: the left hand has the lighter; the game's own check skips the animation)
+            }
+
+            var state = __instance.CurrentState != null ? __instance.CurrentState.Name : EPlayerState.None;
+            if (__instance.IsInMountedState || __instance.IsSprintEnabled || __instance.IsStationaryWeaponInHands ||
+                (state == EPlayerState.Jump || state == EPlayerState.JumpLanding) && EFT.UI.Gestures.GestureCommands.IsPlayerGesture(interaction))
+            {
+                return false;
+            }
+
+            ____player.RemoveLeftHandItem(2.5f);
+            __instance.PlayerAnimator.AnimatedInteractions.SetInteraction(interaction);
+            ____player.OnAnimatedInteraction(interaction);
+            if (SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: {interaction} while smoking: the body's interaction animation played");
+            }
+
+            return false;
+        }
+    }
+}

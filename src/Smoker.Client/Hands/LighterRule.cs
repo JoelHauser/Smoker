@@ -170,6 +170,8 @@ namespace Smoker.Client
             var live = SmokeEvents.Live;
             if (live == null || !ReferenceEquals(live.Owner, player) || live.Controller == null || live.HandedOff)
             {
+                SmokerPlugin.Log.LogInfo($"Smoker: {item.ShortName.Localized()} used with the pack in the hands, but no smoke of ours to make way " +
+                                         $"({(live == null ? "none live" : live.HandedOff ? "handed off" : live.Controller == null ? "no controller" : "another player's")}): the game decides");
                 return false;
             }
 
