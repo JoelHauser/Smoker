@@ -40,7 +40,25 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 evening, home PC). CLIENT 24 INSTALLED on Joel's word, NOT YET RUN IN GAME
+## LEAVING OFF HERE (2026-12-06 ~12:00, home PC). CLIENT 25 BUILT (local commit 6f14c3d, NOT pushed), NOT INSTALLED
+Joel's client 24 test: Overall tab character held nothing (hands posed, no cigarette); no "Overall tab" log line at all.
+And: weapon-down switch from armed felt late ("switches once an animation is complete").
+1. Overall tab: DressPreview bailed silently. Most likely the tab built its model before SmokeEvents.Live was set (smoke started
+   with the inventory open / tab opened at the press). DressPreview now returns why (string, null = dressed, out waiting);
+   Hands/PreviewWait.cs retries every 0.2 s while only the live smoke is missing (20 s cap; Cancel in UndressPreview; gone on
+   disable). Log: "Overall tab dressed N s after it was built (then: ...)" or "Overall tab not dressed: <why>" (always, not debug).
+   If it still shows nothing, that line names the cause. (UIFixes' PlayerModelPreviewPatch only replaces the onCreated camera/drag
+   callback: ruled out.)
+2. Weapon down: log showed "weapon down asked for: once the hand is back on the weapon" = RequestLower waited out the whole drag.
+   Now it calls Abort("weapon down", false) (cigarette put back in the lips 0.26 s / hand home 0.15 s) and StepLower starts the
+   resume as soon as the phase is None. Discard gestures still refuse. The rest (game's weapon put-away, the hand taking it ~1 s
+   after the hands come) is unchanged.
+Client 25 = .work/pass22/client25/Smoker.Client.dll (3,764,224, sha256 a7f187d8). Tests 320/320. Bundle unchanged (8a72fd76).
+Install only on Joel's word, EFT + server closed; back up installed client 24 (b3970e34) first.
+GAME TEST: start a smoke unarmed with the inventory open on Overall, and open Overall mid-smoke (log line above);
+armed: press toggle mid-drag -> hand drops back at once and the weapon-down switch starts.
+
+## EARLIER (2026-12-06 evening, home PC). CLIENT 24 INSTALLED on Joel's word; Overall tab FAILED in game (see above)
 Installed in H:\SPT4.1.X\BepInEx\plugins\Smoker: client b3970e34 (client 24) + bundle 8a72fd76 (build 22, unchanged). Rollback =
 .work/pass21/installed-client23/Smoker.Client.dll (2526b6a6, client 23, confirmed in game). Next: Joel runs the GAME TEST list below.
 Client 24 = .work/pass21/client24/Smoker.Client.dll (3,762,176, sha256 b3970e34), from ca00cb7. Bundle unchanged (build 22, 8a72fd76),
