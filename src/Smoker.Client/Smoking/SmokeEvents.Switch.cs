@@ -19,7 +19,8 @@ namespace Smoker.Client
         public const float ResumeRaiseSeconds = 1.5f;
         private const float ResumeBlend = 0.45f;          // real seconds from the off-screen pose into the drag
         private const float ResumeLongest = 4f;           // the hand never came within reach: it takes it where it is
-        private const float LipsNear = 0.012f;            // the drag's cigarette this close to its place in the lips: there
+        private const float LipsNear = 0.012f;
+        private const float PullFrom = 0.06f;            // weapon down: the hands' cigarette this near, the lips' one starts into its fingers            // the drag's cigarette this close to its place in the lips: there
         private const float SwitchArmedLongest = 25f;     // no drag came that near: a looser test from then on
 
         /// <summary>This smoke is an armed cigarette smoked on with the weapon down (HandsSetup), or null.</summary>
@@ -27,6 +28,7 @@ namespace Smoker.Client
         private int _resumeStep;                          // 0 entering the smoke, 1 the hand on its way to the lips, 2 done
         private float _resumeAt;
         private float _resumeBegan;
+        private float _resumeNearest = float.MaxValue;
         private bool _resumeZeroed;
         private readonly List<Renderer> _hiddenForResume = new List<Renderer>();
 
@@ -368,6 +370,7 @@ namespace Smoker.Client
                 }
 
                 from.ToCentre();
+                _resumeNearest = float.MaxValue;
                 _resumeStep = 1;
                 _resumeAt = Time.time;
                 SmokerPlugin.Log.LogInfo($"Smoker: weapon down: into the smoke on {(drag >= 0 ? _segments[drag].Name : "its start")}");
@@ -375,8 +378,12 @@ namespace Smoker.Client
             }
 
             var since = Time.time - _resumeAt;
-            var d = Vector3.Distance(TrueLength.DrawnPosition(Cigarette), from.CigarettePosition);
-            if (!(since > ResumeBlend && d < 0.015f) && since < ResumeLongest)
+            var d = Vector3.Distance(TrueLength.DrawnPosition(Cigarette), from.LipsPosition);
+            from.PullToward(Cigarette, since > ResumeBlend * 0.5f ? Mathf.InverseLerp(PullFrom, 0.012f, d) : 0f);
+            // (each drag holds it its own way: one that comes no nearer than 15 mm is taken at its nearest, once it starts to leave)
+            var leaving = since > ResumeBlend && _resumeNearest < 0.04f && d > _resumeNearest + 0.003f;
+            _resumeNearest = since > ResumeBlend ? Mathf.Min(_resumeNearest, d) : float.MaxValue;
+            if (!(since > ResumeBlend && d < 0.015f) && !leaving && since < ResumeLongest)
             {
                 return;
             }
@@ -433,7 +440,8 @@ namespace Smoker.Client
             }
         }
 
-        /// <summary>A drag to come up on: the classic one if the library has it, else the first.</summary>
+        /// <summary>A drag to come up on (the hands taking the armed cigarette, or weapon up straight to the lips). Any of the library's
+        /// drags, never the one used last time (Joel 2026-12-06: "it seems like its always the same grip": it was always Classic).</summary>
         private int PickResumeDrag()
         {
             if (_segments == null)
@@ -441,27 +449,31 @@ namespace Smoker.Client
                 return -1;
             }
 
-            var first = -1;
+            var drags = new List<int>();
             for (var i = 0; i < _segments.Length; i++)
             {
-                if (!_segments[i].Drag)
+                if (_segments[i].Drag)
                 {
-                    continue;
-                }
-
-                if (string.Equals(_segments[i].Name, "Classic", StringComparison.OrdinalIgnoreCase))
-                {
-                    return i;
-                }
-
-                if (first < 0)
-                {
-                    first = i;
+                    drags.Add(i);
                 }
             }
 
-            return first;
+            if (drags.Count == 0)
+            {
+                return -1;
+            }
+
+            if (drags.Count > 1)
+            {
+                drags.RemoveAll(i => string.Equals(_segments[i].Name, _lastSwitchDrag, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var pick = drags[UnityEngine.Random.Range(0, drags.Count)];
+            _lastSwitchDrag = _segments[pick].Name;
+            return pick;
         }
+
+        private static string _lastSwitchDrag;
 
         private void HideForResume()
         {
