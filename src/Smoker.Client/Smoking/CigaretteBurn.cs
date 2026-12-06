@@ -120,6 +120,14 @@ namespace Smoker.Client
                 return null;
             }
 
+            CopyTo(b);
+            return b;
+        }
+
+        /// <summary>Another cigarette's burn made this one's, laid on its renderers: the same paper burnt, ash, coal and char. MoveTo's
+        /// hand-over, and the Overall tab's preview (PreviewSmoke) following the cigarette being smoked, every frame, with nothing of its own.</summary>
+        public void CopyTo(CigaretteBurn b)
+        {
             b._ashFresh = _ashFresh;
             b._ashGrowth = _ashGrowth;
             b._breakAt = _breakAt;
@@ -145,12 +153,12 @@ namespace Smoker.Client
             b.AshCap = AshCap;
             b._ashFrom = _ashFrom;
             b._everLit = _everLit;
+            b._wasDrawing = _wasDrawing;
             b._litTime = _litTime;
             b.Burnt = Burnt;
             b.TipZ = TipZ;
             b.TipLocal = TipLocal;
             b.Apply();
-            return b;
         }
 
         private float _turn;                // the print, round the cigarette (the golden stamp faces where it was authored to)

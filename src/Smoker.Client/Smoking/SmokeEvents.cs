@@ -470,6 +470,7 @@ namespace Smoker.Client
                 return;
             }
 
+            Exhales++;
             if (_exhaleFx != null && Head != null)
             {
                 _exhaleFx.Breathe(Head, DefaultMouth);
@@ -2058,6 +2059,11 @@ namespace Smoker.Client
                 _drawEndedAt = now;
             }
 
+            if (drawing && !_wasDrawing)
+            {
+                Draws++;
+            }
+
             _wasDrawing = drawing;
             SmokeAudio.Drawing(lit && drawing && !_released, Head, DefaultMouth, _puffPhase == PuffPhase.Drawing ? 0.75f : 1f);
             _lit = lit;
@@ -2228,6 +2234,7 @@ namespace Smoker.Client
                     var gap = last ? float.MaxValue : _puffs[i + 2] - _puffs[i + 1];
                     if (gap >= 0.3f && _exhaleFx != null && Head != null)
                     {
+                        Exhales++;
                         _exhaleFx.Breathe(Head, DefaultMouth, last ? 0.75f : 0.45f);
                     }
                 }

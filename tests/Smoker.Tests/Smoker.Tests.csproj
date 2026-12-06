@@ -19,6 +19,9 @@
          the installed plugin with a Debug build -->
     <ProjectReference Include="..\..\src\Smoker.Client\Smoker.Client.csproj" AdditionalProperties="DeployToSpt=false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(SptManagedDir)\UnityEngine.CoreModule.dll" />
+    <!-- (PreviewTests read compiled method bodies that name animator and particle types) -->
+    <Reference Include="UnityEngine.AnimationModule" HintPath="$(SptManagedDir)\UnityEngine.AnimationModule.dll" />
+    <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(SptManagedDir)\UnityEngine.ParticleSystemModule.dll" />
     <!-- server-side variant validation (SmokerVariants.cs); the SPT assemblies copied locally for the test host only -->
     <ProjectReference Include="..\..\src\Smoker.Server\Smoker.Server.csproj" AdditionalProperties="DeployToSpt=false" />
     <Reference Include="SPTarkov.Server.Core" HintPath="$(SptServerDir)\SPTarkov.Server.Core.dll" />
