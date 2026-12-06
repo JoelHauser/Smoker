@@ -57,6 +57,20 @@ def wrist_cost(style, hh):
 
 
 def fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top=20, nozzle=None, above=0.024):
+    """Cached by its inputs (in memory and in the fit cache): every Zibbo light-up of every grip asks the same question, and the search is
+    ~10 minutes (build 19 ran it 9 times)."""
+    import grasp
+    key = grasp._key("zgrip2 v1", tool, h, np.asarray(grip[0]), np.asarray(grip[1]),
+                     [(np.asarray(p_, float), np.asarray(n_, float)) for p_, n_ in spots], [np.asarray(p_, float) for p_ in keep_local],
+                     keep_min, top, np.zeros(3) if nozzle is None else np.asarray(nozzle, float), above, grasp.Probe.SQUASH,
+                     len(style.probe.hands))
+    memo = style.__dict__.setdefault("_zgrip2", {})
+    if key not in memo:
+        memo[key] = grasp._cached(key, lambda: _fit(style, h, grip, spots, keep_local, keep_min, tool, top, nozzle, above))
+    return memo[key]
+
+
+def _fit(style, h, grip, spots, keep_local=(), keep_min=0.018, tool="zibbo", top=20, nozzle=None, above=0.024):
     probe = style.probe
     pos, rot = style.tool_pose(h, grip)
     tree = zgrip.case_tree(style, tool, (pos, rot))
