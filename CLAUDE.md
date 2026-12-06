@@ -40,7 +40,7 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~15:15, home PC). CLIENT 33 BUILT, NOT INSTALLED (client 32 installed, unrun)
+## LEAVING OFF HERE (2026-12-06 ~15:15, home PC). CLIENT 33 INSTALLED on Joel's word (6547ef36, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client32 (c26abb01)
 JOEL: "wait till its all finished then install": NO per-fix installs; batch, install once all open items are done and he says so.
 Client 33 = 32 + weapon-down pickup enters the drag 0.12 before its lips point (was its start: ~1 s to the take).
 .work/pass22/client33 (3776512, sha256 6547ef36), tests 320/320. Open: Joel's description/video of what is clunky in weapon up -> down.
