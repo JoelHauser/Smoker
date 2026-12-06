@@ -40,7 +40,11 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-05 ~18:25, home PC). PUSHED; NOTHING FROM THIS PASS INSTALLED (installed = build 15 + client c9370afa)
+## LEAVING OFF HERE (2026-12-05 ~21:00, home PC). BUILD 20 INSTALLED, NOT RUN IN GAME
+
+INSTALLED 2026-12-05 ~21:00 (Joel's word, EFT + server closed, hashes checked): bundle build 20 4ee8dbaa (82,426,318) + client 3e4f177d (3,731,456,
+built from d885e76 = aa3ab92's code); server unchanged 913b552d. Rollback: H:/SPTMods/_backups/smoker-installed-before-build20-2026-12-05
+(bundle ba1c12f1 = build 15, client c9370afa, server 913b552d). NEXT: Joel's game test (list below); local commits since 0bedfec not pushed.
 
 INSTALL CANDIDATE (20:55): BUILD 20 = .work/pass18/build20.bundle (82,426,318, sha256 4ee8dbaa; from aa3ab92, split build: workers 38 min,
 gather 41 total), dump20.npz. = build 18 + SurvL seat fix + Zibbo photo grip + its thumb resting on the lid by the wheel + the thumb off the case
