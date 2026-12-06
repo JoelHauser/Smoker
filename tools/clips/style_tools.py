@@ -98,7 +98,7 @@ PICK_MESH = os.environ.get("PICK_MESH", "1") == "1"   # the pick also scores the
 ZIBBO_GRIP = os.environ.get("ZIBBO_GRIP", "1") == "1"   # stage 3 grip refit for a natural thumb (0: the 2026-11-27 grips)
 SURV_GRIP = os.environ.get("SURV_GRIP", "1") == "1"
 ZIBBO_RAISE = float(os.environ.get("ZIBBO_RAISE", "0.014"))
-ZIBBO_PHOTO = os.environ.get("ZIBBO_PHOTO", "1") == "1"   # Joel's photo grip (zgrip2.py); 0: build 15's seat
+ZIBBO_PHOTO = os.environ.get("ZIBBO_PHOTO", "0") == "1"   # the automated photo grip (zgrip2.py), OFF: its poses looked wrong in game (b20) and in the lab (2026-12-05); build 15 seat until the Zibbo is hand-posed with Joel
 
 PINCH_GAP = float(os.environ.get("PINCH_GAP", "0.0185"))   # thumb tip to index tip, pinching a match (m)
 PINCH = {1: (0, 20, 20), 2: (26, 40, 26), 3: (64, 82, 50), 4: (74, 86, 52), 5: (80, 84, 50)}
