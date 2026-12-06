@@ -23,22 +23,23 @@ namespace Smoker.Client
         {
             var watch = Stopwatch.StartNew();
             var worst = 0.0;
+            string worstStep = null;
             var steps = 0;
 
             yield return ClipLibrary.LoadAsync();
-            if (!Step(ClipLibrary.Load, ref worst, ref steps))
+            if (!Step("the bundle's clips and props", ClipLibrary.Load, ref worst, ref worstStep, ref steps))
             {
                 yield break;
             }
 
             yield return null;
-            Step(() =>
+            Step("sounds and smoke materials", () =>
             {
                 SmokeAudio.Warm();
                 CigaretteLook.SmokeMaterial(PropKit.Particles);
                 CigaretteLook.PuffMaterial(PropKit.Particles);
                 return true;
-            }, ref worst, ref steps);
+            }, ref worst, ref worstStep, ref steps);
 
             var waited = 0f;
             while (!GameFinish.HasDonor && waited < DonorWait)
@@ -76,11 +77,11 @@ namespace Smoker.Client
                     for (var wear = 0; wear < CigaretteArt.WearVariants; wear++)
                     {
                         var w = wear;
-                        Step(() =>
+                        Step($"{brand} wear {w}", () =>
                         {
                             ToolLook.ApplyBrand(cigarette, brand, variant, PropKit.Opaque, w);
                             return true;
-                        }, ref worst, ref steps);
+                        }, ref worst, ref worstStep, ref steps);
                         yield return null;
                         if (holder == null)
                         {
@@ -88,12 +89,12 @@ namespace Smoker.Client
                         }
                     }
 
-                    Step(() =>
+                    Step($"{brand} pack", () =>
                     {
                         PackModel.Dress(holder.transform, pack, Backend.VariantOf(pack.TemplateId.ToString()), brand, variant, 0, false,
                             PropKit.Opaque, ClipLibrary.LeftOf(pack), false, 0);
                         return true;
-                    }, ref worst, ref steps);
+                    }, ref worst, ref worstStep, ref steps);
                     yield return null;
                     if (holder == null)
                     {
@@ -114,12 +115,12 @@ namespace Smoker.Client
                 }
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: warm-up done in {watch.Elapsed.TotalSeconds:0.0} s over {steps} steps (longest {worst:0.0} ms on one frame): " +
+            SmokerPlugin.Log.LogInfo($"Smoker: warm-up done in {watch.Elapsed.TotalSeconds:0.0} s over {steps} steps (longest {worst:0.0} ms on one frame: {worstStep ?? "-"}): " +
                                      $"{packs.Count} pack kind(s) x {CigaretteArt.WearVariants} wears{(GameFinish.HasDonor ? "" : ", the matchbox material never came: the game shader is made on the first cigarette")}");
         }
 
         /// <summary>One piece of work on this frame, timed; a failure is logged once and ends nothing else.</summary>
-        private static bool Step(Func<bool> work, ref double worst, ref int steps)
+        private static bool Step(string name, Func<bool> work, ref double worst, ref string worstStep, ref int steps)
         {
             var t = Stopwatch.StartNew();
             bool ok;
@@ -133,7 +134,12 @@ namespace Smoker.Client
                 ok = false;
             }
 
-            worst = Math.Max(worst, t.Elapsed.TotalMilliseconds);
+            if (t.Elapsed.TotalMilliseconds > worst)
+            {
+                worst = t.Elapsed.TotalMilliseconds;
+                worstStep = name;
+            }
+
             steps++;
             return ok;
         }

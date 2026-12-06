@@ -136,6 +136,20 @@ namespace Smoker.Client
         /// <summary>The dose in effect now (the strongest; the latest end among equals), for the status icon.</summary>
         internal static Dose Current(float now) => Current(Doses, now);
 
+        // (a loop, not Doses.All(lambda): the drain patch runs on every health tick, and the lambda's closure was made on each)
+        private static bool AllOver(float now)
+        {
+            foreach (var d in Doses)
+            {
+                if (d.End > now)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         /// <summary>Pure, for tests.</summary>
         internal static Dose Current(List<Dose> doses, float now)
         {
@@ -185,7 +199,7 @@ namespace Smoker.Client
                     SmokerPlugin.Log.LogInfo(active ? $"Smoker: slower energy drain on (x{factor:0.##})" : "Smoker: slower energy drain over");
                 }
 
-                if (Doses.All(d => d.End <= now))
+                if (AllOver(now))
                 {
                     Doses.Clear();
                 }

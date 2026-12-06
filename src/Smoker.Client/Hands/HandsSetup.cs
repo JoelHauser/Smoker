@@ -421,6 +421,7 @@ namespace Smoker.Client
             Hierarchy.SetLayer(cigarette, layer);
             Hierarchy.SetLayer(exhale, layer);
             ShowSnack(instance, false);
+            SnackSounds.Set(prefab, true);         // (the third-person use clip's events would play the snack's wrapper and chewing)
             if (prefab.AnimatorController != null)
             {
                 Play(prefab, animator, prefab.AnimatorController, null);     // (the first-person override a past smoke left on it: the game's own)
