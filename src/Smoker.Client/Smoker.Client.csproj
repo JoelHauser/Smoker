@@ -22,6 +22,7 @@
     <Reference Include="CommonExtensions" HintPath="$(SptManagedDir)\CommonExtensions.dll" Private="false" />
     <Reference Include="Sirenix.Serialization" HintPath="$(SptManagedDir)\Sirenix.Serialization.dll" Private="false" />
     <Reference Include="ItemComponent.Types" HintPath="$(SptManagedDir)\ItemComponent.Types.dll" Private="false" />
+    <Reference Include="AnimationSystem.Types" HintPath="$(SptManagedDir)\AnimationSystem.Types.dll" Private="false" />
     <Reference Include="DissonanceVoip" HintPath="$(SptManagedDir)\DissonanceVoip.dll" Private="false" />
     <Reference Include="UnityEngine" HintPath="$(SptManagedDir)\UnityEngine.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(SptManagedDir)\UnityEngine.CoreModule.dll" Private="false" />

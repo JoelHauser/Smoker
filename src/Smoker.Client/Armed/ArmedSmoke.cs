@@ -452,11 +452,49 @@ namespace Smoker.Client
         {
             var pwa = _player != null ? _player.ProceduralWeaponAnimation : null;
             var cam = pwa != null && pwa.HandsContainer != null ? pwa.HandsContainer.CameraTransform : null;
-            if (cam != null)
+            var main = Camera.main != null ? Camera.main.transform : null;
+            if (cam != null && cam.gameObject.activeInHierarchy)
+            {
+                _head = cam;
+                if (main != null)
+                {
+                    var back = Quaternion.Inverse(main.rotation);
+                    _standInPos = back * (cam.position - main.position);
+                    _standInRot = back * cam.rotation;
+                    _standInKnown = true;
+                }
+
+                return;
+            }
+
+            // Joel 2026-12-06 (weapon down): "when the player goes to grab the cig the cig briefly disappears". Between the weapon going
+            // back to its pool and the smoking hands coming, the game's "Cam" can still be the pooled weapon's (switched off, parked):
+            // the lips pose would follow it off screen. The last live Cam pose, kept on the real camera, stands in for it.
+            if (_standInKnown && main != null)
+            {
+                if (_standIn == null)
+                {
+                    _standIn = new GameObject("SmokerArmedCamStandIn").transform;
+                    Note($"the hands' camera bone is {(cam == null ? "gone" : "switched off")}: the lips follow a stand-in on the real camera");
+                }
+
+                _standIn.SetPositionAndRotation(main.position + main.rotation * _standInPos, main.rotation * _standInRot);
+                _head = _standIn;
+                _standInFrames++;
+            }
+            else if (cam != null)
             {
                 _head = cam;
             }
         }
+
+        private Transform _standIn;
+        private Vector3 _standInPos;
+        private Quaternion _standInRot = Quaternion.identity;
+        private bool _standInKnown;
+        private int _standInFrames;
+        private Renderer _lowerPaper;
+        private int _lowerFrames, _lowerUnseen;
 
         private void Update()
         {
@@ -1393,6 +1431,22 @@ namespace Smoker.Client
                 return;
             }
 
+            if (_lowering)
+            {
+                // (what the last frame drew: a blink while the hands come for it shows here, and in the give's log line)
+                if (_lowerPaper == null)
+                {
+                    var part = _cig.Find("Paper");
+                    _lowerPaper = part != null ? part.GetComponent<Renderer>() : null;
+                }
+
+                _lowerFrames++;
+                if (_lowerPaper != null && !_lowerPaper.isVisible)
+                {
+                    _lowerUnseen++;
+                }
+            }
+
             GuardVisible();
             // (before rendering: the hands are squashed now, so the palm's matrix is where the glove is drawn)
             MeasureError();
@@ -1902,7 +1956,8 @@ namespace Smoker.Client
             var burn = _burn != null ? _burn.MoveTo(cigarette) : null;
             _burn = null;
             _lowering = false;
-            Note($"weapon down: the hand has it ({burn?.Describe() ?? "no burn"})");
+            Note($"weapon down: the hand has it ({burn?.Describe() ?? "no burn"}); while the hands came the lips' cigarette went unseen " +
+                 $"{_lowerUnseen} of {_lowerFrames} frames, the camera stand-in was used {_standInFrames} frames");
             End();
             return burn;
         }
@@ -1925,6 +1980,12 @@ namespace Smoker.Client
             }
 
             _cleaned = true;
+            if (_standIn != null)
+            {
+                Destroy(_standIn.gameObject);
+                _standIn = null;
+            }
+
             GiveBackElbow();
             if (_elbowOurs != null)
             {
