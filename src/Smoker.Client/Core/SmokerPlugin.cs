@@ -238,13 +238,38 @@ namespace Smoker.Client
             Backend.LoadConfig();
 
             var harmony = new Harmony(Guid);
-            harmony.PatchAll(typeof(SmokerPlugin).Assembly);
+            PatchEach(harmony);
             HandsSetup.Patch(harmony);
             LighterRule.Patch(harmony);
             PackArt.Patch(harmony);
 
             gameObject.AddComponent<RaidTracker>();
             Log.LogInfo($"Smoker {Version} loaded");
+        }
+
+        /// <summary>PatchAll, one class at a time: Harmony's PatchAll stops at the first patch that fails, and everything after it
+        /// stays unpatched (2026-12-06: one bad target turned every pack back into beef jerky). A failing patch is logged and
+        /// skipped; the rest still go on.</summary>
+        private static void PatchEach(Harmony harmony)
+        {
+            var failed = 0;
+            foreach (var type in AccessTools.GetTypesFromAssembly(typeof(SmokerPlugin).Assembly))
+            {
+                try
+                {
+                    harmony.CreateClassProcessor(type).Patch();
+                }
+                catch (System.Exception ex)
+                {
+                    failed++;
+                    Log.LogError($"Smoker: patch {type.Name} failed, skipped (the rest go on): {ex.InnerException?.Message ?? ex.Message}");
+                }
+            }
+
+            if (failed > 0)
+            {
+                Log.LogError($"Smoker: {failed} patch class(es) failed: see above");
+            }
         }
 
         private void OnDestroy()

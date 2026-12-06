@@ -218,13 +218,15 @@ namespace Smoker.Client
     /// <summary>Picking things up while the pack is smoked in the hands (Joel 2026-12-06: "cant ... pick anything up in general"): the
     /// game offers "Take" only when HandsController.SupportPickup(), false for meds hands. The pickup itself is the body's PickUpState
     /// (the item moves after 0.6 s), which needs nothing of the hands.</summary>
-    [HarmonyPatch(typeof(Player.MedsController), nameof(Player.MedsController.SupportPickup))]
+    // (MedsController doesn't declare SupportPickup: it is AbstractHandsController's, false. Patching it on MedsController threw in
+    // PatchAll and left Smoker unpatched: client 36, Joel's packs "reverted back to the beef jerky".)
+    [HarmonyPatch(typeof(Player.AbstractHandsController), nameof(Player.AbstractHandsController.SupportPickup))]
     internal static class SmokingPickupPatch
     {
         [HarmonyPostfix]
-        private static void Postfix(Player.MedsController __instance, ref bool __result)
+        private static void Postfix(Player.AbstractHandsController __instance, ref bool __result)
         {
-            if (!__result && __instance != null && SmokingFreedom.Smoking(__instance._player) && ReferenceEquals(__instance._player.HandsController, __instance))
+            if (!__result && __instance is Player.MedsController mc && SmokingFreedom.Smoking(mc._player) && ReferenceEquals(mc._player.HandsController, mc))
             {
                 __result = true;
             }
