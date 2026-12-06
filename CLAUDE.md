@@ -40,7 +40,17 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~15:45, home PC). CLIENT 34 INSTALLED on Joel's word (b658d15f, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client33 (6547ef36)
+## LEAVING OFF HERE (2026-12-06 ~16:15, home PC). CLIENT 35 BUILT, NOT INSTALLED (client 34 installed)
+Joel (client 34): weapon down: can't use food/drink on the ground or pick anything up; doors still no animation. Log: none of 34's
+lines fired ("used while smoking", "a door while smoking"). Causes found: "Take" needs HandsController.SupportPickup() (MedsController:
+false); the common door path is MovementState.ExecuteDoorInteraction -> SetInteractInHands (bails unless the hands FirearmsAnimator
+IsIdling) -> no body interaction anim, and FP arm IK weights come from the body animator's LEFT_HAND_WEIGHT curve (Player ~25911), so
+nothing freed the left arm. DoorInteractState (grip doors) is a rarer path. Why "Use" never reached Proceed: unknown; 35 logs it.
+Client 35 (3780608, sha256 7d916867), tests 320/320, NOT RUN: SmokingPickupPatch (SupportPickup true), SmokingInteractAnimPatch
+(SetInteractInHands prefix: LeftHandFree -> RemoveLeftHandItem + AnimatedInteractions.SetInteraction + OnAnimatedInteraction).
+Joel wants ONE install when everything is finished.
+
+## EARLIER: LEAVING OFF HERE (2026-12-06 ~15:45, home PC). CLIENT 34 INSTALLED on Joel's word (b658d15f, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client33 (6547ef36)
 Joel (client 33): ground items can't be used while smoking; doors open but with no left-hand animation.
 Causes: (1) Player.Proceed(food/meds) while the pack's MedsController runs: the game's Process won't take the hands; UseLooseLoot
 (Gaylatea-UseLooseLoot.dll: "Use" -> HealthController.ApplyItem) just does nothing. (2) DoorInteractState.StartInteractionAnimation ->
