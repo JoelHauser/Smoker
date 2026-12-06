@@ -40,7 +40,19 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~14:00, home PC). CLIENT 30 INSTALLED on Joel's word (a76ea257, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client28 (197fb38c)
+## LEAVING OFF HERE (2026-12-06 ~14:30, home PC). CLIENT 31 BUILT, NOT INSTALLED (client 30 installed)
+Joel (client 30): Overall unarmed drag put the fist on the chin, cigarette hidden (screenshot); armed screenshot NOT received yet.
+Asks: (a) armed: weapon inspect or inventory during a cigarette look tossed it -> should go back in the mouth; (b) items used
+while smoking should work; food/drink should auto-discard the cigarette.
+Client 31 (3775488, sha256 402e1b24), tests 320/320, NOT RUN:
+- LookWatch (postfix FirearmsAnimator.LookTrigger, 1.2 s window) + IsInventoryOpened removed from NeedsHandNow -> Rescue, not drop.
+- LighterRule: MedsPrefix allows meds (cigarette stays in the lips; burnt butt falls); non-pack FoodDrink -> ArmedSmoke.DropToEat
+  (falls like the covered mouth) + "You spit out your cigarette." and the food proceeds. Unarmed smoking + food: untouched (game's own).
+- PreviewSmoke.PlaceHands: at a drag the marker goes where the cigarette's filter sits 6 mm in the lips (head + 0.11 fwd - 0.035
+  down), cigarette direction body*(0.28,-0.22,1); rest unchanged.
+Not verified: meds hands with ArmedSmoke alive (lips cigarette posed from the meds prefab's Cam), weapon returning after.
+
+## EARLIER: LEAVING OFF HERE (2026-12-06 ~14:00, home PC). CLIENT 30 INSTALLED on Joel's word (a76ea257, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client28 (197fb38c)
 Joel (client 28): armed -> unarmed "still a little weird", "always the same grip", "cig will disappear still". Log: unseen 0/120
 (lips) and 0/40 (hand) frames, take 11 mm at 0.99 s: isVisible says drawn (shadow passes count too), so the blink is likely the
 rising hand covering it or the jump at the take; NOT proven. If client 30 still blinks: ask Joel for a short video (probe lesson).
