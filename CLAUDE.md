@@ -40,7 +40,14 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~13:00, home PC). CLIENT 27 BUILT (local 0ff17b9, NOT pushed), NOT INSTALLED (client 26 installed)
+## LEAVING OFF HERE (2026-12-06 ~13:20, home PC). CLIENT 28 BUILT (local 461eda4, NOT pushed), NOT INSTALLED (client 26 installed)
+Client 28 = client 27 (Overall tab hands, below) + weapon up faster (Joel: "the animation hung around for a little then switches"):
+the press CrossFades (0.3 s) to the drag's LEARNED lips point (LipsAt[clip/segment] = segment fraction where a draw starts,
+recorded in Burn at Draws++; 0.3 guessed until learned; jump to it - 0.06); a drag still reaching is skipped ahead; after the
+takeover (switch only, _fastLower) the lower plays at 1.8x with a 0.22 s blend and EndUseIn matches. Log: "weapon up asked for
+while smoking: X: into Classic at 0.NN (the lips as measured|guessed) now". .work/pass22/client28 (3,771,392, sha256 197fb38c), tests 320/320.
+
+### client 27 (folded into 28)
 Joel's client 26 test: Overall tab now shows the cigarette in the hand (dressed, log "the character smokes along"), but the arms sat at
 the hips ("hands are bugged"). Cause: the menu body has no meds/food states; in raid the body's meds layer moves the weapon root
 (ShiftWeaponRoot, WEAPON_ROOT_3RD) and the hands prefab sits at the ribcage with HandsRotation; in the menu the snack's markers land
