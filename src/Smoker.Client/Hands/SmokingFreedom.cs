@@ -123,11 +123,23 @@ namespace Smoker.Client
                 return;
             }
 
-            var item = _item;
+            // (the smoke's own use may still be ending: the game refuses any item while a meds effect runs; tried again until it takes)
+            if (UnityEngine.Time.time < _nextTry)
+            {
+                return;
+            }
+
+            _nextTry = UnityEngine.Time.time + 0.2f;
+            if (!_player.HealthController.ApplyItem(_item, EBodyPart.Common))
+            {
+                return;
+            }
+
+            SmokerPlugin.Log.LogInfo($"Smoker: now using the {_item.ShortName.Localized()} (asked for while smoking)");
             Cancel();
-            SmokerPlugin.Log.LogInfo($"Smoker: now using the {item.ShortName.Localized()} (asked for while smoking)");
-            _player.HealthController.ApplyItem(item, EBodyPart.Common);
         }
+
+        private float _nextTry;
 
         private void OnDestroy()
         {
@@ -255,6 +267,54 @@ namespace Smoker.Client
                 SmokerPlugin.Log.LogInfo($"Smoker: {interaction} while smoking: the body's interaction animation played");
             }
 
+            return false;
+        }
+    }
+}
+
+namespace Smoker.Client
+{
+    /// <summary>Any item applied while the pack is smoked in the hands: UseLooseLoot's "Use" off the ground, the inventory's. The game
+    /// refuses them all before the hands are even asked (BaseHealthController.ReadyToApplyItem: "Inventory/PlayerIsBusy" while any meds
+    /// effect runs, and the smoke is one), so client 34's hook on Player.Proceed never saw them (Joel 2026-12-06: "cant use food or drink
+    /// items on the ground"). Here the cigarette makes way first (LighterRule.WhileSmokingInHands: food puts it out, meds take it to the
+    /// lips) and PendingUse applies the item once the game will take it.</summary>
+    [HarmonyPatch]
+    internal static class SmokingApplyItemPatch
+    {
+        private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods()
+        {
+            var args = new[] { typeof(EFT.InventoryLogic.Item), typeof(EFT.NetworkPackets.OneAndList<EBodyPart>), typeof(float?) };
+            foreach (var t in new[] { typeof(EFT.HealthSystem.PlayerHealthController), typeof(EFT.HealthSystem.ClientPlayerHealthController) })
+            {
+                var m = AccessTools.DeclaredMethod(t, nameof(EFT.HealthSystem.PlayerHealthController.ApplyItem), args);
+                if (m != null)
+                {
+                    yield return m;
+                }
+            }
+        }
+
+        [HarmonyPrefix]
+        private static bool Prefix(object __instance, EFT.InventoryLogic.Item item, ref bool __result)
+        {
+            if (item == null || SmokePatch.IsPack(item) || !Comfort.Common.Singleton<GameWorld>.Instantiated)
+            {
+                return true;
+            }
+
+            var player = Comfort.Common.Singleton<GameWorld>.Instance.MainPlayer;
+            if (player == null || !ReferenceEquals(player.HealthController, __instance) || !SmokingFreedom.Smoking(player))
+            {
+                return true;
+            }
+
+            if (!LighterRule.WhileSmokingInHands(player, item, item is EFT.InventoryLogic.Meds, null))
+            {
+                return true;
+            }
+
+            __result = true;            // (taken: it will be used once the cigarette has made way)
             return false;
         }
     }
