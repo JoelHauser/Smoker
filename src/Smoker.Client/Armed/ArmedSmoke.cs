@@ -729,6 +729,11 @@ namespace Smoker.Client
             _cameraMoved = _cameraTurned = 0f;
             _poseLevel = _player.MovementContext != null ? _player.MovementContext.PoseLevel : 0f;
             SetPhase(ArmedPhase.Reach, gesture == ArmedGesture.Discard ? ReachSeconds * 0.92f : About(ReachSeconds));
+            if (!SmokerPlugin.DebugLog.Value)
+            {
+                return;                 // (one a gesture, every 20-40 s: the diagnostics' business, not normal play's log)
+            }
+
             Note(_isDiscard ? $"discard ({ArmedToss.All[_toss].Name}): the left hand comes up for it"
                 : gesture == ArmedGesture.Inspect ? $"inspecting: the left hand takes it out for a look ({StanceMod.Describe()}; next look from " +
                                                     $"{_plan.DueAt - Time.time:0} s)"
