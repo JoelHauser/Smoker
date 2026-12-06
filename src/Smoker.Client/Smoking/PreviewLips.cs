@@ -16,6 +16,8 @@ namespace Smoker.Client
         private ArmedSmoke _from;
         private Transform _head, _facing, _ember;
         private CigaretteBurn _burn;
+        private Quaternion _faceFromHead;
+        private bool _faceKnown;
 
         internal static void Begin(ArmedSmoke from, Transform head, Transform facing, int layer)
         {
@@ -65,11 +67,18 @@ namespace Smoker.Client
                 return;
             }
 
-            var forward = Vector3.ProjectOnPlane(_facing.forward, Vector3.up).normalized;
-            var body = Quaternion.LookRotation(forward, Vector3.up);
-            var mouth = _head.position + forward * MouthForward + Vector3.down * MouthDown + body * Vector3.right * MouthRight;
-            var turn = body * Quaternion.Euler(TurnDown, TurnRight, 0f);
-            transform.SetPositionAndRotation(mouth, turn);
+            // with the head (Joel's client 31 screenshot: posed on the body's facing it floated by the jaw when the head turned). The head
+            // bone's axes aren't the face's: its turn from the body's facing is taken at the first frame (the menu body looks ahead then).
+            if (!_faceKnown)
+            {
+                var body = Quaternion.LookRotation(Vector3.ProjectOnPlane(_facing.forward, Vector3.up).normalized, Vector3.up);
+                _faceFromHead = Quaternion.Inverse(_head.rotation) * body;
+                _faceKnown = true;
+            }
+
+            var face = _head.rotation * _faceFromHead;
+            var mouth = _head.position + face * new Vector3(MouthRight, -MouthDown, MouthForward);
+            transform.SetPositionAndRotation(mouth, face * Quaternion.Euler(TurnDown, TurnRight, 0f));
 
             var burn = _from.PreviewBurn;
             if (burn != null && _burn != null)

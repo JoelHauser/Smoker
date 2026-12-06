@@ -36,6 +36,11 @@ namespace Smoker.Client
 
         internal static readonly System.Collections.Generic.List<PreviewSmoke> Active = new System.Collections.Generic.List<PreviewSmoke>();
         private Transform _rightMarker, _leftMarker, _rightBend, _leftBend;
+        private Vector3 _holdPos;
+        private Quaternion _holdRot = Quaternion.identity;
+        private const float PinchOut = 0.02f;           // the fingers this far out along the cigarette from the lips
+        private Quaternion _faceFromHead;
+        private bool _faceKnown;
         private static readonly Vector3 RightElbow = new Vector3(-0.50f, -0.12f, 0.36f);
         private static readonly Vector3 LeftElbow = new Vector3(-0.48f, -0.08f, -0.34f);
         private Quaternion _rightTurn, _leftTurn;     // the hands' orientation in the body's frame, as the snack's pose first had them
@@ -57,6 +62,9 @@ namespace Smoker.Client
             _leftMarker = leftMarker;
             _rightBend = rightBend;
             _leftBend = leftBend;
+            _holdPos = cigarette.localPosition;
+            _holdRot = cigarette.localRotation;
+            _faceKnown = false;
             _turnsKnown = false;
             _raiseAt = -10f;
             if (!Active.Contains(this))
@@ -152,25 +160,37 @@ namespace Smoker.Client
                     : 0f;
             }
 
-            // At the mouth the hand goes wherever puts the cigarette's filter at the lips, the cigarette pointing out and down from
-            // them (Joel's client 30 screenshot: a fixed hand place put the fist on the chin and the cigarette out of sight).
+            // At a drag the hand keeps its resting turn and only moves: up to the mouth, its fingers by the lips. Turning it (client 31)
+            // swung the 12 cm between the IK marker and the cigarette and knotted the arm (Joel's screenshot). The cigarette goes from the
+            // fingers into the lips on the way, pointing out and down from them, and back into the fingers as the hand comes down.
             var restRot = body * _rightTurn;
-            var rot = restRot;
             var pos = At(body, RightRest);
-            if (raise > 0f && _cigarette != null)
+            _rightMarker.rotation = restRot;
+            if (_cigarette != null)
             {
-                var forward = body * Vector3.forward;
-                var cigDir = restRot * (_cigarette.localRotation * Vector3.forward);
-                var want = body * CigaretteOut.normalized;
-                var mouthRot = Quaternion.FromToRotation(cigDir, want) * restRot;
-                rot = Quaternion.Slerp(restRot, mouthRot, raise);
-                _rightMarker.rotation = rot;
-                var lips = _head.position + forward * MouthForward + Vector3.down * MouthDown - want * LipsGrip;
-                var mouthPos = lips - _rightMarker.TransformVector(_cigarette.localPosition);
-                pos = Vector3.Lerp(pos, mouthPos, raise);
+                if (raise > 0f)
+                {
+                    var face = HeadFace(body);
+                    var outward = face * CigaretteOut.normalized;
+                    var lips = _head.position + face * new Vector3(0f, -MouthDown, MouthForward) - outward * LipsGrip;
+                    var pinch = lips + outward * PinchOut;
+                    var atMouth = pinch - _rightMarker.TransformVector(_holdPos);
+                    pos = Vector3.Lerp(pos, atMouth, raise);
+                    _rightMarker.position = pos;
+                    var held = _rightMarker.TransformPoint(_holdPos);
+                    var heldRot = restRot * _holdRot;
+                    var k = Ease(Mathf.InverseLerp(0.35f, 0.9f, raise));
+                    _cigarette.SetPositionAndRotation(Vector3.Lerp(held, lips, k),
+                        Quaternion.Slerp(heldRot, Quaternion.LookRotation(outward, face * Vector3.up), k));
+                }
+                else
+                {
+                    _cigarette.localPosition = _holdPos;
+                    _cigarette.localRotation = _holdRot;
+                }
             }
 
-            _rightMarker.SetPositionAndRotation(pos, rot);
+            _rightMarker.position = pos;
             if (_leftMarker != null)
             {
                 _leftMarker.SetPositionAndRotation(At(body, LeftRest), body * _leftTurn);
@@ -192,6 +212,19 @@ namespace Smoker.Client
             _head.position + Vector3.up * upForwardRight.x + body * new Vector3(upForwardRight.z, 0f, upForwardRight.y);
 
         private static float Ease(float u) => u * u * (3f - 2f * u);
+
+        /// <summary>The way the menu body's face points (up, forward), following its head bone: the bone's own axes aren't the face's, so
+        /// the head's turn from the body's facing is taken at the first frame (the menu body looks ahead as it is shown) and kept.</summary>
+        private Quaternion HeadFace(Quaternion body)
+        {
+            if (!_faceKnown)
+            {
+                _faceFromHead = Quaternion.Inverse(_head.rotation) * body;
+                _faceKnown = true;
+            }
+
+            return _head.rotation * _faceFromHead;
+        }
 
         private void ThirdPerson()
         {
@@ -252,9 +285,12 @@ namespace Smoker.Client
                 return;
             }
 
-            var look = _facing != null ? _facing.forward : _head.forward;      // (the menu body's root faces where it looks; a bone's axes needn't)
-            _exhale.transform.SetPositionAndRotation(_head.position + look * MouthForward + Vector3.down * MouthDown,
-                Quaternion.LookRotation(look + Vector3.down * BreathDip, Vector3.up));
+            // from the mouth as the head is turned (HeadFace, once PlaceHands has taken it), else the body's facing
+            var face = _faceKnown ? _head.rotation * _faceFromHead
+                : Quaternion.LookRotation(_facing != null ? _facing.forward : _head.forward, Vector3.up);
+            var look = face * Vector3.forward;
+            _exhale.transform.SetPositionAndRotation(_head.position + face * new Vector3(0f, -MouthDown, MouthForward),
+                Quaternion.LookRotation(look + face * Vector3.down * BreathDip, face * Vector3.up));
             _exhale.gameObject.SetActive(true);
             ExhaleLook.Apply(_exhale);
             _exhale.Emit(Random.Range(10, 15));
