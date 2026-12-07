@@ -20,6 +20,6 @@ namespace Smoker.Client
         internal bool CigaretteAway => _released || _handedOff || ResumeWaiting;
 
         /// <summary>This smoke has ended (or isn't the live one): the preview lets go.</summary>
-        internal bool Over => !_open || !isActiveAndEnabled || !ReferenceEquals(Live, this);
+        internal bool Over => !_open || !isActiveAndEnabled || !Il2CppHelpers.Same(Live, this);
     }
 }

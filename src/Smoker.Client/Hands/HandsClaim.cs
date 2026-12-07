@@ -31,7 +31,7 @@ namespace Smoker.Client
                 return false;
             }
 
-            if (ReferenceEquals(owner.HandsController, controller))
+            if (Il2CppHelpers.Same(owner.HandsController, controller))
             {
                 Taken = true;
                 return true;

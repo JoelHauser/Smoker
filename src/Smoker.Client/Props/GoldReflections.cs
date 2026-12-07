@@ -17,7 +17,6 @@ namespace Smoker.Client
         private float _nextAt;
         private int _render = -1;
         private bool _logged;
-        private static readonly List<ReflectionProbeBlendInfo> Probes = new List<ReflectionProbeBlendInfo>();
 
         public void Begin()
         {
@@ -31,7 +30,7 @@ namespace Smoker.Client
                 _probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
                 _probe.resolution = 128;
                 _probe.hdr = true;
-                _probe.size = new Vector3(0.6f, 0.6f, 0.6f);     // only the cigarette sits inside it
+                _probe.size = new Vector3 { x = 0.6f, y = 0.6f, z = 0.6f };     // only the cigarette sits inside it
                 _probe.boxProjection = false;
                 _probe.importance = 1000;                         // over any map probe nearby
                 _probe.blendDistance = 0.05f;
@@ -69,15 +68,8 @@ namespace Smoker.Client
             {
                 _logged = true;
                 var paper = cigarette.Find("Paper")?.GetComponent<Renderer>();
-                Probes.Clear();
-                paper?.GetClosestReflectionProbes(Probes);
-                var names = new List<string>();
-                foreach (var p in Probes)
-                {
-                    names.Add($"{(p.probe != null ? p.probe.name : "?")} {p.weight:0.00}");
-                }
-
-                SmokerPlugin.Log.LogInfo($"Smoker: golden reflections: probes on the cigarette [{string.Join(", ", names)}], " +
+                // 1.3.5 strips Renderer.GetClosestReflectionProbes: the blend list is no longer readable
+                SmokerPlugin.Logger.LogInfo($"Smoker: golden reflections: probe {_probe.name} rendered, " +
                                            $"reflection usage {paper?.reflectionProbeUsage}, light probes {paper?.lightProbeUsage}");
             }
         }

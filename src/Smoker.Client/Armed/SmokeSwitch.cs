@@ -26,7 +26,7 @@ namespace Smoker.Client
         public static Resume Pending { get; private set; }
 
         /// <summary>The use of this pack is the resume (not a new cigarette).</summary>
-        public static bool IsResume(Item item) => Pending != null && item != null && ReferenceEquals(Pending.Pack, item);
+        public static bool IsResume(Item item) => Pending != null && item != null && Il2CppHelpers.Same(Pending.Pack, item);
 
         /// <summary>The resume for a hands controller being dressed now (HandsSetup), or null.</summary>
         public static Resume For(Item item) => IsResume(item) ? Pending : null;
@@ -43,7 +43,7 @@ namespace Smoker.Client
             if (to == SmokingMode.WeaponReady)
             {
                 var live = SmokeEvents.Live;
-                if (live == null || !ReferenceEquals(live.Owner, player) || !live.SmokingNow)
+                if (live == null || !Il2CppHelpers.Same(live.Owner, player) || !live.SmokingNow)
                 {
                     return null;
                 }
@@ -89,7 +89,7 @@ namespace Smoker.Client
 
         public static void Clear(ArmedSmoke from)
         {
-            if (Pending != null && ReferenceEquals(Pending.From, from))
+            if (Pending != null && Il2CppHelpers.Same(Pending.From, from))
             {
                 Pending = null;
             }

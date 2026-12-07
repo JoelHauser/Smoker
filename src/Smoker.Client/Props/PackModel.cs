@@ -88,7 +88,7 @@ namespace Smoker.Client
             }
 
             var h = meshes.Value.Box.Hinge;
-            lidPivot.localPosition = new Vector3(h.X, h.Y, h.Z);
+            lidPivot.localPosition = new Vector3 { x = h.X, y = h.Y, z = h.Z };
             var lid = Hierarchy.MeshChild(lidPivot, "Lid");
             ForgetCrush(lid);
             lid.GetComponent<MeshFilter>().sharedMesh = meshes.Value.Lid;
@@ -229,7 +229,7 @@ namespace Smoker.Client
 
             _lid = degrees;
             ShowInside(degrees);
-            Lid.localRotation = Quaternion.AngleAxis(degrees, Vector3.right);
+            Lid.localRotation = Quaternion.AngleAxis(degrees, UMath.Vector3Right);
             if (_crushNow > 0f)
             {
                 BendLid();          // the crush is of the pack as it stands: a lid that moves is bent where it now is
@@ -321,8 +321,8 @@ namespace Smoker.Client
                 return;
             }
 
-            c = Mathf.Clamp01(c);
-            if (Mathf.Abs(c - _crushNow) < 0.002f && (c > 0f || _crushNow == 0f))
+            c = UMath.Clamp01(c);
+            if (UMath.Abs(c - _crushNow) < 0.002f && (c > 0f || _crushNow == 0f))
             {
                 return;
             }
@@ -355,7 +355,7 @@ namespace Smoker.Client
         {
             var v = new CigaretteArt.V3(p.x, p.y, p.z);
             var q = PackCrush.Crushed(card ? PackCrush.Card(v, _crushNow, _box) : v, _crushNow, _box, _seed);
-            return new Vector3(q.X, q.Y, q.Z);
+            return new Vector3 { x = q.X, y = q.Y, z = q.Z };
         }
 
         /// <summary>The lid's vertices are about its hinge: into the pack's frame as it stands, crushed, and back.</summary>
@@ -366,13 +366,13 @@ namespace Smoker.Client
                 return;
             }
 
-            var turn = Quaternion.AngleAxis(LidAngle, Vector3.right);
+            var turn = Quaternion.AngleAxis(LidAngle, UMath.Vector3Right);
             var back = Quaternion.Inverse(turn);
             var h = _box.Hinge;
-            var hinge = new Vector3(h.X, h.Y, h.Z);
+            var hinge = new Vector3 { x = h.X, y = h.Y, z = h.Z };
             for (var i = 0; i < _lidFrom.Length; i++)
             {
-                _lidTo[i] = back * (Crushed(hinge + turn * _lidFrom[i], _lidCard[i]) - hinge);
+                _lidTo[i] = back * (UMath.Sub(Crushed(UMath.Add(hinge, turn * _lidFrom[i]), _lidCard[i]), hinge));
             }
 
             Apply(_lidCrush, _lidTo);
@@ -402,7 +402,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the empty pack couldn't be thrown, it is only hidden: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the empty pack couldn't be thrown, it is only hidden: {ex.Message}");
             }
 
             Show(false);
@@ -429,7 +429,7 @@ namespace Smoker.Client
         /// <summary>Where the one to be taken rests in this pack (leaning when it has room) and where the clips hold it (PackFill).</summary>
         public PackFill.Standing TakenRest, TakenClip;
 
-        internal static Vector3 V(CigaretteArt.V3 v) => new Vector3(v.X, v.Y, v.Z);
+        internal static Vector3 V(CigaretteArt.V3 v) => new Vector3 { x = v.X, y = v.Y, z = v.Z };
 
         /// <summary>The cigarette that was going to be taken is back in its slot (a cancel before it left the pack): shown as one
         /// of the others, the hands' own cigarette hidden by the caller.</summary>
@@ -512,8 +512,8 @@ namespace Smoker.Client
             foreach (var c in standing)
             {
                 // its filter end where it stands, its +z (filter to tobacco) down its axis, as Filler places one
-                var at = Matrix4x4.TRS(new Vector3(c.Filter.X, c.Filter.Y, c.Filter.Z),
-                                       Quaternion.FromToRotation(Vector3.forward, new Vector3(c.Axis.X, c.Axis.Y, c.Axis.Z)), Vector3.one);
+                var at = Matrix4x4.TRS(new Vector3 { x = c.Filter.X, y = c.Filter.Y, z = c.Filter.Z },
+                                       Quaternion.FromToRotation(UMath.Vector3Forward, new Vector3 { x = c.Axis.X, y = c.Axis.Y, z = c.Axis.Z }), UMath.Vector3One);
                 foreach (var p in parts)
                 {
                     var g = groups.FindIndex(q => q.Mat == p.Mat);
@@ -532,7 +532,7 @@ namespace Smoker.Client
             {
                 var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
                 m.CombineMeshes(groups[i].Items.ToArray(), true, true);
-                perMaterial[i] = new CombineInstance { mesh = m, transform = Matrix4x4.identity };
+                perMaterial[i] = new CombineInstance { mesh = m, transform = UMath.Matrix4x4Identity };
             }
 
             var all = new Mesh { name = "smoker_pack_fillers", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
@@ -560,7 +560,7 @@ namespace Smoker.Client
             Hierarchy.SetLayer(c, _fillers.gameObject.layer);
             // the cigarette's parts run along its +z from the filter end: in the pack, filter up (the lid's -z), as it rests
             c.localPosition = V(at.Filter);
-            c.localRotation = Quaternion.FromToRotation(Vector3.forward, V(at.Axis));
+            c.localRotation = Quaternion.FromToRotation(UMath.Vector3Forward, V(at.Axis));
             foreach (var part in new[] { "Scorch", "Ash", "Ember", PropLayout.SmokePoint })
             {
                 var p = c.Find(part);
@@ -595,7 +595,7 @@ namespace Smoker.Client
             {
                 if (Warned.Add(bundle))
                 {
-                    SmokerPlugin.Log.LogWarning($"Smoker: no box for the {bundle} pack in the part file (tools/art/gameart.py): " +
+                    SmokerPlugin.Logger.LogWarning($"Smoker: no box for the {bundle} pack in the part file (tools/art/gameart.py): " +
                                                 "the pack isn't drawn in the hands");
                 }
 
@@ -607,7 +607,7 @@ namespace Smoker.Client
             var uv = new List<float>();
             for (var i = 0; i < part.Vertices.Length; i++)
             {
-                var v = part.Vertices[i] + part.Pivot;
+                var v = UMath.Add(part.Vertices[i], part.Pivot);
                 xyz.AddRange(new[] { v.x, v.y, v.z });
                 nrm.AddRange(new[] { part.Normals[i].x, part.Normals[i].y, part.Normals[i].z });
                 uv.AddRange(new[] { part.Uvs[i].x, part.Uvs[i].y });
@@ -618,7 +618,7 @@ namespace Smoker.Client
             {
                 if (Warned.Add(bundle))
                 {
-                    SmokerPlugin.Log.LogWarning($"Smoker: the {bundle} pack's model isn't a plain box: the pack isn't drawn in the hands");
+                    SmokerPlugin.Logger.LogWarning($"Smoker: the {bundle} pack's model isn't a plain box: the pack isn't drawn in the hands");
                 }
 
                 return null;
@@ -653,7 +653,7 @@ namespace Smoker.Client
             GameModels.PreloadPacks();
             if (Warned.Add("material " + bundle))
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the {bundle} pack's material isn't loaded yet: no pack in the hands this time");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the {bundle} pack's material isn't loaded yet: no pack in the hands this time");
             }
 
             return null;
@@ -675,7 +675,7 @@ namespace Smoker.Client
         {
             if (_card == null)
             {
-                _card = CigaretteLook.Clone(opaque, "pack_card", CigaretteLook.Tex("card_white", White), new Color(0.86f, 0.84f, 0.79f), 0.08f);
+                _card = CigaretteLook.Clone(opaque, "pack_card", CigaretteLook.Tex("card_white", White), new Color { r = 0.86f, g = 0.84f, b = 0.79f, a = 1f }, 0.08f);
             }
 
             return _card;

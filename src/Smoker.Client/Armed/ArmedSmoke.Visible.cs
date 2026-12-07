@@ -105,9 +105,9 @@ namespace Smoker.Client
                 {
                     _unseenSaid = true;
                     var cam = Camera.main;
-                    var onScreen = cam != null ? cam.WorldToViewportPoint(paper.bounds.center) : Vector3.zero;
+                    var onScreen = cam != null ? cam.WorldToViewportPoint(UMath.Center(paper.bounds)) : UMath.Vector3Zero;
                     Note($"the cigarette in the lips is drawn but no camera has seen it for 0.5 s: at {Cm(_lipsPos)} from the camera, " +
-                         $"on screen ({onScreen.x:0.00}, {onScreen.y:0.00}, {onScreen.z:0.00}), bounds {paper.bounds.size * 100f:F1} cm, " +
+                         $"on screen ({onScreen.x:0.00}, {onScreen.y:0.00}, {onScreen.z:0.00}), bounds {UMath.Mul(UMath.Size(paper.bounds), 100f):F1} cm, " +
                          $"main camera {(cam != null ? cam.name : "none")} mask has layer {paper.gameObject.layer}: " +
                          $"{(cam != null && (cam.cullingMask & (1 << paper.gameObject.layer)) != 0)}; {Look()}");
                 }
@@ -122,7 +122,7 @@ namespace Smoker.Client
         {
             if (_guardSaid.Add(what))
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: armed: the cigarette in the lips was hidden: {what}; shown again ({Look()})");
+                SmokerPlugin.Logger.LogWarning($"Smoker: armed: the cigarette in the lips was hidden: {what}; shown again ({Look()})");
             }
         }
     }

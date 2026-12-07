@@ -11,10 +11,10 @@ namespace Smoker.Client
         // the shaft (Fits' Palm): it covered a third of the view at the lips, now 11% and 17%.
 
         /// <summary>Where the opened hand stands off its hold (head frame, m): it comes to the cigarette from there.</summary>
-        public static readonly Vector3[] Approach = { new Vector3(-0.0341f, -0.0300f, 0.0392f), new Vector3(-0.0472f, -0.0250f, 0.0273f), new Vector3(-0.0712f, -0.0089f, 0.0456f) };
+        public static readonly Vector3[] Approach = { new Vector3 { x = -0.0341f, y = -0.0300f, z = 0.0392f }, new Vector3 { x = -0.0472f, y = -0.0250f, z = 0.0273f }, new Vector3 { x = -0.0712f, y = -0.0089f, z = 0.0456f } };
 
         /// <summary>The same, on the way between there and the weapon (Detour).</summary>
-        private static readonly Vector3[] Bow = { new Vector3(-0.1000f, 0.0300f, 0.0500f), new Vector3(-0.1600f, -0.1000f, 0.0200f), new Vector3(-0.1400f, -0.0200f, 0.0600f) };
+        private static readonly Vector3[] Bow = { new Vector3 { x = -0.1000f, y = 0.0300f, z = 0.0500f }, new Vector3 { x = -0.1600f, y = -0.1000f, z = 0.0200f }, new Vector3 { x = -0.1400f, y = -0.0200f, z = 0.0600f } };
 
         /// <summary>The palm half way between the weapon and the mouth (head frame), where the shortest turn is the wrong way round (Turned);
         /// zero: the shortest turn is right (V and pinch: the forearm stays under 150 deg on every firearm). Fitted over 154 firearms'
@@ -25,7 +25,7 @@ namespace Smoker.Client
         /// The V lies on its side since 2026-12-03 (Joel: its two fingers stood up in the view): the palm turned 32 deg about the
         /// cigarette, the way there with it; with this elbow the wrist stays under 60 deg all the way. Past 35 deg the elbow flips over
         /// on the way and the sleeve swings across the view.</summary>
-        public static readonly Vector3[] Elbow = { new Vector3(-0.20f, -0.50f, -0.40f), Vector3.zero, Vector3.zero };
+        public static readonly Vector3[] Elbow = { new Vector3 { x = -0.20f, y = -0.50f, z = -0.40f }, UMath.Vector3Zero, UMath.Vector3Zero };
 
         /// <summary>The pinch's and the cupped grip's elbow while the hand is out for a look (Elbow is zero for them: the weapon's own goal,
         /// at the handguard). With that goal the arm lifts the hand to the face with the elbow forward, and the wrist folds to present the
@@ -33,7 +33,7 @@ namespace Smoker.Client
         /// This is the bend direction the look poses were fitted with (.work/pass10/inspect_fit3.py, hint (-0.4, -0.9, 0.2)): down and a
         /// little out, the forearm doing the turning; the wrist at the fitted look is pinch 6 / 13 / 46 (twist), cupped -2 / 18 / 9
         /// (.work/pass15/elbow15_1.log, _2.log). Blended in on the way out and back (ArmedSmoke.SteerElbow).</summary>
-        public static readonly Vector3[] LookElbow = { Vector3.zero, new Vector3(-0.20f, -0.45f, 0.10f), new Vector3(-0.20f, -0.45f, 0.10f) };
+        public static readonly Vector3[] LookElbow = { UMath.Vector3Zero, new Vector3 { x = -0.20f, y = -0.45f, z = 0.10f }, new Vector3 { x = -0.20f, y = -0.45f, z = 0.10f } };
 
         /// <summary>How far toward Open the fingers are by the time the hand stands off (0: they stay just off the cigarette).</summary>
         public static readonly float[] Relaxed = { 0f, 0.5f, 0.5f };
@@ -69,11 +69,11 @@ namespace Smoker.Client
         /// foreground: before, the V's filter and hand were below the screen and the cupped filter off its left edge.
         /// Refitted 2026-12-02 (.work/pass10/inspect_fit3.py): further from the face (21-24 cm from the eye) with the wrist near rest
         /// (28 / 14 deg at most), clear of 152 firearms' own meshes but for what the fit's log names.</summary>
-        public static readonly Vector3[] LookAt = { new Vector3(-0.0220f, -0.0125f, 0.2033f), new Vector3(0.0385f, -0.0715f, 0.1749f), new Vector3(-0.0640f, -0.0467f, 0.1475f) };
+        public static readonly Vector3[] LookAt = { new Vector3 { x = -0.0220f, y = -0.0125f, z = 0.2033f }, new Vector3 { x = 0.0385f, y = -0.0715f, z = 0.1749f }, new Vector3 { x = -0.0640f, y = -0.0467f, z = 0.1475f } };
         public static readonly Quaternion[] LookTurn = { new Quaternion(-0.45604f, -0.35593f, 0.03169f, 0.81507f), new Quaternion(0.11445f, 0.28008f, 0.30212f, 0.90398f), new Quaternion(0.34351f, 0.27710f, 0.24804f, 0.86238f) };
 
         /// <summary>The drag taken out of the lips for the exhale (it was played wholly below the screen in every grip).</summary>
-        public static readonly Vector3[] OutAt = { new Vector3(-0.0151f, -0.0319f, 0.1918f), new Vector3(0.0306f, -0.1042f, 0.1548f), new Vector3(-0.0562f, -0.0581f, 0.1306f) };
+        public static readonly Vector3[] OutAt = { new Vector3 { x = -0.0151f, y = -0.0319f, z = 0.1918f }, new Vector3 { x = 0.0306f, y = -0.1042f, z = 0.1548f }, new Vector3 { x = -0.0562f, y = -0.0581f, z = 0.1306f } };
         public static readonly Quaternion[] OutTurn = { new Quaternion(-0.47736f, -0.45386f, -0.06115f, 0.74993f), new Quaternion(0.15298f, 0.28691f, 0.33948f, 0.88263f), new Quaternion(0.39585f, 0.33555f, 0.18608f, 0.83432f) };
     }
 }

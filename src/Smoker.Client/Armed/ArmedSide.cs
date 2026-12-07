@@ -14,7 +14,7 @@ namespace Smoker.Client
         /// (Joel 2026-12-04: at the right angle from the start, no hand moving it after). 10 deg is the most the right arm reaches: at 14, 388 of
         /// 6454 sampled poses were out of reach, at 20 / 25 deg from 3.0 to 6.5 s of the start, the pack's close and the light-up's start
         /// (.work/pass15/side15.log, side16.py). Further would need the right hand's part re-authored for the turned rig.</summary>
-        public static readonly Vector3 Offset = new Vector3(-0.034f, 0f, -0.004f);
+        public static readonly Vector3 Offset = new Vector3 { x = -0.034f, y = 0f, z = -0.004f };
         public const float Yaw = -10f;
 
         // clip seconds: while the pack is being opened and tapped, before the cigarette is at the lips in either pack start
@@ -23,14 +23,14 @@ namespace Smoker.Client
 
         private Transform _bone;
         private Vector3 _basePos, _wrotePos;
-        private Quaternion _baseRot = Quaternion.identity, _wroteRot = Quaternion.identity;
+        private Quaternion _baseRot = UMath.QuaternionIdentity, _wroteRot = UMath.QuaternionIdentity;
         private bool _moved;
 
         public float Weight { get; private set; }
 
         public static float WeightAt(float clipSeconds)
         {
-            var u = Mathf.Clamp01((clipSeconds - From) / (To - From));
+            var u = UMath.Clamp01((clipSeconds - From) / (To - From));
             return u * u * (3f - 2f * u);
         }
 
@@ -46,12 +46,12 @@ namespace Smoker.Client
         {
             if (leave)
             {
-                Weight = Mathf.MoveTowards(Weight, 0f, dt / LeaveSeconds);
+                Weight = UMath.MoveTowards(Weight, 0f, dt / LeaveSeconds);
             }
             else if (clipSeconds >= 0f)
             {
                 // (a cancel can send the clip back: never a jump)
-                Weight = Mathf.MoveTowards(Weight, WeightAt(clipSeconds), dt * 3f);
+                Weight = UMath.MoveTowards(Weight, WeightAt(clipSeconds), dt * 3f);
             }
         }
 
@@ -64,7 +64,7 @@ namespace Smoker.Client
                 return;
             }
 
-            if (!_moved || _bone.localPosition != _wrotePos || _bone.localRotation != _wroteRot)
+            if (!_moved || UMath.Neq(_bone.localPosition, _wrotePos) || _bone.localRotation != _wroteRot)
             {
                 _basePos = _bone.localPosition;
                 _baseRot = _bone.localRotation;
@@ -82,16 +82,16 @@ namespace Smoker.Client
             }
 
             var q = rot;
-            var turn = q * Quaternion.AngleAxis(Yaw * Weight, Vector3.up) * Quaternion.Inverse(q);
-            var mouth = head.position + q * Mouth;
-            _bone.SetPositionAndRotation(mouth + turn * (_bone.position - mouth) + q * (Offset * Weight), turn * _bone.rotation);
+            var turn = q * Quaternion.AngleAxis(Yaw * Weight, UMath.Vector3Up) * Quaternion.Inverse(q);
+            var mouth = UMath.Add(head.position, q * Mouth);
+            _bone.SetPositionAndRotation(UMath.Add(UMath.Add(mouth, turn * (UMath.Sub(_bone.position, mouth))), q * (UMath.Mul(Offset, Weight))), turn * _bone.rotation);
             _wrotePos = _bone.localPosition;
             _wroteRot = _bone.localRotation;
         }
 
         public void Undo()
         {
-            if (_moved && _bone != null && _bone.localPosition == _wrotePos && _bone.localRotation == _wroteRot)
+            if (_moved && _bone != null && UMath.Eq(_bone.localPosition, _wrotePos) && _bone.localRotation == _wroteRot)
             {
                 _bone.localPosition = _basePos;
                 _bone.localRotation = _baseRot;
@@ -101,37 +101,40 @@ namespace Smoker.Client
             Weight = 0f;
         }
 
-        public static readonly Vector3 Mouth = new Vector3(0f, -0.058f, 0.084f);
+        public static readonly Vector3 Mouth = new Vector3 { x = 0f, y = -0.058f, z = 0.084f };
 
         /// <summary>A place in the lips (camera axes, true metres) as the armed light-up would have left it: moved about the mouth as
         /// Apply moves the whole rig at full weight. For a cigarette that went armed mid-smoke (SmokeSwitch), whose light-up stayed in the
         /// middle of the mouth.</summary>
         public static void ToSide(ref Vector3 pos, ref Quaternion rot)
         {
-            var turn = Quaternion.AngleAxis(Yaw, Vector3.up);
-            pos = Mouth + turn * (pos - Mouth) + Offset;
+            var turn = Quaternion.AngleAxis(Yaw, UMath.Vector3Up);
+            pos = UMath.Add(UMath.Add(Mouth, turn * (UMath.Sub(pos, Mouth))), Offset);
             rot = turn * rot;
         }
 
         /// <summary>ToSide undone: the middle of the mouth, where the ordinary smoke's hand takes the cigarette (SmokeSwitch, weapon down).</summary>
         public static void FromSide(ref Vector3 pos, ref Quaternion rot)
         {
-            var back = Quaternion.Inverse(Quaternion.AngleAxis(Yaw, Vector3.up));
-            pos = Mouth + back * (pos - Offset - Mouth);
+            var back = Quaternion.Inverse(Quaternion.AngleAxis(Yaw, UMath.Vector3Up));
+            pos = UMath.Add(Mouth, back * (UMath.Sub(UMath.Sub(pos, Offset), Mouth)));
             rot = back * rot;
         }
 
-        public Vector3 MouthNow => Mouth + Offset * Weight;
+        public Vector3 MouthNow => UMath.Add(Mouth, UMath.Mul(Offset, Weight));
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.IkProcess))]
+    /// SPT 5: Player.IkProcess is inlined into VisualPass on 1.3.5. In 4.1's VisualPass the call right before IkProcess is the
+    /// owner's PlayerBones.RotateHead, with nothing between them: its postfix is the same moment (before the IK targets are read).
+    [HarmonyPatch(typeof(PlayerBones), nameof(PlayerBones.RotateHead))]
     internal static class ArmedSidePatch
     {
-        [HarmonyPrefix]
-        private static void Prefix(Player __instance)
+        [HarmonyPostfix]
+        private static void Postfix(PlayerBones __instance)
         {
             var live = SmokeEvents.Live;
-            if (live != null && ReferenceEquals(live.Owner, __instance))
+            var bones = live?.Owner != null ? live.Owner.PlayerBones : null;
+            if (bones != null && bones.Pointer == __instance.Pointer)
             {
                 live.MoveToSide();
             }

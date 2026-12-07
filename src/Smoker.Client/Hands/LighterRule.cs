@@ -33,7 +33,7 @@ namespace Smoker.Client
                 PatchAssembly(assembly, false);
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: lighter rule on {string.Join(", ", Patched.Select(m => m.DeclaringType?.Name))}");
+            SmokerPlugin.Logger.LogInfo($"Smoker: lighter rule on {string.Join(", ", Patched.Select(m => m.DeclaringType?.Name))}");
         }
 
         private static void PatchAssembly(Assembly assembly, bool late)
@@ -57,13 +57,13 @@ namespace Smoker.Client
                     _harmony.Patch(method, prefix: new HarmonyMethod(typeof(LighterRule), nameof(Prefix)));
                     if (late)
                     {
-                        SmokerPlugin.Log.LogInfo($"Smoker: lighter rule on {type.Name} ({assembly.GetName().Name}, loaded later)");
+                        SmokerPlugin.Logger.LogInfo($"Smoker: lighter rule on {type.Name} ({assembly.GetName().Name}, loaded later)");
                     }
                 }
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: could not check {assembly.GetName().Name} for players: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: could not check {assembly.GetName().Name} for players: {ex.Message}");
             }
         }
 
@@ -168,9 +168,9 @@ namespace Smoker.Client
             }
 
             var live = SmokeEvents.Live;
-            if (live == null || !ReferenceEquals(live.Owner, player) || live.Controller == null || live.HandedOff)
+            if (live == null || !Il2CppHelpers.Same(live.Owner, player) || live.Controller == null || live.HandedOff)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: {item.ShortName.Localized()} used with the pack in the hands, but no smoke of ours to make way " +
+                SmokerPlugin.Logger.LogInfo($"Smoker: {item.ShortName.Localized()} used with the pack in the hands, but no smoke of ours to make way " +
                                          $"({(live == null ? "none live" : live.HandedOff ? "handed off" : live.Controller == null ? "no controller" : "another player's")}): the game decides");
                 return false;
             }
@@ -183,14 +183,14 @@ namespace Smoker.Client
                 if (lipsWhy == null)
                 {
                     PendingUse.Begin(player, item, true);
-                    SmokerPlugin.Log.LogInfo($"Smoker: {name} used while smoking: the cigarette to the lips first");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: {name} used while smoking: the cigarette to the lips first");
                     callback?.Invoke(new Result<IMedsController>(null, "smoking: to the lips first"));
                     return true;
                 }
             }
 
             PendingUse.Begin(player, item, false);
-            SmokerPlugin.Log.LogInfo($"Smoker: {name} used while smoking: the cigarette put out first{(lipsWhy != null ? $" (not to the lips: {lipsWhy})" : "")}");
+            SmokerPlugin.Logger.LogInfo($"Smoker: {name} used while smoking: the cigarette put out first{(lipsWhy != null ? $" (not to the lips: {lipsWhy})" : "")}");
             live.Controller.Remove();         // (PutOutPatch: tossed, as a click does)
             callback?.Invoke(new Result<IMedsController>(null, "smoking: put out first"));
             return true;

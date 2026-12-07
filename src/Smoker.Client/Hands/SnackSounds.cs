@@ -18,7 +18,7 @@ namespace Smoker.Client
                 var method = AccessTools.Method(typeof(BaseSoundPlayer), handler, new[] { typeof(string) });
                 if (method == null)
                 {
-                    SmokerPlugin.Log.LogWarning($"Smoker: BaseSoundPlayer.{handler} not found, the snack's sounds may play while smoking");
+                    SmokerPlugin.Logger.LogWarning($"Smoker: BaseSoundPlayer.{handler} not found, the snack's sounds may play while smoking");
                     continue;
                 }
 

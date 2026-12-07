@@ -1,12 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
+  <!--
+    SPT 5.0 client plugin. 5.0 runs EFT 1.3.5 on IL2CPP: a BepInEx 6 (IL2CPP) plugin on .NET 10, built against the
+    interop assemblies BepInEx generates in BepInEx\interop on the game's first launch.
+      dotnet build src/Smoker.Client/Smoker.Client.csproj -c Release -p:SptRoot=H:/SPT5.X -p:DeployToSpt=false
+  -->
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Smoker.Client</AssemblyName>
     <RootNamespace>Smoker.Client</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SptBepInExDir>$(SptRoot)\BepInEx</SptBepInExDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,28 +21,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="BepInEx" HintPath="$(SptRoot)\BepInEx\core\BepInEx.dll" Private="false" />
-    <Reference Include="0Harmony" HintPath="$(SptRoot)\BepInEx\core\0Harmony.dll" Private="false" />
-    <Reference Include="Assembly-CSharp" HintPath="$(SptManagedDir)\Assembly-CSharp.dll" Private="false" />
-    <Reference Include="Comfort" HintPath="$(SptManagedDir)\Comfort.dll" Private="false" />
-    <Reference Include="Comfort.Unity" HintPath="$(SptManagedDir)\Comfort.Unity.dll" Private="false" />
-    <Reference Include="CommonExtensions" HintPath="$(SptManagedDir)\CommonExtensions.dll" Private="false" />
-    <Reference Include="Sirenix.Serialization" HintPath="$(SptManagedDir)\Sirenix.Serialization.dll" Private="false" />
-    <Reference Include="ItemComponent.Types" HintPath="$(SptManagedDir)\ItemComponent.Types.dll" Private="false" />
-    <Reference Include="AnimationSystem.Types" HintPath="$(SptManagedDir)\AnimationSystem.Types.dll" Private="false" />
-    <Reference Include="DissonanceVoip" HintPath="$(SptManagedDir)\DissonanceVoip.dll" Private="false" />
-    <Reference Include="UnityEngine" HintPath="$(SptManagedDir)\UnityEngine.dll" Private="false" />
-    <Reference Include="UnityEngine.CoreModule" HintPath="$(SptManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AnimationModule" HintPath="$(SptManagedDir)\UnityEngine.AnimationModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(SptManagedDir)\UnityEngine.AssetBundleModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AudioModule" HintPath="$(SptManagedDir)\UnityEngine.AudioModule.dll" Private="false" />
-    <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(SptManagedDir)\UnityEngine.ParticleSystemModule.dll" Private="false" />
-    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(SptManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
-    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(SptManagedDir)\UnityEngine.ScreenCaptureModule.dll" Private="false" />
-    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(SptManagedDir)\UnityEngine.InputLegacyModule.dll" Private="false" />
-    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(SptManagedDir)\UnityEngine.PhysicsModule.dll" Private="false" />
-    <Reference Include="Newtonsoft.Json" HintPath="$(SptManagedDir)\Newtonsoft.Json.dll" Private="false" />
-    <Reference Include="spt-common" HintPath="$(SptPluginsDir)\spt\spt-common.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\core\BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\core\BepInEx.Unity.Common.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\core\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\core\Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\core\SemanticVersioning.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\plugins\sptushonka\SPTushonka.Common.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\plugins\sptushonka\SPTushonka.Reflection.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\interop\*.dll" Private="false" />
+    <Reference Include="$(SptBepInExDir)\plugins\sptushonka\ConfigurationManager\BepInEx.KeyboardShortcut.dll" Private="false" />
   </ItemGroup>
 
   <!-- the ignition tools' parts cut from the game's models (tools/art/gameart.py, from the local install; not committed:
@@ -51,18 +47,15 @@
   </ItemGroup>
 
   <!-- fail early and say why: a wrong SptRoot otherwise shows as dozens of unresolved references -->
-  <Target Name="CheckSptRoot" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(SptManagedDir)\Assembly-CSharp.dll')">
-    <Error Text="SPT install not found: no $(SptManagedDir)\Assembly-CSharp.dll. Pass the install with -p:SptRoot=H:/SPT4.1.X (or C:/HUH on the work laptop)." />
+  <Target Name="CheckSptRoot" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(SptBepInExDir)\interop\Assembly-CSharp.dll')">
+    <Error Text="No BepInEx\interop\Assembly-CSharp.dll under '$(SptRoot)'. Pass an SPT 5 install with -p:SptRoot=H:/SPT5.X, launched once so BepInEx has generated the interop assemblies." />
   </Target>
 
-  <!-- without the part file the tools silently fall back to the procedural models (a path typo once kept it out of every
-       build): say so -->
   <Target Name="WarnNoToolParts" BeforeTargets="CoreCompile" Condition="!Exists('Generated/toolparts.bin')">
     <Warning Text="Generated/toolparts.bin is missing: the ignition tools will be the procedural models. Build it with tools/art/gameart.py (see CLAUDE.md)." />
   </Target>
 
-  <!-- never deploy into a running game or server (2026-12-04: a build copied an unreviewed client in while EFT was about to start).
-       Build without installing: -p:DeployToSpt=false -->
+  <!-- never deploy into a running game or server. Build without installing: -p:DeployToSpt=false -->
   <Target Name="RefuseDeployWhileRunningClient" BeforeTargets="DeploySmokerClient" Condition="'$(DeployToSpt)' == 'true' And '$(OS)' == 'Windows_NT' And Exists('$(SptPluginsDir)')">
     <Exec Command="powershell -NoProfile -Command &quot;if (Get-Process EscapeFromTarkov,SPT.Server -ErrorAction SilentlyContinue) { exit 1 }&quot;"
           ContinueOnError="true" StandardOutputImportance="low">

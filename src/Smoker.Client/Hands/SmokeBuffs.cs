@@ -36,7 +36,7 @@ namespace Smoker.Client
                     var settings = ActiveHealthController.Effect.EffectsSettings.Stimulator;
                     for (var i = 0; i < __instance.ActiveBuffs.Length; i++)
                     {
-                        if (__instance.ActiveBuffs[i] is ActiveHealthController.Stimulator.Buff buff)
+                        if (__instance.ActiveBuffs[i]?.TryCast<ActiveHealthController.Stimulator.Buff>() is ActiveHealthController.Stimulator.Buff buff)
                         {
                             buff.Settings = settings.GetPersonalBuffSettings(__instance.Name, i, __instance.HealthController._skills, 1f);
                         }
@@ -44,7 +44,7 @@ namespace Smoker.Client
                 }
                 catch (Exception ex)
                 {
-                    SmokerPlugin.Log.LogError($"Smoker: a cigarette's effects keep the game's length: {ex.Message}");
+                    SmokerPlugin.Logger.LogError($"Smoker: a cigarette's effects keep the game's length: {ex.Message}");
                 }
             }
         }
@@ -96,14 +96,14 @@ namespace Smoker.Client
                 return;
             }
 
-            if (!ReferenceEquals(health, _health))
+            if (!Il2CppHelpers.Same(health, _health))
             {
                 Clear();
                 _health = health;
             }
 
             Add(Doses, v.VariantId, v.EnergyDrainPercent.Value, v.EnergyDrainDelay ?? 0f, v.EnergyDrainDuration.Value, now);
-            SmokerPlugin.Log.LogInfo($"Smoker: energy drains {v.EnergyDrainPercent:0.#}% slower for {v.EnergyDrainDuration:0} s" +
+            SmokerPlugin.Logger.LogInfo($"Smoker: energy drains {v.EnergyDrainPercent:0.#}% slower for {v.EnergyDrainDuration:0} s" +
                                      (v.EnergyDrainDelay > 0 ? $" from {v.EnergyDrainDelay:0} s on" : "") + $" ({v.VariantId})");
         }
 
@@ -111,8 +111,8 @@ namespace Smoker.Client
         internal static void Add(List<Dose> doses, string kind, float percent, float delay, float duration, float now)
         {
             doses.RemoveAll(d => d.Kind == kind || d.End <= now);
-            var start = now + Mathf.Max(0f, delay);
-            doses.Add(new Dose { Kind = kind, Percent = Mathf.Clamp(percent, 0f, MaxPercent), Start = start, End = start + Mathf.Max(0f, duration) });
+            var start = now + UMath.Max(0f, delay);
+            doses.Add(new Dose { Kind = kind, Percent = UMath.Clamp(percent, 0f, MaxPercent), Start = start, End = start + UMath.Max(0f, duration) });
         }
 
         /// <summary>The drain multiplier at this time (pure, for tests): 1 with no dose in effect, else 1 - the strongest dose.</summary>
@@ -127,7 +127,7 @@ namespace Smoker.Client
                 }
             }
 
-            return 1f - Mathf.Clamp(strongest, 0f, MaxPercent) / 100f;
+            return 1f - UMath.Clamp(strongest, 0f, MaxPercent) / 100f;
         }
 
         /// <summary>The player whose energy the doses slow (null: none).</summary>
@@ -171,7 +171,7 @@ namespace Smoker.Client
         {
             if (Doses.Count > 0 || _wasActive)
             {
-                SmokerPlugin.Log.LogInfo("Smoker: slower energy drain cleared");
+                SmokerPlugin.Logger.LogInfo("Smoker: slower energy drain cleared");
             }
 
             Doses.Clear();
@@ -185,7 +185,7 @@ namespace Smoker.Client
             [HarmonyPostfix]
             private static void Postfix(ActiveHealthController.Existence __instance, ref float __result)
             {
-                if (_health == null || Doses.Count == 0 || !ReferenceEquals(__instance.HealthController, _health))
+                if (_health == null || Doses.Count == 0 || !Il2CppHelpers.Same(__instance.HealthController, _health))
                 {
                     return;
                 }
@@ -196,7 +196,7 @@ namespace Smoker.Client
                 if (active != _wasActive)
                 {
                     _wasActive = active;
-                    SmokerPlugin.Log.LogInfo(active ? $"Smoker: slower energy drain on (x{factor:0.##})" : "Smoker: slower energy drain over");
+                    SmokerPlugin.Logger.LogInfo(active ? $"Smoker: slower energy drain on (x{factor:0.##})" : "Smoker: slower energy drain over");
                 }
 
                 if (AllOver(now))

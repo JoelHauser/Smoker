@@ -15,13 +15,16 @@ namespace Smoker.Client
     /// isn't a raid.</summary>
     internal sealed class RaidTracker : MonoBehaviour
     {
+        public RaidTracker(System.IntPtr pointer) : base(pointer) { }
+
         private GameWorld _raid;
         private ActiveHealthController _health;
         private GameWorld _reported;            // the last world the log has a line about (one line per world)
+        private static bool _pumpFailed;
         private bool _failed;
         private Coroutine _warmup;             // SmokeWarmup: the first cigarette's makings, as the raid starts
 
-        private void Start() => SmokerPlugin.Log.LogInfo("Smoker: raid tracker running");
+        private void Start() => SmokerPlugin.Logger.LogInfo("Smoker: raid tracker running");
 
         private void Update()
         {
@@ -39,7 +42,30 @@ namespace Smoker.Client
                 if (!_failed)
                 {
                     _failed = true;
-                    SmokerPlugin.Log.LogError($"Smoker: raid tracker failed, raid cleanup is off until restart: {ex}");
+                    SmokerPlugin.Logger.LogError($"Smoker: raid tracker failed, raid cleanup is off until restart: {ex}");
+                }
+            }
+
+            try
+            {
+                // the hands the folded CanInteract/SupportPickup patches compare against (SmokingFreedom.SmokingHands)
+                SmokingFreedom.Refresh(Comfort.Common.Singleton<GameWorld>.Instantiated ? YourPlayer(Comfort.Common.Singleton<GameWorld>.Instance) : null);
+            }
+            catch (Exception)
+            {
+                SmokingFreedom.SmokingHands = IntPtr.Zero;
+            }
+
+            try
+            {
+                PackArt.Pump();
+            }
+            catch (Exception ex)
+            {
+                if (!_pumpFailed)
+                {
+                    _pumpFailed = true;
+                    SmokerPlugin.Logger.LogWarning($"Smoker: pack artwork pump failed: {ex.Message}");
                 }
             }
 
@@ -52,7 +78,7 @@ namespace Smoker.Client
                 if (!_iconFailed)
                 {
                     _iconFailed = true;
-                    SmokerPlugin.Log.LogWarning($"Smoker: the slower energy drain's status icon stopped updating: {ex}");
+                    SmokerPlugin.Logger.LogWarning($"Smoker: the slower energy drain's status icon stopped updating: {ex}");
                 }
             }
         }
@@ -68,7 +94,7 @@ namespace Smoker.Client
             var raid = player != null && player.ActiveHealthController != null && IsRaid(world) ? world : null;
             // (by reference: the game destroys the world as it lets it go, and a destroyed object counts as null to Unity's ==, so
             // the end of a raid went unseen)
-            if (!(_raid is null) && !ReferenceEquals(raid, _raid))
+            if (!(_raid is null) && !Il2CppHelpers.Same(raid, _raid))
             {
                 End();
             }
@@ -117,13 +143,13 @@ namespace Smoker.Client
                 return;
             }
 
-            if (ReferenceEquals(world, _reported))
+            if (Il2CppHelpers.Same(world, _reported))
             {
                 return;
             }
 
             _reported = world;
-            SmokerPlugin.Log.LogInfo(player == null
+            SmokerPlugin.Logger.LogInfo(player == null
                 ? $"Smoker: world '{world.LocationId}' has no player of yours yet"
                 : $"Smoker: not following '{world.LocationId}' (health {player.ActiveHealthController != null}, a raid: {IsRaid(world)})");
         }
@@ -139,7 +165,7 @@ namespace Smoker.Client
             GameModels.PreloadTools();
             GameModels.PreloadPacks();
             _warmup = StartCoroutine(SmokeWarmup.Run(player));
-            SmokerPlugin.Log.LogInfo($"Smoker: raid on '{raid.LocationId}' started");
+            SmokerPlugin.Logger.LogInfo($"Smoker: raid on '{raid.LocationId}' started");
         }
 
         private void End()
@@ -172,7 +198,7 @@ namespace Smoker.Client
         /// <summary>An effect on your player ended: a pack's use that ran its course (not cancelled) is a cigarette smoked.</summary>
         private void OnEffectEnded(IHealthEffect effect)
         {
-            if (_health == null || !(effect is ActiveHealthController.MedEffect use) || use._interrupted || !SmokePatch.IsPack(use.MedItem))
+            if (_health == null || !(effect?.TryCast<ActiveHealthController.MedEffect>() is ActiveHealthController.MedEffect use) || use._interrupted || !SmokePatch.IsPack(use.MedItem))
             {
                 return;
             }
@@ -183,16 +209,16 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogError($"Smoker: after a cigarette: {ex}");
+                SmokerPlugin.Logger.LogError($"Smoker: after a cigarette: {ex}");
             }
         }
 
         private void Smoked(Item pack)
         {
             EnergyDrain.Smoked(pack, _health, Time.time);
-            if (SmokerPlugin.ShowSmokeInfo.Value && pack is FoodDrink food)
+            if (SmokerPlugin.ShowSmokeInfo.Value && pack?.TryCast<FoodDrink>() is FoodDrink food)
             {
-                NotificationManager.DisplayMessageNotification($"{Mathf.FloorToInt(food.FoodDrinkComponent.HpPercent)} left in the pack",
+                NotificationManager.DisplayMessageNotification($"{UMath.FloorToInt(food.FoodDrinkComponent.HpPercent)} left in the pack",
                     ENotificationDurationType.Default, ENotificationIconType.Default);
             }
         }

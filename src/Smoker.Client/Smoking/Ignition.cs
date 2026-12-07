@@ -44,7 +44,7 @@ namespace Smoker.Client
                 return SmokerPlugin.ForceGolden.Value == GoldenChoice.Golden;
             }
 
-            if (!(pack is FoodDrink food) || food.FoodDrinkComponent == null)
+            if (!(pack?.TryCast<FoodDrink>() is FoodDrink food) || food.FoodDrinkComponent == null)
             {
                 return false;
             }
@@ -59,7 +59,7 @@ namespace Smoker.Client
 
         /// <summary>This cigarette among all: its pack and its number in it (null when it can't be told).</summary>
         public static string CigaretteKey(Item pack) =>
-            pack is FoodDrink food && food.FoodDrinkComponent != null ? $"{pack.Id}:{GoldenKey(food.FoodDrinkComponent.HpPercent)}" : null;
+            pack?.TryCast<FoodDrink>() is FoodDrink food && food.FoodDrinkComponent != null ? $"{pack.Id}:{GoldenKey(food.FoodDrinkComponent.HpPercent)}" : null;
 
         /// <summary>Which cigarette of the pack this is: the cigarettes left counting the one being smoked. A smoke drains
         /// the resource from k to k - (1 - SmokePatch.Margin) and the game floors it to k-1 when the smoke ends, finished
@@ -145,7 +145,7 @@ namespace Smoker.Client
                     return (forced, "forced in the debug settings");
                 }
 
-                SmokerPlugin.Log.LogInfo($"Smoker: forced {forced} ignored: matches need the Debug setting \"Experimental: matches\"");
+                SmokerPlugin.Logger.LogInfo($"Smoker: forced {forced} ignored: matches need the Debug setting \"Experimental: matches\"");
             }
 
             try

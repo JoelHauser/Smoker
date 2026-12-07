@@ -9,6 +9,8 @@ namespace Smoker.Client
     /// with the prefab (PlayerModelLoader.Clear -> UndressPreview -> Cancel, or the prefab switched off for the pool).</summary>
     internal sealed class PreviewWait : MonoBehaviour
     {
+        public PreviewWait(System.IntPtr pointer) : base(pointer) { }
+
         private const float MaxSeconds = 20f, Every = 0.2f;
 
         private WeaponPrefab _prefab;
@@ -57,19 +59,19 @@ namespace Smoker.Client
             }
             catch (System.Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's character can't smoke along: {ex}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the Overall tab's character can't smoke along: {ex}");
                 Destroy(this);
                 return;
             }
 
             if (why == null)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: Overall tab dressed {Time.unscaledTime - _since:0.0} s after it was built (then: {_why})");
+                SmokerPlugin.Logger.LogInfo($"Smoker: Overall tab dressed {Time.unscaledTime - _since:0.0} s after it was built (then: {_why})");
                 Destroy(this);
             }
             else if (!waiting || Time.unscaledTime - _since > MaxSeconds)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: Overall tab not dressed: {why}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: Overall tab not dressed: {why}");
                 Destroy(this);
             }
         }

@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using System;
 using System.Collections.Generic;
 using Comfort.Common;
@@ -13,6 +14,8 @@ namespace Smoker.Client
     /// from SmokeEvents / ArmedSmoke / ExhaleFx: nothing plays twice.</summary>
     internal sealed class SmokeAudio : MonoBehaviour
     {
+        public SmokeAudio(System.IntPtr pointer) : base(pointer) { }
+
         private const int Voices = 8;
         private static SmokeAudio _host;
         private static bool _failed;
@@ -66,7 +69,7 @@ namespace Smoker.Client
             catch (Exception ex)
             {
                 _failed = true;
-                SmokerPlugin.Log.LogWarning($"Smoker: no smoking sounds: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: no smoking sounds: {ex.Message}");
             }
 
             return _host;
@@ -92,7 +95,7 @@ namespace Smoker.Client
                     }
 
                     var data = Wav.Read(bytes, out var rate);
-                    var clip = AudioClip.Create($"smoker_{Sounds.FileName(kind)}_{i}", data.Length, 1, rate, false);
+                    var clip = (AudioClip.Create($"smoker_{Sounds.FileName(kind)}_{i}", data.Length, 1, rate, false)).KeepLoaded();
                     clip.SetData(data, 0);
                     DontDestroyOnLoad(clip);
                     list.Add(clip);
@@ -102,7 +105,7 @@ namespace Smoker.Client
                 Clips[kind] = list;
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: {n} smoking sounds loaded");
+            SmokerPlugin.Logger.LogInfo($"Smoker: {n} smoking sounds loaded");
         }
 
         /// <summary>The game's Character group, looked up per sound (the audio system can be rebuilt between raids).</summary>
@@ -173,11 +176,11 @@ namespace Smoker.Client
             free.Fade = -1f;
             free.HoldUntil = hold > 0f ? Time.time + hold : -1f;
             s.transform.position = at.TransformPoint(offset);
-            s.volume = Mathf.Clamp01(free.Level * Master);
+            s.volume = UMath.Clamp01(free.Level * Master);
             s.Play();
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: sound {s.clip.name} at {s.volume:0.00}{(local ? "" : ", another player's")}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: sound {s.clip.name} at {s.volume:0.00}{(local ? "" : ", another player's")}");
             }
         }
 
@@ -194,7 +197,7 @@ namespace Smoker.Client
                 if (v.Local && v.Kind == kind && v.Fade < 0f && v.Source.isPlaying)
                 {
                     v.Fade = Time.time;
-                    v.FadeLength = Mathf.Max(0.01f, seconds);
+                    v.FadeLength = UMath.Max(0.01f, seconds);
                     v.HoldUntil = -1f;
                 }
             }
@@ -288,7 +291,7 @@ namespace Smoker.Client
                     continue;
                 }
 
-                v.Source.volume = Mathf.Clamp01(v.Level * Master * left);
+                v.Source.volume = UMath.Clamp01(v.Level * Master * left);
             }
         }
     }

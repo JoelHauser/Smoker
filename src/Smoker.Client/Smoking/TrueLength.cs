@@ -36,13 +36,12 @@ namespace Smoker.Client
         /// rotation in the root's frame is `inRoot` (pure, for tests): each axis's true length over its drawn length.</summary>
         public static Vector3 Factors(Quaternion inRoot, float squash)
         {
-            return new Vector3(Factor(inRoot * Vector3.right, squash), Factor(inRoot * Vector3.up, squash),
-                               Factor(inRoot * Vector3.forward, squash));
+            return new Vector3 { x = Factor(inRoot * UMath.Vector3Right, squash), y = Factor(inRoot * UMath.Vector3Up, squash), z = Factor(inRoot * UMath.Vector3Forward, squash) };
         }
 
         private static float Factor(Vector3 axis, float squash)
         {
-            var drawn = new Vector3(axis.x, axis.y, axis.z * squash).magnitude;
+            var drawn = UMath.Magnitude(new Vector3 { x = axis.x, y = axis.y, z = axis.z * squash });
             return drawn > 1e-4f ? 1f / drawn : 1f;
         }
 
@@ -52,7 +51,7 @@ namespace Smoker.Client
         {
             var grip = GripZ * (1f - kz);
             var tip = GripZ + authoredKz * (TipZ - GripZ) - kz * TipZ;
-            return Mathf.Lerp(grip, tip, Mathf.Clamp01(lips));
+            return UMath.Lerp(grip, tip, UMath.Clamp01(lips));
         }
 
         /// <summary>Puts the cigarette at its carrier with its true length (every frame, after the animation). `root`:
@@ -60,11 +59,11 @@ namespace Smoker.Client
         public static void Apply(Transform cigarette, Transform root, Vector3 baseScale, float lips)
         {
             var parent = cigarette.parent;
-            var lossy = root != null ? root.lossyScale : Vector3.one;
-            if (parent == null || Mathf.Abs(lossy.x) < 1e-5f)
+            var lossy = root != null ? root.lossyScale : UMath.Vector3One;
+            if (parent == null || UMath.Abs(lossy.x) < 1e-5f)
             {
-                cigarette.localPosition = Vector3.zero;
-                cigarette.localRotation = Quaternion.identity;
+                cigarette.localPosition = UMath.Vector3Zero;
+                cigarette.localRotation = UMath.QuaternionIdentity;
                 cigarette.localScale = baseScale;
                 return;
             }
@@ -72,17 +71,17 @@ namespace Smoker.Client
             var squash = lossy.z / lossy.x;
             var inRoot = Quaternion.Inverse(root.rotation) * parent.rotation;
             var k = Factors(inRoot, squash);
-            var authoredKz = Factor(inRoot * Vector3.forward, AuthoredSquash);
-            cigarette.localRotation = Quaternion.identity;
-            cigarette.localScale = Vector3.Scale(baseScale, k);
-            cigarette.localPosition = new Vector3(0f, 0f, baseScale.z * Offset(k.z, authoredKz, lips));
+            var authoredKz = Factor(inRoot * UMath.Vector3Forward, AuthoredSquash);
+            cigarette.localRotation = UMath.QuaternionIdentity;
+            cigarette.localScale = UMath.Scale(baseScale, k);
+            cigarette.localPosition = new Vector3 { x = 0f, y = 0f, z = baseScale.z * Offset(k.z, authoredKz, lips) };
         }
 
         /// <summary>The held cigarette's own size: its template's scale (CigaretteBurn.Reset). Copies that leave the hands are
         /// made this size. Measuring it doesn't work where they are made: the game squashes the hands only between the arm IK
         /// and the end of the frame, so in a clip event the correction alone is seen (2026-11-29 raid: armed and thrown copies
         /// up to 25% too long).</summary>
-        public static Vector3 CigaretteScale = Vector3.one;
+        public static Vector3 CigaretteScale = UMath.Vector3One;
 
         private static Transform _seen;
         private static int _seenFrame = -1;
@@ -99,12 +98,12 @@ namespace Smoker.Client
             if (head != null)
             {
                 var back = Quaternion.Inverse(head.rotation);
-                _seenPosInHead = back * (_seenPos - head.position);
+                _seenPosInHead = back * (UMath.Sub(_seenPos, head.position));
                 _seenRotInHead = back * _seenRot;
             }
         }
 
-        private static bool Fresh(Transform t) => t != null && ReferenceEquals(t, _seen) && UnityEngine.Time.frameCount - _seenFrame <= 2;
+        private static bool Fresh(Transform t) => t != null && Il2CppHelpers.Same(t, _seen) && UnityEngine.Time.frameCount - _seenFrame <= 2;
 
         /// <summary>Where and which way it was last drawn (the squash turns it, Transform.rotation doesn't show that).</summary>
         public static Vector3 DrawnPosition(Transform t) => Fresh(t) ? _seenPos : t.position;
@@ -121,10 +120,10 @@ namespace Smoker.Client
 
         /// <summary>Which way a transform points now, its parents' squash included.</summary>
         public static Quaternion Live(Transform t) =>
-            Quaternion.LookRotation(t.TransformVector(Vector3.forward), t.TransformVector(Vector3.up));
+            Quaternion.LookRotation(t.TransformVector(UMath.Vector3Forward), t.TransformVector(UMath.Vector3Up));
 
         /// <summary>Debug: the cigarette's drawn length (filter end to lit end, cm).</summary>
         public static float DrawnCm(Transform cigarette) =>
-            Vector3.Distance(cigarette.TransformPoint(Vector3.zero), cigarette.TransformPoint(new Vector3(0f, 0f, TipZ))) * 100f;
+            UMath.Distance(cigarette.TransformPoint(UMath.Vector3Zero), cigarette.TransformPoint(new Vector3 { x = 0f, y = 0f, z = TipZ })) * 100f;
     }
 }

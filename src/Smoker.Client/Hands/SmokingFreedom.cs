@@ -11,7 +11,20 @@ namespace Smoker.Client
     {
         /// <summary>The player is smoking a pack in the hands (not armed: then the weapon has the hands and none of this applies).</summary>
         internal static bool Smoking(Player player) =>
-            player != null && player.IsYourPlayer && player.HandsController is Player.MedsController mc && mc.Item != null && SmokePatch.IsPack(mc.Item);
+            player != null && player.IsYourPlayer && player.HandsController?.TryCast<Player.MedsController>() is Player.MedsController mc && mc.Item != null && SmokePatch.IsPack(mc.Item);
+
+        /// <summary>SPT 5: MedsController.CanInteract and AbstractHandsController.SupportPickup are `return false` bodies the IL2CPP
+        /// build folded together with ~930 others (bot AI checks, GraphManager.IsInVR...): a patch on either runs for all of them,
+        /// with `this` of any type. So the patches only compare pointers: this is your player's meds controller while it smokes a
+        /// pack in the hands, refreshed once a frame (RaidTracker.Update); zero otherwise. No field is read from an object that
+        /// may not be a hands controller at all.</summary>
+        internal static System.IntPtr SmokingHands;
+
+        internal static void Refresh(Player player)
+        {
+            var hands = Smoking(player) ? player.HandsController : null;
+            SmokingHands = hands != null ? hands.Pointer : System.IntPtr.Zero;
+        }
     }
 
     [HarmonyPatch(typeof(Player.MedsController), nameof(Player.MedsController.CanInteract))]
@@ -20,7 +33,8 @@ namespace Smoker.Client
         [HarmonyPostfix]
         private static void Postfix(Player.MedsController __instance, ref bool __result)
         {
-            if (!__result && __instance != null && SmokingFreedom.Smoking(__instance._player) && ReferenceEquals(__instance._player.HandsController, __instance))
+            // (a folded body: __instance may be any type; see SmokingHands)
+            if (!__result && SmokingFreedom.SmokingHands != System.IntPtr.Zero && __instance != null && __instance.Pointer == SmokingFreedom.SmokingHands)
             {
                 __result = true;
             }
@@ -31,11 +45,11 @@ namespace Smoker.Client
     internal static class SmokingStandPatch
     {
         [HarmonyPrefix]
-        private static void Prefix(MovementContext __instance, Player ____player, out bool __state)
+        private static void Prefix(MovementContext __instance, out bool __state)
         {
             __state = false;
             if (__instance != null && __instance.IsInPronePose && (__instance._physicalCondition & EPhysicalCondition.UsingMeds) != 0 &&
-                SmokingFreedom.Smoking(____player))
+                SmokingFreedom.Smoking(__instance._player))
             {
                 __instance._physicalCondition &= ~EPhysicalCondition.UsingMeds;     // (for this one test: the rest of it still applies)
                 __state = true;
@@ -62,6 +76,8 @@ namespace Smoker.Client
     /// are allowed); no gun to bring up: put out as for food. Given up after a few seconds.</summary>
     internal sealed class PendingUse : UnityEngine.MonoBehaviour
     {
+        public PendingUse(System.IntPtr pointer) : base(pointer) { }
+
         private const float GiveUp = 8f;
 
         private EFT.Player _player;
@@ -102,7 +118,7 @@ namespace Smoker.Client
             if (_player == null || _item == null || _player.HealthController == null || !_player.HealthController.IsAlive ||
                 UnityEngine.Time.time - _since > GiveUp)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: the {(_item != null ? _item.ShortName.Localized() : "item")} wasn't used after the smoke (gave up)");
+                SmokerPlugin.Logger.LogInfo($"Smoker: the {(_item != null ? _item.ShortName.Localized() : "item")} wasn't used after the smoke (gave up)");
                 Cancel();
                 return;
             }
@@ -135,7 +151,7 @@ namespace Smoker.Client
                 return;
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: now using the {_item.ShortName.Localized()} (asked for while smoking)");
+            SmokerPlugin.Logger.LogInfo($"Smoker: now using the {_item.ShortName.Localized()} (asked for while smoking)");
             Cancel();
         }
 
@@ -143,7 +159,7 @@ namespace Smoker.Client
 
         private void OnDestroy()
         {
-            if (ReferenceEquals(_current, this))
+            if (Il2CppHelpers.Same(_current, this))
             {
                 _current = null;
             }
@@ -163,30 +179,32 @@ namespace Smoker.Client
         private const float Hold = 0.55f;
 
         [HarmonyPostfix]
-        private static void Postfix(GripPose grip, Player ____player)
+        private static void Postfix(MovementContext __instance, GripPose grip)
         {
-            if (grip == null || !SmokingFreedom.Smoking(____player))
+            if (grip == null || !SmokingFreedom.Smoking(__instance._player))
             {
                 return;
             }
 
             var live = SmokeEvents.Live;
-            if (live == null || !ReferenceEquals(live.Owner, ____player) || !live.LeftHandFree)
+            if (live == null || !Il2CppHelpers.Same(live.Owner, __instance._player) || !live.LeftHandFree)
             {
                 return;
             }
 
-            ____player.ThirdIkWeight.Target = 1f;
-            DoorReach.LetDownAfter(____player, Hold);
+            __instance._player.ThirdIkWeight.Target = 1f;
+            DoorReach.LetDownAfter(__instance._player, Hold);
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo("Smoker: a door while smoking: the left hand reaches for it");
+                SmokerPlugin.Logger.LogInfo("Smoker: a door while smoking: the left hand reaches for it");
             }
         }
     }
 
     internal sealed class DoorReach : UnityEngine.MonoBehaviour
     {
+        public DoorReach(System.IntPtr pointer) : base(pointer) { }
+
         private Player _player;
         private float _at;
 
@@ -226,7 +244,8 @@ namespace Smoker.Client
         [HarmonyPostfix]
         private static void Postfix(Player.AbstractHandsController __instance, ref bool __result)
         {
-            if (!__result && __instance is Player.MedsController mc && SmokingFreedom.Smoking(mc._player) && ReferenceEquals(mc._player.HandsController, mc))
+            // (a folded body: __instance may be any type; see SmokingHands)
+            if (!__result && SmokingFreedom.SmokingHands != System.IntPtr.Zero && __instance != null && __instance.Pointer == SmokingFreedom.SmokingHands)
             {
                 __result = true;
             }
@@ -241,15 +260,15 @@ namespace Smoker.Client
     internal static class SmokingInteractAnimPatch
     {
         [HarmonyPrefix]
-        private static bool Prefix(MovementContext __instance, EInteraction interaction, Player ____player)
+        private static bool Prefix(MovementContext __instance, EInteraction interaction)
         {
-            if (____player == null || ____player.UsedSimplifiedSkeleton || !SmokingFreedom.Smoking(____player))
+            if (__instance._player == null || __instance._player.UsedSimplifiedSkeleton || !SmokingFreedom.Smoking(__instance._player))
             {
                 return true;
             }
 
             var live = SmokeEvents.Live;
-            if (live == null || !ReferenceEquals(live.Owner, ____player) || !live.LeftHandFree)
+            if (live == null || !Il2CppHelpers.Same(live.Owner, __instance._player) || !live.LeftHandFree)
             {
                 return true;            // (the light-up: the left hand has the lighter; the game's own check skips the animation)
             }
@@ -261,12 +280,12 @@ namespace Smoker.Client
                 return false;
             }
 
-            ____player.RemoveLeftHandItem(2.5f);
+            __instance._player.RemoveLeftHandItem(2.5f);
             __instance.PlayerAnimator.AnimatedInteractions.SetInteraction(interaction);
-            ____player.OnAnimatedInteraction(interaction);
+            __instance._player.OnAnimatedInteraction(interaction);
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: {interaction} while smoking: the body's interaction animation played");
+                SmokerPlugin.Logger.LogInfo($"Smoker: {interaction} while smoking: the body's interaction animation played");
             }
 
             return false;
@@ -286,7 +305,7 @@ namespace Smoker.Client
     {
         private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods()
         {
-            var args = new[] { typeof(EFT.InventoryLogic.Item), typeof(EFT.NetworkPackets.OneAndList<EBodyPart>), typeof(float?) };
+            var args = new[] { typeof(EFT.InventoryLogic.Item), typeof(EFT.NetworkPackets.OneAndList<EBodyPart>), typeof(Il2CppSystem.Nullable<float>) };
             foreach (var t in new[] { typeof(EFT.HealthSystem.PlayerHealthController), typeof(EFT.HealthSystem.ClientPlayerHealthController) })
             {
                 var m = AccessTools.DeclaredMethod(t, nameof(EFT.HealthSystem.PlayerHealthController.ApplyItem), args);
@@ -306,12 +325,12 @@ namespace Smoker.Client
             }
 
             var player = Comfort.Common.Singleton<GameWorld>.Instance.MainPlayer;
-            if (player == null || !ReferenceEquals(player.HealthController, __instance) || !SmokingFreedom.Smoking(player))
+            if (player == null || !Il2CppHelpers.Same(player.HealthController, __instance) || !SmokingFreedom.Smoking(player))
             {
                 return true;
             }
 
-            if (!LighterRule.WhileSmokingInHands(player, item, item is EFT.InventoryLogic.Meds, null))
+            if (!LighterRule.WhileSmokingInHands(player, item, item?.TryCast<EFT.InventoryLogic.Meds>() != null, null))
             {
                 return true;
             }

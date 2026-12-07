@@ -45,18 +45,18 @@ namespace Smoker.Client
 
         /// <summary>The disposable lighter's flame root, on its nozzle, in the held lighter's frame (the model is the
         /// Crickent's 11.3 cm loot model held at LighterScale: a real 8.5 cm lighter).</summary>
-        public static readonly Vector3 FlamePosition = new Vector3(0.0075f, 0f, -0.0566f) * LighterScale;
+        public static readonly Vector3 FlamePosition = UMath.Mul(new Vector3 { x = 0.0075f, y = 0f, z = -0.0566f }, LighterScale);
 
         /// <summary>The flame points along its local +Z; turned over, that is up out of the nozzle.</summary>
         public static readonly Quaternion FlameRotation = new Quaternion(1f, 0f, 0f, 0f);                            // 180 deg about X
 
-        public static readonly Vector3 FlameScale = Vector3.one * 1.4f;
+        public static readonly Vector3 FlameScale = UMath.Mul(UMath.Vector3One, 1.4f);
 
         public const float LighterScale = 0.75f;
 
         /// <summary>The plain exhale's emitter under the first-person camera bone, below and in front of the mouth, pointing
         /// out and down a little (SmokeEvents moves it to the mouth for each breath).</summary>
-        public static readonly Vector3 ExhalePosition = new Vector3(0f, -0.1f, -0.075f);
+        public static readonly Vector3 ExhalePosition = new Vector3 { x = 0f, y = -0.1f, z = -0.075f };
         public static readonly Quaternion ExhaleRotation = new Quaternion(0.7882f, 0f, 0f, 0.6154f);                 // 104 deg about X
 
         public readonly struct Part

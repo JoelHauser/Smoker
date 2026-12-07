@@ -9,6 +9,8 @@ namespace Smoker.Client
     /// with the tab (PlayerModelLoader.Clear -> Remove).</summary>
     internal sealed class PreviewLips : MonoBehaviour
     {
+        public PreviewLips(System.IntPtr pointer) : base(pointer) { }
+
         // the mouth from the menu body's head bone (as PreviewSmoke's breath), the filter there, the cigarette out to the right and down
         private const float MouthForward = 0.11f, MouthDown = 0.035f, MouthRight = 0.012f;
         private const float TurnRight = 18f, TurnDown = 14f;
@@ -39,7 +41,7 @@ namespace Smoker.Client
             lips.Follow();
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo("Smoker: Overall tab: the character has your armed cigarette in its lips");
+                SmokerPlugin.Logger.LogInfo("Smoker: Overall tab: the character has your armed cigarette in its lips");
             }
         }
 
@@ -61,7 +63,7 @@ namespace Smoker.Client
 
         private void Follow()
         {
-            if (_from == null || !ReferenceEquals(ArmedSmoke.Current, _from) || _from.PreviewCigarette == null || _head == null || _facing == null)
+            if (_from == null || !Il2CppHelpers.Same(ArmedSmoke.Current, _from) || _from.PreviewCigarette == null || _head == null || _facing == null)
             {
                 Destroy(gameObject);
                 return;
@@ -71,13 +73,13 @@ namespace Smoker.Client
             // bone's axes aren't the face's: its turn from the body's facing is taken at the first frame (the menu body looks ahead then).
             if (!_faceKnown)
             {
-                var body = Quaternion.LookRotation(Vector3.ProjectOnPlane(_facing.forward, Vector3.up).normalized, Vector3.up);
+                var body = Quaternion.LookRotation(UMath.Normalized(Vector3.ProjectOnPlane(_facing.forward, UMath.Vector3Up)), UMath.Vector3Up);
                 _faceFromHead = Quaternion.Inverse(_head.rotation) * body;
                 _faceKnown = true;
             }
 
             var face = _head.rotation * _faceFromHead;
-            var mouth = _head.position + face * new Vector3(MouthRight, -MouthDown, MouthForward);
+            var mouth = UMath.Add(_head.position, face * new Vector3 { x = MouthRight, y = -MouthDown, z = MouthForward });
             transform.SetPositionAndRotation(mouth, face * Quaternion.Euler(TurnDown, TurnRight, 0f));
 
             var burn = _from.PreviewBurn;

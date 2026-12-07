@@ -17,7 +17,7 @@ namespace Smoker.Client
         /// whole cigarette (a pack of 20 used up after 19).</summary>
         internal const float Margin = 0.001f;
 
-        public static bool IsPack(Item item) => item is FoodDrink && Backend.PackIds.Contains(item.TemplateId.ToString());
+        public static bool IsPack(Item item) => item?.TryCast<FoodDrink>() != null && Backend.PackIds.Contains(item.TemplateId.ToString());
 
         /// <summary>The pack whose smoke your player is starting, only while DoMedEffect runs: the one moment the game reads
         /// UseTime to time a smoke. Anywhere else UseTime is the item's displayed "USE TIME" (inspect, hover), which must
@@ -25,9 +25,9 @@ namespace Smoker.Client
         internal static Item Starting;
 
         [HarmonyPrefix]
-        private static void Prefix(ActiveHealthController __instance, Item item, ref float? amount)
+        private static void Prefix(ActiveHealthController __instance, Item item, ref Il2CppSystem.Nullable<float> amount)
         {
-            if (!(item is FoodDrink pack) || !IsPack(pack) || __instance.Player == null || !__instance.Player.IsYourPlayer)
+            if (!(item?.TryCast<FoodDrink>() is FoodDrink pack) || !IsPack(pack) || __instance.Player == null || !__instance.Player.IsYourPlayer)
             {
                 return;
             }
@@ -45,7 +45,7 @@ namespace Smoker.Client
                 SmokeSwitch.Pending.Started = true;
             }
 
-            PackRefund.Started(pack, resource.HpPercent, live != null && live.Controller != null && ReferenceEquals(live.Controller.Item, pack), resume);
+            PackRefund.Started(pack, resource.HpPercent, live != null && live.Controller != null && Il2CppHelpers.Same(live.Controller.Item, pack), resume);
             if (resource.MaxResource > 0f && resource.HpPercent > 0f)
             {
                 amount = OneCigarette(resource.HpPercent, resource.MaxResource);
@@ -56,7 +56,7 @@ namespace Smoker.Client
         /// cigarette less the margin.</summary>
         internal static float OneCigarette(float left, float perPack)
         {
-            var cigarette = Mathf.Min(1f, left);
+            var cigarette = UMath.Min(1f, left);
             return (cigarette > Margin * 2f ? cigarette - Margin : cigarette) / perPack;
         }
 
@@ -85,7 +85,7 @@ namespace Smoker.Client
         private static bool Prefix(Player.MedsController __instance)
         {
             var live = SmokeEvents.Live;
-            if (live == null || !ReferenceEquals(live.Controller, __instance) || live.Owner == null || !live.Owner.IsYourPlayer)
+            if (live == null || !Il2CppHelpers.Same(live.Controller, __instance) || live.Owner == null || !live.Owner.IsYourPlayer)
             {
                 return true;
             }
@@ -109,7 +109,7 @@ namespace Smoker.Client
         private static bool Prefix(MedsInputTranslator __instance, ECommand command, ref InputNode.ETranslateResult __result)
         {
             var live = SmokeEvents.Live;
-            if (command != ECommand.ChangeScope || live == null || live.Controller == null || !ReferenceEquals(__instance._controller, live.Controller))
+            if (command != ECommand.ChangeScope || live == null || live.Controller == null || !Il2CppHelpers.Same(__instance._controller, live.Controller))
             {
                 return true;
             }
@@ -158,26 +158,33 @@ namespace Smoker.Client
     /// amount (one cigarette = 1/MaxResource of the pack), so a pack's use time is the setting x the pack size. The
     /// energy, hydration and pack resource are spread over that time with the same totals, and the effects apply
     /// once (afterUse), however many drags the animation fills it with.</summary>
-    [HarmonyPatch(typeof(HealthEffectsComponent), nameof(HealthEffectsComponent.UseTime), MethodType.Getter)]
+    /// SPT 5: HealthEffectsComponent.UseTime is inlined into its callers on 1.3.5 (DoMedEffect, UseTimeString, UseTimeFor), but
+    /// its body is an interface call on the item's template, which stays a real call: the postfix sits there. The template has no
+    /// item: the pack is told by the template id, and the smoke being started is SmokePatch.Starting when it is of this template.
+    [HarmonyPatch(typeof(FoodDrinkTemplate), "EFT.InventoryLogic.IHealthEffectsComponentTemplate.get_UseTime")]
     internal static class SmokeDurationPatch
     {
         [HarmonyPostfix]
-        private static void Postfix(HealthEffectsComponent __instance, ref float __result)
+        private static void Postfix(FoodDrinkTemplate __instance, ref float __result)
         {
             var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
-            if (!(__instance.Item is FoodDrink food) || !SmokePatch.IsPack(food))
+            var templateId = __instance._id.ToString();
+            if (!Backend.PackIds.Contains(templateId))
             {
                 return;
             }
 
-            var n = food.FoodDrinkComponent != null ? food.FoodDrinkComponent.MaxResource : 0f;
+            var n = __instance.MaxResource;
             if (n <= 0f)
             {
                 return;
             }
 
+            var starting = SmokePatch.Starting;
+            var food = starting != null && starting.TemplateId.ToString() == templateId ? starting : null;
+
             // the armed cigarette smoked on with the weapon down (SmokeSwitch): what was left of it, plus the hands coming up for it
-            if (ReferenceEquals(SmokePatch.Starting, food) && SmokeSwitch.IsResume(food))
+            if (food != null && SmokeSwitch.IsResume(food))
             {
                 __result = (SmokeSwitch.Pending.Seconds + SmokeEvents.ResumeRaiseSeconds) * n;
                 return;
@@ -190,7 +197,7 @@ namespace Smoker.Client
 
             // a variant's own burn rate (gameplay.durationScale), over whichever length applies; the server already scaled
             // its own use time, so only the client's setting is scaled here
-            var scale = Backend.VariantOf(food.TemplateId.ToString())?.DurationScale;
+            var scale = Backend.VariantOf(templateId)?.DurationScale;
             if (seconds > 0f && scale is float k && k > 0f)
             {
                 __result *= k;
@@ -199,30 +206,30 @@ namespace Smoker.Client
             // the setting is the smoke from the light on (2026-12-04): the light-up up to its lighting strike (the pack, a golden reveal, a dud
             // spark) comes on top of it, read from the very clip the hands play. Without it (an old bundle): the fixed additions below.
             var pace = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
-            var ignition = ReferenceEquals(SmokePatch.Starting, food) && seconds > 0f ? ClipLibrary.IgnitionAt(ClipLibrary.Chosen) : -1f;
+            var ignition = food != null && seconds > 0f ? ClipLibrary.IgnitionAt(ClipLibrary.Chosen) : -1f;
 
             // experimental armed smoking: the use only has to outlast the light-up (SmokeEvents.SmokerHandoff then ends it a
             // moment after the hand-over); the smoke itself burns on in ArmedSmoke for the full length above
-            if (ReferenceEquals(SmokePatch.Starting, food) && ArmedSmoke.IsPlanned(food))
+            if (food != null && ArmedSmoke.IsPlanned(food))
             {
                 __result = ArmedSmoke.PlannedUseSeconds(pace) * n;
             }
             else if (ignition > 0f)
             {
-                __result += ignition / Mathf.Max(pace, 0.6f) * n;
+                __result += ignition / UMath.Max(pace, 0.6f) * n;
                 return;
             }
 
             // the golden cigarette's reveal and twirl run inside the light-up: its use is that much longer (per cigarette,
             // so x the pack size like the rest), or the game would end the smoke that much sooner. Only when the smoke
             // starts (SmokePatch.Starting): the inspect window's USE TIME reads this too and would show which is golden.
-            if (ReferenceEquals(SmokePatch.Starting, food) && Ignition.IsGolden(food, true))
+            if (food != null && Ignition.IsGolden(food, true))
             {
                 __result += Ignition.GoldenExtraSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f) * n;
             }
 
             // the pack startup (the cigarette taken from the pack) runs inside every light-up: that much longer too, armed or not
-            if (ReferenceEquals(SmokePatch.Starting, food) && ClipLibrary.HasPack)
+            if (food != null && ClipLibrary.HasPack)
             {
                 __result += Ignition.PackExtraSeconds(SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f, ClipLibrary.Pull, ClipLibrary.Last) * n;
             }

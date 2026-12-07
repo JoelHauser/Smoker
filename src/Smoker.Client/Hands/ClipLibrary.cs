@@ -61,7 +61,7 @@ namespace Smoker.Client
             var path = BundlePath;
             // (the raid-start load not done yet: its bundle, waited for here, never a second copy of it)
             var bundle = _loading != null ? _loading.assetBundle : File.Exists(path) ? AssetBundle.LoadFromFile(path) : null;
-            return Finish(bundle, path, bundle != null ? bundle.LoadAllAssets<AnimationClip>() : null);
+            return Finish(bundle, path, bundle != null ? bundle.LoadAllOf<AnimationClip>() : null);
         }
 
         /// <summary>The bundle read off the main thread as a raid starts (SmokeWarmup), so the first cigarette doesn't stop the game for
@@ -88,17 +88,17 @@ namespace Smoker.Client
             }
 
             var bundle = _loading.assetBundle;
-            var clips = bundle.LoadAllAssetsAsync<AnimationClip>();
+            var clips = bundle.LoadAllAsync<AnimationClip>();
             yield return clips;
-            var materials = bundle.LoadAllAssetsAsync<Material>();
+            var materials = bundle.LoadAllAsync<Material>();
             yield return materials;         // (PropKit.Build's own load of them is then at once)
             if (_bundle != null)
             {
                 yield break;
             }
 
-            Finish(bundle, path, clips.allAssets.OfType<AnimationClip>());
-            SmokerPlugin.Log.LogInfo($"Smoker: bundle read at the raid's start in {(Time.realtimeSinceStartup - started) * 1000f:0} ms (off the main thread)");
+            Finish(bundle, path, Il2CppHelpers.Typed<AnimationClip>(clips.allAssets));
+            SmokerPlugin.Logger.LogInfo($"Smoker: bundle read at the raid's start in {(Time.realtimeSinceStartup - started) * 1000f:0} ms (off the main thread)");
         }
 
         private static bool Finish(AssetBundle bundle, string path, IEnumerable<AnimationClip> clips)
@@ -108,7 +108,7 @@ namespace Smoker.Client
             if (_bundle == null)
             {
                 _failed = true;
-                SmokerPlugin.Log.LogWarning($"Smoker: {path} missing or unreadable, smoking keeps the snack animation.");
+                SmokerPlugin.Logger.LogWarning($"Smoker: {path} missing or unreadable, smoking keeps the snack animation.");
                 return false;
             }
 
@@ -119,7 +119,7 @@ namespace Smoker.Client
 
             var props = PropKit.Build(_bundle);
             _failed = !props;
-            SmokerPlugin.Log.LogInfo($"Smoker: loaded {path}: props {(props ? "built" : "NOT built")}, {Clips.Count} clips ({string.Join(", ", Clips.Keys.OrderBy(k => k))})");
+            SmokerPlugin.Logger.LogInfo($"Smoker: loaded {path}: props {(props ? "built" : "NOT built")}, {Clips.Count} clips ({string.Join(", ", Clips.Keys.OrderBy(k => k))})");
             return props;
         }
 
@@ -229,7 +229,7 @@ namespace Smoker.Client
             {
                 if (GoldenKindForced && SmokerPlugin.DebugLog.Value)
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: forced golden sequence {SmokerPlugin.ForceGoldenSequence.Value} not on {light} " +
+                    SmokerPlugin.Logger.LogInfo($"Smoker: forced golden sequence {SmokerPlugin.ForceGoldenSequence.Value} not on {light} " +
                                              $"({(Last ? "the pack's last cigarette" : Pull ? "the pull start" : "no such clip")}): Read and Toss");
                 }
 
@@ -242,7 +242,7 @@ namespace Smoker.Client
                 return golden + GoldenKinds[_lastGolden];
             }
 
-            SmokerPlugin.Log.LogWarning($"Smoker: the bundle has no {golden + GoldenKinds[_lastGolden]}: the golden plays Read and Toss");
+            SmokerPlugin.Logger.LogWarning($"Smoker: the bundle has no {golden + GoldenKinds[_lastGolden]}: the golden plays Read and Toss");
             return golden;
         }
 
@@ -260,7 +260,7 @@ namespace Smoker.Client
                 return forced;
             }
 
-            return pack is FoodDrink food && food.FoodDrinkComponent != null ? PackFill.Left(food.FoodDrinkComponent.HpPercent) : PackShape.Capacity;
+            return pack?.TryCast<FoodDrink>() is FoodDrink food && food.FoodDrinkComponent != null ? PackFill.Left(food.FoodDrinkComponent.HpPercent) : PackShape.Capacity;
         }
 
         /// <summary>Which pack start the smoke now beginning plays.</summary>
@@ -296,7 +296,7 @@ namespace Smoker.Client
         /// and the clip agree; false (roll now) when it didn't (no first-person hands, an old path).</summary>
         public static bool TakeRoll(Item pack)
         {
-            var mine = pack != null && ReferenceEquals(_rolledFor, pack);
+            var mine = pack != null && Il2CppHelpers.Same(_rolledFor, pack);
             _rolledFor = null;
             return mine;
         }
@@ -375,21 +375,28 @@ namespace Smoker.Client
                 [ClipRole.Empty] = Abort,
             };
             var result = new AnimatorOverrideController(original) { name = $"{original.name}_{light}_{discard}_{smoke}" };
-            var slots = new List<KeyValuePair<AnimationClip, AnimationClip>>(result.overridesCount);
-            result.GetOverrides(slots);
+            // 1.3.5: GetOverrides/ApplyOverrides take IL2CPP List<KeyValuePair<AnimationClip, AnimationClip>>, a generic the game
+            // may never have compiled; set each slot through the controller's clip indexer instead (a handful, once per controller)
             var swapped = new List<string>();
-            for (var i = 0; i < slots.Count; i++)
+            var seen = new HashSet<string>();
+            // the slots are the base controller's clips (what GetOverrides listed as keys), also when original is itself an override
+            var slots = result.runtimeAnimatorController != null ? result.runtimeAnimatorController.animationClips : original.animationClips;
+            foreach (var slot in slots)
             {
-                var game = slots[i].Key != null ? slots[i].Key.name : "";
+                var game = slot != null ? slot.name : "";
+                if (game.Length == 0 || !seen.Add(game))
+                {
+                    continue;
+                }
+
                 if (ours.TryGetValue(ClipRoles.RoleOf(game), out var name) && Clips.TryGetValue(name, out var clip))
                 {
-                    slots[i] = new KeyValuePair<AnimationClip, AnimationClip>(slots[i].Key, clip);
+                    result[slot] = clip;
                     swapped.Add($"{game} -> {name}");
                 }
             }
 
-            result.ApplyOverrides(slots);
-            SmokerPlugin.Log.LogInfo($"Smoker: {original.name} plays {string.Join(", ", swapped)}");
+            SmokerPlugin.Logger.LogInfo($"Smoker: {original.name} plays {string.Join(", ", swapped)}");
             // controllers the game has since unloaded (their raid's bundles) leave dead keys: drop them as we add
             foreach (var dead in Overrides.Keys.Where(k => k.Item1 == null).ToList())
             {

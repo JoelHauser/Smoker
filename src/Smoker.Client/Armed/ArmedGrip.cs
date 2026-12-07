@@ -13,10 +13,10 @@ namespace Smoker.Client
     internal static partial class ArmedGrip
     {
         /// <summary>A direction or offset as drawn, for an unsquashed one.</summary>
-        public static Vector3 Squash(Vector3 v, Vector3 axis, float k) => v + axis * ((k - 1f) * Vector3.Dot(axis, v));
+        public static Vector3 Squash(Vector3 v, Vector3 axis, float k) => UMath.Add(v, UMath.Mul(axis, ((k - 1f) * UMath.Dot(axis, v))));
 
         /// <summary>The unsquashed one that is drawn as v.</summary>
-        public static Vector3 Unsquash(Vector3 v, Vector3 axis, float k) => v + axis * ((1f / k - 1f) * Vector3.Dot(axis, v));
+        public static Vector3 Unsquash(Vector3 v, Vector3 axis, float k) => UMath.Add(v, UMath.Mul(axis, ((1f / k - 1f) * UMath.Dot(axis, v))));
 
         /// <summary>The palm (unsquashed, from the camera, world axes) that holds a cigarette drawn with its grip point at `grip`
         /// (from the camera) pointing along `dir`.</summary>
@@ -24,7 +24,7 @@ namespace Smoker.Client
         {
             var palm = head * Palm[g];
             rot = FromTo(palm * Shaft[g], Unsquash(dir, axis, k)) * palm;
-            pos = Unsquash(grip, axis, k) - rot * Point[g];
+            pos = UMath.Sub(Unsquash(grip, axis, k), rot * Point[g]);
         }
 
         public static Vector3 GripPoint(int g) => Point[g];
@@ -39,13 +39,13 @@ namespace Smoker.Client
         /// back of the hand on the weapon.</summary>
         public static Vector3 Detour(int g, float w, Quaternion head, Vector3 back)
         {
-            w = Mathf.Clamp01(w);
-            return (head * Bow[g]) * Mathf.Sin(Mathf.PI * w) + back * (Lift * Mathf.Sin(Mathf.PI * Mathf.Pow(w, LiftEarly)));
+            w = UMath.Clamp01(w);
+            return UMath.Add(UMath.Mul((head * Bow[g]), UMath.Sin(Mathf.PI * w)), UMath.Mul(back, (Lift * UMath.Sin(Mathf.PI * UMath.Pow(w, LiftEarly)))));
         }
 
         private static float Ease(float a, float b, float u)
         {
-            u = Mathf.Clamp01((u - a) / (b - a));
+            u = UMath.Clamp01((u - a) / (b - a));
             return u * u * (3f - 2f * u);
         }
 
@@ -66,13 +66,13 @@ namespace Smoker.Client
         /// <summary>The way back: the same the other way round (opened on it, off it, then to the weapon's grip as it is now).</summary>
         public static void HomeAt(float u, out float w, out float off, out float hold, out float fingers)
         {
-            ReachAt(1f - Mathf.Clamp01(u), out w, out off, out hold, out fingers);
+            ReachAt(1f - UMath.Clamp01(u), out w, out off, out hold, out fingers);
         }
 
         /// <summary>The wrist turns once the hand is off the weapon.</summary>
         public static float Turn(float w)
         {
-            var u = Mathf.Clamp01((w - 0.1f) / 0.9f);
+            var u = UMath.Clamp01((w - 0.1f) / 0.9f);
             return u * u * (3f - 2f * u);
         }
 
@@ -95,29 +95,29 @@ namespace Smoker.Client
         /// IK with a bend goal: the elbow in the plane of the shoulder-wrist line and the goal). Out of reach: the arm straight.</summary>
         public static Vector3 ElbowFor(Vector3 shoulder, Vector3 wrist, float upper, float fore, Vector3 goal)
         {
-            var d = wrist - shoulder;
-            var len = d.magnitude;
+            var d = UMath.Sub(wrist, shoulder);
+            var len = UMath.Magnitude(d);
             if (len < 1e-5f)
             {
                 return shoulder;
             }
 
-            var n = d / len;
-            len = Mathf.Min(len, (upper + fore) * 0.999f);
+            var n = UMath.Div(d, len);
+            len = UMath.Min(len, (upper + fore) * 0.999f);
             var a = (upper * upper - fore * fore + len * len) / (2f * len);
-            var h = Mathf.Sqrt(Mathf.Max(0f, upper * upper - a * a));
-            var g = goal - shoulder;
-            var side = g - n * Vector3.Dot(g, n);
-            if (side.sqrMagnitude < 1e-10f)
+            var h = UMath.Sqrt(UMath.Max(0f, upper * upper - a * a));
+            var g = UMath.Sub(goal, shoulder);
+            var side = UMath.Sub(g, UMath.Mul(n, UMath.Dot(g, n)));
+            if (UMath.SqrMagnitude(side) < 1e-10f)
             {
-                side = Vector3.Cross(n, Vector3.up);
-                if (side.sqrMagnitude < 1e-10f)
+                side = UMath.Cross(n, UMath.Vector3Up);
+                if (UMath.SqrMagnitude(side) < 1e-10f)
                 {
-                    side = Vector3.Cross(n, Vector3.right);
+                    side = UMath.Cross(n, UMath.Vector3Right);
                 }
             }
 
-            return shoulder + n * a + side.normalized * h;
+            return UMath.Add(UMath.Add(shoulder, UMath.Mul(n, a)), UMath.Mul(UMath.Normalized(side), h));
         }
 
         /// <summary>Quaternion.Slerp, managed (for tests): the shorter way.</summary>
@@ -125,7 +125,7 @@ namespace Smoker.Client
         {
             var dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
             var s = dot < 0f ? -1f : 1f;
-            var angle = Mathf.Acos(Mathf.Min(1f, dot * s));
+            var angle = UMath.Acos(UMath.Min(1f, dot * s));
             float ka, kb;
             if (angle < 1e-3f)
             {
@@ -134,23 +134,23 @@ namespace Smoker.Client
             }
             else
             {
-                var sin = Mathf.Sin(angle);
-                ka = Mathf.Sin((1f - t) * angle) / sin;
-                kb = Mathf.Sin(t * angle) / sin * s;
+                var sin = UMath.Sin(angle);
+                ka = UMath.Sin((1f - t) * angle) / sin;
+                kb = UMath.Sin(t * angle) / sin * s;
             }
 
             var q = new Quaternion(a.x * ka + b.x * kb, a.y * ka + b.y * kb, a.z * ka + b.z * kb, a.w * ka + b.w * kb);
-            var n = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+            var n = UMath.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
             return new Quaternion(q.x / n, q.y / n, q.z / n, q.w / n);
         }
 
         /// <summary>The shortest turn taking direction a to direction b.</summary>
         public static Quaternion FromTo(Vector3 a, Vector3 b)
         {
-            var d = Vector3.Dot(a, b) + Mathf.Sqrt(a.sqrMagnitude * b.sqrMagnitude);
-            var c = Vector3.Cross(a, b);
-            var n = Mathf.Sqrt(c.sqrMagnitude + d * d);
-            return n < 1e-6f ? Quaternion.identity : new Quaternion(c.x / n, c.y / n, c.z / n, d / n);
+            var d = UMath.Dot(a, b) + UMath.Sqrt(UMath.SqrMagnitude(a) * UMath.SqrMagnitude(b));
+            var c = UMath.Cross(a, b);
+            var n = UMath.Sqrt(UMath.SqrMagnitude(c) + d * d);
+            return n < 1e-6f ? UMath.QuaternionIdentity : new Quaternion(c.x / n, c.y / n, c.z / n, d / n);
         }
     }
 }

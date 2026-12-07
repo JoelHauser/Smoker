@@ -32,7 +32,7 @@ namespace Smoker.Client
         /// an interrupted use costs it as before.</summary>
         public static void Left(Item pack)
         {
-            if (pack == null || ReferenceEquals(pack, _pack))
+            if (pack == null || Il2CppHelpers.Same(pack, _pack))
             {
                 _inPack = false;
             }
@@ -49,7 +49,7 @@ namespace Smoker.Client
             [HarmonyPrefix]
             private static void Prefix(ActiveHealthController.MedEffect __instance)
             {
-                if (_pack == null || !ReferenceEquals(__instance.MedItem, _pack))
+                if (_pack == null || !Il2CppHelpers.Same(__instance.MedItem, _pack))
                 {
                     return;
                 }
@@ -70,7 +70,7 @@ namespace Smoker.Client
                         food.HpPercent = _start;
                     }
 
-                    SmokerPlugin.Log.LogInfo("Smoker: weapon down: the rest of the armed cigarette, no second one taken");
+                    SmokerPlugin.Logger.LogInfo("Smoker: weapon down: the rest of the armed cigarette, no second one taken");
                     return;
                 }
 
@@ -82,7 +82,7 @@ namespace Smoker.Client
                 var kept = Kept(food.HpPercent, _start, __instance._interrupted, inPack);
                 if (kept > food.HpPercent)
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: the cigarette went back in the pack: {food.HpPercent:0.###} -> {kept:0.###} left");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: the cigarette went back in the pack: {food.HpPercent:0.###} -> {kept:0.###} left");
                     food.HpPercent = kept;  // (the residue floors it and tells the network, as it always does)
                 }
             }

@@ -41,7 +41,7 @@ namespace Smoker.Client
                 var poser = __instance.ModelPlayerPoser;
                 if (__instance._weaponPrefab == null && !MakeHands(__instance, weapon, layer, animateWeapon, out var whyNot))
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: Overall tab not dressed: {whyNot}");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: Overall tab not dressed: {whyNot}");
                     return;
                 }
 
@@ -60,13 +60,13 @@ namespace Smoker.Client
                 }
                 else
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: Overall tab not dressed: {why}");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: Overall tab not dressed: {why}");
                 }
             }
             catch (Exception ex)
             {
                 _failed = true;
-                SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's character can't smoke along (off until restart): {ex}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the Overall tab's character can't smoke along (off until restart): {ex}");
             }
         }
 
@@ -78,7 +78,7 @@ namespace Smoker.Client
                 var armed = ArmedSmoke.Current;
                 var owner = armed != null ? armed.PreviewOwner : null;
                 if (armed == null || armed.PreviewCigarette == null || owner == null || owner.HandsController == null ||
-                    !ReferenceEquals(owner.HandsController.Item, weapon))
+                    !Il2CppHelpers.Same(owner.HandsController.Item, weapon))
                 {
                     return;
                 }
@@ -89,7 +89,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's character couldn't take your armed cigarette: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the Overall tab's character couldn't take your armed cigarette: {ex.Message}");
             }
         }
 
@@ -127,8 +127,8 @@ namespace Smoker.Client
 
             var t = prefab.transform;
             t.SetParent(ribcage, false);
-            t.localPosition = Vector3.zero;
-            t.localRotation = Quaternion.identity;
+            t.localPosition = UMath.Vector3Zero;
+            t.localRotation = UMath.QuaternionIdentity;
             go.SetActive(true);
             prefab.Init(null, true);
             var links = prefab.Hierarchy != null ? prefab.Hierarchy
@@ -158,7 +158,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's character couldn't be undressed: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the Overall tab's character couldn't be undressed: {ex.Message}");
             }
         }
     }
@@ -195,7 +195,7 @@ namespace Smoker.Client
             catch (System.Exception ex)
             {
                 _failed = true;
-                SmokerPlugin.Log.LogWarning($"Smoker: the Overall tab's hands can't be placed (off until restart): {ex}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the Overall tab's hands can't be placed (off until restart): {ex}");
             }
         }
     }

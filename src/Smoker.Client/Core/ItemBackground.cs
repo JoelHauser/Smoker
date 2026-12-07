@@ -6,11 +6,12 @@ namespace Smoker.Client
 {
     /// <summary>A pack's own colour behind it in the inventory. The game knows a few colour names only (TaxonomyColor); a variant's
     /// #RRGGBB is laid over the one it gave, with the game's own transparency. Only the variant's own item.</summary>
-    [HarmonyPatch(typeof(ItemView), nameof(ItemView.UpdateStaticInfo))]
+    // SPT 5: ItemView.UpdateStaticInfo is inlined into GridItemView.UpdateStaticInfo on 1.3.5 (its only caller): patched there
+    [HarmonyPatch(typeof(GridItemView), nameof(GridItemView.UpdateStaticInfo))]
     internal static class ItemBackground
     {
         [HarmonyPostfix]
-        private static void Postfix(ItemView __instance, ref Color ___BackgroundColor, ref Color ___OriginalBackgroundColor)
+        private static void Postfix(GridItemView __instance)
         {
             var item = __instance.Item;
             var hex = item == null ? null : Backend.VariantOf(item.StringTemplateId)?.BackgroundColor;
@@ -19,9 +20,10 @@ namespace Smoker.Client
                 return;
             }
 
-            ___BackgroundColor = new Color(r / 255f, g / 255f, b / 255f, ___OriginalBackgroundColor.a);
-            ___OriginalBackgroundColor = ___BackgroundColor;
-            __instance.Animator.Init(___OriginalBackgroundColor);
+            var colour = new Color { r = r / 255f, g = g / 255f, b = b / 255f, a = __instance.OriginalBackgroundColor.a };
+            __instance.BackgroundColor = colour;
+            __instance.OriginalBackgroundColor = colour;
+            __instance.Animator.Init(colour);
             __instance.UpdateColor();
         }
 

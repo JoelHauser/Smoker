@@ -11,6 +11,8 @@ namespace Smoker.Client
     /// and nobody can pick it up. A few at most lie about; each goes after a while.</summary>
     internal sealed class ThrownPack : MonoBehaviour
     {
+        public ThrownPack(System.IntPtr pointer) : base(pointer) { }
+
         private const int MaxAlive = 3;
         private const float Gone = 90f;
         private static readonly Queue<ThrownPack> Alive = new Queue<ThrownPack>();
@@ -45,7 +47,7 @@ namespace Smoker.Client
                 thrown._owned.Add(copy);
                 var part = new GameObject(mesh.name.Contains("lid") ? "Lid" : "Body");
                 part.transform.SetParent(go.transform, false);
-                part.transform.localPosition = local.GetColumn(3);
+                part.transform.localPosition = UMath.ToVector3(local.GetColumn(3));
                 part.transform.localRotation = local.rotation;
                 part.AddComponent<MeshFilter>().sharedMesh = copy;
                 var r = part.AddComponent<MeshRenderer>();
@@ -55,10 +57,10 @@ namespace Smoker.Client
                 CigaretteLook.InWorldLight(r);
                 foreach (var c in Corners(copy.bounds))
                 {
-                    var p = local.MultiplyPoint3x4(c);
+                    var p = UMath.MultiplyPoint3x4(local, c);
                     if (first)
                     {
-                        bounds = new Bounds(p, Vector3.zero);
+                        bounds = new Bounds(p, UMath.Vector3Zero);
                         first = false;
                     }
                     else
@@ -68,17 +70,17 @@ namespace Smoker.Client
                 }
             }
 
-            thrown._centre = bounds.center;
+            thrown._centre = UMath.Center(bounds);
             var scale = go.transform.lossyScale;
-            var half = Vector3.Scale(bounds.extents, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
-            var start = go.transform.TransformPoint(bounds.center);
-            if (eye != null && World.Line(eye.position, start, out var wall, out var away) && Vector3.Dot(start - eye.position, away) < 0f)
+            var half = UMath.Scale(UMath.Extents(bounds), new Vector3 { x = UMath.Abs(scale.x), y = UMath.Abs(scale.y), z = UMath.Abs(scale.z) });
+            var start = go.transform.TransformPoint(UMath.Center(bounds));
+            if (eye != null && World.Line(eye.position, start, out var wall, out var away) && UMath.Dot(UMath.Sub(start, eye.position), away) < 0f)
             {
-                start = wall + away * (Mathf.Min(half.x, Mathf.Min(half.y, half.z)) + 0.002f);       // a hand through a wall doesn't let go of it beyond
+                start = UMath.Add(wall, UMath.Mul(away, (UMath.Min(half.x, UMath.Min(half.y, half.z)) + 0.002f)));       // a hand through a wall doesn't let go of it beyond
             }
 
             thrown._flight = new PackFlight(start, go.transform.rotation, half, velocity, spinDegrees);
-            thrown._flight.Advance(Mathf.Clamp(lead, 0f, 0.05f), World);
+            thrown._flight.Advance(UMath.Clamp(lead, 0f, 0.05f), World);
             thrown.Place();
             thrown._skipFrame = Time.frameCount;
             thrown._bornAt = Time.time;
@@ -86,8 +88,8 @@ namespace Smoker.Client
             _count++;
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: empty pack thrown #{_count} at {start:F3}, {thrown._flight.Velocity.magnitude:0.00} m/s {thrown._flight.Velocity:F2}, " +
-                                         $"{spinDegrees.magnitude:0} deg/s, crushed {pack.Crush:0.00}, box {half * 200f:F1} cm");
+                SmokerPlugin.Logger.LogInfo($"Smoker: empty pack thrown #{_count} at {start.ToString("F3")}, {UMath.Magnitude(thrown._flight.Velocity):0.00} m/s {thrown._flight.Velocity.ToString("F2")}, " +
+                                         $"{UMath.Magnitude(spinDegrees):0} deg/s, crushed {pack.Crush:0.00}, box {(UMath.Mul(half, 200f)).ToString("F1")} cm");
             }
 
             Alive.Enqueue(thrown);
@@ -105,7 +107,7 @@ namespace Smoker.Client
         {
             for (var i = 0; i < 8; i++)
             {
-                yield return b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                yield return UMath.Add(UMath.Center(b), UMath.Scale(UMath.Extents(b), new Vector3 { x = (i & 1) == 0 ? -1 : 1, y = (i & 2) == 0 ? -1 : 1, z = (i & 4) == 0 ? -1 : 1 }));
             }
         }
 
@@ -148,8 +150,8 @@ namespace Smoker.Client
         private void Place()
         {
             _flight.Drawn(out var centre, out var rotation);
-            var offset = rotation * Vector3.Scale(_centre, transform.lossyScale);
-            transform.SetPositionAndRotation(centre - offset, rotation);
+            var offset = rotation * UMath.Scale(_centre, transform.lossyScale);
+            transform.SetPositionAndRotation(UMath.Sub(centre, offset), rotation);
         }
 
         private static readonly WorldCast World = new WorldCast();
@@ -165,7 +167,7 @@ namespace Smoker.Client
                     return true;
                 }
 
-                point = normal = Vector3.zero;
+                point = normal = UMath.Vector3Zero;
                 return false;
             }
         }

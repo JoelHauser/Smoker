@@ -87,27 +87,27 @@ namespace Smoker.Client
                 {
                     if (s == null)
                     {
-                        SmokerPlugin.Log.LogWarning("Smoker: this build has no game tool parts (tools/art/gameart.py wasn't run): the tools are the procedural models");
+                        SmokerPlugin.Logger.LogWarning("Smoker: this build has no game tool parts (tools/art/gameart.py wasn't run): the tools are the procedural models");
                         return false;
                     }
 
                     _tools = Read(new BinaryReader(s));
                 }
 
-                SmokerPlugin.Log.LogInfo($"Smoker: game tool parts: {string.Join(", ", _tools.Keys)}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: game tool parts: {string.Join(", ", _tools.Keys)}");
                 return true;
             }
             catch (Exception ex)
             {
                 _tools = null;
-                SmokerPlugin.Log.LogWarning($"Smoker: game tool parts unreadable, the tools are the procedural models: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: game tool parts unreadable, the tools are the procedural models: {ex.Message}");
                 return false;
             }
         }
 
         private static string Name(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadByte()));
 
-        private static Vector3 V3(BinaryReader r) => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+        private static Vector3 V3(BinaryReader r) => new Vector3 { x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle() };
 
         private static Dictionary<string, Dictionary<string, Part>> Read(BinaryReader r)
         {
@@ -144,8 +144,8 @@ namespace Smoker.Client
                     part.Uvs = new Vector2[nv];
                     for (var i = 0; i < nv; i++) part.Vertices[i] = V3(r);
                     for (var i = 0; i < nv; i++) part.Normals[i] = V3(r);
-                    for (var i = 0; i < nv; i++) part.Tangents[i] = new Vector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-                    for (var i = 0; i < nv; i++) part.Uvs[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
+                    for (var i = 0; i < nv; i++) part.Tangents[i] = new Vector4 { x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle(), w = r.ReadSingle() };
+                    for (var i = 0; i < nv; i++) part.Uvs[i] = new Vector2 { x = r.ReadSingle(), y = r.ReadSingle() };
                     part.Submeshes = new int[ns][];
                     part.MaterialSlots = new byte[ns];
                     for (var s = 0; s < ns; s++)

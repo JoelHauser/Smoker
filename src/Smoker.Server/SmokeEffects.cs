@@ -1,6 +1,7 @@
 using System.Globalization;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Models.Spt.Tables.Globals;
 
 namespace Smoker.Server;
 
@@ -151,9 +152,9 @@ public static class SmokeEffects
 
     /// <summary>The game buffs of these effects, one cigarette's worth each (the client applies a cigarette's buffs at full
     /// strength: StimStrength). Empty when none of them is a buff.</summary>
-    public static List<Buff> Buffs(IEnumerable<VariantEffect>? effects)
+    public static List<StimulatorBuff> Buffs(IEnumerable<VariantEffect>? effects)
     {
-        var list = new List<Buff>();
+        var list = new List<StimulatorBuff>();
         foreach (var e in effects ?? [])
         {
             if (!Kinds.TryGetValue(e.Type, out var kind) || kind.GameBuff == null)
@@ -161,7 +162,7 @@ public static class SmokeEffects
                 continue;
             }
 
-            list.Add(new Buff
+            list.Add(new StimulatorBuff
             {
                 BuffType = kind.GameBuff,
                 Chance = 1,

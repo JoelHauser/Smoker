@@ -11,6 +11,8 @@ namespace Smoker.Client
     /// and no rigidbody: the player, the weapon and the hands can't push it.</summary>
     internal sealed class ThrownCigarette : MonoBehaviour
     {
+        public ThrownCigarette(System.IntPtr pointer) : base(pointer) { }
+
         private const int MaxAlive = 6;
         private const float Smoulder = 25f;
         private const float Gone = 40f;
@@ -32,7 +34,7 @@ namespace Smoker.Client
         private bool _out;
 
         /// <summary>From the filter end to the middle of what is left of a cigarette whose lit end is at tipLocal.</summary>
-        internal static float Middle(Vector3 tipLocal) => Mathf.Clamp(tipLocal.z, 0.03f, PropLayout.TipZ) * 0.5f;
+        internal static float Middle(Vector3 tipLocal) => UMath.Clamp(tipLocal.z, 0.03f, PropLayout.TipZ) * 0.5f;
 
         /// <summary>velocity: of its middle (Middle), world. lead: seconds between the pose `held` still has and the frame about to be
         /// drawn. A clip event runs before its frame's pose is written and this copy's first Update comes a frame later, so
@@ -75,23 +77,23 @@ namespace Smoker.Client
             var thrown = copy.AddComponent<ThrownCigarette>();
             Latest = copy.transform;
             thrown._middle = Middle(tipLocal);
-            var start = copy.transform.position + copy.transform.rotation * new Vector3(0f, 0f, thrown._middle);
+            var start = UMath.Add(copy.transform.position, copy.transform.rotation * new Vector3 { x = 0f, y = 0f, z = thrown._middle });
             if (eye != null && World.Line(eye.position, start, out var wall, out var away) &&
-                Vector3.Dot(start - eye.position, away) < 0f)
+                UMath.Dot(UMath.Sub(start, eye.position), away) < 0f)
             {
-                start = wall + away * (CigaretteFlight.Radius + 0.002f);
+                start = UMath.Add(wall, UMath.Mul(away, (CigaretteFlight.Radius + 0.002f)));
             }
 
             thrown._flight = new CigaretteFlight(start, copy.transform.rotation, thrown._middle * 2f, velocity, spinDegrees);
-            thrown._flight.Advance(Mathf.Clamp(lead, 0f, 0.05f), World);
+            thrown._flight.Advance(UMath.Clamp(lead, 0f, 0.05f), World);
             thrown.Place();
             thrown._skipFrame = Time.frameCount;
             _count++;
             if (SmokerPlugin.DebugLog.Value)
             {
                 var v = thrown._flight.Velocity;
-                SmokerPlugin.Log.LogInfo($"Smoker: thrown #{_count} at {start:F3}, {v.magnitude:0.00} m/s {v:F2}, " +
-                    $"{spinDegrees.magnitude:0} deg/s {spinDegrees:F0}, {thrown._middle * 200f:0.0} cm left, {(lit ? "lit" : "unlit")}, lead {lead * 1000f:0} ms");
+                SmokerPlugin.Logger.LogInfo($"Smoker: thrown #{_count} at {start.ToString("F3")}, {UMath.Magnitude(v):0.00} m/s {v.ToString("F2")}, " +
+                    $"{UMath.Magnitude(spinDegrees):0} deg/s {spinDegrees.ToString("F0")}, {thrown._middle * 200f:0.0} cm left, {(lit ? "lit" : "unlit")}, lead {lead * 1000f:0} ms");
             }
 
             thrown._bornAt = Time.time;
@@ -124,7 +126,7 @@ namespace Smoker.Client
         private bool NearCamera()
         {
             var cam = Camera.main;
-            return cam == null || (cam.transform.position - transform.position).sqrMagnitude < 15f * 15f;
+            return cam == null || UMath.SqrMagnitude((UMath.Sub(cam.transform.position, transform.position))) < 15f * 15f;
         }
 
         private void Update()
@@ -136,7 +138,7 @@ namespace Smoker.Client
             }
 
             var now = Time.time;
-            var dt = Mathf.Min(Time.deltaTime, 0.05f);
+            var dt = UMath.Min(Time.deltaTime, 0.05f);
             Move();
             var lit = !_out && _ember != null && _ember.activeInHierarchy;
             if (_smoke != null && lit && !NearCamera())
@@ -147,8 +149,8 @@ namespace Smoker.Client
             {
                 var tip = transform.TransformPoint(_tip);
                 // smouldering on the ground: a thinner strand than in the hand, thinning further as it dies down
-                var dying = _landedAt >= 0f ? Mathf.Clamp01(1f - (now - _landedAt) / Smoulder) : 1f;
-                _smoke.Feed(tip, _flight.Resting ? Vector3.zero : _flight.Velocity, dt, _landedAt >= 0f ? 30f : 24f,
+                var dying = _landedAt >= 0f ? UMath.Clamp01(1f - (now - _landedAt) / Smoulder) : 1f;
+                _smoke.Feed(tip, _flight.Resting ? UMath.Vector3Zero : _flight.Velocity, dt, _landedAt >= 0f ? 30f : 24f,
                     _landedAt >= 0f ? 0.5f + 0.4f * dying : 0.6f);
             }
 
@@ -166,7 +168,7 @@ namespace Smoker.Client
                     {
                         var block = new MaterialPropertyBlock();
                         _ash.GetPropertyBlock(block);
-                        block.SetColor("_EmissionColor", Color.black);
+                        block.SetColor("_EmissionColor", UMath.ColorBlack);
                         _ash.SetPropertyBlock(block);
                     }
                 }
@@ -204,7 +206,7 @@ namespace Smoker.Client
 
             if (_flight.Resting && SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: thrown cigarette at rest {Time.time - _landedAt:0.00} s after touching down, " +
+                SmokerPlugin.Logger.LogInfo($"Smoker: thrown cigarette at rest {Time.time - _landedAt:0.00} s after touching down, " +
                     $"{Time.time - _bornAt:0.00} s after the release");
             }
         }
@@ -212,7 +214,7 @@ namespace Smoker.Client
         private void Place()
         {
             _flight.Drawn(out var centre, out var rotation);
-            transform.SetPositionAndRotation(centre - rotation * new Vector3(0f, 0f, _middle), rotation);
+            transform.SetPositionAndRotation(UMath.Sub(centre, rotation * new Vector3 { x = 0f, y = 0f, z = _middle }), rotation);
         }
 
         private static readonly WorldCast World = new WorldCast();
@@ -228,7 +230,7 @@ namespace Smoker.Client
                     return true;
                 }
 
-                point = normal = Vector3.zero;
+                point = normal = UMath.Vector3Zero;
                 return false;
             }
         }

@@ -14,6 +14,8 @@ namespace Smoker.Client
     /// hang it on): see the constants. The exhales follow the hands layer's use states.</summary>
     internal sealed class ObservedSmoke : MonoBehaviour
     {
+        public ObservedSmoke(System.IntPtr pointer) : base(pointer) { }
+
         // the light-up, seconds after the hands come up
         private const float StrikeAt = 0.35f;                     // the strike: sound, and the coal catches
         private const float FlameFrom = StrikeAt - 0.06f;
@@ -86,7 +88,7 @@ namespace Smoker.Client
             catch (System.Exception ex)
             {
                 _toolFx = _matchFx = null;
-                SmokerPlugin.Log.LogWarning($"Smoker: another player's lighter flame stays plain: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: another player's lighter flame stays plain: {ex.Message}");
             }
 
             ShowTool(false, false);
@@ -173,7 +175,7 @@ namespace Smoker.Client
                 _matchDropped = true;
                 if (Match.gameObject.activeInHierarchy)
                 {
-                    FallingMatch.Drop(Match, Vector3.zero, Tool == Tool.HuntingMatches, 5f, MatchFlame);
+                    FallingMatch.Drop(Match, UMath.Vector3Zero, Tool == Tool.HuntingMatches, 5f, MatchFlame);
                 }
             }
 
@@ -252,10 +254,10 @@ namespace Smoker.Client
         {
             if (holder != null && flame != null && flame.gameObject.activeInHierarchy)
             {
-                flame.rotation = Quaternion.LookRotation(Vector3.up, holder.forward);
+                flame.rotation = Quaternion.LookRotation(UMath.Vector3Up, holder.forward);
             }
 
-            fx?.Tick(Vector3.up);
+            fx?.Tick(UMath.Vector3Up);
         }
 
         // their mouth, from the head bone: forward along their look and a little down; the breath leaves downward too
@@ -275,10 +277,10 @@ namespace Smoker.Client
                 return;
             }
 
-            var look = Owner.MovementContext != null ? Owner.LookDirection : Vector3.zero;
-            look = look.sqrMagnitude < 0.01f ? head.forward : look.normalized;
-            var mouth = head.position + look * MouthForward + Vector3.down * MouthDown;
-            Exhale.transform.SetPositionAndRotation(mouth, Quaternion.LookRotation(look + Vector3.down * BreathDip, Vector3.up));
+            var look = Owner.MovementContext != null ? Owner.LookDirection : UMath.Vector3Zero;
+            look = UMath.SqrMagnitude(look) < 0.01f ? head.forward : UMath.Normalized(look);
+            var mouth = UMath.Add(UMath.Add(head.position, UMath.Mul(look, MouthForward)), UMath.Mul(UMath.Vector3Down, MouthDown));
+            Exhale.transform.SetPositionAndRotation(mouth, Quaternion.LookRotation(UMath.Add(look, UMath.Mul(UMath.Vector3Down, BreathDip)), UMath.Vector3Up));
         }
 
         // --- third-person shoulder diagnostics (the reported "shoulders look wrong"): the body's collarbones and upper
@@ -327,7 +329,7 @@ namespace Smoker.Client
             }
 
             var state = _animator != null ? _animator.GetCurrentAnimatorStateInfo(HandsLayer).normalizedTime : -1f;
-            SmokerPlugin.Log.LogInfo($"Smoker: {Owner.Profile?.Nickname ?? "observed player"} third person {since:0.0}s into the smoke " +
+            SmokerPlugin.Logger.LogInfo($"Smoker: {Owner.Profile?.Nickname ?? "observed player"} third person {since:0.0}s into the smoke " +
                                      $"(hands {state:0.00}, pose {Owner.Pose}): relative to the chest {string.Join(", ", parts)}");
         }
     }

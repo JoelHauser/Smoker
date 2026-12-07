@@ -36,17 +36,18 @@ namespace Smoker.Client
         /// bundle lacks a carrier or a template can't be built: smoking then keeps the game's snack look.</summary>
         public static bool Build(AssetBundle bundle)
         {
-            var materials = bundle.LoadAllAssets<Material>();
+            var materials = bundle.LoadAllOf<Material>();
             Opaque = materials.FirstOrDefault(m => m.name == OpaqueName);
             Glow = materials.FirstOrDefault(m => m.name == GlowName);
             Particles = materials.FirstOrDefault(m => m.name == ParticlesName);
             var missing = new[] { (OpaqueName, Opaque), (GlowName, Glow), (ParticlesName, Particles) }.Where(p => p.Item2 == null).Select(p => p.Item1).ToList();
             if (missing.Count > 0)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the bundle has no {string.Join(", ", missing)}: it is older than this DLL, install them together");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the bundle has no {string.Join(", ", missing)}: it is older than this DLL, install them together");
                 return false;
             }
 
+            GameShaders(Opaque, Glow, Particles);
             try
             {
                 Cigarette = CigaretteLook.BuildCigarette(Opaque, Glow);
@@ -56,8 +57,36 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogError($"Smoker: could not build the props: {ex}");
+                SmokerPlugin.Logger.LogError($"Smoker: could not build the props: {ex}");
                 return false;
+            }
+        }
+
+        /// <summary>SPT 5: the bundle was built with Unity 2022.3 and its two shaders (Standard, Legacy Shaders/Particles/Alpha
+        /// Blended) are compiled for it. The game is Unity 6; a shader it can't run is swapped for the game's own of that name,
+        /// which every carrier material's properties are made for. Logged, so the first run says which way it went.</summary>
+        private static void GameShaders(params Material[] materials)
+        {
+            foreach (var m in materials)
+            {
+                var have = m.shader;
+                var name = have != null ? have.name : "";
+                if (have != null && have.isSupported)
+                {
+                    SmokerPlugin.Logger.LogInfo($"Smoker: {m.name}: the bundle's {name} runs");
+                    continue;
+                }
+
+                var game = string.IsNullOrEmpty(name) ? null : Shader.Find(name);
+                if (game != null && game.isSupported)
+                {
+                    m.shader = game;
+                    SmokerPlugin.Logger.LogInfo($"Smoker: {m.name}: the bundle's {name} doesn't run on this Unity, the game's own is used");
+                }
+                else
+                {
+                    SmokerPlugin.Logger.LogWarning($"Smoker: {m.name}: neither the bundle's nor the game's {(name.Length > 0 ? name : "shader")} runs: it may draw pink");
+                }
             }
         }
 
@@ -100,23 +129,15 @@ namespace Smoker.Client
             var emission = ps.emission;
             emission.enabled = false;
 
-            var shape = ps.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 12f;
-            shape.radius = 0.006f;
+            ParticleModules.ShapeCone(ps, 12f, 0.006f);
 
-            var fade = ps.colorOverLifetime;
-            fade.enabled = true;
-            fade.color = new ParticleSystem.MinMaxGradient(new Gradient
-            {
-                colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0f, 1f) },
-            });
+            var fade = new Gradient();
+            // SPT 5: Gradient.SetKeys has no native function in this game build; the key setters do
+            fade.colorKeys = new[] { new GradientColorKey(UMath.ColorWhite, 0f), new GradientColorKey(UMath.ColorWhite, 1f) };
+            fade.alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0f, 1f) };
+            ParticleModules.ColorOverLifetime(ps, fade);
 
-            var grow = ps.sizeOverLifetime;
-            grow.enabled = true;
-            grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.2f));
+            ParticleModules.SizeOverLifetime(ps, 1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.2f));
 
             var renderer = exhale.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;

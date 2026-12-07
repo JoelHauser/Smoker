@@ -39,8 +39,8 @@ namespace Smoker.Client
                         var piece = new MouthRules.Piece
                         {
                             Template = item.TemplateId.ToString(),
-                            FaceSlot = name == EquipmentSlot.FaceCover && ReferenceEquals(item, root),
-                            Attachment = !ReferenceEquals(item, root) && item is ArmoredEquipment,
+                            FaceSlot = name == EquipmentSlot.FaceCover && Il2CppHelpers.Same(item, root),
+                            Attachment = !Il2CppHelpers.Same(item, root) && item?.TryCast<ArmoredEquipment>() != null,
                             Shield = face != null,
                             Down = hinge == null || hinge.On,
                             Jaw = Jaw(item),
@@ -68,7 +68,7 @@ namespace Smoker.Client
                 if (!_warned)
                 {
                     _warned = true;
-                    SmokerPlugin.Log.LogWarning($"Smoker: couldn't read what is worn, smoking isn't blocked by it: {ex}");
+                    SmokerPlugin.Logger.LogWarning($"Smoker: couldn't read what is worn, smoking isn't blocked by it: {ex}");
                 }
 
                 return null;
@@ -103,7 +103,7 @@ namespace Smoker.Client
         /// <summary>The same, looked at five times a second at most (asked every frame of a smoke).</summary>
         public static string BlockedNow(Player player)
         {
-            if (!ReferenceEquals(player, _checkedFor) || Time.time - _checkedAt > 0.2f || Time.time < _checkedAt)
+            if (!Il2CppHelpers.Same(player, _checkedFor) || Time.time - _checkedAt > 0.2f || Time.time < _checkedAt)
             {
                 _checkedFor = player;
                 _checkedAt = Time.time;

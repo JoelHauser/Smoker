@@ -87,6 +87,8 @@ namespace Smoker.Client
     /// pause) and draws it. Ticks from onBeforeRender, after the rig is placed.</summary>
     internal sealed class SmokeDriver : MonoBehaviour
     {
+        public SmokeDriver(System.IntPtr pointer) : base(pointer) { }
+
         public TipPlume Plume;
         public ParticleSystem Draw;
         private readonly SmokeLight _light = new SmokeLight();
@@ -139,13 +141,13 @@ namespace Smoker.Client
                     Plume.FadeNear(SmokeDraw.ToV3(cam.transform.position));
                 }
 
-                SmokeDraw.Upload(Draw, Plume, ref _out, SmokeDraw.TipAlbedo * _tint, _alpha, null);
+                SmokeDraw.Upload(Draw, Plume, ref _out, UMath.Mul(SmokeDraw.TipAlbedo, _tint), _alpha, null);
                 _drawn = Plume.Count > 0;
             }
             catch (System.Exception ex)
             {
                 // cosmetic: log once and stop drawing rather than throw every frame
-                SmokerPlugin.Log.LogWarning($"Smoker: tip smoke stopped: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: tip smoke stopped: {ex.Message}");
                 Plume = null;
             }
         }
@@ -158,10 +160,10 @@ namespace Smoker.Client
     internal static class SmokeDraw
     {
         // tip (side-stream) smoke is fine and scatters blue; exhaled smoke is wetter, larger droplets: whiter, greyer
-        public static readonly Color TipAlbedo = new Color(0.62f, 0.66f, 0.74f);
-        public static readonly Color BreathAlbedo = new Color(0.72f, 0.72f, 0.73f);
+        public static readonly Color TipAlbedo = new Color { r = 0.62f, g = 0.66f, b = 0.74f, a = 1f };
+        public static readonly Color BreathAlbedo = new Color { r = 0.72f, g = 0.72f, b = 0.73f, a = 1f };
 
-        public static Vector3 ToUnity(V3 v) => new Vector3(v.X, v.Y, v.Z);
+        public static Vector3 ToUnity(V3 v) => new Vector3 { x = v.X, y = v.Y, z = v.Z };
 
         public static V3 ToV3(Vector3 v) => new V3(v.x, v.y, v.z);
 
@@ -185,8 +187,7 @@ namespace Smoker.Client
             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
             var emission = ps.emission;
             emission.enabled = false;
-            var shape = ps.shape;
-            shape.enabled = false;
+            ParticleModules.Shape(ps, false);
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off;
@@ -233,7 +234,7 @@ namespace Smoker.Client
                     continue;
                 }
 
-                var alpha = Mathf.Clamp01(sim.Alpha[i] * alphaScale);
+                var alpha = UMath.Clamp01(sim.Alpha[i] * alphaScale);
                 if (alpha < MinAlpha)
                 {
                     continue;
@@ -250,7 +251,7 @@ namespace Smoker.Client
                     startLifetime = sim.Life[i] + 1f,
                     remainingLifetime = sim.Life[i] + 1f - sim.Age[i],
                     randomSeed = sim.Seed[i],
-                    startColor = new Color(Mathf.Clamp01(lit.r * shade), Mathf.Clamp01(lit.g * shade), Mathf.Clamp01(lit.b * shade), alpha),
+                    startColor = UMath.ToColor32(new Color { r = UMath.Clamp01(lit.r * shade), g = UMath.Clamp01(lit.g * shade), b = UMath.Clamp01(lit.b * shade), a = alpha }),
                 };
             }
 
@@ -266,7 +267,7 @@ namespace Smoker.Client
     /// the probes don't hold), which drew every smoke at 6% brightness: dark grey blots and ribbons.</summary>
     internal sealed class SmokeLight
     {
-        private static readonly Vector3[] Directions = { Vector3.up, Vector3.down, Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+        private static readonly Vector3[] Directions = { UMath.Vector3Up, UMath.Vector3Down, UMath.Vector3Forward, UMath.Vector3Back, UMath.Vector3Left, UMath.Vector3Right };
         private static int _mask = -1;
         private static Light _sun;
         private static int _sunSearchedIn = -1;
@@ -312,8 +313,8 @@ namespace Smoker.Client
             Ambient = Sample(() => Luminance(RenderSettings.ambientProbe));
             Sun = Sample(() => SunAt(position));
             var (colour, alpha) = SmokeShade.Map(SmokeShade.Light(Probe, Ambient, Sun));
-            _tint = _sampled ? Mathf.Lerp(_tint, colour, 0.5f) : colour;
-            _alpha = _sampled ? Mathf.Lerp(_alpha, alpha, 0.5f) : alpha;
+            _tint = _sampled ? UMath.Lerp(_tint, colour, 0.5f) : colour;
+            _alpha = _sampled ? UMath.Lerp(_alpha, alpha, 0.5f) : alpha;
             _sampled = true;
         }
 
@@ -365,7 +366,7 @@ namespace Smoker.Client
                 _mask = LayerMask.GetMask("Terrain", "HighPolyCollider", "LowPolyCollider");
             }
 
-            SunBlocked = Physics.Raycast(position, -sun.transform.forward, 80f, _mask, QueryTriggerInteraction.Ignore);
+            SunBlocked = Physics.Raycast(position, UMath.Neg(sun.transform.forward), 80f, _mask, QueryTriggerInteraction.Ignore);
             var c = sun.color;
             return SunBlocked ? 0f : sun.intensity * (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b);
         }
@@ -375,7 +376,7 @@ namespace Smoker.Client
             try
             {
                 var v = read();
-                return float.IsNaN(v) || float.IsInfinity(v) ? 0f : Mathf.Max(0f, v);
+                return float.IsNaN(v) || float.IsInfinity(v) ? 0f : UMath.Max(0f, v);
             }
             catch
             {

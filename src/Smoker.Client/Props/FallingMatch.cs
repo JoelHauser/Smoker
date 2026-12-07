@@ -11,6 +11,8 @@ namespace Smoker.Client
     /// so it looks exactly as it did in the fingers (char included).</summary>
     internal sealed class FallingMatch : MonoBehaviour
     {
+        public FallingMatch(System.IntPtr pointer) : base(pointer) { }
+
         private const int MaxAlive = 6;
         private static readonly Queue<FallingMatch> Alive = new Queue<FallingMatch>();
         private static int _mask = -1;
@@ -48,7 +50,7 @@ namespace Smoker.Client
             if (src != null && dst != null)
             {
                 var block = new MaterialPropertyBlock();
-                for (var i = 0; i < Mathf.Min(src.sharedMaterials.Length, dst.sharedMaterials.Length); i++)
+                for (var i = 0; i < UMath.Min(src.sharedMaterials.Length, dst.sharedMaterials.Length); i++)
                 {
                     src.GetPropertyBlock(block, i);
                     dst.SetPropertyBlock(block, i);
@@ -57,8 +59,8 @@ namespace Smoker.Client
 
             copy.SetActive(true);
             var m = copy.AddComponent<FallingMatch>();
-            m._velocity = Vector3.ClampMagnitude(velocity, 3f) * 0.6f + Random.insideUnitSphere * 0.1f;
-            m._spin = Random.insideUnitSphere * 400f;
+            m._velocity = UMath.Add(UMath.Mul(UMath.ClampMagnitude(velocity, 3f), 0.6f), UMath.Mul(Random.insideUnitSphere, 0.1f));
+            m._spin = UMath.Mul(Random.insideUnitSphere, 400f);
             m._bornAt = Time.time;
             m._flame = copy.transform.Find("Flame");
             m._burnUntil = burning ? Time.time + burnSeconds : -1f;
@@ -80,7 +82,7 @@ namespace Smoker.Client
                     catch (System.Exception ex)
                     {
                         m._fx = null;
-                        SmokerPlugin.Log.LogWarning($"Smoker: the dropped match's flame stays plain: {ex.Message}");
+                        SmokerPlugin.Logger.LogWarning($"Smoker: the dropped match's flame stays plain: {ex.Message}");
                     }
                 }
             }
@@ -106,7 +108,7 @@ namespace Smoker.Client
                 return;
             }
 
-            var dt = Mathf.Min(Time.deltaTime, 0.05f);
+            var dt = UMath.Min(Time.deltaTime, 0.05f);
             if (_flame != null && _flame.gameObject.activeSelf)
             {
                 if (Time.time >= _burnUntil)
@@ -115,40 +117,42 @@ namespace Smoker.Client
                 }
                 else
                 {
-                    _flame.rotation = Quaternion.LookRotation(Vector3.up, Mathf.Abs(transform.forward.y) < 0.95f ? transform.forward : transform.up);
+                    _flame.rotation = Quaternion.LookRotation(UMath.Vector3Up, UMath.Abs(transform.forward.y) < 0.95f ? transform.forward : transform.up);
                     if (_fx != null)
                     {
                         // the last second and a half it burns lower as the stick runs out
-                        _fx.HeightScale = Mathf.Lerp(0.55f, 1f, Mathf.Clamp01((_burnUntil - Time.time) / 1.5f));
+                        _fx.HeightScale = UMath.Lerp(0.55f, 1f, UMath.Clamp01((_burnUntil - Time.time) / 1.5f));
                     }
                 }
             }
 
-            _fx?.Tick(Vector3.up);
+            _fx?.Tick(UMath.Vector3Up);
 
             if (_landedAt >= 0f)
             {
                 return;
             }
 
-            _velocity += Physics.gravity * dt;
-            _velocity *= 1f - 0.4f * dt;
-            var step = _velocity * dt;
-            if (Physics.Raycast(transform.position, step.normalized, out var hit, step.magnitude + 0.01f, _mask, QueryTriggerInteraction.Ignore))
+            _velocity = UMath.Add(
+            _velocity, UMath.Mul(Physics.gravity, dt));
+            _velocity = UMath.Mul(_velocity, 1f - 0.4f * dt);
+            var step = UMath.Mul(_velocity, dt);
+            if (Physics.Raycast(transform.position, UMath.Normalized(step), out var hit, UMath.Magnitude(step) + 0.01f, _mask, QueryTriggerInteraction.Ignore))
             {
                 _landedAt = Time.time;
                 var along = Vector3.ProjectOnPlane(transform.forward, hit.normal);
-                if (along.sqrMagnitude < 1e-4f)
+                if (UMath.SqrMagnitude(along) < 1e-4f)
                 {
                     along = Vector3.ProjectOnPlane(Random.onUnitSphere, hit.normal);
                 }
 
-                transform.SetPositionAndRotation(hit.point + hit.normal * 0.0015f, Quaternion.LookRotation(along.normalized, hit.normal));
+                transform.SetPositionAndRotation(UMath.Add(hit.point, UMath.Mul(hit.normal, 0.0015f)), Quaternion.LookRotation(UMath.Normalized(along), hit.normal));
                 return;
             }
 
-            transform.position += step;
-            transform.rotation = Quaternion.AngleAxis(_spin.magnitude * dt, _spin.normalized) * transform.rotation;
+            transform.position = UMath.Add(
+            transform.position, step);
+            transform.rotation = Quaternion.AngleAxis(UMath.Magnitude(_spin) * dt, UMath.Normalized(_spin)) * transform.rotation;
         }
     }
 }

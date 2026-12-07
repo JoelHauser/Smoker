@@ -36,14 +36,14 @@ namespace Smoker.Client
         public static readonly ArmedToss[] All =
         {
             // a crisp flick ahead, the wrist snapping up
-            new ArmedToss("flick", 0.36f, 0.5f, new Vector3(0f, -0.016f, -0.016f), new Vector3(-0.020f, 0.012f, 0.044f),
-                new Vector3(1f, 0f, 0f), 12f, -16f, new[] { new Vector3(-0.98f, 1.37f, 1.26f), new Vector3(0.53f, 0.53f, 1.30f), new Vector3(0.79f, 0.53f, 1.16f) }, new Vector3(-200f, 0f, 0f)),
+            new ArmedToss("flick", 0.36f, 0.5f, new Vector3 { x = 0f, y = -0.016f, z = -0.016f }, new Vector3 { x = -0.020f, y = 0.012f, z = 0.044f },
+                new Vector3 { x = 1f, y = 0f, z = 0f }, 12f, -16f, new[] { new Vector3 { x = -0.98f, y = 1.37f, z = 1.26f }, new Vector3 { x = 0.53f, y = 0.53f, z = 1.30f }, new Vector3 { x = 0.79f, y = 0.53f, z = 1.16f } }, new Vector3 { x = -200f, y = 0f, z = 0f }),
             // slower: the forearm rolls over and lets it tumble off the fingers
-            new ArmedToss("roll", 0.50f, 0.52f, new Vector3(0f, -0.018f, -0.010f), new Vector3(-0.022f, 0.004f, 0.030f),
-                new Vector3(0f, 0f, 1f), -12f, 22f, new[] { new Vector3(0.89f, 1.20f, 0.13f), new Vector3(0.65f, 1.20f, 0.63f), new Vector3(0.34f, 1.20f, 0.83f) }, new Vector3(0f, 0f, 150f)),
+            new ArmedToss("roll", 0.50f, 0.52f, new Vector3 { x = 0f, y = -0.018f, z = -0.010f }, new Vector3 { x = -0.022f, y = 0.004f, z = 0.030f },
+                new Vector3 { x = 0f, y = 0f, z = 1f }, -12f, 22f, new[] { new Vector3 { x = 0.89f, y = 1.20f, z = 0.13f }, new Vector3 { x = 0.65f, y = 1.20f, z = 0.63f }, new Vector3 { x = 0.34f, y = 1.20f, z = 0.83f } }, new Vector3 { x = 0f, y = 0f, z = 150f }),
             // out to the left
-            new ArmedToss("side", 0.43f, 0.5f, new Vector3(0f, -0.010f, -0.014f), new Vector3(-0.070f, 0.010f, 0.016f),
-                new Vector3(0f, 1f, 0f), 12f, -20f, new[] { new Vector3(0.47f, 1.42f, -0.03f), new Vector3(-0.50f, 0.98f, 1.02f), new Vector3(-0.03f, 1.20f, 0.90f) }, new Vector3(0f, -150f, 0f)),
+            new ArmedToss("side", 0.43f, 0.5f, new Vector3 { x = 0f, y = -0.010f, z = -0.014f }, new Vector3 { x = -0.070f, y = 0.010f, z = 0.016f },
+                new Vector3 { x = 0f, y = 1f, z = 0f }, 12f, -20f, new[] { new Vector3 { x = 0.47f, y = 1.42f, z = -0.03f }, new Vector3 { x = -0.50f, y = 0.98f, z = 1.02f }, new Vector3 { x = -0.03f, y = 1.20f, z = 0.90f } }, new Vector3 { x = 0f, y = -150f, z = 0f }),
         };
 
         /// <summary>The palm's offset from its place at the lips and the wrist's turn (head frame), at u (0..1) of the gesture:
@@ -53,16 +53,16 @@ namespace Smoker.Client
             float deg;
             if (u < _wind)
             {
-                var k = Mathf.Clamp01(u / _wind);
+                var k = UMath.Clamp01(u / _wind);
                 k = k * k * (3f - 2f * k);
-                offset = _back * k;
+                offset = UMath.Mul(_back, k);
                 deg = _cock * k;
             }
             else
             {
-                var k = Mathf.Clamp01((u - _wind) / (1f - _wind));
+                var k = UMath.Clamp01((u - _wind) / (1f - _wind));
                 k *= k;
-                offset = _back + (_release - _back) * k;
+                offset = UMath.Add(_back, UMath.Mul((UMath.Sub(_release, _back)), k));
                 deg = _cock + (_turn - _cock) * k;
             }
 
@@ -72,32 +72,32 @@ namespace Smoker.Client
         private float ReleaseRate => 2f / (Seconds * (1f - _wind));
 
         /// <summary>The palm's velocity at the release (head frame, m/s).</summary>
-        public Vector3 PalmVelocity => (_release - _back) * ReleaseRate;
+        public Vector3 PalmVelocity => UMath.Mul((UMath.Sub(_release, _back)), ReleaseRate);
 
         /// <summary>The wrist's turn at the release (head frame, deg/s).</summary>
-        public Vector3 TurnRate => _axis * ((_turn - _cock) * ReleaseRate);
+        public Vector3 TurnRate => UMath.Mul(_axis, ((_turn - _cock) * ReleaseRate));
 
         /// <summary>How the cigarette, `arm` (head frame, m) from the palm, leaves: the palm's speed, what the wrist's turn adds
         /// out there, and the fingers' push.</summary>
-        public Vector3 LaunchVelocity(Vector3 arm, int grip) => PalmVelocity + Vector3.Cross(TurnRate * Mathf.Deg2Rad, arm) + _push[grip];
+        public Vector3 LaunchVelocity(Vector3 arm, int grip) => UMath.Add(UMath.Add(PalmVelocity, UMath.Cross(UMath.Mul(TurnRate, Mathf.Deg2Rad), arm)), _push[grip]);
 
-        public Vector3 LaunchSpin => TurnRate + _spin;
+        public Vector3 LaunchSpin => UMath.Add(TurnRate, _spin);
 
         /// <summary>After the release the hand runs on from its speed and stops within `through` metres.</summary>
         public void After(float seconds, float through, out Vector3 offset, out Quaternion turn)
         {
             var v = PalmVelocity;
-            var speed = v.magnitude;
-            var run = (1f - Mathf.Exp(-seconds * speed / through)) * through / speed;
-            offset = _release + v * run;
+            var speed = UMath.Magnitude(v);
+            var run = (1f - UMath.Exp(-seconds * speed / through)) * through / speed;
+            offset = UMath.Add(_release, UMath.Mul(v, run));
             turn = About(_turn + (_turn - _cock) * ReleaseRate * run);      // (the wrist too: it stopped dead from 350-430 deg/s)
         }
 
         private Quaternion About(float deg)
         {
             var h = deg * Mathf.Deg2Rad * 0.5f;
-            var s = Mathf.Sin(h);
-            return new Quaternion(_axis.x * s, _axis.y * s, _axis.z * s, Mathf.Cos(h));
+            var s = UMath.Sin(h);
+            return new Quaternion(_axis.x * s, _axis.y * s, _axis.z * s, UMath.Cos(h));
         }
     }
 }

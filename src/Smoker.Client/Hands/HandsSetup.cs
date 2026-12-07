@@ -36,9 +36,9 @@ namespace Smoker.Client
 
         // third person: the cigarette in the right hand's IK marker frame; the tool in the left palm the way the
         // first-person clips hold it (tools/clips style_classic.LIGHTER_GRIP)
-        private static readonly Vector3 HoldPosition = new Vector3(-0.1229f, -0.0483f, -0.0169f);
+        private static readonly Vector3 HoldPosition = new Vector3 { x = -0.1229f, y = -0.0483f, z = -0.0169f };
         private static readonly Quaternion HoldRotation = new Quaternion(-0.6797f, -0.4748f, -0.3681f, 0.4209f);
-        private static readonly Vector3 LeftHoldPosition = new Vector3(-0.105f, -0.040f, 0.035f);
+        private static readonly Vector3 LeftHoldPosition = new Vector3 { x = -0.105f, y = -0.040f, z = 0.035f };
         private static readonly Quaternion LeftHoldRotation = new Quaternion(0f, 1f, 0f, 0f);
 
         private static readonly SessionGrip Grips = new SessionGrip(new System.Random());
@@ -51,12 +51,52 @@ namespace Smoker.Client
             var setup = AccessTools.Method(typeof(Player.MedsController), "Setup");
             if (setup == null)
             {
-                SmokerPlugin.Log.LogWarning("Smoker: MedsController.Setup not found, smoking keeps the snack animation.");
+                SmokerPlugin.Logger.LogWarning("Smoker: MedsController.Setup not found, smoking keeps the snack animation.");
                 return;
             }
 
-            harmony.Patch(setup.MakeGenericMethod(typeof(Player.MedsController)), prefix: new HarmonyMethod(typeof(HandsSetup), nameof(BeforeSetup)));
+            // SPT 5: Setup<T> is generic, and Harmony on an IL2CPP generic instantiation may refuse or never fire. Both hooks go in:
+            // the Setup prefix where it works, and MedsController.Spawn (the controller's first non-generic call, before the hands
+            // animation starts) for a controller Setup's prefix never saw.
+            try
+            {
+                harmony.Patch(setup.MakeGenericMethod(typeof(Player.MedsController)), prefix: new HarmonyMethod(typeof(HandsSetup), nameof(BeforeSetup)));
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Logger.LogInfo($"Smoker: MedsController.Setup<T> can't be patched here ({ex.Message}); the hands are set up at Spawn");
+            }
+
+            var spawn = AccessTools.DeclaredMethod(typeof(Player.MedsController), nameof(Player.MedsController.Spawn));
+            if (spawn != null)
+            {
+                harmony.Patch(spawn, prefix: new HarmonyMethod(typeof(HandsSetup), nameof(BeforeSpawn)));
+            }
+            else if (_setupHooked == false)
+            {
+                SmokerPlugin.Logger.LogWarning("Smoker: MedsController.Spawn not found: if Setup<T> isn't patched either, smoking keeps the snack animation");
+            }
+
             SnackSounds.Patch(harmony);
+        }
+
+        private static IntPtr _lastSetUp;
+        private static bool _setupHooked, _spawnLogged;
+
+        private static void BeforeSpawn(Player.MedsController __instance)
+        {
+            if (__instance == null || __instance.Pointer == _lastSetUp)
+            {
+                return;          // Setup's prefix has already dressed this one
+            }
+
+            if (!_spawnLogged)
+            {
+                _spawnLogged = true;
+                SmokerPlugin.Logger.LogInfo("Smoker: hands set up at MedsController.Spawn (the Setup<T> prefix didn't run)");
+            }
+
+            BeforeSetup(__instance, __instance._player, __instance.Item);
         }
 
         /// <summary>MedsController.Setup's prefix: the hands prefab the game is about to set up, dressed for a smoke or put
@@ -65,9 +105,11 @@ namespace Smoker.Client
         {
             try
             {
+                _setupHooked = true;
+                _lastSetUp = controller != null ? controller.Pointer : IntPtr.Zero;
                 if (controller != null && SeenControllers.Add(controller.GetType()))
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: watching {controller.GetType().Name} set up hands for food and meds");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: watching {controller.GetType().Name} set up hands for food and meds");
                 }
 
                 var prefab = controller != null && controller._controllerObject != null ? controller._controllerObject.GetComponent<WeaponPrefab>() : null;
@@ -85,7 +127,7 @@ namespace Smoker.Client
                 {
                     if (pack)
                     {
-                        SmokerPlugin.Log.LogWarning($"Smoker: the {item.TemplateId} pack's hands have no animator (prefab {prefab != null}, " +
+                        SmokerPlugin.Logger.LogWarning($"Smoker: the {item.TemplateId} pack's hands have no animator (prefab {prefab != null}, " +
                                                     $"instance {instance != null}): it plays as the snack");
                     }
 
@@ -102,7 +144,7 @@ namespace Smoker.Client
                         ClipLibrary.RollPackStart(item);
                         if (SmokerPlugin.DebugLog.Value)
                         {
-                            SmokerPlugin.Log.LogInfo($"Smoker: the pack has {ClipLibrary.LeftOf(item)} (this one counted): " +
+                            SmokerPlugin.Logger.LogInfo($"Smoker: the pack has {ClipLibrary.LeftOf(item)} (this one counted): " +
                                                      $"{(ClipLibrary.Last ? $"the last: crumpled after it ({(ClipLibrary.LastKind.Length == 0 ? "plain" : ClipLibrary.LastKind)})" : ClipLibrary.Pull ? "pulled out" : "to the mouth")}");
                         }
 
@@ -123,7 +165,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogError($"Smoker: the hands couldn't be set up for smoking, the snack plays instead: {ex}");
+                SmokerPlugin.Logger.LogError($"Smoker: the hands couldn't be set up for smoking, the snack plays instead: {ex}");
             }
         }
 
@@ -134,7 +176,7 @@ namespace Smoker.Client
             var lighterCarrier = Hierarchy.Find(root, LighterCarrier);
             if (cigaretteCarrier == null || lighterCarrier == null)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: {CigaretteCarrier}/{LighterCarrier} not found in {instance.name}, keeping the snack's look");
+                SmokerPlugin.Logger.LogWarning($"Smoker: {CigaretteCarrier}/{LighterCarrier} not found in {instance.name}, keeping the snack's look");
                 return;
             }
 
@@ -200,14 +242,14 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the pack for the hands couldn't be built, the light-up plays without it: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the pack for the hands couldn't be built, the light-up plays without it: {ex.Message}");
             }
 
             var (tool, why) = Ignition.Choose(player, true);
             var toolClip = Ignition.LightClip(tool);
             if (toolClip != null && !ClipLibrary.Has(toolClip))
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: {toolClip} isn't in the bundle, lighting with the disposable lighter");
+                SmokerPlugin.Logger.LogWarning($"Smoker: {toolClip} isn't in the bundle, lighting with the disposable lighter");
                 (tool, toolClip) = (Tool.Disposable, null);
             }
 
@@ -224,18 +266,18 @@ namespace Smoker.Client
             var grip = Grips.For(Ignition.CigaretteKey(controller.Item), (int)SmokerPlugin.ForceGrip.Value - 1, Ignition.IsMatch(tool), armed);
             if (armed && SmokerPlugin.ForceGrip.Value == GripChoice.V)
             {
-                SmokerPlugin.Log.LogInfo("Smoker: armed smoking has no V grip: the pinch instead (F12 Force grip V applies to smoking without the weapon)");
+                SmokerPlugin.Logger.LogInfo("Smoker: armed smoking has no V grip: the pinch instead (F12 Force grip V applies to smoking without the weapon)");
             }
 
             if (grip != 0 && (!ClipLibrary.Has(ClipLibrary.SmokeClips[grip]) || !ClipLibrary.Has(SessionGrip.Clip(toolClip ?? ClipLibrary.LightClips[0], grip))))
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the bundle has no {SessionGrip.Clip(toolClip ?? ClipLibrary.LightClips[0], grip)}: holding it in the V");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the bundle has no {SessionGrip.Clip(toolClip ?? ClipLibrary.LightClips[0], grip)}: holding it in the V");
                 grip = 0;
             }
 
-            if (resume != null && ClipLibrary.Has(ClipLibrary.SmokeClips[Mathf.Clamp(resume.Grip, 0, ClipLibrary.SmokeClips.Length - 1)]))
+            if (resume != null && ClipLibrary.Has(ClipLibrary.SmokeClips[UMath.Clamp(resume.Grip, 0, ClipLibrary.SmokeClips.Length - 1)]))
             {
-                grip = Mathf.Clamp(resume.Grip, 0, ClipLibrary.SmokeClips.Length - 1);
+                grip = UMath.Clamp(resume.Grip, 0, ClipLibrary.SmokeClips.Length - 1);
             }
 
             events.Resume = resume;
@@ -292,7 +334,7 @@ namespace Smoker.Client
             var discard = SessionGrip.Clip(ClipLibrary.Discard(), grip);
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: a {(golden ? "GOLDEN " : "")}{brand} cigarette, lit with the {tool} ({why}): {light}; held {events.SmokeClipName}; ends with {discard}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: a {(golden ? "GOLDEN " : "")}{brand} cigarette, lit with the {tool} ({why}): {light}; held {events.SmokeClipName}; ends with {discard}");
             }
 
             StartTimer.What($"{light}+{discard}");
@@ -308,14 +350,14 @@ namespace Smoker.Client
             var hand = Hierarchy.Find(root, RightMarker);
             if (hand == null)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: {RightMarker} not found in {instance.name}, other players' smoke keeps the snack's look");
+                SmokerPlugin.Logger.LogWarning($"Smoker: {RightMarker} not found in {instance.name}, other players' smoke keeps the snack's look");
                 return;
             }
 
             if (!_thirdPersonLogged)
             {
                 _thirdPersonLogged = true;
-                SmokerPlugin.Log.LogInfo($"Smoker: showing {player.Profile?.Nickname ?? "another player"}'s smoke ({controller.GetType().Name})");
+                SmokerPlugin.Logger.LogInfo($"Smoker: showing {player.Profile?.Nickname ?? "another player"}'s smoke ({controller.GetType().Name})");
             }
 
             // the same cigarette as in first person, in the brand of their pack
@@ -348,7 +390,7 @@ namespace Smoker.Client
             if (Ignition.IsMatch(tool))
             {
                 match = ToolLook.Match(hand, tool == Tool.HuntingMatches, opaque);
-                match.localPosition = HoldPosition + new Vector3(0.004f, -0.006f, 0.0f);
+                match.localPosition = UMath.Add(HoldPosition, new Vector3 { x = 0.004f, y = -0.006f, z = 0.0f });
                 match.localRotation = HoldRotation * Quaternion.Euler(0f, 25f, 0f);
             }
 
@@ -393,7 +435,7 @@ namespace Smoker.Client
             }
 
             var live = SmokeEvents.Live;
-            if (live == null || live.Over || live.Controller == null || !ReferenceEquals(live.Controller.Item, item))
+            if (live == null || live.Over || live.Controller == null || !Il2CppHelpers.Same(live.Controller.Item, item))
             {
                 waiting = true;
                 return live == null ? "no smoke live yet" : live.Over ? "the smoke is ending" : live.Controller == null
@@ -531,7 +573,7 @@ namespace Smoker.Client
 
                 if (SmokerPlugin.DebugLog.Value)
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: {name} on layer {child.gameObject.layer}, shaders " +
+                    SmokerPlugin.Logger.LogInfo($"Smoker: {name} on layer {child.gameObject.layer}, shaders " +
                         string.Join(", ", child.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).Where(m => m != null)
                             .Select(m => m.shader.name).Distinct()));
                 }
@@ -539,8 +581,8 @@ namespace Smoker.Client
 
             if (onCarrier)
             {
-                child.localPosition = Vector3.zero;
-                child.localRotation = Quaternion.identity;
+                child.localPosition = UMath.Vector3Zero;
+                child.localRotation = UMath.QuaternionIdentity;
             }
 
             child.gameObject.SetActive(true);

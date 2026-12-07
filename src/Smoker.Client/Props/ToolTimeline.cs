@@ -14,18 +14,18 @@ namespace Smoker.Client
 
         public bool HasGrip { get; private set; }
         public Vector3 GripPosition { get; private set; }
-        public Quaternion GripRotation { get; private set; } = Quaternion.identity;
+        public Quaternion GripRotation { get; private set; } = UMath.QuaternionIdentity;
         public float Drop { get; private set; } = -1f;
         public bool HasGrip2 { get; private set; }
         public Vector3 Grip2Position { get; private set; }
-        public Quaternion Grip2Rotation { get; private set; } = Quaternion.identity;
+        public Quaternion Grip2Rotation { get; private set; } = UMath.QuaternionIdentity;
         public float Grip2Pinch { get; private set; }
         public float Grip2Sign { get; private set; } = 1f;
         public bool HasMatch => _channels.ContainsKey("Match.vis");
         /// <summary>The pack startup (tools/clips/pack.py): the pack in the left IK marker's frame.</summary>
         public bool HasPackGrip { get; private set; }
         public Vector3 PackGripPosition { get; private set; }
-        public Quaternion PackGripRotation { get; private set; } = Quaternion.identity;
+        public Quaternion PackGripRotation { get; private set; } = UMath.QuaternionIdentity;
 
         public static ToolTimeline For(AnimationClip clip)
         {
@@ -83,7 +83,7 @@ namespace Smoker.Client
                             float.TryParse(f[i], NumberStyles.Float, inv, out v[i]);
                         }
 
-                        tl.GripPosition = new Vector3(v[0], v[1], v[2]);
+                        tl.GripPosition = new Vector3 { x = v[0], y = v[1], z = v[2] };
                         tl.GripRotation = new Quaternion(v[3], v[4], v[5], v[6]);
                         tl.HasGrip = true;
                     }
@@ -102,7 +102,7 @@ namespace Smoker.Client
                             float.TryParse(f[i], NumberStyles.Float, inv, out v[i]);
                         }
 
-                        tl.PackGripPosition = new Vector3(v[0], v[1], v[2]);
+                        tl.PackGripPosition = new Vector3 { x = v[0], y = v[1], z = v[2] };
                         tl.PackGripRotation = new Quaternion(v[3], v[4], v[5], v[6]);
                         tl.HasPackGrip = true;
                     }
@@ -121,7 +121,7 @@ namespace Smoker.Client
                             float.TryParse(f[i], NumberStyles.Float, inv, out v[i]);
                         }
 
-                        tl.Grip2Position = new Vector3(v[0], v[1], v[2]);
+                        tl.Grip2Position = new Vector3 { x = v[0], y = v[1], z = v[2] };
                         tl.Grip2Rotation = new Quaternion(v[3], v[4], v[5], v[6]);
                         tl.Grip2Pinch = v[7];
                         tl.Grip2Sign = v[8];
@@ -173,11 +173,11 @@ namespace Smoker.Client
             }
 
             var u = At("Match.regrip", t, 1f);
-            var pinch = GripPosition + GripRotation * new Vector3(0f, 0f, 0.010f);
-            var mid = GripRotation * Quaternion.AngleAxis(-90f * Grip2Sign, Vector3.up);
+            var pinch = UMath.Add(GripPosition, GripRotation * new Vector3 { x = 0f, y = 0f, z = 0.010f });
+            var mid = GripRotation * Quaternion.AngleAxis(-90f * Grip2Sign, UMath.Vector3Up);
             rotation = u < 0.5f ? Quaternion.Slerp(Grip2Rotation, mid, u * 2f) : Quaternion.Slerp(mid, GripRotation, u * 2f - 1f);
-            var z = Mathf.Lerp(Grip2Pinch, 0.010f, u);
-            position = pinch - rotation * new Vector3(0f, 0f, z);
+            var z = UMath.Lerp(Grip2Pinch, 0.010f, u);
+            position = UMath.Sub(pinch, rotation * new Vector3 { x = 0f, y = 0f, z = z });
         }
 
         /// <summary>A channel ("Lid.ry", "Cap.tz", "Match.lit"...) at clip time t: vis/lit step, the rest smoothstep
@@ -213,8 +213,8 @@ namespace Smoker.Client
             {
                 if (t <= keys[i + 1].T)
                 {
-                    var u = Mathf.Clamp01((t - keys[i].T) / Mathf.Max(keys[i + 1].T - keys[i].T, 1e-6f));
-                    return Mathf.Lerp(keys[i].V, keys[i + 1].V, u * u * (3f - 2f * u));
+                    var u = UMath.Clamp01((t - keys[i].T) / UMath.Max(keys[i + 1].T - keys[i].T, 1e-6f));
+                    return UMath.Lerp(keys[i].V, keys[i + 1].V, u * u * (3f - 2f * u));
                 }
             }
 
