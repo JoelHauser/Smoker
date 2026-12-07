@@ -40,14 +40,14 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## CLEANUP PASS (2026-12-07, after client 37): f4a0564 (code) + f4028c3 (release/docs), LOCAL, NOT PUSHED, NOT INSTALLED
+## CLEANUP PASS (2026-12-07, after client 37): f4a0564 (code) + f4028c3 (release/docs), PUSHED to smoker main, NOT INSTALLED
 Built client = client 37 minus dead code, plus: DoorReach one extendable timer per player, PreviewSmoke leaves Active on destroy, raid end
 cancels PendingUse and forgets PackRefund / ClipLibrary roll items, FleaSearch warns once. Bundle unchanged (8a72fd76). Tests 320/320,
 patchcheck bad 0. pack.py refuses a client without toolparts. Game check when installed: two doors back to back while smoking (left
 hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
 Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
 
-## LEAVING OFF HERE (2026-12-07). CLIENT 37 INSTALLED + FULLY CONFIRMED IN GAME: Joel checked the whole list below ("it all looks good"). PUSHED to smoker main. Nothing open.
+## LEAVING OFF HERE (2026-12-07). Installed is still CLIENT 37 (the cleanup build above is not installed). CLIENT 37 FULLY CONFIRMED IN GAME: Joel checked the whole list below ("it all looks good"). PUSHED to smoker main. Nothing open.
 Installed in H:\SPT4.1.X\BepInEx\plugins\Smoker: client ec8a9f6a (.work/pass22/client37) + bundle 8a72fd76 (build 22, unchanged) + server
 unchanged. Backups of every earlier client this round: .work/pass22/installed-clientNN (24..36; 36 is the BROKEN one).
 
