@@ -27,6 +27,7 @@ BUILT = {
     CLIENT + "/smoker.bundle": REPO / "unity/Build/smoker.bundle",
     SERVER + "/Smoker.Server.dll": REPO / "src/Smoker.Server/bin/Release/net10.0/Smoker.Server.dll",
 }
+TOOLPARTS = b"Smoker.toolparts.bin"
 ART_FIELDS = ("packTexture", "packNormal", "paperTexture", "filterTexture", "filterEndTexture", "tobaccoTexture")
 
 
@@ -99,6 +100,11 @@ def main():
         if not f.is_file():
             fail(f"{f} is missing: build Smoker in Release first")
         entries[rel] = f
+    # a client built without src/Smoker.Client/Generated/toolparts.bin (a worktree, a fresh clone) has no game parts: no pack in the
+    # hands in game (CLAUDE.md). Its embedded resource's name is in the DLL's metadata.
+    if TOOLPARTS not in BUILT[CLIENT + "/Smoker.Client.dll"].read_bytes():
+        fail("the client DLL has no game tool parts (src/Smoker.Client/Generated/toolparts.bin was missing when it was built): "
+             "build them with tools/art/gameart.py, then build the client again")
     for export in a.variants:
         export = Path(export)
         if not export.is_dir():
