@@ -34,18 +34,18 @@ namespace Smoker.Client
         /// <summary>One attribute row rewritten for a single cigarette, if it is one the pack's total scales.</summary>
         private static void ShowOne(ItemAttribute row, HealthEffectsComponent pack, float perPack)
         {
-            if (row.Id is EItemAttributeId id && id == EItemAttributeId.UseTime)
+            if (Il2CppHelpers.IsEnum<EItemAttributeId>(row.Id, out var id) && id == EItemAttributeId.UseTime)
             {
                 var seconds = (pack.UseTime / perPack).ToString("0.#");
                 Show(row, () => seconds + "sec".Localized(), () => "USE TIME".Localized() + " " + seconds + "sec".Localized());
             }
-            else if (row.Id is EHealthFactorType factor && pack.HealthEffects != null && pack.HealthEffects.TryGetValue(factor, out var total))
+            else if (Il2CppHelpers.IsEnum<EHealthFactorType>(row.Id, out var factor) && pack.HealthEffects != null && pack.HealthEffects.TryGetValue(factor, out var total))
             {
                 var one = new HealthEffectSpecification { Delay = total.Delay, Duration = total.Duration / perPack, Value = total.Value / perPack };
-                row.Base = () => one.Value;
+                row.Base = Il2CppHelpers.Fn(() => one.Value);
                 Show(row, () => one.GetStringValue(), () => one.GetFullStringValue(row.Name));
             }
-            else if (row.Id is EDamageEffectType damage && pack.DamageEffects != null && pack.DamageEffects.TryGetValue(damage, out var whole))
+            else if (Il2CppHelpers.IsEnum<EDamageEffectType>(row.Id, out var damage) && pack.DamageEffects != null && pack.DamageEffects.TryGetValue(damage, out var whole))
             {
                 var one = new DamageEffectSpecification
                 {
@@ -62,8 +62,8 @@ namespace Smoker.Client
 
         private static void Show(ItemAttribute row, Func<string> value, Func<string> full)
         {
-            row.StringValue = value;
-            row.FullStringValue = full;
+            row.StringValue = Il2CppHelpers.Fn(value);
+            row.FullStringValue = Il2CppHelpers.Fn(full);
         }
 
     }

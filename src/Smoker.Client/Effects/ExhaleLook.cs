@@ -22,7 +22,7 @@ namespace Smoker.Client
             main.startLifetime = new ParticleSystem.MinMaxCurve(1.3f, 2.2f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 0.9f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.06f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.70f, 0.70f, 0.72f, 0.10f), new Color(0.78f, 0.78f, 0.80f, 0.16f));
+            main.startColor = new ParticleSystem.MinMaxGradient { m_Mode = ParticleSystemGradientMode.TwoColors, m_ColorMin = new Color { r = 0.70f, g = 0.70f, b = 0.72f, a = 0.10f }, m_ColorMax = new Color { r = 0.78f, g = 0.78f, b = 0.80f, a = 0.16f } };
             main.gravityModifier = -0.015f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.scalingMode = ParticleSystemScalingMode.Shape;

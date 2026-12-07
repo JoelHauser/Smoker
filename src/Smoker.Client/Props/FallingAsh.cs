@@ -8,6 +8,8 @@ namespace Smoker.Client
     /// <summary>A piece of ash knocked off the tip: falls, tumbles, and is gone on landing or after a second.</summary>
     internal sealed class FallingAsh : MonoBehaviour
     {
+        public FallingAsh(System.IntPtr pointer) : base(pointer) { }
+
         private Vector3 _velocity;
         private Vector3 _spin;
         private float _bornAt;
@@ -42,26 +44,26 @@ namespace Smoker.Client
             }
 
             var cig = ash.parent;
-            var turned = cig != null ? TrueLength.DrawnRotation(cig) : Quaternion.identity;
-            var at = cig != null ? TrueLength.DrawnPosition(cig) + turned * Vector3.Scale(TrueLength.CigaretteScale, ash.localPosition) : ash.position;
+            var turned = cig != null ? TrueLength.DrawnRotation(cig) : UMath.QuaternionIdentity;
+            var at = cig != null ? UMath.Add(TrueLength.DrawnPosition(cig), turned * UMath.Scale(TrueLength.CigaretteScale, ash.localPosition)) : ash.position;
             var copy = Instantiate(ash.gameObject, at, cig != null ? turned * ash.localRotation : TrueLength.Live(ash));
             copy.name = "SmokerAshFlake";
             BurnTip.Freeze(copy.transform);
             // its own size and place, the hands' squash out of it
-            copy.transform.localScale = Vector3.Scale(TrueLength.CigaretteScale, ash.localScale);
+            copy.transform.localScale = UMath.Scale(TrueLength.CigaretteScale, ash.localScale);
             var r = copy.GetComponent<Renderer>();
             if (r != null)
             {
                 // its own tone and stretch of the map, gone cold
                 var block = new MaterialPropertyBlock();
                 ash.GetComponent<Renderer>()?.GetPropertyBlock(block);
-                block.SetColor("_EmissionColor", Color.black);
+                block.SetColor("_EmissionColor", UMath.ColorBlack);
                 r.SetPropertyBlock(block);
             }
 
             var f = copy.AddComponent<FallingAsh>();
-            f._velocity = Vector3.ClampMagnitude(handVelocity, 1f) * 0.6f + Vector3.down * 0.15f + Random.insideUnitSphere * 0.08f;
-            f._spin = Random.insideUnitSphere * 500f;
+            f._velocity = UMath.Add(UMath.Add(UMath.Mul(UMath.ClampMagnitude(handVelocity, 1f), 0.6f), UMath.Mul(UMath.Vector3Down, 0.15f)), UMath.Mul(Random.insideUnitSphere, 0.08f));
+            f._spin = UMath.Mul(Random.insideUnitSphere, 500f);
             f._bornAt = Time.time;
             Keep(f);
         }
@@ -88,39 +90,40 @@ namespace Smoker.Client
             }
 
             var go = new GameObject("SmokerAshFlake") { layer = ash.gameObject.layer };
-            go.transform.SetPositionAndRotation(TrueLength.DrawnPosition(cigarette) + TrueLength.DrawnRotation(cigarette) * Vector3.Scale(TrueLength.CigaretteScale, tipLocal), Random.rotation);
-            go.transform.localScale = Vector3.one * Random.Range(0.12f, 0.28f);
+            go.transform.SetPositionAndRotation(UMath.Add(TrueLength.DrawnPosition(cigarette), TrueLength.DrawnRotation(cigarette) * UMath.Scale(TrueLength.CigaretteScale, tipLocal)), Random.rotation);
+            go.transform.localScale = UMath.Mul(UMath.Vector3One, Random.Range(0.12f, 0.28f));
             go.AddComponent<MeshFilter>().sharedMesh = _crumb;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = ash.sharedMaterial;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             CigaretteLook.InWorldLight(r);
             var block = new MaterialPropertyBlock();
-            block.SetColor("_EmissionColor", Color.black);
-            block.SetColor("_Color", new Color(tone, tone, tone, 1f));
+            block.SetColor("_EmissionColor", UMath.ColorBlack);
+            block.SetColor("_Color", new Color { r = tone, g = tone, b = tone, a = 1f });
             r.SetPropertyBlock(block);
             var f = go.AddComponent<FallingAsh>();
-            f._velocity = Vector3.ClampMagnitude(handVelocity, 1f) * 0.5f + Vector3.down * 0.05f + Random.insideUnitSphere * 0.03f;
-            f._spin = Random.insideUnitSphere * 400f;
+            f._velocity = UMath.Add(UMath.Add(UMath.Mul(UMath.ClampMagnitude(handVelocity, 1f), 0.5f), UMath.Mul(UMath.Vector3Down, 0.05f)), UMath.Mul(Random.insideUnitSphere, 0.03f));
+            f._spin = UMath.Mul(Random.insideUnitSphere, 400f);
             f._bornAt = Time.time;
             Keep(f);
         }
 
         private void Update()
         {
-            var dt = Mathf.Min(Time.deltaTime, 0.05f);
-            _velocity += Physics.gravity * (0.6f * dt);           // ash is light: drag holds it back
-            _velocity *= 1f - 1.5f * dt;
-            var step = _velocity * dt;
+            var dt = UMath.Min(Time.deltaTime, 0.05f);
+            _velocity = UMath.Add(_velocity, UMath.Mul(Physics.gravity, (0.6f * dt)));           // ash is light: drag holds it back
+            _velocity = UMath.Mul(_velocity, 1f - 1.5f * dt);
+            var step = UMath.Mul(_velocity, dt);
             if (Time.time - _bornAt > 1.2f ||
-                Physics.Raycast(transform.position, step.normalized, step.magnitude + 0.005f, _mask, QueryTriggerInteraction.Ignore))
+                Physics.Raycast(transform.position, UMath.Normalized(step), UMath.Magnitude(step) + 0.005f, _mask, QueryTriggerInteraction.Ignore))
             {
                 Destroy(gameObject);
                 return;
             }
 
-            transform.position += step;
-            transform.rotation = Quaternion.AngleAxis(_spin.magnitude * dt, _spin.normalized) * transform.rotation;
+            transform.position = UMath.Add(
+            transform.position, step);
+            transform.rotation = Quaternion.AngleAxis(UMath.Magnitude(_spin) * dt, UMath.Normalized(_spin)) * transform.rotation;
         }
     }
 }

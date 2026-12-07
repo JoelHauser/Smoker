@@ -8,6 +8,8 @@ namespace Smoker.Client
     /// ash, the armed one) get their own by Freeze.</summary>
     internal sealed class BurnTip : MonoBehaviour
     {
+        public BurnTip(System.IntPtr pointer) : base(pointer) { }
+
         private const float Every = 0.12f;          // seconds between rebuilds at most: about 0.05 mm of burning
         private Mesh _char, _coal, _ash;
         private float _burnt = -1f, _length = -1f, _bend, _next;
@@ -28,14 +30,14 @@ namespace Smoker.Client
         {
             var now = Time.time;
             var fresh = _stale || seed != _seed || shape != _shape || _char == null || _coal == null || _ash == null;
-            if (!fresh && (now < _next || (Mathf.Abs(burnt - _burnt) < 5e-4f && Mathf.Abs(length - _length) < 2e-5f && Mathf.Abs(bend - _bend) < 3e-5f &&
-                                           (down - _down).sqrMagnitude < 4e-4f)))
+            if (!fresh && (now < _next || (UMath.Abs(burnt - _burnt) < 5e-4f && UMath.Abs(length - _length) < 2e-5f && UMath.Abs(bend - _bend) < 3e-5f &&
+                                           UMath.SqrMagnitude((UMath.Sub(down, _down))) < 4e-4f)))
             {
                 return;
             }
 
             (_burnt, _length, _bend, _down, _seed, _shape, _stale, _next) = (burnt, length, bend, down, seed, shape, false, now + Every);
-            var at = Mathf.Atan2(down.y, down.x) / (2f * Mathf.PI);
+            var at = UMath.Atan2(down.y, down.x) / (2f * Mathf.PI);
             Fill(ref _char, CigaretteArt.BurnChar(burnt, seed, Scratch, _char == null), "Scorch");
             Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed, Scratch, _coal == null), "Ember");
             Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape, Scratch, _ash == null), "Ash");
@@ -52,9 +54,9 @@ namespace Smoker.Client
             Uv.Clear();
             for (var i = 0; i < from.Count; i++)
             {
-                V.Add(new Vector3(from.Vertices[i * 3], from.Vertices[i * 3 + 1], from.Vertices[i * 3 + 2]));
-                N.Add(new Vector3(from.Normals[i * 3], from.Normals[i * 3 + 1], from.Normals[i * 3 + 2]));
-                Uv.Add(new Vector2(from.Uvs[i * 2], from.Uvs[i * 2 + 1]));
+                V.Add(new Vector3 { x = from.Vertices[i * 3], y = from.Vertices[i * 3 + 1], z = from.Vertices[i * 3 + 2] });
+                N.Add(new Vector3 { x = from.Normals[i * 3], y = from.Normals[i * 3 + 1], z = from.Normals[i * 3 + 2] });
+                Uv.Add(new Vector2 { x = from.Uvs[i * 2], y = from.Uvs[i * 2 + 1] });
             }
 
             var made = mesh == null;
@@ -64,12 +66,12 @@ namespace Smoker.Client
                 mesh.MarkDynamic();
             }
 
-            mesh.SetVertices(V);
-            mesh.SetNormals(N);
-            mesh.SetUVs(0, Uv);
+            mesh.vertices = V.ToArray();
+            mesh.normals = N.ToArray();
+            mesh.uv = Uv.ToArray();
             if (made)
             {
-                mesh.SetTriangles(from.Submeshes[0], 0, true);
+                mesh.SetTriangles(from.Submeshes[0].ToArray(), 0, true);
             }
 
             mesh.RecalculateTangents();
@@ -125,6 +127,8 @@ namespace Smoker.Client
     /// <summary>Meshes that go when this object does.</summary>
     internal sealed class OwnedMeshes : MonoBehaviour
     {
+        public OwnedMeshes(System.IntPtr pointer) : base(pointer) { }
+
         // (not serialized: a copy of this object must not take the original's meshes for its own)
         [System.NonSerialized] public List<Mesh> Meshes = new List<Mesh>();
 

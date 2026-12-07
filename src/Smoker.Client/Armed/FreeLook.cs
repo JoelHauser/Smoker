@@ -12,14 +12,13 @@ namespace Smoker.Client
     /// Its place in the head is taken in this frame instead; drawn from the live camera after that, it turns with the head.</summary>
     internal static class FreeLook
     {
-        private static readonly AccessTools.FieldRef<ProceduralWeaponAnimation, Quaternion> Offset =
-            AccessTools.FieldRefAccess<ProceduralWeaponAnimation, Quaternion>("_rotationOffset");
+        private static Quaternion Offset(ProceduralWeaponAnimation pwa) => pwa._rotationOffset;
 
         public static Quaternion Unturned(Player player, Transform camera)
         {
             if (camera == null)
             {
-                return Quaternion.identity;
+                return UMath.QuaternionIdentity;
             }
 
             var pwa = player != null ? player.ProceduralWeaponAnimation : null;
@@ -29,14 +28,14 @@ namespace Smoker.Client
             }
 
             var head = player.HeadRotation;
-            if (head == Vector3.zero)
+            if (UMath.Eq(head, UMath.Vector3Zero))
             {
                 return camera.rotation;
             }
 
             var cr = pwa.HandsContainer.CameraRotation.Get();
             var off = Offset(pwa);
-            return camera.rotation * Quaternion.Inverse(Quaternion.Euler(cr + head) * off) * (Quaternion.Euler(cr) * off);
+            return camera.rotation * Quaternion.Inverse(Quaternion.Euler(UMath.Add(cr, head)) * off) * (Quaternion.Euler(cr) * off);
         }
     }
 }

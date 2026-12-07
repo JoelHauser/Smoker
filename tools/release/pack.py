@@ -1,6 +1,6 @@
 """Packs a Smoker release zip from the built files, optionally with finished cigarette variants from export folders.
 
-    python -I tools/release/pack.py --out Smoker-0.2.0.zip [--variants EXPORT_DIR ...]
+    python -I tools/release/pack.py --out Smoker-0.3.0-SPT5.0.zip [--variants EXPORT_DIR ...]
 
 Build first: dotnet build Smoker.sln -c Release -p:SptRoot=<SPT> -p:DeployToSpt=false
 
@@ -23,7 +23,7 @@ SERVER = "SPT_Runtime/user/mods/Smoker"
 VARIANTS = SERVER + "/variants"
 ART = CLIENT + "/art"
 BUILT = {
-    CLIENT + "/Smoker.Client.dll": REPO / "src/Smoker.Client/bin/Release/netstandard2.1/Smoker.Client.dll",
+    CLIENT + "/Smoker.Client.dll": REPO / "src/Smoker.Client/bin/Release/Smoker.Client.dll",
     CLIENT + "/smoker.bundle": REPO / "unity/Build/smoker.bundle",
     SERVER + "/Smoker.Server.dll": REPO / "src/Smoker.Server/bin/Release/net10.0/Smoker.Server.dll",
 }

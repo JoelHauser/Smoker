@@ -28,11 +28,13 @@ namespace Smoker.Client
             var create = AccessTools.Method(typeof(ObjectsFactory), nameof(ObjectsFactory.CreateItemAsync));
             if (create == null)
             {
-                SmokerPlugin.Log.LogWarning("Smoker: ObjectsFactory.CreateItemAsync not found: pack artwork is off");
+                SmokerPlugin.Logger.LogWarning("Smoker: ObjectsFactory.CreateItemAsync not found: pack artwork is off");
                 return;
             }
 
             harmony.Patch(create, postfix: new HarmonyMethod(typeof(PackArt), nameof(CreatePostfix)));
+            // SPT 5: HashForItem is inlined into IconsHash.GetAllItemHashes on 1.3.5, so this postfix never runs there: a changed
+            // art file keeps its cached icon until the game's icon cache is cleared (open question)
             var hash = AccessTools.Method(typeof(IconsHash), nameof(IconsHash.HashForItem));
             if (hash != null)
             {
@@ -40,7 +42,11 @@ namespace Smoker.Client
             }
         }
 
-        private static void CreatePostfix(Item item, ref Task<GameObject> __result)
+        /// <summary>SPT 5: the game's task is an IL2CPP Task&lt;GameObject&gt;, and ObjectsFactory.CreateItem blocks the main thread on
+        /// its .Result. 4.1 handed back a continuation that dressed the model on the thread finishing it; here the game's own task
+        /// is never replaced (no deadlock, no Unity call off the main thread): a finished model is dressed on the spot, an
+        /// unfinished one on the main thread the first frame it is done (Pump, from RaidTracker.Update).</summary>
+        private static void CreatePostfix(Item item, Il2CppSystem.Threading.Tasks.Task<GameObject> __result)
         {
             // only cigarette packs can share a model with a variant: every other item is left completely alone
             if (item == null || __result == null || !Backend.PackIds.Contains(item.TemplateId.ToString()))
@@ -48,33 +54,47 @@ namespace Smoker.Client
                 return;
             }
 
-            __result = Dress(__result, item);
-        }
-
-        /// <summary>No await here: ObjectsFactory.CreateItem blocks the main thread on this task (.Result), and an await would
-        /// queue its continuation to that same blocked thread. A finished task is dressed on the spot; otherwise the dressing
-        /// runs inline on the thread that finishes the model (EFT's jobs finish on the main thread).</summary>
-        private static Task<GameObject> Dress(Task<GameObject> creating, Item item)
-        {
             var variant = Backend.VariantOf(item.TemplateId.ToString());
-            if (creating.IsCompleted)
+            if (__result.IsCompleted)
             {
-                if (creating.Status == TaskStatus.RanToCompletion)
+                if (__result.Status == Il2CppSystem.Threading.Tasks.TaskStatus.RanToCompletion)
                 {
-                    Safe(creating.Result, variant, item);
+                    Safe(__result.Result, variant, item);
                 }
 
-                return creating;
+                return;
             }
 
-            return creating.ContinueWith(t =>
+            Pending.Add((__result, variant, item));
+            if (!_loggedDeferred && SmokerPlugin.DebugLog.Value)
             {
-                var model = t.GetAwaiter().GetResult();
-                Safe(model, variant, item);
-                return model;
-            }, TaskContinuationOptions.ExecuteSynchronously);
+                _loggedDeferred = true;
+                SmokerPlugin.Logger.LogInfo("Smoker: a pack model was still loading when asked for: dressed the frame it is done");
+            }
         }
 
+        private static readonly List<(Il2CppSystem.Threading.Tasks.Task<GameObject> Task, VariantInfo Variant, Item Item)> Pending =
+            new List<(Il2CppSystem.Threading.Tasks.Task<GameObject>, VariantInfo, Item)>();
+        private static bool _loggedDeferred;
+
+        /// <summary>Every frame: the models that have finished loading since, dressed.</summary>
+        public static void Pump()
+        {
+            for (var i = Pending.Count - 1; i >= 0; i--)
+            {
+                var (task, variant, item) = Pending[i];
+                if (!task.IsCompleted)
+                {
+                    continue;
+                }
+
+                Pending.RemoveAt(i);
+                if (task.Status == Il2CppSystem.Threading.Tasks.TaskStatus.RanToCompletion)
+                {
+                    Safe(task.Result, variant, item);
+                }
+            }
+        }
         private static void Safe(GameObject model, VariantInfo variant, Item item)
         {
             try
@@ -83,7 +103,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: pack artwork for {item.TemplateId} failed: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: pack artwork for {item.TemplateId} failed: {ex.Message}");
             }
         }
 
@@ -188,19 +208,19 @@ namespace Smoker.Client
                 r.GetPropertyBlock(Block);
                 // a pooled model may still carry another variant's texture: unset slots go back
                 // to the material's own
-                if (material.HasProperty(property) && (texture ?? material.GetTexture(property)) is Texture main)
+                if (material.HasProperty(property) && (texture ?? material.GetTexture(property))?.TryCast<Texture>() is Texture main)
                 {
                     Block.SetTexture(property, main);
                 }
 
-                if (material.HasProperty(BumpId) && (normal ?? material.GetTexture(BumpId)) is Texture bump)
+                if (material.HasProperty(BumpId) && (normal ?? material.GetTexture(BumpId))?.TryCast<Texture>() is Texture bump)
                 {
                     Block.SetTexture(BumpId, bump);
                 }
 
                 if (material.HasProperty(ColorId))
                 {
-                    Block.SetColor(ColorId, material.GetColor(ColorId) * (tint ?? Color.white));
+                    Block.SetColor(ColorId, UMath.Mul(material.GetColor(ColorId), (tint ?? UMath.ColorWhite)));
                 }
 
                 r.SetPropertyBlock(Block);
@@ -250,7 +270,7 @@ namespace Smoker.Client
 
                 if (material != null && material.HasProperty(ColorId) && tint != null)
                 {
-                    Block.SetColor(ColorId, material.GetColor(ColorId) * tint.Value);
+                    Block.SetColor(ColorId, UMath.Mul(material.GetColor(ColorId), tint.Value));
                 }
 
                 r.SetPropertyBlock(Block, 0);         // the outer walls only (submesh 1 is the plain card inside)
@@ -287,7 +307,7 @@ namespace Smoker.Client
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
                 var mesh = filter.sharedMesh;
-                if (marker.Meshes.ContainsKey(filter) || mesh == null || !PackLayout.IsPackBox(mesh.bounds.size.x, mesh.bounds.size.y, mesh.bounds.size.z))
+                if (marker.Meshes.ContainsKey(filter) || mesh == null || !PackLayout.IsPackBox(UMath.Size(mesh.bounds).x, UMath.Size(mesh.bounds).y, UMath.Size(mesh.bounds).z))
                 {
                     continue;
                 }
@@ -303,7 +323,7 @@ namespace Smoker.Client
         {
             if (!FaceMeshes.TryGetValue(b, out var mesh) || mesh == null)
             {
-                mesh = CigaretteLook.ToMesh(PackLayout.Box(b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z), "pack_faces");
+                mesh = CigaretteLook.ToMesh(PackLayout.Box(UMath.Min(b).x, UMath.Max(b).x, UMath.Min(b).y, UMath.Max(b).y, UMath.Min(b).z, UMath.Max(b).z), "pack_faces");
                 FaceMeshes[b] = mesh;
             }
 
@@ -322,12 +342,12 @@ namespace Smoker.Client
                 }
 
                 r.GetPropertyBlock(Block);
-                if (material.HasProperty(marker.Property) && material.GetTexture(marker.Property) is Texture original)
+                if (material.HasProperty(marker.Property) && material.GetTexture(marker.Property)?.TryCast<Texture>() is Texture original)
                 {
                     Block.SetTexture(marker.Property, original);
                 }
 
-                if (material.HasProperty(BumpId) && material.GetTexture(BumpId) is Texture bump)
+                if (material.HasProperty(BumpId) && material.GetTexture(BumpId)?.TryCast<Texture>() is Texture bump)
                 {
                     Block.SetTexture(BumpId, bump);
                 }
@@ -346,6 +366,8 @@ namespace Smoker.Client
     /// <summary>Marks a pooled model that carries a variant's art, so a vanilla pack reusing it gets its own look back.</summary>
     internal sealed class PackArtMarker : MonoBehaviour
     {
+        public PackArtMarker(System.IntPtr pointer) : base(pointer) { }
+
         public int Property;
         public string Layout;
         public readonly Dictionary<MeshFilter, Mesh> Meshes = new Dictionary<MeshFilter, Mesh>();

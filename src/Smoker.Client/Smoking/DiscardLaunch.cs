@@ -43,7 +43,7 @@ namespace Smoker.Client
 
         private static bool Read(string s, out Vector3 v)
         {
-            v = Vector3.zero;
+            v = UMath.Vector3Zero;
             var n = s.Split(',');
             if (n.Length != 3 || !float.TryParse(n[0], NumberStyles.Float, CultureInfo.InvariantCulture, out v.x) ||
                 !float.TryParse(n[1], NumberStyles.Float, CultureInfo.InvariantCulture, out v.y) ||
@@ -60,11 +60,11 @@ namespace Smoker.Client
         /// the clip was authored at (along the view); fromPivot: from FlightPivot to the middle of what is left of it.</summary>
         public Vector3 Velocity(float pace, float squash, Vector3 fromPivot)
         {
-            var v = Hand * pace + Push;
+            var v = UMath.Add(UMath.Mul(Hand, pace), Push);
             v.z = Hand.z * pace * squash + Push.z;
-            return v + Vector3.Cross(Turn * (pace * Mathf.Deg2Rad), fromPivot);
+            return UMath.Add(v, UMath.Cross(UMath.Mul(Turn, (pace * Mathf.Deg2Rad)), fromPivot));
         }
 
-        public Vector3 SpinAt(float pace) => Turn * pace + Spin;
+        public Vector3 SpinAt(float pace) => UMath.Add(UMath.Mul(Turn, pace), Spin);
     }
 }

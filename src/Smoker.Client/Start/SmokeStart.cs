@@ -41,7 +41,7 @@ namespace Smoker.Client
             }
 
             var live = SmokeEvents.Live;
-            if (live != null && ReferenceEquals(live.Owner, player))
+            if (live != null && Il2CppHelpers.Same(live.Owner, player))
             {
                 return "Already smoking.";
             }
@@ -154,12 +154,12 @@ namespace Smoker.Client
             }
 
             _startedAt = Time.time;
-            SmokerPlugin.Log.LogInfo($"Smoker: shortcut, {mode}: pack {pack.Id} ({pack.FoodDrinkComponent.HpPercent:0.0} left)");
+            SmokerPlugin.Logger.LogInfo($"Smoker: shortcut, {mode}: pack {pack.Id} ({pack.FoodDrinkComponent.HpPercent:0.0} left)");
             _asked = mode;
             try
             {
                 // the inventory's own "Use" of one cigarette (OneCigarettePatch)
-                player.HealthController.ApplyItem(pack, EBodyPart.Common, 1f / Mathf.Max(1f, pack.FoodDrinkComponent.MaxResource));
+                player.HealthController.ApplyItem(pack, EBodyPart.Common, 1f / UMath.Max(1f, pack.FoodDrinkComponent.MaxResource));
             }
             finally
             {
@@ -172,8 +172,8 @@ namespace Smoker.Client
         {
             var hands = player.HandsController;
             var mc = player.MovementContext;
-            if (hands == null || mc == null || player.InventoryController.IsChangingWeapon || hands is Player.MedsController ||
-                hands is Player.BaseGrenadeHandsController || hands is Player.FirearmController gun && (gun.IsInReloadOperation() || gun.IsTriggerPressed) ||
+            if (hands == null || mc == null || player.InventoryController.IsChangingWeapon || hands?.TryCast<Player.MedsController>() != null ||
+                hands?.TryCast<Player.BaseGrenadeHandsController>() != null || hands?.TryCast<Player.FirearmController>() is Player.FirearmController gun && (gun.IsInReloadOperation() || gun.IsTriggerPressed) ||
                 mc.IsStationaryWeaponInHands || mc.IsInMountedState || player.IsInBufferZone && !player.CanManipulateWithHandsInBufferZone)
             {
                 return "Your hands are busy.";
@@ -195,7 +195,7 @@ namespace Smoker.Client
             var elsewhere = false;
             foreach (var item in inventory.Inventory.GetPlayerItems(EPlayerItems.Equipment).ToList())
             {
-                if (!SmokePatch.IsPack(item) || !(item is FoodDrink pack) || pack.FoodDrinkComponent == null || pack.FoodDrinkComponent.HpPercent <= 0f)
+                if (!SmokePatch.IsPack(item) || !(item?.TryCast<FoodDrink>() is FoodDrink pack) || pack.FoodDrinkComponent == null || pack.FoodDrinkComponent.HpPercent <= 0f)
                 {
                     continue;
                 }
@@ -260,12 +260,12 @@ namespace Smoker.Client
             catch (Exception ex)
             {
                 _switch = "something went wrong";
-                SmokerPlugin.Log.LogWarning($"Smoker: changing over the cigarette in hand failed: {ex}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: changing over the cigarette in hand failed: {ex}");
             }
 
             if (_switch != null)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: toggle to {to} with a cigarette lit: {(_switch.Length == 0 ? "it changes over" : "it stays: " + _switch)}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: toggle to {to} with a cigarette lit: {(_switch.Length == 0 ? "it changes over" : "it stays: " + _switch)}");
             }
 
             SmokerPlugin.DefaultMode.Value = to;
@@ -305,12 +305,12 @@ namespace Smoker.Client
             _asked = SmokingMode.WeaponLowered;
             try
             {
-                player.HealthController.ApplyItem(pack, EBodyPart.Common, 1f / Mathf.Max(1f, pack.FoodDrinkComponent.MaxResource));
+                player.HealthController.ApplyItem(pack, EBodyPart.Common, 1f / UMath.Max(1f, pack.FoodDrinkComponent.MaxResource));
                 return null;
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: weapon down: the pack couldn't be used: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: weapon down: the pack couldn't be used: {ex.Message}");
                 return "the pack couldn't be used";
             }
             finally
@@ -339,15 +339,15 @@ namespace Smoker.Client
             {
                 // (the toggle key with a cigarette lit: SmokeSwitch said whether it changes over)
                 Say(_switch.Length == 0 ? text : $"{text} from the next cigarette ({_switch})", false);
-                SmokerPlugin.Log.LogInfo($"Smoker: smoking mode {mode}{(_switch.Length == 0 ? " (this cigarette too)" : $" (for the next cigarette: {_switch})")}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: smoking mode {mode}{(_switch.Length == 0 ? " (this cigarette too)" : $" (for the next cigarette: {_switch})")}");
                 return;
             }
 
             var world = Singleton<GameWorld>.Instance;
             var me = world != null ? world.MainPlayer : null;
-            var lit = ArmedSmoke.Current != null || SmokeEvents.Live != null && me != null && ReferenceEquals(SmokeEvents.Live.Owner, me);
+            var lit = ArmedSmoke.Current != null || SmokeEvents.Live != null && me != null && Il2CppHelpers.Same(SmokeEvents.Live.Owner, me);
             Say(lit ? text + " from the next cigarette" : text, false);
-            SmokerPlugin.Log.LogInfo($"Smoker: smoking mode {mode}{(lit ? " (for the next cigarette: this one keeps its own)" : "")}");
+            SmokerPlugin.Logger.LogInfo($"Smoker: smoking mode {mode}{(lit ? " (for the next cigarette: this one keeps its own)" : "")}");
         }
 
         public static void Say(string text, bool alert = true) =>

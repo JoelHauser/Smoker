@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
-using SPT.Common.Http;
+using SPTushonka.Common.Http;
 
 namespace Smoker.Client
 {
@@ -33,7 +32,16 @@ namespace Smoker.Client
         /// <summary>Every pack kind by item template id (from the server; empty until the server answered).</summary>
         public static Dictionary<string, VariantInfo> Variants { get; private set; } = new Dictionary<string, VariantInfo>();
 
-        private static readonly JsonSerializerSettings Read = new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace };
+        // SPT 5: the game's Newtonsoft is an IL2CPP copy that fails at runtime on managed types (SPTStudy trap 26); System.Text.Json
+        // with Newtonsoft's defaults here: public fields, any name casing, lists replaced (not appended to)
+        private static readonly System.Text.Json.JsonSerializerOptions Read = new System.Text.Json.JsonSerializerOptions
+        {
+            IncludeFields = true,
+            PropertyNameCaseInsensitive = true,
+            PreferredObjectCreationHandling = System.Text.Json.Serialization.JsonObjectCreationHandling.Replace,
+            AllowTrailingCommas = true,
+            ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+        };
 
         /// <summary>Asked once at start-up (blocking, before the profile's items exist): a new brand's packs must be known when
         /// the inventory is built, not only from the first raid on. Without an answer the vanilla packs still work.</summary>
@@ -42,14 +50,14 @@ namespace Smoker.Client
             try
             {
                 var json = RequestHandler.GetJson("/smoker/config");
-                var response = JsonConvert.DeserializeObject<ConfigResponse>(json, Read);
+                var response = System.Text.Json.JsonSerializer.Deserialize<ConfigResponse>(json, Read);
                 Apply(response?.Config, response?.Variants);
-                SmokerPlugin.Log.LogInfo($"Smoker: {Variants.Count} pack kind(s) from the server: " +
+                SmokerPlugin.Logger.LogInfo($"Smoker: {Variants.Count} pack kind(s) from the server: " +
                                          string.Join(", ", Variants.Values.Select(v => v.Id + (v.Cloned ? " (new)" : ""))));
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: could not read the server's config at start-up ({ex.Message}); using the vanilla packs only");
+                SmokerPlugin.Logger.LogWarning($"Smoker: could not read the server's config at start-up ({ex.Message}); using the vanilla packs only");
             }
         }
 

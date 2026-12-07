@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,7 +29,7 @@ namespace Smoker.Client
             return Get(key, file, pixels =>
             {
                 var (px, w, h, hasAlpha) = pixels;
-                var a = (byte)Mathf.RoundToInt(Mathf.Clamp01(gloss ?? fallbackAlpha) * 255f);
+                var a = (byte)UMath.RoundToInt(UMath.Clamp01(gloss ?? fallbackAlpha) * 255f);
                 if (gloss.HasValue || !hasAlpha)
                 {
                     for (var i = 0; i < px.Length; i++)
@@ -54,7 +55,7 @@ namespace Smoker.Client
                 for (var i = 0; i < px.Length; i++)
                 {
                     var p = px[i];
-                    px[i] = new Color32(255, p.g, p.g, p.r);
+                    px[i] = new Color32 { r = 255, g = p.g, b = p.g, a = p.r };
                 }
 
                 var t = Build(px, w, h, true, "smoker_art_n_" + Path.GetFileNameWithoutExtension(file));
@@ -72,7 +73,7 @@ namespace Smoker.Client
                 var px = new Color32[16];
                 for (var i = 0; i < px.Length; i++)
                 {
-                    px[i] = new Color32(255, 128, 128, 128);
+                    px[i] = new Color32 { r = 255, g = 128, b = 128, a = 128 };
                 }
 
                 _flatNormal = Build(px, 4, 4, true, "smoker_flat_normal");
@@ -83,7 +84,7 @@ namespace Smoker.Client
 
         private static Texture2D Build(Color32[] px, int w, int h, bool linear, string name)
         {
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, true, linear) { name = name, anisoLevel = 4, filterMode = FilterMode.Trilinear };
+            var t = (new Texture2D(w, h, TextureFormat.RGBA32, true, linear) { name = name, anisoLevel = 4, filterMode = FilterMode.Trilinear }).KeepLoaded();
             t.SetPixels32(px);
             t.Apply(true, true);
             UnityEngine.Object.DontDestroyOnLoad(t);
@@ -113,7 +114,7 @@ namespace Smoker.Client
                 }
                 else
                 {
-                    tmp = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    tmp = new Texture2D(2, 2, TextureFormat.RGBA32, false);     // a temporary, destroyed below
                     if (!ImageConversion.LoadImage(tmp, File.ReadAllBytes(path), false))
                     {
                         Report(file, $"art file {path} is not a readable PNG/JPG: keeping the default look");
@@ -122,7 +123,7 @@ namespace Smoker.Client
                     {
                         var hasAlpha = tmp.format != TextureFormat.RGB24 && tmp.format != TextureFormat.RGB565 && tmp.format != TextureFormat.DXT1;
                         result = make((tmp.GetPixels32(), tmp.width, tmp.height, hasAlpha));
-                        SmokerPlugin.Log.LogInfo($"Smoker: art {file} loaded ({tmp.width}x{tmp.height}{(hasAlpha ? ", with alpha" : "")})");
+                        SmokerPlugin.Logger.LogInfo($"Smoker: art {file} loaded ({tmp.width}x{tmp.height}{(hasAlpha ? ", with alpha" : "")})");
                     }
                 }
             }
@@ -147,7 +148,7 @@ namespace Smoker.Client
         {
             if (Reported.Add(key))
             {
-                SmokerPlugin.Log.LogWarning("Smoker: " + message);
+                SmokerPlugin.Logger.LogWarning("Smoker: " + message);
             }
         }
 

@@ -60,7 +60,7 @@ namespace Smoker.Client
                 }
                 catch (Exception ex)
                 {
-                    SmokerPlugin.Log.LogWarning($"Smoker: black spot capture stopped: {ex.Message}");
+                    SmokerPlugin.Logger.LogWarning($"Smoker: black spot capture stopped: {ex.Message}");
                     break;
                 }
 
@@ -84,9 +84,9 @@ namespace Smoker.Client
             Directory.CreateDirectory(dir);
             var eye = cam.transform.position;
             var near = UnityEngine.Object.FindObjectsOfType<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy &&
-                !(r is ParticleSystemRenderer) && r.bounds.SqrDistance(eye) < 0.9f * 0.9f && r.bounds.size.magnitude < 4f).ToArray();
+                !(r?.TryCast<ParticleSystemRenderer>() != null) && r.bounds.SqrDistance(eye) < 0.9f * 0.9f && UMath.Magnitude(UMath.Size(r.bounds)) < 4f).ToArray();
             var lights = UnityEngine.Object.FindObjectsOfType<Light>().Where(l => l.isActiveAndEnabled && l.intensity > 0f &&
-                (l.type == LightType.Directional || Vector3.Distance(l.transform.position, eye) < l.range + 1f)).ToArray();
+                (l.type == LightType.Directional || UMath.Distance(l.transform.position, eye) < l.range + 1f)).ToArray();
             File.WriteAllText(Path.Combine(dir, "report.txt"), (flame != null ? FlameReport(cam, flame, near) : "") + Report(cam, near, lights));
 
             // ours: the smoking props; hands: the skinned meshes about the eye
@@ -119,7 +119,7 @@ namespace Smoker.Client
                 });
             }
 
-            for (var i = 0; i < Mathf.Min(lights.Length, 8); i++)
+            for (var i = 0; i < UMath.Min(lights.Length, 8); i++)
             {
                 var light = lights[i];
                 steps.Add(($"{11 + i:00}_without_light_{Clean(light.name)}", () => Each(new[] { light }, l => l.enabled, (l, v) => l.enabled = v, false)));
@@ -165,7 +165,7 @@ namespace Smoker.Client
                 }
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: {(flame != null ? "flame" : "black spot")} capture done: {steps.Count} pictures and report.txt in {dir}");
+            SmokerPlugin.Logger.LogInfo($"Smoker: {(flame != null ? "flame" : "black spot")} capture done: {steps.Count} pictures and report.txt in {dir}");
         }
 
         private static Action Each<T, V>(T[] on, Func<T, V> get, Action<T, V> set, V value) where T : UnityEngine.Object
@@ -243,10 +243,10 @@ namespace Smoker.Client
             if (ribbon != null)
             {
                 var mat = ribbon.sharedMaterial;
-                var c = ribbon.bounds.center;
+                var c = UMath.Center(ribbon.bounds);
                 var v = cam.WorldToViewportPoint(c);
                 s.AppendLine($"  ribbon: enabled {ribbon.enabled}, visible {ribbon.isVisible}, layer {ribbon.gameObject.layer}, shader {(mat != null ? mat.shader.name : "none")}, " +
-                             $"queue {(mat != null ? mat.renderQueue : -1)}, bounds {ribbon.bounds.size * 100f} cm, centre on screen ({v.x:0.000}, {v.y:0.000}) {v.z * 100f:0.0} cm from the eye");
+                             $"queue {(mat != null ? mat.renderQueue : -1)}, bounds {UMath.Mul(UMath.Size(ribbon.bounds), 100f)} cm, centre on screen ({v.x:0.000}, {v.y:0.000}) {v.z * 100f:0.0} cm from the eye");
                 var mf = ribbon.GetComponent<MeshFilter>();
                 if (mf != null && mf.sharedMesh != null)
                 {
@@ -257,12 +257,12 @@ namespace Smoker.Client
 
             if (f.Cig != null)
             {
-                var tip = f.Cig.TransformPoint(new Vector3(0f, 0f, TrueLength.TipZ));
+                var tip = f.Cig.TransformPoint(new Vector3 { x = 0f, y = 0f, z = TrueLength.TipZ });
                 var v = cam.WorldToViewportPoint(tip);
                 s.AppendLine($"  cigarette tip on screen ({v.x:0.000}, {v.y:0.000}) {v.z * 100f:0.0} cm from the eye");
             }
 
-            foreach (var r in near.Where(r => r is SkinnedMeshRenderer).Take(4))
+            foreach (var r in near.Where(r => r?.TryCast<SkinnedMeshRenderer>() != null).Take(4))
             {
                 var v = cam.WorldToViewportPoint(r.bounds.ClosestPoint(cam.transform.position));
                 s.AppendLine($"  hands mesh {r.name}: nearest point {v.z * 100f:0.0} cm from the eye");
@@ -283,15 +283,15 @@ namespace Smoker.Client
             s.AppendLine("camera components: " + string.Join(", ", cam.GetComponents<MonoBehaviour>().Where(b => b != null).Select(b => b.GetType().Name + (b.enabled ? "" : " (off)"))));
             foreach (var l in lights)
             {
-                s.AppendLine($"light {l.name}: {l.type}, {l.intensity:0.00}, range {l.range:0.0}, {Vector3.Distance(l.transform.position, cam.transform.position):0.00} m away, shadows {l.shadows} " +
+                s.AppendLine($"light {l.name}: {l.type}, {l.intensity:0.00}, range {l.range:0.0}, {UMath.Distance(l.transform.position, cam.transform.position):0.00} m away, shadows {l.shadows} " +
                              $"strength {l.shadowStrength:0.00} bias {l.shadowBias:0.000} normal {l.shadowNormalBias:0.00} near {l.shadowNearPlane:0.00}, mask {l.cullingMask:X8}, mode {l.renderMode}");
             }
 
             foreach (var r in near.OrderBy(r => r.bounds.SqrDistance(cam.transform.position)))
             {
-                var mesh = r is SkinnedMeshRenderer sk ? sk.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
+                var mesh = r?.TryCast<SkinnedMeshRenderer>() is SkinnedMeshRenderer sk ? sk.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
                 var scale = r.transform.lossyScale;
-                s.AppendLine($"{(r is SkinnedMeshRenderer ? "skinned" : "mesh")} {r.transform.parent?.name}/{r.name}: layer {r.gameObject.layer}, cast {r.shadowCastingMode}, receive {r.receiveShadows}, " +
+                s.AppendLine($"{(r?.TryCast<SkinnedMeshRenderer>() != null ? "skinned" : "mesh")} {r.transform.parent?.name}/{r.name}: layer {r.gameObject.layer}, cast {r.shadowCastingMode}, receive {r.receiveShadows}, " +
                              $"probes {r.lightProbeUsage}/{r.reflectionProbeUsage}, scale {scale:F3}{(scale.x * scale.y * scale.z < 0f ? " NEGATIVE" : "")}, block {r.HasPropertyBlock()}, " +
                              $"{(mesh == null ? "no mesh" : $"mesh {mesh.name}, {mesh.vertexCount} verts, normals {mesh.HasVertexAttribute(VertexAttribute.Normal)}, tangents {mesh.HasVertexAttribute(VertexAttribute.Tangent)}")}");
                 foreach (var m in r.sharedMaterials.Where(m => m != null))
@@ -303,7 +303,7 @@ namespace Smoker.Client
             }
 
             // two renderers drawing the same mesh in the same place fight for every pixel
-            foreach (var g in near.Where(r => r.shadowCastingMode != ShadowCastingMode.ShadowsOnly).GroupBy(r => (r is SkinnedMeshRenderer sk ? sk.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh, Round(r.bounds.center))).Where(g => g.Key.Item1 != null && g.Count() > 1))
+            foreach (var g in near.Where(r => r.shadowCastingMode != ShadowCastingMode.ShadowsOnly).GroupBy(r => (r?.TryCast<SkinnedMeshRenderer>() is SkinnedMeshRenderer sk ? sk.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh, Round(UMath.Center(r.bounds)))).Where(g => g.Key.Item1 != null && g.Count() > 1))
             {
                 s.AppendLine($"DRAWN TWICE: {g.Key.Item1.name} by {string.Join(" and ", g.Select(r => r.transform.parent?.name + "/" + r.name))}");
             }
@@ -311,6 +311,6 @@ namespace Smoker.Client
             return s.ToString();
         }
 
-        private static Vector3Int Round(Vector3 v) => Vector3Int.RoundToInt(v * 500f);
+        private static Vector3Int Round(Vector3 v) => Vector3Int.RoundToInt(UMath.Mul(v, 500f));
     }
 }

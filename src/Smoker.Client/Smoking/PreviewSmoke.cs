@@ -16,6 +16,8 @@ namespace Smoker.Client
     /// and reopening it dresses a new copy that catches up at once.</summary>
     internal sealed class PreviewSmoke : MonoBehaviour
     {
+        public PreviewSmoke(System.IntPtr pointer) : base(pointer) { }
+
         private const int HandsLayer = 1;
         private static readonly int UseState = Animator.StringToHash("Hands.USE");
         private static readonly int ThirdPersonParam = Animator.StringToHash("ThirdPerson");
@@ -28,21 +30,21 @@ namespace Smoker.Client
         // land at the hips (Joel 2026-12-06 screenshot, client 26). So the hands are placed here, in the body's frame, just before the
         // menu poser solves its IK (MenuPlayerPoser.LateUpdate prefix): the right hand holds it in front of the chest and brings it to
         // the mouth at each of your drags, the left hangs at the side. Head-relative metres: up, forward, right.
-        private static readonly Vector3 RightRest = new Vector3(-0.34f, 0.28f, 0.09f);   // (0.24 forward pressed the fist into the chest: Joel's client 28 screenshot)
-        private static readonly Vector3 CigaretteOut = new Vector3(0.28f, -0.22f, 1f);    // at a drag, from the lips: right, up, forward
+        private static readonly Vector3 RightRest = new Vector3 { x = -0.34f, y = 0.28f, z = 0.09f };   // (0.24 forward pressed the fist into the chest: Joel's client 28 screenshot)
+        private static readonly Vector3 CigaretteOut = new Vector3 { x = 0.28f, y = -0.22f, z = 1f };    // at a drag, from the lips: right, up, forward
         private const float LipsGrip = 0.006f;                                            // the filter this far between the lips
-        private static readonly Vector3 LeftRest = new Vector3(-0.64f, 0.05f, -0.21f);
+        private static readonly Vector3 LeftRest = new Vector3 { x = -0.64f, y = 0.05f, z = -0.21f };
         private const float RaiseSeconds = 0.6f, HoldSeconds = 1.3f, LowerSeconds = 0.7f;
 
         internal static readonly System.Collections.Generic.List<PreviewSmoke> Active = new System.Collections.Generic.List<PreviewSmoke>();
         private Transform _rightMarker, _leftMarker, _rightBend, _leftBend;
         private Vector3 _holdPos;
-        private Quaternion _holdRot = Quaternion.identity;
+        private Quaternion _holdRot = UMath.QuaternionIdentity;
         private const float PinchOut = 0.02f;           // the fingers this far out along the cigarette from the lips
         private Quaternion _faceFromHead;
         private bool _faceKnown;
-        private static readonly Vector3 RightElbow = new Vector3(-0.50f, -0.12f, 0.36f);
-        private static readonly Vector3 LeftElbow = new Vector3(-0.48f, -0.08f, -0.34f);
+        private static readonly Vector3 RightElbow = new Vector3 { x = -0.50f, y = -0.12f, z = 0.36f };
+        private static readonly Vector3 LeftElbow = new Vector3 { x = -0.48f, y = -0.08f, z = -0.34f };
         private Quaternion _rightTurn, _leftTurn;     // the hands' orientation in the body's frame, as the snack's pose first had them
         private bool _turnsKnown;
         private float _raiseAt = -10f;
@@ -101,7 +103,7 @@ namespace Smoker.Client
             Follow();
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Log.LogInfo($"Smoker: Overall tab: the character smokes along ({(live.CigaretteAway ? "no cigarette in the hands now" : live.EmberShown ? "lit" : "not lit yet")}, " +
+                SmokerPlugin.Logger.LogInfo($"Smoker: Overall tab: the character smokes along ({(live.CigaretteAway ? "no cigarette in the hands now" : live.EmberShown ? "lit" : "not lit yet")}, " +
                                          $"third-person controller {(_hasThirdPerson ? "on" : "without its ThirdPerson parameter")}, head {(head != null ? "found" : "missing")})");
             }
         }
@@ -131,7 +133,7 @@ namespace Smoker.Client
         }
 
         /// <summary>The menu poser this preview's hands are on (its root is the facing we were given).</summary>
-        internal bool On(Transform poser) => _facing != null && ReferenceEquals(_facing, poser);
+        internal bool On(Transform poser) => _facing != null && Il2CppHelpers.Same(_facing, poser);
 
         /// <summary>MenuPlayerPoser.LateUpdate prefix: the IK markers where the hands should be this frame.</summary>
         internal void PlaceHands()
@@ -141,12 +143,12 @@ namespace Smoker.Client
                 return;
             }
 
-            var body = Quaternion.LookRotation(Vector3.ProjectOnPlane(_facing.forward, Vector3.up).normalized, Vector3.up);
+            var body = Quaternion.LookRotation(UMath.Normalized(Vector3.ProjectOnPlane(_facing.forward, UMath.Vector3Up)), UMath.Vector3Up);
             if (!_turnsKnown)
             {
                 var back = Quaternion.Inverse(body);
                 _rightTurn = back * _rightMarker.rotation;
-                _leftTurn = _leftMarker != null ? back * _leftMarker.rotation : Quaternion.identity;
+                _leftTurn = _leftMarker != null ? back * _leftMarker.rotation : UMath.QuaternionIdentity;
                 _turnsKnown = true;
             }
 
@@ -171,17 +173,17 @@ namespace Smoker.Client
                 if (raise > 0f)
                 {
                     var face = HeadFace(body);
-                    var outward = face * CigaretteOut.normalized;
-                    var lips = _head.position + face * new Vector3(0f, -MouthDown, MouthForward) - outward * LipsGrip;
-                    var pinch = lips + outward * PinchOut;
-                    var atMouth = pinch - _rightMarker.TransformVector(_holdPos);
-                    pos = Vector3.Lerp(pos, atMouth, raise);
+                    var outward = face * UMath.Normalized(CigaretteOut);
+                    var lips = UMath.Sub(UMath.Add(_head.position, face * new Vector3 { x = 0f, y = -MouthDown, z = MouthForward }), UMath.Mul(outward, LipsGrip));
+                    var pinch = UMath.Add(lips, UMath.Mul(outward, PinchOut));
+                    var atMouth = UMath.Sub(pinch, _rightMarker.TransformVector(_holdPos));
+                    pos = UMath.Lerp(pos, atMouth, raise);
                     _rightMarker.position = pos;
                     var held = _rightMarker.TransformPoint(_holdPos);
                     var heldRot = restRot * _holdRot;
-                    var k = Ease(Mathf.InverseLerp(0.35f, 0.9f, raise));
-                    _cigarette.SetPositionAndRotation(Vector3.Lerp(held, lips, k),
-                        Quaternion.Slerp(heldRot, Quaternion.LookRotation(outward, face * Vector3.up), k));
+                    var k = Ease(UMath.InverseLerp(0.35f, 0.9f, raise));
+                    _cigarette.SetPositionAndRotation(UMath.Lerp(held, lips, k),
+                        Quaternion.Slerp(heldRot, Quaternion.LookRotation(outward, face * UMath.Vector3Up), k));
                 }
                 else
                 {
@@ -209,7 +211,7 @@ namespace Smoker.Client
         }
 
         private Vector3 At(Quaternion body, Vector3 upForwardRight) =>
-            _head.position + Vector3.up * upForwardRight.x + body * new Vector3(upForwardRight.z, 0f, upForwardRight.y);
+            UMath.Add(UMath.Add(_head.position, UMath.Mul(UMath.Vector3Up, upForwardRight.x)), body * new Vector3 { x = upForwardRight.z, y = 0f, z = upForwardRight.y });
 
         private static float Ease(float u) => u * u * (3f - 2f * u);
 
@@ -287,10 +289,10 @@ namespace Smoker.Client
 
             // from the mouth as the head is turned (HeadFace, once PlaceHands has taken it), else the body's facing
             var face = _faceKnown ? _head.rotation * _faceFromHead
-                : Quaternion.LookRotation(_facing != null ? _facing.forward : _head.forward, Vector3.up);
-            var look = face * Vector3.forward;
-            _exhale.transform.SetPositionAndRotation(_head.position + face * new Vector3(0f, -MouthDown, MouthForward),
-                Quaternion.LookRotation(look + face * Vector3.down * BreathDip, face * Vector3.up));
+                : Quaternion.LookRotation(_facing != null ? _facing.forward : _head.forward, UMath.Vector3Up);
+            var look = face * UMath.Vector3Forward;
+            _exhale.transform.SetPositionAndRotation(UMath.Add(_head.position, face * new Vector3 { x = 0f, y = -MouthDown, z = MouthForward }),
+                Quaternion.LookRotation(UMath.Add(look, UMath.Mul(face * UMath.Vector3Down, BreathDip)), face * UMath.Vector3Up));
             _exhale.gameObject.SetActive(true);
             ExhaleLook.Apply(_exhale);
             _exhale.Emit(Random.Range(10, 15));

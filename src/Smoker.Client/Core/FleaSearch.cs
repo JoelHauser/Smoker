@@ -24,78 +24,44 @@ namespace Smoker.Client
             return t != null && t.Length >= 3 && Words.Any(w => w.StartsWith(t, StringComparison.OrdinalIgnoreCase));
         }
 
+        /// SPT 5 (EFT 1.3.5, IL2CPP): interop methods have no IL to look for string.IndexOf in. The predicate is found by the closure's
+        /// shape instead: a nested class of BrowseCategoriesPanel holding the panel and the typed text (a SearchQuery "query" on 1.3.5,
+        /// a string "value" on older builds), whose first bool(HandbookNode) lambda is the name match (4.1's method_1: Allowed,
+        /// Localized, IndexOf; the later one is FilteredNodes.ContainsKey).
         [HarmonyPatch]
         private static class PredicatePatch
         {
-            private static FieldInfo _value, _panel;
+            private static PropertyInfo _text, _panel;
 
             private static MethodBase TargetMethod()
             {
                 foreach (var nested in typeof(BrowseCategoriesPanel).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
                 {
-                    var value = nested.GetField("value", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                    var panel = nested.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                        .FirstOrDefault(f => f.FieldType == typeof(BrowseCategoriesPanel));
-                    if (value == null || value.FieldType != typeof(string) || panel == null)
+                    var props = nested.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    var text = props.FirstOrDefault(p => p.Name == "query" && p.PropertyType.Name == "SearchQuery")
+                               ?? props.FirstOrDefault(p => p.Name == "value" && p.PropertyType == typeof(string));
+                    var panel = props.FirstOrDefault(p => p.PropertyType == typeof(BrowseCategoriesPanel));
+                    if (text == null || panel == null)
                     {
                         continue;
                     }
 
-                    foreach (var m in nested.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    var match = nested.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                        .Where(m => m.ReturnType == typeof(bool) && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(HandbookNode)
+                                    && m.Name.Contains("_b__"))
+                        .OrderBy(m => int.TryParse(m.Name.Substring(m.Name.LastIndexOf("_b__", StringComparison.Ordinal) + 4), out var n) ? n : int.MaxValue)
+                        .FirstOrDefault();
+                    if (match == null)
                     {
-                        var ps = m.GetParameters();
-                        if (m.ReturnType != typeof(bool) || ps.Length != 1 || ps[0].ParameterType != typeof(HandbookNode) || !CallsIndexOf(m))
-                        {
-                            continue;
-                        }
-
-                        _value = value;
-                        _panel = panel;
-                        return m;
+                        continue;
                     }
+
+                    _text = text;
+                    _panel = panel;
+                    return match;
                 }
 
                 return null;
-            }
-
-            /// <summary>The method's IL calls string.IndexOf (call / callvirt tokens resolved; the class's other predicate doesn't).</summary>
-            private static bool CallsIndexOf(MethodInfo m)
-            {
-                try
-                {
-                    var il = m.GetMethodBody()?.GetILAsByteArray();
-                    if (il == null)
-                    {
-                        return false;
-                    }
-
-                    for (var i = 0; i + 4 < il.Length; i++)
-                    {
-                        if (il[i] != 0x28 && il[i] != 0x6F)           // call, callvirt
-                        {
-                            continue;
-                        }
-
-                        var token = BitConverter.ToInt32(il, i + 1);
-                        try
-                        {
-                            var called = m.Module.ResolveMethod(token);
-                            if (called != null && called.Name == nameof(string.IndexOf) && called.DeclaringType == typeof(string))
-                            {
-                                return true;
-                            }
-                        }
-                        catch (Exception)
-                        {
-                            // not a method token at this byte
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                }
-
-                return false;
             }
 
             private static bool Prepare(MethodBase original)
@@ -110,8 +76,20 @@ namespace Smoker.Client
                     return true;
                 }
 
-                SmokerPlugin.Log.LogWarning("Smoker: the flea search's name match was not found: \"cigs\" finds only packs named so");
+                SmokerPlugin.Logger.LogWarning("Smoker: the flea search's name match was not found: \"cigs\" finds only packs named so");
                 return false;
+            }
+
+            /// <summary>The typed text: SearchQuery._text on 1.3.5, the string itself before.</summary>
+            private static string Typed(object closure)
+            {
+                var v = _text.GetValue(closure);
+                if (v is string s)
+                {
+                    return s;
+                }
+
+                return v?.GetType().GetProperty("_text", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(v) as string;
             }
 
             [HarmonyPostfix]
@@ -124,12 +102,12 @@ namespace Smoker.Client
 
                 try
                 {
-                    if (!AsksForCigarettes(_value.GetValue(__instance) as string) || !Backend.PackIds.Contains(x.Data.Item.TemplateId.ToString()))
+                    if (!AsksForCigarettes(Typed(__instance)) || !Backend.PackIds.Contains(x.Data.Item.TemplateId.ToString()))
                     {
                         return;
                     }
 
-                    var panel = _panel.GetValue(__instance) as BrowseCategoriesPanel;
+                    var panel = (_panel.GetValue(__instance) as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<BrowseCategoriesPanel>();
                     __result = panel == null || panel.Allowed(x);
                 }
                 catch (Exception)
@@ -137,6 +115,5 @@ namespace Smoker.Client
                     // the game's own answer stands
                 }
             }
-        }
-    }
+        }    }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SPTushonka.Reflection.Il2Cpp;
 using Comfort.Common;
 using Diz.Jobs;
 using Diz.Resources;
@@ -39,7 +40,7 @@ namespace Smoker.Client
 
             if (!Singleton<ObjectsFactory>.Instantiated)
             {
-                SmokerPlugin.Log.LogWarning("Smoker: the game's object factory isn't up, the Crickent fallback model isn't loaded");
+                SmokerPlugin.Logger.LogWarning("Smoker: the game's object factory isn't up, the Crickent fallback model isn't loaded");
                 return;
             }
 
@@ -54,11 +55,11 @@ namespace Smoker.Client
                     _crickentMaterials = renderer.sharedMaterials;
                 }
 
-                SmokerPlugin.Log.LogInfo($"Smoker: Crickent lighter model {(renderer != null ? "loaded" : "not found")}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: Crickent lighter model {(renderer != null ? "loaded" : "not found")}");
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: could not load the Crickent lighter model: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: could not load the Crickent lighter model: {ex.Message}");
             }
             finally
             {
@@ -100,11 +101,11 @@ namespace Smoker.Client
                     }
                 }
 
-                SmokerPlugin.Log.LogInfo($"Smoker: ignition tools from the game's models: {(found.Count > 0 ? string.Join(", ", found) : "none found")}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: ignition tools from the game's models: {(found.Count > 0 ? string.Join(", ", found) : "none found")}");
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: could not load the tools' game models, they stay procedural: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: could not load the tools' game models, they stay procedural: {ex.Message}");
             }
             finally
             {
@@ -148,11 +149,11 @@ namespace Smoker.Client
                     }
                 }
 
-                SmokerPlugin.Log.LogInfo($"Smoker: pack materials for the hands: {string.Join(", ", PackMaterials.Keys)}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: pack materials for the hands: {string.Join(", ", PackMaterials.Keys)}");
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: could not load the packs' models, the pack in the hands is plain card: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: could not load the packs' models, the pack in the hands is plain card: {ex.Message}");
             }
             finally
             {
@@ -162,7 +163,18 @@ namespace Smoker.Client
 
         private static System.Threading.Tasks.Task Load(IEnumerable<string> bundles) =>
             Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local,
-                bundles.Select(b => new ResourceKey { path = b }).ToArray(), JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken);
+                Keys(bundles), JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken).AsManaged();
+
+        private static Il2CppSystem.Collections.Generic.ICollection<ResourceKey> Keys(IEnumerable<string> bundles)
+        {
+            var list = new Il2CppSystem.Collections.Generic.List<ResourceKey>();
+            foreach (var b in bundles)
+            {
+                list.Add(new ResourceKey { path = b });
+            }
+
+            return list.Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>();
+        }
 
         /// <summary>An item prefab's visible model: its most detailed mesh renderer, not a collider (layer 18 or so named).</summary>
         private static MeshRenderer Renderer(GameObject prefab) =>
@@ -179,7 +191,7 @@ namespace Smoker.Client
         public static void DressLighter(Transform lighter)
         {
             var model = Hierarchy.MeshChild(lighter, "Model");
-            model.localScale = Vector3.one * PropLayout.LighterScale;
+            model.localScale = UMath.Mul(UMath.Vector3One, PropLayout.LighterScale);
             if (PropKit.Opaque != null && CigaretteLook.DressLighter(model, PropKit.Opaque))
             {
                 return;

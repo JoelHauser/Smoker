@@ -38,7 +38,7 @@ namespace Smoker.Client
         private float _switchAskedAt;
         private bool _lipsKnown;
         private Vector3 _lipsInHead;                      // where the lips held it at the handoff (camera axes, true metres)
-        private Quaternion _lipsRotInHead = Quaternion.identity;   // and at what angle
+        private Quaternion _lipsRotInHead = UMath.QuaternionIdentity;   // and at what angle
 
         /// <summary>The light-up moves to the side of the mouth (armed from its start).</summary>
         private bool SideArmed => Armed && !_armedBySwitch;
@@ -68,7 +68,7 @@ namespace Smoker.Client
             {
                 _handoffPassed = true;          // (no light-up: its cancel paths and its burn budget don't apply)
                 _cigOut = true;
-                SmokerPlugin.Log.LogInfo($"Smoker: weapon down: the hands come up for the armed cigarette ({Resume.Seconds:0.0}s of it left, grip {Grip})");
+                SmokerPlugin.Logger.LogInfo($"Smoker: weapon down: the hands come up for the armed cigarette ({Resume.Seconds:0.0}s of it left, grip {Grip})");
             }
         }
 
@@ -100,7 +100,7 @@ namespace Smoker.Client
                 return "it's on its way out";
             }
 
-            var gun = Owner.LastEquippedWeaponOrKnifeItem as Weapon;
+            var gun = Owner.LastEquippedWeaponOrKnifeItem?.TryCast<Weapon>();
             if (gun == null || !Owner.IsItemCanBeEquipped(gun))
             {
                 return "no gun to bring up";
@@ -117,7 +117,7 @@ namespace Smoker.Client
             {
                 Armed = true;
                 _armedBySwitch = true;
-                SmokerPlugin.Log.LogInfo("Smoker: weapon up asked for in the light-up: armed from its handoff");
+                SmokerPlugin.Logger.LogInfo("Smoker: weapon up asked for in the light-up: armed from its handoff");
                 return null;
             }
 
@@ -129,7 +129,7 @@ namespace Smoker.Client
             _switchArmed = true;
             _switchAskedAt = Time.time;
             var how = HurryToDrag();
-            SmokerPlugin.Log.LogInfo($"Smoker: weapon up asked for while smoking: {how}");
+            SmokerPlugin.Logger.LogInfo($"Smoker: weapon up asked for while smoking: {how}");
             return null;
         }
 
@@ -161,7 +161,7 @@ namespace Smoker.Client
 
                 if (s.Drag)
                 {
-                    var at = Mathf.Repeat(state.normalizedTime, 1f) * total;
+                    var at = UMath.Repeat(state.normalizedTime, 1f) * total;
                     var into = s.End > s.Start ? (at - s.Start) / (s.End - s.Start) : 1f;
                     var lips = LipsFraction(s.Name, out var learned);
                     if (into >= lips - LipsEarly && into < 0.55f)
@@ -213,7 +213,7 @@ namespace Smoker.Client
 
             var s = _segments[_current];
             var total = _segments[_segments.Length - 1].End;
-            var into = s.End > s.Start ? (Mathf.Repeat(state.normalizedTime, 1f) * total - s.Start) / (s.End - s.Start) : -1f;
+            var into = s.End > s.Start ? (UMath.Repeat(state.normalizedTime, 1f) * total - s.Start) / (s.End - s.Start) : -1f;
             if (into > 0.02f && into < 0.9f)
             {
                 LipsAt[SmokeClipName + "/" + s.Name] = into;
@@ -223,13 +223,13 @@ namespace Smoker.Client
         private string JumpToLips(int drag, AnimatorStateInfo state, float total, string from, bool learned)
         {
             var s = _segments[drag];
-            var f = Mathf.Max(0f, LipsFraction(s.Name, out _) - LipsEarly);
+            var f = UMath.Max(0f, LipsFraction(s.Name, out _) - LipsEarly);
             _current = drag;
             _lastDrag = s.Name;
             _history.Add(s.Name);
             _prevIdle = false;
             _jumpedAt = Time.time;
-            _animator.CrossFade(UseState, SwitchBlend / Mathf.Max(state.length, 0.1f), HandsLayer, (s.Start + f * (s.End - s.Start)) / total);
+            _animator.CrossFade(UseState, SwitchBlend / UMath.Max(state.length, 0.1f), HandsLayer, (s.Start + f * (s.End - s.Start)) / total);
             return $"{from}: into {s.Name} at {f:0.00} (the lips {(learned ? "as measured" : "guessed")}) now";
         }
 
@@ -252,7 +252,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: changing over mid-smoke failed: {ex}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: changing over mid-smoke failed: {ex}");
                 _switchArmed = false;
                 if (ResumeWaiting)
                 {
@@ -285,7 +285,7 @@ namespace Smoker.Client
 
             var mouth = _lipsKnown ? _lipsInHead : (Vector3)ArmedSide.Mouth;
             var near = _lipsKnown && Time.time - _switchAskedAt < SwitchArmedLongest ? LipsNear : 0.03f;
-            if (Vector3.Distance(pos, mouth) > near)
+            if (UMath.Distance(pos, mouth) > near)
             {
                 return;
             }
@@ -299,7 +299,7 @@ namespace Smoker.Client
             _switchArmed = false;
             _armedBySwitch = true;
             Armed = true;
-            var seconds = Mathf.Max(6f, SecondsLeft() - (DiscardLeadClip - DiscardReleaseClip) / Mathf.Max(_speed, 0.1f));
+            var seconds = UMath.Max(6f, SecondsLeft() - (DiscardLeadClip - DiscardReleaseClip) / UMath.Max(_speed, 0.1f));
             if (!TakeOverArmed(med, seconds, AbortState, "weapon up mid-smoke: the cigarette stays in the lips, the weapon comes back"))
             {
                 Armed = false;
@@ -321,10 +321,10 @@ namespace Smoker.Client
             }
 
             var from = Resume.From;
-            if (from == null || !ReferenceEquals(ArmedSmoke.Current, from) || !from.HasCigarette)
+            if (from == null || !Il2CppHelpers.Same(ArmedSmoke.Current, from) || !from.HasCigarette)
             {
                 // (it fell meanwhile: a covered mouth, death) nothing to take: the hands go down again
-                SmokerPlugin.Log.LogInfo("Smoker: weapon down: the armed cigarette is gone, the hands go down");
+                SmokerPlugin.Logger.LogInfo("Smoker: weapon down: the armed cigarette is gone, the hands go down");
                 _resumeStep = 2;
                 SmokeSwitch.Done();
                 _released = true;
@@ -369,30 +369,30 @@ namespace Smoker.Client
                     // into the drag part-way up its reach, not from its start (Joel 2026-12-06: the switch down "a bit clunky": the hand
                     // took ~1 s to come for it): the blend from off-screen is the reach
                     var seg = _segments[drag];
-                    var into = Mathf.Max(0f, LipsFraction(seg.Name, out _) - ResumeReachLeft);
+                    var into = UMath.Max(0f, LipsFraction(seg.Name, out _) - ResumeReachLeft);
                     _jumpedAt = Time.time;
-                    _animator.CrossFade(UseState, ResumeBlend / Mathf.Max(state.length, 0.1f), HandsLayer, (seg.Start + into * (seg.End - seg.Start)) / total);
+                    _animator.CrossFade(UseState, ResumeBlend / UMath.Max(state.length, 0.1f), HandsLayer, (seg.Start + into * (seg.End - seg.Start)) / total);
                 }
                 else
                 {
                     _smokeEntered = false;      // (no table: the smoke picks its first segment as after a light-up)
-                    _animator.CrossFade(UseState, ResumeBlend / Mathf.Max(state.length, 0.1f), HandsLayer, 0f);
+                    _animator.CrossFade(UseState, ResumeBlend / UMath.Max(state.length, 0.1f), HandsLayer, 0f);
                 }
 
                 from.ToCentre();
                 _resumeNearest = float.MaxValue;
                 _resumeStep = 1;
                 _resumeAt = Time.time;
-                SmokerPlugin.Log.LogInfo($"Smoker: weapon down: into the smoke on {(drag >= 0 ? _segments[drag].Name : "its start")}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: weapon down: into the smoke on {(drag >= 0 ? _segments[drag].Name : "its start")}");
                 return;
             }
 
             var since = Time.time - _resumeAt;
-            var d = Vector3.Distance(TrueLength.DrawnPosition(Cigarette), from.LipsPosition);
-            from.PullToward(Cigarette, since > ResumeBlend * 0.5f ? Mathf.InverseLerp(PullFrom, 0.012f, d) : 0f);
+            var d = UMath.Distance(TrueLength.DrawnPosition(Cigarette), from.LipsPosition);
+            from.PullToward(Cigarette, since > ResumeBlend * 0.5f ? UMath.InverseLerp(PullFrom, 0.012f, d) : 0f);
             // (each drag holds it its own way: one that comes no nearer than 15 mm is taken at its nearest, once it starts to leave)
             var leaving = since > ResumeBlend && _resumeNearest < 0.04f && d > _resumeNearest + 0.003f;
-            _resumeNearest = since > ResumeBlend ? Mathf.Min(_resumeNearest, d) : float.MaxValue;
+            _resumeNearest = since > ResumeBlend ? UMath.Min(_resumeNearest, d) : float.MaxValue;
             if (!(since > ResumeBlend && d < 0.015f) && !leaving && since < ResumeLongest)
             {
                 return;
@@ -414,7 +414,7 @@ namespace Smoker.Client
             _lipsInHead = centrePos;
             _lipsRotInHead = centreRot;
             _lipsKnown = true;
-            SmokerPlugin.Log.LogInfo($"Smoker: weapon down: the hand took it {d * 1000f:0} mm from where the lips held it, {since:0.00}s after the hands came");
+            SmokerPlugin.Logger.LogInfo($"Smoker: weapon down: the hand took it {d * 1000f:0} mm from where the lips held it, {since:0.00}s after the hands came");
         }
 
         // the hands' cigarette just after it took the armed one's burn: drawn every frame? (Joel: "the cig briefly disappears")
@@ -445,7 +445,7 @@ namespace Smoker.Client
             if (Time.time >= _afterGiveUntil)
             {
                 _afterGiveUntil = 0f;
-                SmokerPlugin.Log.LogInfo($"Smoker: weapon down: the hand's cigarette went unseen {_afterGiveUnseen} of {_afterGiveFrames} frames in the 0.6 s after it took it" +
+                SmokerPlugin.Logger.LogInfo($"Smoker: weapon down: the hand's cigarette went unseen {_afterGiveUnseen} of {_afterGiveFrames} frames in the 0.6 s after it took it" +
                                          (_afterGivePaper == null ? " (no Paper found)" : ""));
             }
         }

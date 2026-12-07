@@ -26,7 +26,7 @@ namespace Smoker.Client
             string worstStep = null;
             var steps = 0;
 
-            yield return ClipLibrary.LoadAsync();
+            yield return SPTushonka.Reflection.Il2Cpp.Il2CppTaskExtensions.ToIl2Cpp(ClipLibrary.LoadAsync());     // a nested coroutine must be an IL2CPP enumerator
             if (!Step("the bundle's clips and props", ClipLibrary.Load, ref worst, ref worstStep, ref steps))
             {
                 yield break;
@@ -61,7 +61,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: warm-up: couldn't read your packs ({ex.Message}); the first cigarette makes its own look");
+                SmokerPlugin.Logger.LogWarning($"Smoker: warm-up: couldn't read your packs ({ex.Message}); the first cigarette makes its own look");
                 yield break;
             }
 
@@ -115,7 +115,7 @@ namespace Smoker.Client
                 }
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: warm-up done in {watch.Elapsed.TotalSeconds:0.0} s over {steps} steps (longest {worst:0.0} ms on one frame: {worstStep ?? "-"}): " +
+            SmokerPlugin.Logger.LogInfo($"Smoker: warm-up done in {watch.Elapsed.TotalSeconds:0.0} s over {steps} steps (longest {worst:0.0} ms on one frame: {worstStep ?? "-"}): " +
                                      $"{packs.Count} pack kind(s) x {CigaretteArt.WearVariants} wears{(GameFinish.HasDonor ? "" : ", the matchbox material never came: the game shader is made on the first cigarette")}");
         }
 
@@ -130,7 +130,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: warm-up step failed ({ex.Message}); the first cigarette makes it instead");
+                SmokerPlugin.Logger.LogWarning($"Smoker: warm-up step failed ({ex.Message}); the first cigarette makes it instead");
                 ok = false;
             }
 

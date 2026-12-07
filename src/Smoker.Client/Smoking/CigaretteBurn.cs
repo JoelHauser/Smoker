@@ -31,9 +31,9 @@ namespace Smoker.Client
         private float _breakAt;                 // ash (in AshLength) at which it drops off by itself if never tapped
         private int _ashVariant;
         private float _canoeMax, _canoe;        // uneven burn: the burn line tilts (deg) toward one side between drags
-        private Vector3 _canoeAxis = Vector3.right;
+        private Vector3 _canoeAxis = UMath.Vector3Right;
         private float _droopMax;                // a long ash bends toward the ground (deg at full length)
-        private Vector3 _down = Vector3.down;   // the ground's direction in the cigarette's frame, smoothed
+        private Vector3 _down = UMath.Vector3Down;   // the ground's direction in the cigarette's frame, smoothed
         private float _droop;
         private float _emberBase, _emberSeed, _emberU, _scorchU, _scorchV, _ashU, _ashTone;
         private readonly Quaternion _scorchRot, _emberRot, _ashRot;
@@ -46,7 +46,7 @@ namespace Smoker.Client
 
         /// <summary>The tip (the end of the ash, or the paper end before the light) in the cigarette's frame: where
         /// smoke starts. Off the axis when the ash droops.</summary>
-        public Vector3 TipLocal { get; private set; } = new Vector3(0f, 0f, PaperEnd);
+        public Vector3 TipLocal { get; private set; } = new Vector3 { x = 0f, y = 0f, z = PaperEnd };
         // Burnt by the end of the smoke: the burning end stays 1.2 cm clear of the fingers. Since the 2026-11-27 V grip
         // refit they hold it up to 3.4 cm from the filter end (the paper starts at 2.82 cm): 0.64 of the paper (was 0.85
         // with the fingers at 2.36 cm) leaves a 4.6 cm butt.
@@ -94,11 +94,11 @@ namespace Smoker.Client
                 }
             }
 
-            _paperScale = template.Find("Paper")?.localScale ?? Vector3.one;
-            _ashScale = template.Find("Ash")?.localScale ?? Vector3.one;
-            _scorchRot = template.Find("Scorch")?.localRotation ?? Quaternion.identity;
-            _emberRot = template.Find("Ember")?.localRotation ?? Quaternion.identity;
-            _ashRot = template.Find("Ash")?.localRotation ?? Quaternion.identity;
+            _paperScale = template.Find("Paper")?.localScale ?? UMath.Vector3One;
+            _ashScale = template.Find("Ash")?.localScale ?? UMath.Vector3One;
+            _scorchRot = template.Find("Scorch")?.localRotation ?? UMath.QuaternionIdentity;
+            _emberRot = template.Find("Ember")?.localRotation ?? UMath.QuaternionIdentity;
+            _ashRot = template.Find("Ash")?.localRotation ?? UMath.QuaternionIdentity;
             _emberRenderer = _ember != null ? _ember.GetComponent<Renderer>() : null;
             _ashRenderer = _ash != null ? _ash.GetComponent<Renderer>() : null;
             _scorchRenderer = _scorch != null ? _scorch.GetComponent<Renderer>() : null;
@@ -197,7 +197,7 @@ namespace Smoker.Client
             _canoeMax = Random.value < 0.35f ? Random.Range(0.5f, 1.5f) : Random.Range(2.5f, 5f);
             _canoe = 0f;
             var phi = Random.Range(0f, Mathf.PI * 2f);
-            _canoeAxis = new Vector3(Mathf.Cos(phi), Mathf.Sin(phi), 0f);
+            _canoeAxis = new Vector3 { x = UMath.Cos(phi), y = UMath.Sin(phi), z = 0f };
             _droopMax = Random.Range(2f, 7f);
             _droop = 0f;
             _emberBase = Random.Range(0.55f, 0.9f);
@@ -221,18 +221,18 @@ namespace Smoker.Client
                 var t = _cigarette.Find(part);
                 if (t != null)
                 {
-                    t.localScale = new Vector3(t.localScale.x, t.localScale.y * (part == "Band" ? 1f : squeeze), t.localScale.z);
+                    t.localScale = new Vector3 { x = t.localScale.x, y = t.localScale.y * (part == "Band" ? 1f : squeeze), z = t.localScale.z };
                 }
             }
 
-            var plain = golden ? Color.white : new Color(level, level * (1f - warm * 0.4f), level * (1f - warm), 1f);
+            var plain = golden ? UMath.ColorWhite : new Color { r = level, g = level * (1f - warm * 0.4f), b = level * (1f - warm), a = 1f };
             Tint("Paper", plain, _turn);
-            Tint("Filter", golden ? Color.white : new Color(level, level, level, 1f), _turn);
-            Tint("FilterStain", golden ? Color.white : new Color(level, level, level, 1f), 0f);
-            Tint("Tobacco", new Color(tobacco, tobacco, tobacco, 1f), 0f);
+            Tint("Filter", golden ? UMath.ColorWhite : new Color { r = level, g = level, b = level, a = 1f }, _turn);
+            Tint("FilterStain", golden ? UMath.ColorWhite : new Color { r = level, g = level, b = level, a = 1f }, 0f);
+            Tint("Tobacco", new Color { r = tobacco, g = tobacco, b = tobacco, a = 1f }, 0f);
             if (_tobacco != null)
             {
-                _tobacco.localRotation = Quaternion.AngleAxis(tip, Vector3.forward);
+                _tobacco.localRotation = Quaternion.AngleAxis(tip, UMath.Vector3Forward);
             }
 
             _burnSeed = (int)(seed % 9973u) * 3 + 101;
@@ -250,10 +250,10 @@ namespace Smoker.Client
             }
 
             _block.Clear();
-            var own = r.sharedMaterial != null && r.sharedMaterial.HasProperty(ColorId) ? r.sharedMaterial.GetColor(ColorId) : Color.white;
-            _block.SetColor(ColorId, own * colour);
-            _block.SetVector(MainTexSt, new Vector4(1f, 1f, turn, 0f));
-            _block.SetVector(BumpMapSt, new Vector4(1f, 1f, turn, 0f));
+            var own = r.sharedMaterial != null && r.sharedMaterial.HasProperty(ColorId) ? r.sharedMaterial.GetColor(ColorId) : UMath.ColorWhite;
+            _block.SetColor(ColorId, UMath.Mul(own, colour));
+            _block.SetVector(MainTexSt, new Vector4 { x = 1f, y = 1f, z = turn, w = 0f });
+            _block.SetVector(BumpMapSt, new Vector4 { x = 1f, y = 1f, z = turn, w = 0f });
             r.SetPropertyBlock(_block);
         }
 
@@ -272,20 +272,20 @@ namespace Smoker.Client
 
         private float _ashStub = -1f;           // ash left after a tap or a fall (units); -1: the fresh ash of the light
 
-        private float AshUnits => (_ashStub >= 0f ? _ashStub : _ashFresh) + _ashGrowth * Mathf.Max(0f, Burnt - _ashFrom);
+        private float AshUnits => (_ashStub >= 0f ? _ashStub : _ashFresh) + _ashGrowth * UMath.Max(0f, Burnt - _ashFrom);
 
         /// <summary>The most ash this cigarette's holder allows (units): the cupped grip turns the lit end into the hand, a long ash would
         /// go through the palm. Set by the owner; infinity: no limit.</summary>
         public float AshCap { get; set; } = float.PositiveInfinity;
 
         /// <summary>Where it falls off by itself if never tapped (units; 10-17 mm: longer would hang unsupported).</summary>
-        private float BreakLength() => Mathf.Min(AshCap, Random.Range(3.6f, 6.0f));
+        private float BreakLength() => UMath.Min(AshCap, Random.Range(3.6f, 6.0f));
 
         /// <summary>Ash in mm past the coal, now.</summary>
         public float AshMm => _everLit ? AshUnits * AshLength * 1000f : 0f;
 
         /// <summary>Enough has built up to be worth tapping off (a gesture's cue): most of the way to where it would fall.</summary>
-        public bool AshWantsTap => _everLit && Burnt - _ashFrom > 0.1f && AshUnits >= Mathf.Max(1.6f, Mathf.Min(AshCap, _breakAt) * 0.62f);
+        public bool AshWantsTap => _everLit && Burnt - _ashFrom > 0.1f && AshUnits >= UMath.Max(1.6f, UMath.Min(AshCap, _breakAt) * 0.62f);
 
         /// <summary>Debug: the parts' live sizes, to compare consecutive smokes.</summary>
         public string Describe() =>
@@ -310,19 +310,19 @@ namespace Smoker.Client
             {
                 // left alone the burn runs ahead on one side; a drag pulls the whole coal round and evens it out
                 _canoe = drawing
-                    ? Mathf.MoveTowards(_canoe, _canoeMax * 0.25f, dt * 2.5f)
-                    : Mathf.MoveTowards(_canoe, _canoeMax, dt * 0.35f);
+                    ? UMath.MoveTowards(_canoe, _canoeMax * 0.25f, dt * 2.5f)
+                    : UMath.MoveTowards(_canoe, _canoeMax, dt * 0.35f);
 
                 // a long ash bends toward the ground (the ground's direction smoothed, so turning the hand eases it round)
-                var down = _cigarette.InverseTransformDirection(Vector3.down);
+                var down = _cigarette.InverseTransformDirection(UMath.Vector3Down);
                 down.z = 0f;
-                if (down.sqrMagnitude > 1e-6f)
+                if (UMath.SqrMagnitude(down) > 1e-6f)
                 {
-                    _down = Vector3.Slerp(_down, down.normalized, 1f - Mathf.Exp(-dt * 3f));
+                    _down = Vector3.Slerp(_down, UMath.Normalized(down), 1f - UMath.Exp(-dt * 3f));
                 }
 
-                var bend = _droopMax * Mathf.SmoothStep(0f, 1f, (AshUnits - 1.2f) / 2.5f);
-                _droop = Mathf.MoveTowards(_droop, bend, dt * 4f);
+                var bend = _droopMax * UMath.SmoothStep(0f, 1f, (AshUnits - 1.2f) / 2.5f);
+                _droop = UMath.MoveTowards(_droop, bend, dt * 4f);
 
                 // now and then, just after a drag, a flake lets go of a longish ash (its own steady chance, not a timer)
                 if (_wasDrawing && !drawing && AshUnits > 2.5f && Random.value < 0.22f)
@@ -333,7 +333,7 @@ namespace Smoker.Client
                 _wasDrawing = drawing;
 
                 // never tapped: it drops off by itself once long enough (not mid-drag: the lips would be on it)
-                if (!drawing && Burnt - _ashFrom > 0.08f && AshUnits >= Mathf.Min(_breakAt, AshCap))
+                if (!drawing && Burnt - _ashFrom > 0.08f && AshUnits >= UMath.Min(_breakAt, AshCap))
                 {
                     FallingAsh.Drop(_ash, handVelocity);
                     NewAsh();
@@ -386,13 +386,13 @@ namespace Smoker.Client
             var end = PaperStart + paper;
             if (_paper != null)
             {
-                _paper.localPosition = new Vector3(0f, 0f, PaperStart + paper * 0.5f);
-                _paper.localScale = new Vector3(_paperScale.x, _paperScale.y, _paperScale.z * (1f - Burnt));
+                _paper.localPosition = new Vector3 { x = 0f, y = 0f, z = PaperStart + paper * 0.5f };
+                _paper.localScale = new Vector3 { x = _paperScale.x, y = _paperScale.y, z = _paperScale.z * (1f - Burnt) };
             }
 
             if (_tobacco != null)
             {
-                _tobacco.localPosition = new Vector3(0f, 0f, end);
+                _tobacco.localPosition = new Vector3 { x = 0f, y = 0f, z = end };
             }
 
             var ash = AshLength * AshUnits;
@@ -402,8 +402,8 @@ namespace Smoker.Client
             var canoe = Quaternion.AngleAxis(_everLit ? _canoe : 0f, _canoeAxis);
             // the ash bends along its length, its foot staying on the coal: the meshes carry that (the char's, the coal's and the
             // ash's are all in the paper end's frame)
-            var basePoint = new Vector3(0f, 0f, ashStart);
-            var bend = ash * Mathf.Sin(_droop * Mathf.Deg2Rad);
+            var basePoint = new Vector3 { x = 0f, y = 0f, z = ashStart };
+            var bend = ash * UMath.Sin(_droop * Mathf.Deg2Rad);
             if (_everLit)
             {
                 if (_tip == null)
@@ -414,7 +414,7 @@ namespace Smoker.Client
                 _tip.Set(Burnt, ash, bend, _down, _burnSeed, _shape);
             }
 
-            var at = new Vector3(0f, 0f, end);
+            var at = new Vector3 { x = 0f, y = 0f, z = end };
             if (_ash != null)
             {
                 _ash.localPosition = at;
@@ -434,7 +434,7 @@ namespace Smoker.Client
                 _ember.localRotation = canoe * _emberRot;
             }
 
-            TipLocal = _everLit ? at + canoe * (new Vector3(0f, 0f, FrontZ + ash + SmokeOffset) + _down * bend) : at;
+            TipLocal = _everLit ? UMath.Add(at, canoe * (UMath.Add(new Vector3 { x = 0f, y = 0f, z = FrontZ + ash + SmokeOffset }, UMath.Mul(_down, bend)))) : at;
             TipZ = TipLocal.z;
             if (_smokePoint != null)
             {
@@ -446,7 +446,7 @@ namespace Smoker.Client
                 _scorchRenderer.enabled = _everLit;
                 _scorchRenderer.GetPropertyBlock(_block);
                 // the char line's irregular edge creeps round as it burns, never jumping
-                _block.SetVector(MainTexSt, new Vector4(1f, 1f, _scorchU + Burnt * 0.3f, _scorchV));
+                _block.SetVector(MainTexSt, new Vector4 { x = 1f, y = 1f, z = _scorchU + Burnt * 0.3f, w = _scorchV });
                 _scorchRenderer.SetPropertyBlock(_block);
             }
 
@@ -455,9 +455,9 @@ namespace Smoker.Client
             if (_paperRenderer != null)
             {
                 _paperRenderer.GetPropertyBlock(_block);
-                _block.SetVector(MainTexSt, new Vector4(1f, 1f - Burnt, _turn, 0f));
+                _block.SetVector(MainTexSt, new Vector4 { x = 1f, y = 1f - Burnt, z = _turn, w = 0f });
                 // the golden paper's engraving is in its normal map: the game's shader may tile that on its own
-                _block.SetVector(BumpMapSt, new Vector4(1f, 1f - Burnt, _turn, 0f));
+                _block.SetVector(BumpMapSt, new Vector4 { x = 1f, y = 1f - Burnt, z = _turn, w = 0f });
                 _paperRenderer.SetPropertyBlock(_block);
             }
 
@@ -469,10 +469,10 @@ namespace Smoker.Client
                 _ashRenderer.enabled = _everLit;
                 _ashRenderer.GetPropertyBlock(_block);
                 // the cracks at the base of the ash glow through on a drag
-                _block.SetColor(EmissionId, Color.white * ((0.06f + 2.6f * glow) * brightness));
-                _block.SetColor(ColorId, new Color(_ashTone, _ashTone, _ashTone * 0.98f, 1f));
+                _block.SetColor(EmissionId, UMath.Mul(UMath.ColorWhite, ((0.06f + 2.6f * glow) * brightness)));
+                _block.SetColor(ColorId, new Color { r = _ashTone, g = _ashTone, b = _ashTone * 0.98f, a = 1f });
                 // (its map is laid at its real size from the coal up)
-                _block.SetVector(MainTexSt, new Vector4(1f, 1f, _ashU, 0f));
+                _block.SetVector(MainTexSt, new Vector4 { x = 1f, y = 1f, z = _ashU, w = 0f });
                 _ashRenderer.SetPropertyBlock(_block);
             }
 
@@ -483,10 +483,10 @@ namespace Smoker.Client
                 // while drawn on it flickers as the air pulls through, and its colour warms from red-orange to orange-
                 // yellow: a drag reads as the coal flaring, not a red lamp getting brighter
                 var flicker = 1f + 0.22f * glow * (Mathf.PerlinNoise(_emberSeed + 5f, t * 9f) - 0.5f);
-                var warm = new Color(1f, Mathf.Lerp(1f, 1.35f, glow), Mathf.Lerp(1f, 1.6f, glow), 1f);
+                var warm = new Color { r = 1f, g = UMath.Lerp(1f, 1.35f, glow), b = UMath.Lerp(1f, 1.6f, glow), a = 1f };
                 _emberRenderer.GetPropertyBlock(_block);
-                _block.SetColor(EmissionId, warm * (EmberResponse.Emission(_emberBase, glow, brightness) * breathe * flicker));
-                _block.SetVector(MainTexSt, new Vector4(1f, 1f, _emberU + Burnt * 0.6f, 0f));
+                _block.SetColor(EmissionId, UMath.Mul(warm, (EmberResponse.Emission(_emberBase, glow, brightness) * breathe * flicker)));
+                _block.SetVector(MainTexSt, new Vector4 { x = 1f, y = 1f, z = _emberU + Burnt * 0.6f, w = 0f });
                 _emberRenderer.SetPropertyBlock(_block);
             }
         }

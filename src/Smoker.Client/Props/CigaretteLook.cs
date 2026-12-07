@@ -1,4 +1,5 @@
-﻿using System;
+using SPTushonka.Reflection.Il2Cpp;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -24,17 +25,24 @@ namespace Smoker.Client
             }
 
             var img = make();
-            t = new Texture2D(img.Width, img.Height, TextureFormat.RGBA32, true, linear)
+            t = (new Texture2D(img.Width, img.Height, TextureFormat.RGBA32, true, linear)
             {
                 name = "smoker_" + name,
                 wrapModeU = TextureWrapMode.Repeat,
                 wrapModeV = wrapV ? TextureWrapMode.Repeat : TextureWrapMode.Clamp,
                 filterMode = FilterMode.Trilinear,
                 anisoLevel = 4,
-            };
+            }).KeepLoaded();
             // level 0 only (LoadRawTextureData wants the whole mip chain for a mipmapped texture and threw); Apply
             // builds the smaller levels
-            t.SetPixelData(img.Rgba, 0);
+            // SPT 5: SetPixelData has no native function in this game build (SetPixelDataImplSpan_Injected); SetPixels32 does
+            var px = new Color32[img.Width * img.Height];
+            for (int i = 0, b = 0; i < px.Length; i++, b += 4)
+            {
+                px[i] = new Color32 { r = img.Rgba[b], g = img.Rgba[b + 1], b = img.Rgba[b + 2], a = img.Rgba[b + 3] };
+            }
+
+            t.SetPixels32(px, 0);
             t.Apply(true, true);
             UnityEngine.Object.DontDestroyOnLoad(t);
             Textures[name] = t;
@@ -49,18 +57,18 @@ namespace Smoker.Client
             var uv = new List<Vector2>(m.Count);
             for (var i = 0; i < m.Count; i++)
             {
-                v.Add(new Vector3(m.Vertices[i * 3], m.Vertices[i * 3 + 1], m.Vertices[i * 3 + 2]));
-                n.Add(new Vector3(m.Normals[i * 3], m.Normals[i * 3 + 1], m.Normals[i * 3 + 2]));
-                uv.Add(new Vector2(m.Uvs[i * 2], m.Uvs[i * 2 + 1]));
+                v.Add(new Vector3 { x = m.Vertices[i * 3], y = m.Vertices[i * 3 + 1], z = m.Vertices[i * 3 + 2] });
+                n.Add(new Vector3 { x = m.Normals[i * 3], y = m.Normals[i * 3 + 1], z = m.Normals[i * 3 + 2] });
+                uv.Add(new Vector2 { x = m.Uvs[i * 2], y = m.Uvs[i * 2 + 1] });
             }
 
-            mesh.SetVertices(v);
-            mesh.SetNormals(n);
-            mesh.SetUVs(0, uv);
+            mesh.vertices = v.ToArray();
+            mesh.normals = n.ToArray();
+            mesh.uv = uv.ToArray();
             mesh.subMeshCount = m.Submeshes.Count;
             for (var s = 0; s < m.Submeshes.Count; s++)
             {
-                mesh.SetTriangles(m.Submeshes[s], s, true);
+                mesh.SetTriangles(m.Submeshes[s].ToArray(), s, true);
             }
 
             mesh.RecalculateBounds();
@@ -72,7 +80,7 @@ namespace Smoker.Client
         internal static Material Clone(Material from, string name, Texture2D main, Color color, float gloss, float metallic = 0f,
                                       Texture2D emission = null, Color? emissionColor = null)
         {
-            var m = new Material(from) { name = "smoker_" + name };
+            var m = (new Material(from) { name = "smoker_" + name }).KeepLoaded();
             if (m.HasProperty("_MainTex"))
             {
                 m.SetTexture("_MainTex", main);
@@ -96,7 +104,7 @@ namespace Smoker.Client
             if (emission != null && m.HasProperty("_EmissionMap"))
             {
                 m.SetTexture("_EmissionMap", emission);
-                m.SetColor("_EmissionColor", emissionColor ?? Color.black);
+                m.SetColor("_EmissionColor", emissionColor ?? UMath.ColorBlack);
                 m.EnableKeyword("_EMISSION");
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             }
@@ -112,7 +120,7 @@ namespace Smoker.Client
             var spec = PropLayout.CigaretteParts.First(p => p.Name == part);
             var t = new GameObject(part).transform;
             t.SetParent(root, false);
-            t.localPosition = new Vector3(0f, 0f, spec.Centre);
+            t.localPosition = new Vector3 { x = 0f, y = 0f, z = spec.Centre };
             t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = t.gameObject.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
@@ -141,33 +149,33 @@ namespace Smoker.Client
                 var root = copy.transform;
                 root.localRotation = PropLayout.CigaretteRotation;
                 var r = PropLayout.Radius;
-                PaperMaterial = Clone(opaque, "paper", Tex("paper", CigaretteArt.Paper), Color.white, 0.14f);
+                PaperMaterial = Clone(opaque, "paper", Tex("paper", CigaretteArt.Paper), UMath.ColorWhite, 0.14f);
                 AddPart(root, "Paper", ToMesh(CigaretteArt.Cylinder(r, PropLayout.PaperLength), "paper"), PaperMaterial);
                 AddPart(root, "Filter", ToMesh(CigaretteArt.Cylinder(r, Length("Filter")), "filter"),
-                    Clone(opaque, "filter", Tex("filter", CigaretteArt.Filter), Color.white, 0.18f));
+                    Clone(opaque, "filter", Tex("filter", CigaretteArt.Filter), UMath.ColorWhite, 0.18f));
                 AddPart(root, "FilterStain", ToMesh(CigaretteArt.Cylinder(r, Length("FilterStain"), true, false, new[] { 0.75f, 0f, 0.25f, 1f }, 0.75f), "filter_end"),
-                    Clone(opaque, "filter_end", Tex("filter_end", CigaretteArt.FilterEnd), Color.white, 0.16f));
+                    Clone(opaque, "filter_end", Tex("filter_end", CigaretteArt.FilterEnd), UMath.ColorWhite, 0.16f));
                 // the band takes its colour per brand (ToolLook.ApplyBrand); plain paper until then
                 AddPart(root, "Band", ToMesh(CigaretteArt.Cylinder(r + 0.00002f, Length("Band")), "band"), PaperMaterial);
                 AddPart(root, "Scorch", ToMesh(CigaretteArt.Cylinder(r + 0.000005f, Length("Scorch")), "scorch"),
-                    GameFinish.StandardScorch = Clone(opaque, "scorch", Tex("scorch", CigaretteArt.Scorch), Color.white, 0.06f));
+                    GameFinish.StandardScorch = Clone(opaque, "scorch", Tex("scorch", CigaretteArt.Scorch), UMath.ColorWhite, 0.06f));
                 AddPart(root, "Ash", ToMesh(CigaretteArt.AshColumn(), "ash"),
-                    Clone(glowing, "ash", Tex("ash", CigaretteArt.Ash), Color.white, 0.03f, 0f, Tex("ash_glow", CigaretteArt.AshGlow),
-                        new Color(0.05f, 0.05f, 0.05f)));
+                    Clone(glowing, "ash", Tex("ash", CigaretteArt.Ash), UMath.ColorWhite, 0.03f, 0f, Tex("ash_glow", CigaretteArt.AshGlow),
+                        new Color { r = 0.05f, g = 0.05f, b = 0.05f, a = 1f }));
                 AddPart(root, "Ember", ToMesh(CigaretteArt.EmberRing(), "ember"),
-                    Clone(glowing, "ember", Tex("ember", CigaretteArt.Ember), Color.white, 0.05f, 0f, Tex("ember_glow", CigaretteArt.EmberGlow),
-                        new Color(0.8f, 0.8f, 0.8f)));
+                    Clone(glowing, "ember", Tex("ember", CigaretteArt.Ember), UMath.ColorWhite, 0.05f, 0f, Tex("ember_glow", CigaretteArt.EmberGlow),
+                        new Color { r = 0.8f, g = 0.8f, b = 0.8f, a = 1f }));
 
                 var smoke = new GameObject(PropLayout.SmokePoint).transform;
                 smoke.SetParent(root, false);
-                smoke.localPosition = new Vector3(0f, 0f, PropLayout.SmokeZ);
+                smoke.localPosition = new Vector3 { x = 0f, y = 0f, z = PropLayout.SmokeZ };
 
                 var tobacco = new GameObject("Tobacco");
                 tobacco.transform.SetParent(root, false);
-                tobacco.transform.localPosition = new Vector3(0f, 0f, PropLayout.PaperEnd);
+                tobacco.transform.localPosition = new Vector3 { x = 0f, y = 0f, z = PropLayout.PaperEnd };
                 tobacco.AddComponent<MeshFilter>().sharedMesh = ToMesh(CigaretteArt.Disc(r - 0.00005f), "tobacco");
                 var tr = tobacco.AddComponent<MeshRenderer>();
-                TobaccoMaterial = Clone(opaque, "tobacco", Tex("tobacco", CigaretteArt.Tobacco), Color.white, 0.02f);
+                TobaccoMaterial = Clone(opaque, "tobacco", Tex("tobacco", CigaretteArt.Tobacco), UMath.ColorWhite, 0.02f);
                 tr.sharedMaterial = TobaccoMaterial;
                 tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 InWorldLight(tr);
@@ -201,25 +209,25 @@ namespace Smoker.Client
                     var wheelMesh = ToMesh(CigaretteArt.LighterWheel(), "lighter_wheel");
                     var materials = new[]
                     {
-                        Clone(opaque, "lighter_body", Tex("plastic", CigaretteArt.Plastic, true), new Color(0.62f, 0.07f, 0.05f), 0.72f),
-                        Clone(opaque, "lighter_hood", Tex("hood", CigaretteArt.Hood, true), new Color(0.92f, 0.92f, 0.94f), 0.78f, 1f),
-                        Clone(opaque, "lighter_lever", Tex("plastic", CigaretteArt.Plastic, true), new Color(0.11f, 0.11f, 0.12f), 0.45f),
+                        Clone(opaque, "lighter_body", Tex("plastic", CigaretteArt.Plastic, true), new Color { r = 0.62f, g = 0.07f, b = 0.05f, a = 1f }, 0.72f),
+                        Clone(opaque, "lighter_hood", Tex("hood", CigaretteArt.Hood, true), new Color { r = 0.92f, g = 0.92f, b = 0.94f, a = 1f }, 0.78f, 1f),
+                        Clone(opaque, "lighter_lever", Tex("plastic", CigaretteArt.Plastic, true), new Color { r = 0.11f, g = 0.11f, b = 0.12f, a = 1f }, 0.45f),
                     };
-                    var wheelMaterial = Clone(opaque, "lighter_wheel", Tex("wheel", CigaretteArt.Wheel, true), new Color(0.8f, 0.8f, 0.82f), 0.5f, 0.9f);
+                    var wheelMaterial = Clone(opaque, "lighter_wheel", Tex("wheel", CigaretteArt.Wheel, true), new Color { r = 0.8f, g = 0.8f, b = 0.82f, a = 1f }, 0.5f, 0.9f);
                     (_lighterBody, _lighterWheel, _lighterMaterials, _wheelMaterial) = (body, wheelMesh, materials, wheelMaterial);
                 }
 
                 model.GetComponent<MeshFilter>().sharedMesh = _lighterBody;
                 model.GetComponent<MeshRenderer>().sharedMaterials = _lighterMaterials;
                 var wheel = Hierarchy.MeshChild(model, "Wheel");
-                wheel.localPosition = new Vector3(CigaretteArt.WheelCentre[0], CigaretteArt.WheelCentre[1], CigaretteArt.WheelCentre[2]);
+                wheel.localPosition = new Vector3 { x = CigaretteArt.WheelCentre[0], y = CigaretteArt.WheelCentre[1], z = CigaretteArt.WheelCentre[2] };
                 wheel.GetComponent<MeshFilter>().sharedMesh = _lighterWheel;
                 wheel.GetComponent<MeshRenderer>().sharedMaterial = _wheelMaterial;
                 return true;
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: could not build the detailed lighter, using the Crickent model: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: could not build the detailed lighter, using the Crickent model: {ex.Message}");
                 return false;
             }
         }
@@ -235,10 +243,10 @@ namespace Smoker.Client
         {
             if (_smoke == null && template != null)
             {
-                _smoke = new Material(template) { name = "smoker_tip_smoke", mainTexture = Tex("smoke", CigaretteArt.Smoke) };
+                _smoke = (new Material(template) { name = "smoker_tip_smoke", mainTexture = Tex("smoke", CigaretteArt.Smoke) }).KeepLoaded();
                 if (_smoke.HasProperty("_TintColor"))
                 {
-                    _smoke.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+                    _smoke.SetColor("_TintColor", new Color { r = 0.5f, g = 0.5f, b = 0.5f, a = 0.5f });
                 }
 
                 UnityEngine.Object.DontDestroyOnLoad(_smoke);
@@ -255,10 +263,10 @@ namespace Smoker.Client
             {
                 var sheet = Tex("puff_sheet", CigaretteArt.PuffSheet);
                 sheet.wrapModeU = TextureWrapMode.Clamp;         // a sheet of tiles: never wrap into the next one
-                _puff = new Material(template) { name = "smoker_exhale_puff", mainTexture = sheet };
+                _puff = (new Material(template) { name = "smoker_exhale_puff", mainTexture = sheet }).KeepLoaded();
                 if (_puff.HasProperty("_TintColor"))
                 {
-                    _puff.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+                    _puff.SetColor("_TintColor", new Color { r = 0.5f, g = 0.5f, b = 0.5f, a = 0.5f });
                 }
 
                 UnityEngine.Object.DontDestroyOnLoad(_puff);
@@ -273,7 +281,7 @@ namespace Smoker.Client
             if (_flame == null && template != null)
             {
                 var additive = Find("Legacy Shaders/Particles/Additive", null);
-                _flame = new Material(template) { name = "smoker_flame", mainTexture = Tex("flame", CigaretteArt.Flame) };
+                _flame = (new Material(template) { name = "smoker_flame", mainTexture = Tex("flame", CigaretteArt.Flame) }).KeepLoaded();
                 if (additive != null)
                 {
                     _flame.shader = additive;
@@ -282,12 +290,12 @@ namespace Smoker.Client
                 if (_flame.HasProperty("_TintColor"))
                 {
                     // neutral: the additive shader doubles colour and tint, so 0.5 leaves FlameFx's vertex colours as they are
-                    _flame.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+                    _flame.SetColor("_TintColor", new Color { r = 0.5f, g = 0.5f, b = 0.5f, a = 0.5f });
                 }
 
                 _flame.renderQueue = 3100;
                 UnityEngine.Object.DontDestroyOnLoad(_flame);
-                SmokerPlugin.Log.LogInfo($"Smoker: flame drawn with {_flame.shader.name}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: flame drawn with {_flame.shader.name}");
             }
 
             return _flame;
@@ -297,10 +305,10 @@ namespace Smoker.Client
         {
             if (_spark == null && template != null)
             {
-                _spark = new Material(FlameMaterial(template)) { name = "smoker_spark", mainTexture = Tex("spark", CigaretteArt.Spark) };
+                _spark = (new Material(FlameMaterial(template)) { name = "smoker_spark", mainTexture = Tex("spark", CigaretteArt.Spark) }).KeepLoaded();
                 if (_spark.HasProperty("_TintColor"))
                 {
-                    _spark.SetColor("_TintColor", new Color(1f, 0.85f, 0.6f, 0.5f));
+                    _spark.SetColor("_TintColor", new Color { r = 1f, g = 0.85f, b = 0.6f, a = 0.5f });
                 }
 
                 UnityEngine.Object.DontDestroyOnLoad(_spark);

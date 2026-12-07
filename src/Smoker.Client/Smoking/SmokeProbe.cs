@@ -47,12 +47,12 @@ namespace Smoker.Client
                 {
                     foreach (var line in Report(at))
                     {
-                        SmokerPlugin.Log.LogInfo("Smoker: " + line);
+                        SmokerPlugin.Logger.LogInfo("Smoker: " + line);
                     }
                 }
                 catch (Exception ex)
                 {
-                    SmokerPlugin.Log.LogWarning($"Smoker: diagnostics stopped: {ex.Message}");
+                    SmokerPlugin.Logger.LogWarning($"Smoker: diagnostics stopped: {ex.Message}");
                     yield break;
                 }
             }
@@ -86,7 +86,7 @@ namespace Smoker.Client
             }
         }
 
-        private static string Cm(Transform a, Transform b) => a != null && b != null ? $"{Vector3.Distance(a.position, b.position) * 100f:0.0}cm" : "n/a";
+        private static string Cm(Transform a, Transform b) => a != null && b != null ? $"{UMath.Distance(a.position, b.position) * 100f:0.0}cm" : "n/a";
 
         private static string Shown(Transform t) => t != null && t.gameObject.activeInHierarchy ? "shown" : "hidden";
 
@@ -97,15 +97,15 @@ namespace Smoker.Client
         private string ViewAxis(Camera view) =>
             $"camera transform +Z is {(_smoke.Head != null ? Vector3.Angle(_smoke.Head.forward, view.transform.forward) : -1f):0.0}deg off the view direction";
 
-        private Vector3 Tip => _cigarette.TransformPoint(new Vector3(0f, 0f, PropLayout.TipZ));
+        private Vector3 Tip => _cigarette.TransformPoint(new Vector3 { x = 0f, y = 0f, z = PropLayout.TipZ });
 
         private string LightUp(Camera view)
         {
             var flame = _smoke.Flame;
-            var top = flame.TransformPoint(new Vector3(0f, 0f, 0.019f));
+            var top = flame.TransformPoint(new Vector3 { x = 0f, y = 0f, z = 0.019f });
             var tipView = view.WorldToViewportPoint(Tip);
-            return $"light-up: flame {(flame.gameObject.activeInHierarchy ? "on" : "off")}, flame root {Vector3.Distance(flame.position, Tip) * 100f:0.0}cm " +
-                   $"and flame top {Vector3.Distance(top, Tip) * 100f:0.0}cm from the tip; tip on screen ({tipView.x:0.00}, {tipView.y:0.00}); flame " +
+            return $"light-up: flame {(flame.gameObject.activeInHierarchy ? "on" : "off")}, flame root {UMath.Distance(flame.position, Tip) * 100f:0.0}cm " +
+                   $"and flame top {UMath.Distance(top, Tip) * 100f:0.0}cm from the tip; tip on screen ({tipView.x:0.00}, {tipView.y:0.00}); flame " +
                    $"{Vector3.Angle(flame.forward, _smoke.transform.TransformVector(SmokeEvents.BodyUp)):0}deg off body-up";
         }
 
@@ -125,15 +125,15 @@ namespace Smoker.Client
 
             var alpha = mesh.colors.Length > 0 ? mesh.colors.Max(c => c.a) : -1f;
             var bounds = renderer.bounds;
-            var centre = view.WorldToViewportPoint(bounds.center);
+            var centre = view.WorldToViewportPoint(UMath.Center(bounds));
             var material = renderer.sharedMaterial;
             var drawnWith = material != null
                 ? $"{material.name} / {material.shader.name} queue {material.renderQueue} tex {(material.mainTexture != null ? material.mainTexture.name : "none")}"
                 : "none";
             return $"flame ribbon: renderer {(renderer.enabled ? "on" : "off")}, object {(ribbon.gameObject.activeInHierarchy ? "active" : "inactive")}, " +
                    $"visible {renderer.isVisible}, layer {ribbon.gameObject.layer} (camera mask has it: {(view.cullingMask & (1 << ribbon.gameObject.layer)) != 0}); " +
-                   $"{mesh.vertexCount} verts, bounds {bounds.size.x * 100f:0.00}x{bounds.size.y * 100f:0.00}x{bounds.size.z * 100f:0.00}cm, centre " +
-                   $"{Vector3.Distance(bounds.center, Tip) * 100f:0.0}cm from the tip on screen ({centre.x:0.00}, {centre.y:0.00}, {centre.z:0.00}); " +
+                   $"{mesh.vertexCount} verts, bounds {UMath.Size(bounds).x * 100f:0.00}x{UMath.Size(bounds).y * 100f:0.00}x{UMath.Size(bounds).z * 100f:0.00}cm, centre " +
+                   $"{UMath.Distance(UMath.Center(bounds), Tip) * 100f:0.0}cm from the tip on screen ({centre.x:0.00}, {centre.y:0.00}, {centre.z:0.00}); " +
                    $"max vertex alpha {alpha:0.00}; flame lossy scale {flame.lossyScale}; material {drawnWith}";
         }
 
@@ -152,7 +152,7 @@ namespace Smoker.Client
 
             var head = _smoke.Head;
             return $"on screen: cigarette {At(_cigarette)}, lighter {At(_lighter)}, right hand {At(RightPalm)}, left hand {At(LeftPalm)}; " +
-                   $"FOV {view.fieldOfView:0}, camera {(head != null ? head.InverseTransformPoint(view.transform.position) * 100f : Vector3.zero):F1}cm from Cam";
+                   $"FOV {view.fieldOfView:0}, camera {(head != null ? UMath.Mul(head.InverseTransformPoint(view.transform.position), 100f) : UMath.Vector3Zero):F1}cm from Cam";
         }
 
         private string Placement(Animator animator)
@@ -161,7 +161,7 @@ namespace Smoker.Client
             var scale = animator.transform.lossyScale;
             return $"real-hand placement moved the cigarette {Cm(_cigarette, _cigarette.parent)} and the lighter {Cm(_lighter, _lighter.parent)}; " +
                    $"hands turned off their markers: right {Off(RightPalm, _rightMarker):0.0}deg, left {Off(LeftPalm, _leftMarker):0.0}deg; " +
-                   $"view squash {scale.z / Mathf.Max(0.0001f, scale.x):0.00}";
+                   $"view squash {scale.z / UMath.Max(0.0001f, scale.x):0.00}";
         }
 
         /// <summary>The game squashes the ribcage and the hands prefab along their own local Z by RibcageScaleCurrent (1 at FOV
@@ -185,8 +185,8 @@ namespace Smoker.Client
             var clips = animator.GetCurrentAnimatorClipInfo(hands);
             return $"layers {string.Join(", ", layers)}; hands layer playing {(clips.Length > 0 ? clips[0].clip.name : "nothing")} at " +
                    $"{animator.GetCurrentAnimatorStateInfo(hands).normalizedTime:0.00}{(animator.IsInTransition(hands) ? " (blending)" : "")}; " +
-                   $"lighter in the left marker's frame {_leftMarker.InverseTransformPoint(_lighter.position) * 100f:F1}cm (grip: (-10.5, -4.0, 3.5)), " +
-                   $"cigarette in the right marker's frame {_rightMarker.InverseTransformPoint(_cigarette.position) * 100f:F1}cm";
+                   $"lighter in the left marker's frame {UMath.Mul(_leftMarker.InverseTransformPoint(_lighter.position), 100f):F1}cm (grip: (-10.5, -4.0, 3.5)), " +
+                   $"cigarette in the right marker's frame {UMath.Mul(_rightMarker.InverseTransformPoint(_cigarette.position), 100f):F1}cm";
         }
     }
 }

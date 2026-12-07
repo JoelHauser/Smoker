@@ -1,4 +1,6 @@
 using BepInEx;
+using SPTushonka.Reflection.Il2Cpp;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -36,12 +38,18 @@ namespace Smoker.Client
     internal enum PackShadingTest { Normal, PlainWalls, FlatNormals, NoProbes, WallsOnly }
 
     [BepInPlugin(Guid, "Smoker", Version)]
-    public sealed class SmokerPlugin : BaseUnityPlugin
+    public sealed class SmokerPlugin : BasePlugin
     {
-        public const string Guid = "com.smoker.client";
-        public const string Version = "0.2.1";
+        /// <summary>Set when the plugin could not start: its runner then does nothing.</summary>
+        internal static bool Disabled;
 
-        internal static ManualLogSource Log;
+        /// <summary>The loaded plugin, for its runner to call into.</summary>
+        internal static SmokerPlugin Instance;
+
+        public const string Guid = "com.smoker.client";
+        public const string Version = "0.3.0";
+
+        internal static ManualLogSource Logger;
         internal static ConfigEntry<bool> ShowSmokeInfo;
         internal static ConfigEntry<bool> LookDown;
         internal static ConfigEntry<bool> DebugLog;
@@ -79,9 +87,14 @@ namespace Smoker.Client
         internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
         internal static ConfigEntry<float> ArmedLooks, ArmedAngle;
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
+            Logger = Log;
+
+            // IL2CPP: BasePlugin is not a MonoBehaviour, so Unity callbacks run on an injected component.
+            Il2CppInjection.RegisterAll(typeof(SmokerPlugin).Assembly, Log);
+            Instance = this;
+            AddComponent<SmokerPluginRunner>();
             ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack.");
             SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", DefaultSmokeSeconds,
                 new ConfigDescription("How long one cigarette burns once it is lit (taking it from the pack, a golden one's reveal and the " +
@@ -94,7 +107,7 @@ namespace Smoker.Client
                 new ConfigurationManagerAttributes { Browsable = false }));
             if (version.Value < 2)
             {
-                if (Mathf.Abs(SmokeSeconds.Value - 30f) < 0.001f)
+                if (UMath.Abs(SmokeSeconds.Value - 30f) < 0.001f)
                 {
                     SmokeSeconds.Value = DefaultSmokeSeconds;
                     Logger.LogInfo($"Smoker: smoke duration moved from the old default (30 s) to {DefaultSmokeSeconds:0} s");
@@ -237,14 +250,16 @@ namespace Smoker.Client
 
             Backend.LoadConfig();
 
+            EngineCheck.Run();
+            EnergyDrainIcon.Register();
             var harmony = new Harmony(Guid);
             PatchEach(harmony);
             HandsSetup.Patch(harmony);
             LighterRule.Patch(harmony);
             PackArt.Patch(harmony);
 
-            gameObject.AddComponent<RaidTracker>();
-            Log.LogInfo($"Smoker {Version} loaded");
+            AddComponent<RaidTracker>();
+            Logger.LogInfo($"Smoker {Version} loaded");
         }
 
         /// <summary>PatchAll, one class at a time: Harmony's PatchAll stops at the first patch that fails, and everything after it
@@ -262,21 +277,33 @@ namespace Smoker.Client
                 catch (System.Exception ex)
                 {
                     failed++;
-                    Log.LogError($"Smoker: patch {type.Name} failed, skipped (the rest go on): {ex.InnerException?.Message ?? ex.Message}");
+                    Logger.LogError($"Smoker: patch {type.Name} failed, skipped (the rest go on): {ex.InnerException?.Message ?? ex.Message}");
                 }
             }
 
             if (failed > 0)
             {
-                Log.LogError($"Smoker: {failed} patch class(es) failed: see above");
+                Logger.LogError($"Smoker: {failed} patch class(es) failed: see above");
             }
         }
 
-        private void OnDestroy()
+        internal void PluginOnDestroy()
         {
             ArmedSmoke.EndAll();
             SmokeAudio.Silence();
             EnergyDrainIcon.Unload();
+        }
+    }
+
+    /// <summary>Runs the plugin's Unity callbacks (BasePlugin itself is not a MonoBehaviour on IL2CPP).</summary>
+    public class SmokerPluginRunner : UnityEngine.MonoBehaviour
+    {
+        public SmokerPluginRunner(System.IntPtr pointer) : base(pointer) { }
+
+        private void OnDestroy()
+        {
+            if (SmokerPlugin.Disabled || SmokerPlugin.Instance == null) return;
+            SmokerPlugin.Instance.PluginOnDestroy();
         }
     }
 }

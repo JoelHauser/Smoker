@@ -25,7 +25,7 @@ namespace Smoker.Client
 
         private readonly Vector3 _half;                    // the box's half sizes (its own axes)
         private readonly float _perInertia;
-        private Vector3 _normal = Vector3.up;
+        private Vector3 _normal = UMath.Vector3Up;
         private float _left, _since, _quiet;
         private bool _contact;
 
@@ -33,28 +33,28 @@ namespace Smoker.Client
         {
             Centre = centre;
             Rotation = rotation;
-            _half = new Vector3(Mathf.Max(halfSize.x, 0.004f), Mathf.Max(halfSize.y, 0.004f), Mathf.Max(halfSize.z, 0.004f));
+            _half = new Vector3 { x = UMath.Max(halfSize.x, 0.004f), y = UMath.Max(halfSize.y, 0.004f), z = UMath.Max(halfSize.z, 0.004f) };
             // one inertia for every axis (a box's, averaged): per unit of mass
             var a = 4f * (_half.x * _half.x + _half.y * _half.y + _half.z * _half.z) * 2f / 3f / 12f;
-            _perInertia = 1f / Mathf.Max(a, 1e-6f);
+            _perInertia = 1f / UMath.Max(a, 1e-6f);
             Velocity = Limit(velocity, MostSpeed);
-            Spin = Limit(spinDegrees, MostSpin) * Mathf.Deg2Rad;
+            Spin = UMath.Mul(Limit(spinDegrees, MostSpin), Mathf.Deg2Rad);
         }
 
         private static Vector3 Limit(Vector3 v, float most)
         {
             if (float.IsNaN(v.x + v.y + v.z) || float.IsInfinity(v.x + v.y + v.z))
             {
-                return Vector3.zero;
+                return UMath.Vector3Zero;
             }
 
-            var m = v.magnitude;
-            return m > most ? v * (most / m) : v;
+            var m = UMath.Magnitude(v);
+            return m > most ? UMath.Mul(v, (most / m)) : v;
         }
 
         public void Advance(float dt, CigaretteFlight.ICast world)
         {
-            _left += Mathf.Min(dt, 0.1f);
+            _left += UMath.Min(dt, 0.1f);
             while (_left >= Step && !Resting)
             {
                 _left -= Step;
@@ -64,27 +64,27 @@ namespace Smoker.Client
 
         public void Drawn(out Vector3 centre, out Quaternion rotation)
         {
-            centre = Resting || _contact ? Centre : Centre + Velocity * _left;
+            centre = Resting || _contact ? Centre : UMath.Add(Centre, UMath.Mul(Velocity, _left));
             rotation = Resting || _contact ? Rotation : CigaretteFlight.Turned(Rotation, Spin, _left);
         }
 
         /// <summary>Its smallest half size: how far the middle stays off what it lies on, at the least.</summary>
-        private float Thin => Mathf.Min(_half.x, Mathf.Min(_half.y, _half.z));
+        private float Thin => UMath.Min(_half.x, UMath.Min(_half.y, _half.z));
 
         private void One(float h, CigaretteFlight.ICast world)
         {
-            var speed = Velocity.magnitude;
-            Velocity += Vector3.down * (Gravity * h);
-            Velocity *= Mathf.Max(0f, 1f - Drag * speed * h);
-            Spin *= Mathf.Max(0f, 1f - SpinDrag * h);
-            var to = Centre + Velocity * h;
+            var speed = UMath.Magnitude(Velocity);
+            Velocity = UMath.Add(Velocity, UMath.Mul(UMath.Vector3Down, (Gravity * h)));
+            Velocity = UMath.Mul(Velocity, UMath.Max(0f, 1f - Drag * speed * h));
+            Spin = UMath.Mul(Spin, UMath.Max(0f, 1f - SpinDrag * h));
+            var to = UMath.Add(Centre, UMath.Mul(Velocity, h));
             _contact = false;
-            var ahead = to - Centre;
-            var far = ahead.magnitude;
-            if (far > 1e-6f && world.Line(Centre, to + ahead * (Thin / far), out var p, out var n) && Vector3.Dot(ahead, n) < 0f)
+            var ahead = UMath.Sub(to, Centre);
+            var far = UMath.Magnitude(ahead);
+            if (far > 1e-6f && world.Line(Centre, UMath.Add(to, UMath.Mul(ahead, (Thin / far))), out var p, out var n) && UMath.Dot(ahead, n) < 0f)
             {
-                to = p + n * Thin;
-                Hit(Vector3.zero, n);
+                to = UMath.Add(p, UMath.Mul(n, Thin));
+                Hit(UMath.Vector3Zero, n);
             }
 
             Centre = to;
@@ -92,11 +92,11 @@ namespace Smoker.Client
 
             // the four corners lowest toward what it last touched (or the ground)
             var touching = 0;
-            var down = -_normal;
+            var down = UMath.Neg(_normal);
             for (var i = 0; i < 8; i++)
             {
-                var arm = Rotation * new Vector3((i & 1) == 0 ? -_half.x : _half.x, (i & 2) == 0 ? -_half.y : _half.y, (i & 4) == 0 ? -_half.z : _half.z);
-                if (Vector3.Dot(arm, down) < 0f)
+                var arm = Rotation * new Vector3 { x = (i & 1) == 0 ? -_half.x : _half.x, y = (i & 2) == 0 ? -_half.y : _half.y, z = (i & 4) == 0 ? -_half.z : _half.z };
+                if (UMath.Dot(arm, down) < 0f)
                 {
                     continue;
                 }
@@ -107,7 +107,7 @@ namespace Smoker.Client
             if (_contact)
             {
                 Touched = true;
-                Spin *= Mathf.Max(0f, 1f - GroundDrag * h);
+                Spin = UMath.Mul(Spin, UMath.Max(0f, 1f - GroundDrag * h));
             }
 
             if (!Touched)
@@ -116,41 +116,41 @@ namespace Smoker.Client
             }
 
             _since += h;
-            _quiet = touching >= 3 && Velocity.magnitude < 0.08f && Spin.magnitude < 1.2f ? _quiet + h : 0f;
+            _quiet = touching >= 3 && UMath.Magnitude(Velocity) < 0.08f && UMath.Magnitude(Spin) < 1.2f ? _quiet + h : 0f;
             if (_quiet > 0.15f || _contact && _since > MostSettle)
             {
                 Resting = true;
-                Velocity = Spin = Vector3.zero;
+                Velocity = Spin = UMath.Vector3Zero;
             }
         }
 
         private bool Corner(Vector3 arm, CigaretteFlight.ICast world)
         {
-            if (world.Line(Centre, Centre + arm, out var p, out var n) && Vector3.Dot(arm, n) < 0f)
+            if (world.Line(Centre, UMath.Add(Centre, arm), out var p, out var n) && UMath.Dot(arm, n) < 0f)
             {
-                var deep = Vector3.Dot(p - (Centre + arm), n);
+                var deep = UMath.Dot(UMath.Sub(p, (UMath.Add(Centre, arm))), n);
                 if (deep > 0f)
                 {
-                    Centre += n * deep;
+                    Centre = UMath.Add(Centre, UMath.Mul(n, deep));
                     Hit(arm, n);
                     return true;
                 }
             }
 
-            var at = Centre + arm;
-            if (!world.Line(at + _normal * Probe, at - _normal * 0.0008f, out var q, out var m) || Vector3.Dot(m, _normal) < 0.3f)
+            var at = UMath.Add(Centre, arm);
+            if (!world.Line(UMath.Add(at, UMath.Mul(_normal, Probe)), UMath.Sub(at, UMath.Mul(_normal, 0.0008f)), out var q, out var m) || UMath.Dot(m, _normal) < 0.3f)
             {
-                if (Vector3.Dot(_normal, Vector3.up) >= 0.9f ||
-                    !world.Line(at + Vector3.up * Probe, at - Vector3.up * 0.0008f, out q, out m) || m.y < 0.3f)
+                if (UMath.Dot(_normal, UMath.Vector3Up) >= 0.9f ||
+                    !world.Line(UMath.Add(at, UMath.Mul(UMath.Vector3Up, Probe)), UMath.Sub(at, UMath.Mul(UMath.Vector3Up, 0.0008f)), out q, out m) || m.y < 0.3f)
                 {
                     return false;
                 }
             }
 
-            var into = Vector3.Dot(q - at, m);
+            var into = UMath.Dot(UMath.Sub(q, at), m);
             if (into > 0f)
             {
-                Centre += m * into;
+                Centre = UMath.Add(Centre, UMath.Mul(m, into));
             }
 
             Hit(arm, m);
@@ -161,31 +161,31 @@ namespace Smoker.Client
         {
             _contact = true;
             _normal = n;
-            var v = Velocity + Vector3.Cross(Spin, arm);
-            var into = Vector3.Dot(v, n);
+            var v = UMath.Add(Velocity, UMath.Cross(Spin, arm));
+            var into = UMath.Dot(v, n);
             if (into >= 0f)
             {
                 return;
             }
 
             var j = -(into < -0.4f ? 1f + Bounce : 1f) * into / Give(arm, n);
-            Push(arm, n * j);
-            v = Velocity + Vector3.Cross(Spin, arm);
-            var slide = v - n * Vector3.Dot(v, n);
-            var s = slide.magnitude;
+            Push(arm, UMath.Mul(n, j));
+            v = UMath.Add(Velocity, UMath.Cross(Spin, arm));
+            var slide = UMath.Sub(v, UMath.Mul(n, UMath.Dot(v, n)));
+            var s = UMath.Magnitude(slide);
             if (s > 1e-4f)
             {
-                var t = slide / s;
-                Push(arm, t * -Mathf.Min(s / Give(arm, t), Friction * j));
+                var t = UMath.Div(slide, s);
+                Push(arm, UMath.Mul(t, -UMath.Min(s / Give(arm, t), Friction * j)));
             }
         }
 
-        private float Give(Vector3 arm, Vector3 d) => 1f + Vector3.Dot(Vector3.Cross(Vector3.Cross(arm, d) * _perInertia, arm), d);
+        private float Give(Vector3 arm, Vector3 d) => 1f + UMath.Dot(UMath.Cross(UMath.Mul(UMath.Cross(arm, d), _perInertia), arm), d);
 
         private void Push(Vector3 arm, Vector3 impulse)
         {
-            Velocity += impulse;
-            Spin += Vector3.Cross(arm, impulse) * _perInertia;
+            Velocity = UMath.Add(Velocity, impulse);
+            Spin = UMath.Add(Spin, UMath.Mul(UMath.Cross(arm, impulse), _perInertia));
         }
     }
 }

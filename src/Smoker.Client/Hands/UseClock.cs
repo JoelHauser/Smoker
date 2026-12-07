@@ -21,7 +21,7 @@ namespace Smoker.Client
             var effects = health.Effects;
             for (var i = 0; i < effects.Count; i++)
             {
-                if (effects[i] is ActiveHealthController.MedEffect use && ReferenceEquals(use.MedItem, item))
+                if (effects[i]?.TryCast<ActiveHealthController.MedEffect>() is ActiveHealthController.MedEffect use && Il2CppHelpers.Same(use.MedItem, item))
                 {
                     return use;
                 }
@@ -41,7 +41,7 @@ namespace Smoker.Client
             var effects = health.Effects;
             for (var i = 0; i < effects.Count; i++)
             {
-                if (!(effects[i] is ActiveHealthController.MedEffect use) || !ReferenceEquals(use.MedItem, item))
+                if (!(effects[i]?.TryCast<ActiveHealthController.MedEffect>() is ActiveHealthController.MedEffect use) || !Il2CppHelpers.Same(use.MedItem, item))
                 {
                     continue;
                 }

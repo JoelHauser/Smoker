@@ -76,7 +76,7 @@ namespace Smoker.Client
                     }
                 }
 
-                SmokerPlugin.Log.LogInfo($"Smoker: start setup took {total:0.0} ms ({sb}ms each); {_what ?? "?"}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: start setup took {total:0.0} ms ({sb}ms each); {_what ?? "?"}");
             }
 
             _until = Time.frameCount + 120;
@@ -102,7 +102,7 @@ namespace Smoker.Client
                 _until = -1;
                 if (On)
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: the 2 s after the start setup: worst frame {_worst * 1000f:0.0} ms, {_worstFrame} frames in");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: the 2 s after the start setup: worst frame {_worst * 1000f:0.0} ms, {_worstFrame} frames in");
                 }
             }
         }

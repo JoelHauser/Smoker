@@ -30,7 +30,7 @@ namespace Smoker.Client
                 return;
             }
 
-            var share = Mathf.Clamp01(view.FarAimPlane);
+            var share = UMath.Clamp01(view.FarAimPlane);
             var authored = container.CameraAnimatedFP.localRotation * container.CameraAnimatedTP.localRotation;
             var shown = Quaternion.Lerp(Rest, authored, share);
             _written = authored * Quaternion.Inverse(shown) * current;
@@ -38,7 +38,7 @@ namespace Smoker.Client
             if (!_logged && Quaternion.Angle(authored, shown) > 5f)
             {
                 _logged = true;
-                SmokerPlugin.Log.LogInfo($"Smoker: added {Quaternion.Angle(authored, shown):0}deg of the clip's camera turn that the game " +
+                SmokerPlugin.Logger.LogInfo($"Smoker: added {Quaternion.Angle(authored, shown):0}deg of the clip's camera turn that the game " +
                                          $"left out (Head Bobbing {share:0.00})");
             }
         }

@@ -18,6 +18,8 @@ namespace Smoker.Client
     /// onBeforeRender at the mouth as rendered. Smoke close to the eye fades. Tinted by the light around it.</summary>
     internal sealed class ExhaleFx : MonoBehaviour
     {
+        public ExhaleFx(System.IntPtr pointer) : base(pointer) { }
+
         private ParticleSystem _bodies, _wisps;
         private BreathCloud _cloud;
         private Transform _head;
@@ -48,14 +50,7 @@ namespace Smoker.Client
             fx._isBody = i => !cloud.IsWisp(i);
             fx._bodies = SmokeDraw.System(go.transform, "Billows", BreathCloud.Capacity, puff, false, 0f, 0.3f);
             // one of the sheet's shapes per billow, kept for its life (frame from the particle's random seed)
-            var sheet = fx._bodies.textureSheetAnimation;
-            sheet.enabled = true;
-            sheet.numTilesX = CigaretteArt.PuffTiles;
-            sheet.numTilesY = CigaretteArt.PuffTiles;
-            sheet.animation = ParticleSystemAnimationType.WholeSheet;
-            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
-            sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, CigaretteArt.PuffTiles * CigaretteArt.PuffTiles - 0.01f);
-            sheet.cycleCount = 1;
+            ParticleModules.RandomTile(fx._bodies, CigaretteArt.PuffTiles, CigaretteArt.PuffTiles);
             var wisp = CigaretteLook.SmokeMaterial(template ?? puff);
             fx._wisps = wisp != null ? SmokeDraw.System(go.transform, "Wisps", BreathCloud.Capacity, wisp, true, 0.06f, 0.2f) : null;
             go.SetActive(true);
@@ -69,13 +64,13 @@ namespace Smoker.Client
             _head = head;
             _mouth = mouth;
             _cloud?.Breathe(strength);
-            SmokeAudio.Play(SmokeSound.Exhale, head, true, Mathf.Lerp(0.45f, 1f, strength), strength < 0.5f ? 0.3f : strength < 0.8f ? 0.65f : -1f, mouth);
+            SmokeAudio.Play(SmokeSound.Exhale, head, true, UMath.Lerp(0.45f, 1f, strength), strength < 0.5f ? 0.3f : strength < 0.8f ? 0.65f : -1f, mouth);
             if (head != null)
             {
                 _tint = _light.Tint(head.TransformPoint(mouth));
                 if (SmokerPlugin.DebugLog.Value)
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: exhale {strength:0.00}, {_light.Describe()}");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: exhale {strength:0.00}, {_light.Describe()}");
                 }
             }
         }
@@ -105,7 +100,7 @@ namespace Smoker.Client
             catch (System.Exception ex)
             {
                 // cosmetic: log once and stop rather than throw every frame
-                SmokerPlugin.Log.LogWarning($"Smoker: exhale stopped: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: exhale stopped: {ex.Message}");
                 _cloud = null;
             }
         }
@@ -143,7 +138,7 @@ namespace Smoker.Client
                 var pos = _head.position;
                 if (_hasHead)
                 {
-                    _headVelocity = Vector3.Lerp(_headVelocity, (pos - _lastHead) / dt, 0.5f);
+                    _headVelocity = UMath.Lerp(_headVelocity, UMath.Div((UMath.Sub(pos, _lastHead)), dt), 0.5f);
                 }
 
                 _lastHead = pos;
@@ -153,7 +148,7 @@ namespace Smoker.Client
                     return;
                 }
 
-                mouth = SmokeDraw.ToV3(_head.TransformPoint(_mouth + new Vector3(0f, 0f, 0.02f)));
+                mouth = SmokeDraw.ToV3(_head.TransformPoint(UMath.Add(_mouth, new Vector3 { x = 0f, y = 0f, z = 0.02f })));
                 // out and a little down, as a breath leaves the lips; it rises back as it slows
                 forward = SmokeDraw.ToV3(Quaternion.AngleAxis(10f, _head.right) * _head.forward);
                 right = SmokeDraw.ToV3(_head.right);
@@ -169,7 +164,7 @@ namespace Smoker.Client
                 _cloud.FadeNear(SmokeDraw.ToV3(_camera.transform.position));
             }
 
-            var lit = SmokeDraw.BreathAlbedo * _tint;
+            var lit = UMath.Mul(SmokeDraw.BreathAlbedo, _tint);
             var alpha = _light.Alpha;
             SmokeDraw.Upload(_bodies, _cloud, ref _bodyOut, lit, alpha, _isBody);
             _drawn = _cloud.Count > 0;

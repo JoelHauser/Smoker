@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -75,7 +76,7 @@ namespace Smoker.Client
             catch (Exception ex)
             {
                 _failed = true;
-                SmokerPlugin.Log.LogWarning($"Smoker: cigarettes keep the Standard shader: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: cigarettes keep the Standard shader: {ex.Message}");
             }
         }
 
@@ -90,7 +91,7 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: the pack's inside keeps the Standard shader: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the pack's inside keeps the Standard shader: {ex.Message}");
                 return null;
             }
         }
@@ -107,7 +108,7 @@ namespace Smoker.Client
                 return null;
             }
 
-            if (!ReferenceEquals(m, _donor))
+            if (!Il2CppHelpers.Same(m, _donor))
             {
                 // a new raid's matchbox: the last one's clones went with its bundles
                 foreach (var old in Made.Values)
@@ -120,7 +121,7 @@ namespace Smoker.Client
 
                 Made.Clear();
                 _donor = m;
-                SmokerPlugin.Log.LogInfo($"Smoker: cigarettes in the game's shader ({m.shader.name}, from the matchbox)");
+                SmokerPlugin.Logger.LogInfo($"Smoker: cigarettes in the game's shader ({m.shader.name}, from the matchbox)");
             }
 
             return m;
@@ -138,16 +139,16 @@ namespace Smoker.Client
             }
 
             var gloss = Alpha(from.GetFloat("_Glossiness"), from.HasProperty("_Metallic") ? from.GetFloat("_Metallic") : 0f);
-            var m = new Material(donor) { name = from.name + "_game" };
-            m.SetTexture("_MainTex", WithGloss(from.GetTexture("_MainTex") as Texture2D, gloss, worn ? part : null, wear));
+            var m = (new Material(donor) { name = from.name + "_game" }).KeepLoaded();
+            m.SetTexture("_MainTex", WithGloss(from.GetTexture("_MainTex")?.TryCast<Texture2D>(), gloss, worn ? part : null, wear));
             m.SetTextureScale("_MainTex", from.GetTextureScale("_MainTex"));
             m.SetTextureOffset("_MainTex", from.GetTextureOffset("_MainTex"));
             m.SetTexture("_BumpMap", part == "Paper" ? WearNormal(wear, false) : part == "Filter" || part == "FilterStain" ? WearNormal(wear, true) : ToolLook.FlatNormal);
-            m.SetTextureScale("_BumpMap", Vector2.one);
-            m.SetTextureOffset("_BumpMap", Vector2.zero);
+            m.SetTextureScale("_BumpMap", UMath.Vector2One);
+            m.SetTextureOffset("_BumpMap", UMath.Vector2Zero);
             if (m.HasProperty("_Color"))
             {
-                m.SetColor("_Color", from.HasProperty("_Color") ? from.GetColor("_Color") : Color.white);
+                m.SetColor("_Color", from.HasProperty("_Color") ? from.GetColor("_Color") : UMath.ColorWhite);
             }
 
             UnityEngine.Object.DontDestroyOnLoad(m);
@@ -169,7 +170,7 @@ namespace Smoker.Client
                 throw new InvalidOperationException("a cigarette part has no colour map");
             }
 
-            var key = (map, Mathf.RoundToInt(gloss * 255f), worn, worn != null ? wear : -1);
+            var key = (map, UMath.RoundToInt(gloss * 255f), worn, worn != null ? wear : -1);
             if (Glossed.TryGetValue(key, out var known) && known != null)
             {
                 return known;
@@ -182,14 +183,14 @@ namespace Smoker.Client
             {
                 Graphics.Blit(map, rt);
                 RenderTexture.active = rt;
-                copy = new Texture2D(map.width, map.height, TextureFormat.RGBA32, true, false)
+                copy = (new Texture2D(map.width, map.height, TextureFormat.RGBA32, true, false)
                 {
                     name = map.name + "_gloss",
                     wrapModeU = map.wrapModeU,
                     wrapModeV = map.wrapModeV,
                     filterMode = map.filterMode,
                     anisoLevel = map.anisoLevel,
-                };
+                }).KeepLoaded();
                 copy.ReadPixels(new Rect(0f, 0f, map.width, map.height), 0, 0, false);
             }
             finally
@@ -203,7 +204,9 @@ namespace Smoker.Client
             for (var i = 0; i < pixels.Length; i++)
             {
                 // never shinier than the matchbox's own shiniest (0.47)
-                pixels[i].a = painted ? Math.Min(pixels[i].a, (byte)120) : (byte)key.Item2;
+                var px = pixels[i];
+                px.a = painted ? Math.Min(px.a, (byte)120) : (byte)key.Item2;
+                pixels[i] = px;
             }
 
             if (worn != null)
@@ -218,7 +221,7 @@ namespace Smoker.Client
                 CigaretteArt.LayWear(bytes, copy.width, copy.height, CigaretteArt.Wear(wear, worn != "Paper"), worn == "FilterStain" ? 0.75f : 1f);
                 for (var i = 0; i < pixels.Length; i++)
                 {
-                    pixels[i] = new Color32(bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], pixels[i].a);
+                    pixels[i] = new Color32 { r = bytes[i * 4], g = bytes[i * 4 + 1], b = bytes[i * 4 + 2], a = pixels[i].a };
                 }
             }
 

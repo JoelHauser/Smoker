@@ -1,6 +1,6 @@
 using System;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using UnityEngine;
 
@@ -55,17 +55,17 @@ namespace Smoker.Client
             _looked = true;
             try
             {
-                if (!Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null)
+                if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(Guid, out var info) || info.Instance == null)
                 {
                     return;
                 }
 
                 var plugin = info.Instance.GetType();
-                _instance = AccessTools.Field(plugin, "StanceControllerInstance");
+                _instance = Il2CppFields.Field(plugin, "StanceControllerInstance");
                 var getter = _instance != null ? AccessTools.PropertyGetter(_instance.FieldType, "CurrentStanceType") : null;
                 if (_instance == null || !_instance.IsStatic || getter == null || !getter.ReturnType.IsEnum)
                 {
-                    SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul {info.Metadata.Version} isn't the version known: armed gestures go by the game's own state only");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: Stance Overhaul {info.Metadata.Version} isn't the version known: armed gestures go by the game's own state only");
                     return;
                 }
 
@@ -78,9 +78,9 @@ namespace Smoker.Client
                 // weights say what the player has asked for and what is seen. Optional: without them, the active stance alone.)
                 try
                 {
-                    var handler = AccessTools.Field(_instance.FieldType, "_inputHandler");
-                    var state = AccessTools.Field(_instance.FieldType, "_stanceState");
-                    var chosen = handler != null ? AccessTools.Field(handler.FieldType, "_chosen") : null;
+                    var handler = Il2CppFields.Field(_instance.FieldType, "_inputHandler");
+                    var state = Il2CppFields.Field(_instance.FieldType, "_stanceState");
+                    var chosen = handler != null ? Il2CppFields.Field(handler.FieldType, "_chosen") : null;
                     var type = chosen != null ? AccessTools.PropertyGetter(chosen.FieldType, "StanceType") : null;
                     var weight = state != null ? AccessTools.Method(state.FieldType, "GetPoseWeight") : null;
                     if (handler != null && chosen != null && type != null)
@@ -109,16 +109,16 @@ namespace Smoker.Client
                 {
                     _chosen = null;
                     _weights = null;
-                    SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul's chosen stance can't be read ({ex.Message}): its active stance only");
+                    SmokerPlugin.Logger.LogInfo($"Smoker: Stance Overhaul's chosen stance can't be read ({ex.Message}): its active stance only");
                 }
 
-                SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul {info.Metadata.Version} found: armed gestures follow its stances" +
+                SmokerPlugin.Logger.LogInfo($"Smoker: Stance Overhaul {info.Metadata.Version} found: armed gestures follow its stances" +
                                          $"{(_chosen != null && _weights != null ? " (active, chosen and shown)" : " (active only)")}");
             }
             catch (Exception ex)
             {
                 _failed = true;
-                SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul can't be read ({ex.Message}): armed gestures go by the game's own state only");
+                SmokerPlugin.Logger.LogInfo($"Smoker: Stance Overhaul can't be read ({ex.Message}): armed gestures go by the game's own state only");
             }
         }
 
@@ -173,7 +173,7 @@ namespace Smoker.Client
                 _failed = true;
                 _now = _wanted = "None";
                 _patrolW = _shortW = 0f;
-                SmokerPlugin.Log.LogInfo($"Smoker: Stance Overhaul stopped answering ({ex.Message})");
+                SmokerPlugin.Logger.LogInfo($"Smoker: Stance Overhaul stopped answering ({ex.Message})");
             }
         }
 

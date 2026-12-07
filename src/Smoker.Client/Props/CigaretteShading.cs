@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -29,7 +30,7 @@ namespace Smoker.Client
         public static void Tick(Transform cigarette, Material standard)
         {
             var want = SmokerPlugin.CigaretteShadingChoice.Value;
-            if (cigarette == null || want == _as && ReferenceEquals(cigarette, _on))
+            if (cigarette == null || want == _as && Il2CppHelpers.Same(cigarette, _on))
             {
                 return;
             }
@@ -70,7 +71,7 @@ namespace Smoker.Client
                         r.SetPropertyBlock(null);
                         break;
                     default:
-                        var m = k.Own = new Material(want == CigaretteShadingTest.StandardShader && standard != null ? standard : r.sharedMaterial);
+                        var m = k.Own = (new Material(want == CigaretteShadingTest.StandardShader && standard != null ? standard : r.sharedMaterial)).KeepLoaded();
                         if (want == CigaretteShadingTest.StandardShader && r.sharedMaterial.HasProperty("_MainTex"))
                         {
                             m.mainTexture = r.sharedMaterial.mainTexture;
@@ -85,7 +86,7 @@ namespace Smoker.Client
                         {
                             if (want == CigaretteShadingTest.NoShine && m.HasProperty(p))
                             {
-                                m.SetColor(p, Color.black);
+                                m.SetColor(p, UMath.ColorBlack);
                             }
                         }
 
@@ -94,7 +95,7 @@ namespace Smoker.Client
                 }
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: cigarette shading test {want} on {cigarette.name}, {Parts.Count} parts");
+            SmokerPlugin.Logger.LogInfo($"Smoker: cigarette shading test {want} on {cigarette.name}, {Parts.Count} parts");
         }
 
         public static void Restore()
@@ -103,7 +104,7 @@ namespace Smoker.Client
             {
                 if (k.Part != null)
                 {
-                    if (k.Own != null && ReferenceEquals(k.Part.sharedMaterial, k.Own))
+                    if (k.Own != null && Il2CppHelpers.Same(k.Part.sharedMaterial, k.Own))
                     {
                         k.Part.sharedMaterial = k.Material;         // (a smoke since has dressed it again: that stays)
                     }
