@@ -40,6 +40,11 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## RELEASE PLAN (Joel, 2026-12-07): the final release is 1.0.0, after Joel finishes ALL the custom cigarette models; they ship
+packaged with the mod (pack.py --variants EXPORT_DIR ...). Not before. Still to settle then: which F12 "Temporary" debug captures ship,
+and no real brand names in what ships (his rule for the page and notes). Steps at release: version 0.2.1 -> 1.0.0 (Directory.Build.props,
+SmokerMetadata), clean build + patchcheck + tests, pack with the variant exports, short release notes, GitHub release on his word.
+
 ## CLEANUP PASS (2026-12-07, after client 37): f4a0564 (code) + f4028c3 (release/docs), PUSHED to smoker main, INSTALLED 2026-12-07 (client 2051d2cd + server 28ab985d, bundle 8a72fd76 unchanged), UNRUN. Rollback (client 37 + its
 server): .work/pass22/installed-client37
 Built client = client 37 minus dead code, plus: DoorReach one extendable timer per player, PreviewSmoke leaves Active on destroy, raid end
