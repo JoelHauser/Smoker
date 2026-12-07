@@ -167,6 +167,9 @@ namespace Smoker.Client
             EnergyDrain.Clear();
             SmokeStart.Reset();
             SmokeAudio.Silence();
+            PendingUse.Cancel();
+            PackRefund.Forget();
+            ClipLibrary.TakeRoll(null);         // (forgets the pack the last hands setup rolled for)
         }
 
         /// <summary>An effect on your player ended: a pack's use that ran its course (not cancelled) is a cigarette smoked.</summary>

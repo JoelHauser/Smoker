@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Comfort.Common;
 using EFT;
-using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using RootMotion.FinalIK;
@@ -1353,9 +1352,6 @@ namespace Smoker.Client
         /// <summary>A cigarette still in the lips or a hand (not yet thrown away).</summary>
         public bool HasCigarette => _cig != null && !_discarded;
 
-        /// <summary>Put out by the player, on its way out.</summary>
-        public bool Cancelled => _cancelled;
-
         /// <summary>Only a burnt-out butt is left in the lips and no hand has it.</summary>
         public bool CanMakeWay => _discardDue && _phase == ArmedPhase.None;
 
@@ -1859,12 +1855,6 @@ namespace Smoker.Client
         private bool _lowerWanted;                     // asked while the left hand was out: that gesture is cut short, done once it is back
         private bool _lowering;                        // the pack's use is under way: no gestures, it stays in the lips till the hands take it
         private float _loweringAt;
-
-        /// <summary>Going to smoke the rest with the weapon down (or waiting to).</summary>
-        public bool Lowering => _lowering || _lowerWanted;
-
-        /// <summary>Where the cigarette is drawn (world): the ordinary smoke's hand takes it there.</summary>
-        public Vector3 CigarettePosition => _cig != null ? _cig.position : Vector3.zero;
 
         /// <summary>Where the lips hold it this frame (world), before any pull toward the hand.</summary>
         public Vector3 LipsPosition => _cig != null ? _lipsWorld : Vector3.zero;

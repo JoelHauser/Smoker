@@ -28,6 +28,7 @@ namespace Smoker.Client
         private static class PredicatePatch
         {
             private static FieldInfo _value, _panel;
+            private static bool _warned;
 
             private static MethodBase TargetMethod()
             {
@@ -132,9 +133,14 @@ namespace Smoker.Client
                     var panel = _panel.GetValue(__instance) as BrowseCategoriesPanel;
                     __result = panel == null || panel.Allowed(x);
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    // the game's own answer stands
+                    // the game's own answer stands; said once (this runs for every handbook node of every search)
+                    if (!_warned)
+                    {
+                        _warned = true;
+                        SmokerPlugin.Log.LogWarning($"Smoker: the flea search's \"cigs\" match failed, the game's own search stands: {ex.Message}");
+                    }
                 }
             }
         }

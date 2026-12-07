@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
-using Comfort.Common;
 using Diz.Binding;
 using EFT.HealthSystem;
 using EFT.UI;
-using EFT.UI.Health;
 using HarmonyLib;
 using UnityEngine;
 
