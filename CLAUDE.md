@@ -40,7 +40,7 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~17:15, home PC). CLIENT 37 INSTALLED + CONFIRMED IN GAME ("works great!"). PUSHED to smoker main.
+## LEAVING OFF HERE (2026-12-07). CLIENT 37 INSTALLED + FULLY CONFIRMED IN GAME: Joel checked the whole list below ("it all looks good"). PUSHED to smoker main. Nothing open.
 Installed in H:\SPT4.1.X\BepInEx\plugins\Smoker: client ec8a9f6a (.work/pass22/client37) + bundle 8a72fd76 (build 22, unchanged) + server
 unchanged. Backups of every earlier client this round: .work/pass22/installed-clientNN (24..36; 36 is the BROKEN one).
 
@@ -72,7 +72,7 @@ What this round (clients 25-37, 2026-12-06) added, all confirmed in game by 37 u
 Install routine this round: Joel says "install"; hard-check EFT AND SPT.Server closed (an install was refused once for the server),
 back up the installed client to .work/pass22/installed-clientNN, copy, compare sha256. Joel asked to batch: build everything he
 reported, then one install.
-OPEN: weapon-down switch feel (ask Joel what is still clunky; a video beats a 4th theory); Overall tab lip placement (unverified close up).
+CLOSED 2026-12-07 (Joel: "it all looks good"): weapon-down switch feel, Overall tab lip placement close up, standing from prone, meds/food while smoking (pack + armed), inspect/inventory keeps the lips cigarette, grip-door hand reach.
 
 ## EARLIER: LEAVING OFF HERE (2026-12-06 ~16:30, home PC). CLIENT 36 INSTALLED on Joel's word (ded45ab2, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client34 (b658d15f)
 Joel: "i should be able to take items or use them if im smoking while not armed". Why "Use" never reached Proceed: ReadyToApplyItem
