@@ -49,7 +49,7 @@ dotnet build Smoker.sln -c Release -p:SptRoot=<SPT folder>
 
 This copies the plugin, `unity/Build/smoker.bundle` and the server mod into that install. Add `-p:DeployToSpt=false` to build without copying.
 
-The lighters use the game's own models, cut from your install, so they aren't in the repo. Generate them once before building, or the plugin falls back to simpler models (the build warns you):
+The lighters use the game's own models, cut from your install, so they aren't in the repo. Generate them once before building (Python 3 with numpy and UnityPy), or the plugin falls back to simpler models (the build warns you):
 
 ```
 dotnet run -c Release --project tools/art -- .work/art
@@ -60,6 +60,13 @@ Tests (they never copy anything into the install):
 
 ```
 dotnet test tests/Smoker.Tests -p:SptRoot=<SPT folder>
+```
+
+A release zip (runtime files only; it refuses a plugin built without the lighters' game models):
+
+```
+dotnet build Smoker.sln -c Release -p:SptRoot=<SPT folder> -p:DeployToSpt=false
+python -I tools/release/pack.py --out Smoker-<version>.zip
 ```
 
 The animations are written in Python (`tools/clips`, needs numpy and UnityPy). `tools/clips/author.py` writes them into the

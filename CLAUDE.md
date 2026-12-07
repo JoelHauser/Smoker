@@ -218,7 +218,7 @@ now ALSO the committed unity/Build/smoker.bundle (it was still build 15: a pack 
    first-person clips can't drive the menu body; drags line up. Armed: the item in hands is the weapon, the preview is untouched.
    NOT RUN IN GAME. Debug log line: "Overall tab: the character smokes along (...)".
 2. Perf/cleanup: warm-up logs its longest step's name; per-gesture armed Note behind diagnostics; energy-drain patch no closure per
-   tick; CigaretteBurn.CopyTo also carries _wasDrawing (IL test found it). SmokerCreator (local c113e0e): DLL capability checks
+   tick; CigaretteBurn.CopyTo also carries _wasDrawing (IL test found it). The private authoring tool (its own repo): DLL capability checks
    memoized (2.46 ms + 7.6 MB/validation -> 0.06 ms + 0), image cache LRU 48.
 3. Tests: tests/Smoker.Tests/IlNames.cs reads the client DLL's IL by name (no dependency loading); PreviewTests: preview never calls
    SmokeAudio/health/use/pack/switch code nor writes outside itself; CopyTo carries every field Reset/Update/TapAsh write.
@@ -401,7 +401,7 @@ server 913b552d. Rollback of that: H:/SPTMods/_backups/smoker-installed-before-f
 GAME TEST (Joel): mouth start: the left wrist coming up from below to the mouth; armed cigarette in the mouth: eating / quick-slot med /
 UseLooseLoot item refused with "Toss your cigarette first ..."; flea search "cigs" lists custom packs; the flame pass + energy icon list
 in the sections below (not yet reported on).
-SmokerCreator (private, own repo): vanilla packs' effects window incl. "Save to all four packs", committed locally e08cea2, exe republished.
+The private authoring tool (own repo): vanilla packs' effects window incl. "Save to all four packs", committed locally e08cea2, exe republished.
 
 ## PICK UP HERE (2026-12-05 later, home PC): INSTALLED FLAME + ICON; ITEM BLOCK BUILT; MOUTH WRIST IN PROGRESS
 
@@ -502,7 +502,7 @@ _backups first, compile with -p:DeployToSpt=false and copy, check hashes), then 
 pass's list (end of this section).
 BUILD 13 never finished: .work/pass16/build13.log stops at 18:13 mid light-ups, no bundle; build 14 (frozen2) replaced it. The pack lab
 (.work/pass15/lab, lab2.py) was left running idle since 17:40 that evening: stop it, or reuse it (~12 min to start fresh).
-No clip, bundle, timing, look or setting changed. 263 tests (8 new: PackRefundTests). SmokerCreator untouched (67 tests pass).
+No clip, bundle, timing, look or setting changed. 263 tests (8 new: PackRefundTests). The private authoring tool untouched (67 tests pass).
 FIXED (confirmed from the game's decompiled code, not seen in game):
 - PUT-BACK COST A CIGARETTE: MedEffect.Residue floors the pack's resource even for an interrupted use, so a cancel while the cigarette
   was still in the pack (shown going back in) cost a whole one. PackRefund: SmokePatch records the start, SmokeEvents.LeftPack says when
@@ -732,7 +732,8 @@ discard start (with its reason and the time left), cancel, release velocity, and
   src/Smoker.Client/Audio` copies the picked ones. Sources are the freesound previews named in CREDITS.md (<id>.mp3).
 - Checks after a build: `tools/clips/frame_check.py` (every frame, three gloves, straight from a bundle, ~10 min at 12 jobs), `light_audit.py`,
   `author.py --audit / --views / --framing / --light-audit`. tool_checks knows only the Zibbo and SurvL.
-- Release zip: `tools/release/pack.py` (runtime files only; refuses documents, dev exports and stray files).
+- Release zip: build with `-p:DeployToSpt=false`, then `tools/release/pack.py --out ZIP` (runtime files only; refuses documents, dev
+  exports, stray files, and a client DLL without the embedded game tool parts).
 
 ## The game's controller (item_food_snacker_beef, hands layer)
 
