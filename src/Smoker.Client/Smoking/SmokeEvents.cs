@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using Comfort.Common;
 using EFT;
 using EFT.Animations;
 using EFT.HealthSystem;

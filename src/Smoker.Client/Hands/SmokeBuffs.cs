@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;

@@ -28,6 +28,14 @@ namespace Smoker.Client
             _resume = pack != null && resume;
         }
 
+        /// <summary>The raid is over: no pack of it kept hold of.</summary>
+        public static void Forget()
+        {
+            _pack = null;
+            _inPack = false;
+            _resume = false;
+        }
+
         /// <summary>The cigarette has left the pack (or the light-up has none: an old bundle), or the smoke is past its light-up: from here
         /// an interrupted use costs it as before.</summary>
         public static void Left(Item pack)

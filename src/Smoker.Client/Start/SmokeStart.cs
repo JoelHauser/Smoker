@@ -73,7 +73,6 @@ namespace Smoker.Client
                     !(l && lowered.Modifiers.Count() >= toggle.Modifiers.Count());
             if (t)
             {
-                r = l = false;
                 if (Playing(player))
                 {
                     ToggleMode(player);

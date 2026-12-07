@@ -3,7 +3,6 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
-using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Mod;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Modding.Custom;
@@ -363,7 +362,7 @@ public sealed class SmokerDatabase(
         }
 
         var types = settings.Types is { Count: > 0 } t ? new HashSet<string>(t, StringComparer.OrdinalIgnoreCase) : null;
-        var slots = settings.Slots is { Count: > 0 } s ? settings.Slots : ["Pockets", "Backpack", "TacticalVest"];
+        var slots = settings.Slots is { Count: > 0 } s ? s : ["Pockets", "Backpack", "TacticalVest"];
         var added = 0;
         foreach (var (name, bot) in bots.Types)
         {
