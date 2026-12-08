@@ -38,7 +38,10 @@ namespace Smoker.Client
     [BepInPlugin(Guid, "Smoker", Version)]
     public sealed class SmokerPlugin : BaseUnityPlugin
     {
-        public const string Guid = "com.smoker.client";
+        public const string Guid = "com.mybutthasarash.smoker";
+
+        /// <summary>The GUID before 2026-12-07; its settings file is carried over once (OwnSettingsFrom).</summary>
+        private const string OldGuid = "com.smoker.client";
         public const string Version = "0.2.1";
 
         internal static ManualLogSource Log;
@@ -81,6 +84,7 @@ namespace Smoker.Client
         private void Awake()
         {
             Log = Logger;
+            OwnSettingsFrom(OldGuid);
             ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack.");
             SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", DefaultSmokeSeconds,
                 Hidden("How long one cigarette burns once it is lit (taking it from the pack, a golden one's reveal and the " +
@@ -253,6 +257,28 @@ namespace Smoker.Client
         /// as before; BetterBepInEx lists it with "Show hidden".</summary>
         private static ConfigDescription Hidden(string text, AcceptableValueBase range = null) =>
             new ConfigDescription(text, range, new ConfigurationManagerAttributes { Browsable = false });
+
+        /// <summary>The settings saved under an older GUID's file, taken over the first time this GUID has none of its own (Joel
+        /// 2026-12-07: the GUID became com.mybutthasarash.smoker). The old file is left where it is.</summary>
+        private void OwnSettingsFrom(string oldGuid)
+        {
+            try
+            {
+                var old = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, oldGuid + ".cfg");
+                if (System.IO.File.Exists(Config.ConfigFilePath) || !System.IO.File.Exists(old))
+                {
+                    return;
+                }
+
+                System.IO.File.Copy(old, Config.ConfigFilePath);
+                Config.Reload();
+                Logger.LogInfo($"Smoker: settings carried over from {oldGuid}.cfg (that file is left as it was)");
+            }
+            catch (System.Exception ex)
+            {
+                Logger.LogWarning($"Smoker: the settings in {oldGuid}.cfg couldn't be carried over, starting from the defaults: {ex.Message}");
+            }
+        }
 
         /// <summary>PatchAll, one class at a time: Harmony's PatchAll stops at the first patch that fails, and everything after it
         /// stays unpatched (2026-12-06: one bad target turned every pack back into beef jerky). A failing patch is logged and

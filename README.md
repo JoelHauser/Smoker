@@ -37,7 +37,7 @@ Unzip into your SPT folder. Both parts are needed:
 
 **Updating:** replace the whole `BepInEx/plugins/Smoker/` folder. The plugin and `smoker.bundle` beside it belong together.
 
-**Uninstall:** delete both folders, and `BepInEx/config/com.smoker.client.cfg` for the settings.
+**Uninstall:** delete both folders, and `BepInEx/config/com.mybutthasarash.smoker.cfg` for the settings.
 
 ## Controls
 
@@ -52,7 +52,7 @@ Unzip into your SPT folder. Both parts are needed:
 
 ## Settings
 
-In F12, under **Smoker**: which lighter you use (Auto picks the first one you carry), how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette. Everything else is kept out of the menu; it is still in `BepInEx/config/com.smoker.client.cfg`.
+In F12, under **Smoker**: which lighter you use (Auto picks the first one you carry), how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette. Everything else is kept out of the menu; it is still in `BepInEx/config/com.mybutthasarash.smoker.cfg`.
 
 On the server, `SPT_Runtime/user/mods/Smoker/config.json` holds the effects, the smoke length and whether a lighter is required (it isn't by default). SPT creates it on first start and keeps your values when the mod updates. Restart SPT after changing it.
 

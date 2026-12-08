@@ -130,7 +130,7 @@ In the F12 menu, under **Smoker**:
 
 - **General:** which lighter you use (Auto picks the first one you carry), how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette.
 
-Everything else is kept out of the menu. It is still in `BepInEx\config\com.smoker.client.cfg` if you want to change it.
+Everything else is kept out of the menu. It is still in `BepInEx\config\com.mybutthasarash.smoker.cfg` if you want to change it.
 
 On the server, `SPT_Runtime\user\mods\Smoker\config.json` holds the effects, the smoke length, whether a lighter is required (it isn't by default), and the pack types. Restart SPT after changing it. Your values are kept when the mod updates.
 
@@ -148,4 +148,4 @@ On the server, `SPT_Runtime\user\mods\Smoker\config.json` holds the effects, the
 
 ### Uninstall
 
-Delete `BepInEx\plugins\Smoker\` and `SPT_Runtime\user\mods\Smoker\`. To remove the client settings too, delete `BepInEx\config\com.smoker.client.cfg`.
+Delete `BepInEx\plugins\Smoker\` and `SPT_Runtime\user\mods\Smoker\`. To remove the client settings too, delete `BepInEx\config\com.mybutthasarash.smoker.cfg`.

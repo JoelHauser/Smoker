@@ -6,7 +6,7 @@ namespace Smoker.Server;
 
 public record SmokerMetadata : IModMetadata
 {
-    public string ModGuid { get; init; } = "com.smoker.server";
+    public string ModGuid { get; init; } = "com.mybutthasarash.smoker";
     public string Name { get; init; } = "Smoker";
     public string Author { get; init; } = "JoelHauser";
     public List<string>? Contributors { get; init; }

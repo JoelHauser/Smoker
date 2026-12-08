@@ -2,7 +2,7 @@
 
 You can't smoke through something that covers your mouth. The rules, first match wins (`src/Smoker.Client/Start/MouthRules.cs`):
 
-1. **Your own lists** (`BepInEx/config/com.smoker.client.cfg`, `[Compatibility]`; not shown in the F12 menu): item ids that
+1. **Your own lists** (`BepInEx/config/com.mybutthasarash.smoker.cfg`, `[Compatibility]`; not shown in the F12 menu): item ids that
    leave the mouth free, and item ids that cover it.
 2. **The built-in exceptions**, by item id:
    - leave it free: the 13 balaclavas with a mouth hole, the beards and mustaches, the Crye AirFrame chops;
