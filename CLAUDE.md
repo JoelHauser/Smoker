@@ -40,8 +40,9 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## 2026-12-07 evening: MATCHES REMOVED, SETTINGS HIDDEN, ANGLE 25, MENTHOL GONE, CIGARETTES IN THE REPO. PUSHED, NOT INSTALLED
-Installed is still the cleanup build (client 2051d2cd). Curves proven identical with matches removed (.work/nomatch: before.npz vs
+## 2026-12-07 evening: MATCHES REMOVED, SETTINGS HIDDEN, ANGLE 25, MENTHOL GONE, CIGARETTES IN THE REPO. PUSHED + INSTALLED, UNRUN
+INSTALLED on Joel's word (built from 14f618d): client d40840f7 + server 7776abe0, bundle 8a72fd76 unchanged; Joel's variant files in the
+install left as the authoring tool installed them. Rollback (the cleanup build): .work/nomatch/installed-cleanup-build. Curves proven identical with matches removed (.work/nomatch: before.npz vs
 after.npz, 154 arrays, 0 different). Tests 309/309, patchcheck bad 0. cigarettes/ = Joel's 11 custom cigarettes, release exports from
 the private authoring tool (SPT layout); pack.py includes it by default (trial zip: 67 files, 11 variants). Joel keeps the real brand
 names (2026-12-07: "its okay"). In-game checks still open from the cleanup build (doors, Overall tab, raid end), plus: F12 shows only
