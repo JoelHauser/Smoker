@@ -10,6 +10,7 @@
 !/tools/
 !/docs/
 !/unity/
+!/cigarettes/
 
 # unity/: only the two bundles (the clip pipeline's base and the shipped build)
 /unity/*

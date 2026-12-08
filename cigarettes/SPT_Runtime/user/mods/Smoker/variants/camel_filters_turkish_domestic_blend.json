@@ -1,0 +1,99 @@
+{
+  "id": "camel_filters_turkish_domestic_blend",
+  "itemId": "6b13b6a19812521f657de2c7",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Camel Filters (Turkish \u0026 Domestic Blend)",
+  "shortName": "Camel",
+  "description": "This is a pack of Camel Filters (Turkish \u0026 Domestic Blend) cigarettes, featuring the brand\u0027s classic desert illustration with a dromedary camel (\u0022Old Joe\u0022), palm trees, and pyramids.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "camel_filters_turkish_domestic_blend.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "camel_filters_turkish_domestic_blend.paper.png",
+    "filterTexture": "camel_filters_turkish_domestic_blend.filter.png",
+    "filterEndTexture": "camel_filters_turkish_domestic_blend.filter_end.png",
+    "bandColor": "#D9B865",
+    "tobaccoTexture": "camel_filters_turkish_domestic_blend.tobacco.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      },
+      {
+        "type": "energyDrain",
+        "value": 2,
+        "delay": 1,
+        "duration": 300
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 1,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.5,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 7984,
+    "fleaPrice": 8912,
+    "backgroundColor": "blue"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "cf333a503fde420ea85b137f81b8ae51",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-08T01:20:43Z",
+    "mode": "release",
+    "rarity": "Common",
+    "files": [
+      "camel_filters_turkish_domestic_blend.filter.png",
+      "camel_filters_turkish_domestic_blend.filter_end.png",
+      "camel_filters_turkish_domestic_blend.pack.png",
+      "camel_filters_turkish_domestic_blend.paper.png",
+      "camel_filters_turkish_domestic_blend.tobacco.png"
+    ]
+  }
+}

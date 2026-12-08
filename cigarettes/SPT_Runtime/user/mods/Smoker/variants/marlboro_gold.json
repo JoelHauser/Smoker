@@ -1,0 +1,96 @@
+{
+  "id": "marlboro_gold",
+  "itemId": "6b1746ea649dcaa5af12118b",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Marlboro Gold",
+  "shortName": "M. Gold",
+  "description": "Marlboro Gold, formerly known as Marlboro Lights, is a filter cigarette produced by Philip Morris International as a smoother, milder alternative to the full-flavor Marlboro Red.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "marlboro_gold.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "marlboro_gold.paper.png",
+    "filterTexture": "marlboro_gold.filter.png",
+    "filterEndTexture": "marlboro_gold.filter_end.png",
+    "bandColor": "#C6A24E",
+    "tobaccoTexture": "marlboro_gold.tobacco.png",
+    "cigaretteGloss": true
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 4.5,
+    "painReliefSeconds": 270,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Charisma"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Endurance"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.5,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.25,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 15968,
+    "fleaPrice": 17824,
+    "backgroundColor": "green"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "06156d4496dc4c189abde428b6da0d5e",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-08T01:20:54Z",
+    "mode": "release",
+    "rarity": "Uncommon",
+    "files": [
+      "marlboro_gold.filter.png",
+      "marlboro_gold.filter_end.png",
+      "marlboro_gold.pack.png",
+      "marlboro_gold.paper.png",
+      "marlboro_gold.tobacco.png"
+    ]
+  }
+}
