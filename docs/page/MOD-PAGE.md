@@ -13,7 +13,7 @@
 
   Art (docs/page/images): thin letterboxed strips like Mercy's, single or stacked, all from Joel's own shots
   (H:/CIGS/smoker) and raid recordings, built by tools/page/make_page_images.py; two strips move (beam.webp,
-  sign.webp). logo.png is the SMOKER wordmark (tools/page/make_logo.py). thumbnail.png: square, for the Forge.
+  sign.webp). logo2.png is the SMOKER wordmark (tools/page/make_logo.py). thumbnail.png: square, for the Forge.
   Images are served from the repository, so they show once pushed to main.
   Shots still to get (SHOTS.md): the finish, the grips, the golden cigarette, the crushed pack.
 
@@ -25,7 +25,7 @@
     - Licence, and the Forge's "custom AI disclosure" field.
 -->
 
-![SMOKER](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/logo.png)
+![SMOKER](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/logo2.png)
 
 > **What this mod does:** it lets you smoke the cigarettes in your stash.
 >

@@ -1,7 +1,7 @@
-"""docs/page/images/logo.png: the SMOKER wordmark for the top of the mod page, in the same family as Mercy's
-(cream, heavy condensed letters, worn; transparent, for the Forge's dark theme), with smoke curling off the O.
+"""docs/page/images/logo2.png: the SMOKER wordmark for the top of the mod page, in the same family as Mercy's
+(cream, heavy condensed letters, worn; transparent, for the Forge's dark theme); --smoke adds smoke curling off the O.
 
-    python -I tools/page/make_logo.py [--seed N]
+    python -I tools/page/make_logo.py [--seed N] [--smoke]   (Joel 2026-12-07: no smoke by default, the plain wordmark)
 
 Needs numpy, scipy and pillow. Windows' Bahnschrift (Bold Condensed) is the face.
 """
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, "docs", "page", "images", "logo.png")
+OUT = os.path.join(ROOT, "docs", "page", "images", "logo2.png")
 FONT = "C:/Windows/Fonts/bahnschrift.ttf"
 CREAM = np.array([242, 231, 214], np.float32)      # Mercy's cream
 TEXT = "SMOKER"
@@ -96,6 +96,7 @@ def smoke(h, w, x0, y0, rng):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--seed", type=int, default=7)
+    p.add_argument("--smoke", action="store_true", help="the smoke curling off the O (logo.png had it; logo2.png doesn't)")
     a = p.parse_args()
     rng = np.random.default_rng(a.seed)
 
@@ -104,7 +105,8 @@ def main():
     alpha = wear(alpha, rng)
     o = boxes[TEXT.index("O")]                                  # the smoke leaves the top of the O
     ink_top = int(np.argmax(alpha[:, int((o[0] + o[2]) / 2)] > 0.5))
-    alpha = np.maximum(alpha, smoke(h, w, (o[0] + o[2]) / 2, ink_top + 6, rng))
+    if a.smoke:
+        alpha = np.maximum(alpha, smoke(h, w, (o[0] + o[2]) / 2, ink_top + 6, rng))
 
     ys, xs = np.where(alpha > 0.03)
     pad = 24
