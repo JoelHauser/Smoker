@@ -9,7 +9,7 @@ Every picture on the page (MOD-PAGE.md) is an in-game capture. This lists each o
 - **Clean screen:** no HUD, no notifications, BetterBepInEx closed, F12 menu closed before the take. Weapon and gear that
   look good in first person (gloves on; the default bare hand looks plain).
 - **Settings:** Animation pace 0.9 (default). Turn **Smoke info** off so the "cigarettes left" note doesn't show.
-- **Force what you want** in F12 > Debug, and set each back to Auto afterwards: Force grip, Force ignition tool,
+- **Force what you want** in F12 > Debug (hidden: tick BetterBepInEx's "Show hidden"), and set each back to Auto afterwards: Force grip, Force ignition tool,
   Force pack start, Force cigarette brand, Force golden cigarette, Force golden sequence, Force smoking cycle,
   Force discard variant, Force cigarettes left (1 = the last cigarette), Force pack crumple.
 - **Light** sells it: dusk or night for the flame and ember, overcast daylight for the smoke. Rain is a bonus.

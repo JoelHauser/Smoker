@@ -2,7 +2,8 @@
 
 You can't smoke through something that covers your mouth. The rules, first match wins (`src/Smoker.Client/Start/MouthRules.cs`):
 
-1. **Your own lists** (F12, Compatibility): item ids that leave the mouth free, and item ids that cover it.
+1. **Your own lists** (`BepInEx/config/com.smoker.client.cfg`, `[Compatibility]`; not shown in the F12 menu): item ids that
+   leave the mouth free, and item ids that cover it.
 2. **The built-in exceptions**, by item id:
    - leave it free: the 13 balaclavas with a mouth hole, the beards and mustaches, the Crye AirFrame chops;
    - cover it: the ski hat with eye holes, the Jack Pyke boonie (its face net), the DevTac Ronin helmets, the pumpkin.
@@ -17,7 +18,7 @@ Everything worn is checked: raising the shield doesn't help with a mask under it
 ## Modded gear
 
 Rules 3 to 6 apply to it. An unknown item in the face slot counts as covering; an unknown hat as free. If that's wrong, put the
-item's id in one of the two F12 lists. A copy of a game item has its own id, so it needs its own entry.
+item's id in one of the two lists in the config file. A copy of a game item has its own id, so it needs its own entry.
 
 ## How the exceptions were found
 

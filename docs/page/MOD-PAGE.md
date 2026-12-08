@@ -124,9 +124,9 @@ The keys are in F12 under **General**. The two smoke keys take the pack you used
 
 In the F12 menu, under **Smoker**:
 
-- **General:** how long a cigarette lasts, how fast the animation plays, how loud smoking is, your default smoking mode, the keys above, whether to see what's left in the pack after each cigarette, and whether the camera follows the animation's head movement (off lets your Head Bobbing setting scale it).
-- **Visuals:** how bright the ember and the flame are, and how thick and bright the smoke is.
-- **Debug:** for testing; leave it alone.
+- **General:** how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette.
+
+Everything else is kept out of the menu. It is still in `BepInEx\config\com.smoker.client.cfg` if you want to change it.
 
 On the server, `SPT_Runtime\user\mods\Smoker\config.json` holds the effects, the smoke length, whether a lighter is required (it isn't by default), and the pack types. Restart SPT after changing it. Your values are kept when the mod updates.
 
