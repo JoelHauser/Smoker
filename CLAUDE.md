@@ -68,7 +68,19 @@ patchcheck bad 0. pack.py refuses a client without toolparts. Game check when in
 hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
 Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
 
-## 2026-12-08 (work laptop): WEAPON-DOWN EFFECTS AT THE LIGHT-UP. BUILT, UNCOMMITTED, NOT INSTALLED, NEVER IN GAME
+## 2026-12-08 (work laptop): SNACK GUARD. PUSHED TO main (4.1.x), NOT INSTALLED, NEVER IN GAME, NOT RELEASED
+Forge report (EvaNeuH, v1.0.1): a jerky bag at the mouth during the light-up, gone once lit; same with Nicotine. Checked: every renderer
+of item_food_snacker_beef_container sits under `weapon` (4 SkinnedMeshRenderers: top/bottom, plain + _simple) and ShowSnack hides them all;
+nothing of ours re-shows them mid-smoke. Nicotine installed alongside (same 4 vanilla pack ids, same MedsController.Setup prefix, its
+Restore re-shows the meshes on a pooled prefab it once dressed) is one way. Guard: HandsSetup keeps the snack's renderers
+(SmokeEvents.SnackRenderers, cleared in Restore); SmokeEvents.GuardSnack in onBeforeRender (FollowHead) switches any back off and logs
+once a session "something switched the snack's own mesh (...) back on mid-smoke". Tests 317/317, patchcheck bad 0.
+Next release (1.0.2) carries both 2026-12-08 changes: client AND server (the pack description text). Ask the reporter whether Nicotine was
+installed alongside, for their mod list and LogOutput.log (the guard line names the mesh, not the mod).
+Same report, hydration 100 -> 0 smoking a Marlboro: the code takes 0.5 a cigarette in total (CutPiece(Amount) = value x 1/20 checked in
+the decompile; EndUseIn's rescale matches AddWorkTime: WorkStateTime = now + t). Not reproduced from code: another mod suspected, needs their list.
+
+## 2026-12-08 (work laptop): WEAPON-DOWN EFFECTS AT THE LIGHT-UP. PUSHED 244a701 TO main (4.1.x), NOT INSTALLED, NEVER IN GAME, NOT RELEASED
 Joel: "apply all buffs / debuffs after the animation starts, the user shouldn't have to smoke the whole thing". Weapon up already gave
 everything at the handoff (the use ends naturally there). Weapon down now does too: Hands/LightEffects.cs, called from
 SmokeEvents.SmokerHandoff when !Armed (GiveAtLight: not cancelled, not a resume, your player). It gives the energy/water still due at
