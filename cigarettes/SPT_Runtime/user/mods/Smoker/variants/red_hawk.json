@@ -1,0 +1,100 @@
+{
+  "id": "red_hawk",
+  "itemId": "6b1751b130cf023877ebb434",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Red Hawk Cigarettes",
+  "shortName": "Red Hawk",
+  "description": "Red Hawk Cigarettes are a classic, unfiltered American cigarette crafted with traditional roll-cut tobacco to deliver a bold yet smooth smoking experience.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "red_hawk.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "red_hawk.paper.png",
+    "filterTexture": "red_hawk.filter.png",
+    "filterEndTexture": "red_hawk.filter_end.png",
+    "bandColor": "#9D9E74",
+    "tobaccoTexture": "red_hawk.tobacco.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Health"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "MagDrills"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Vitality"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Endurance"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 1,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.5,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 7984,
+    "fleaPrice": 8912,
+    "backgroundColor": "blue"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "3cd6984658a1448bbb1f763588ad6679",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-08T01:21:00Z",
+    "mode": "release",
+    "rarity": "Common",
+    "files": [
+      "red_hawk.filter.png",
+      "red_hawk.filter_end.png",
+      "red_hawk.pack.png",
+      "red_hawk.paper.png",
+      "red_hawk.tobacco.png"
+    ]
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "id": "parisienne_mild",
+  "itemId": "6b13b82b48d2c8b059769aa2",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Parisienne Mild",
+  "shortName": "Parisienne",
+  "description": "Packaged in its iconic yellow box accented with a red stripe and the heritage FJB crest, this balanced blend delivers a smooth, approachable draw with a medium-strength tobacco flavor.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "parisienne_mild.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "parisienne_mild.paper.png",
+    "filterTexture": "parisienne_mild.filter.png",
+    "filterEndTexture": "parisienne_mild.filter_end.png",
+    "bandColor": "#D9B161",
+    "tobaccoTexture": "parisienne_mild.tobacco.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 4.5,
+    "painReliefSeconds": 270,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Charisma"
+      },
+      {
+        "type": "energyDrain",
+        "value": 3,
+        "delay": 1,
+        "duration": 300
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "StressResistance"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.5,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.25,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 15968,
+    "fleaPrice": 17824,
+    "backgroundColor": "green"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "53dad3ff7e894614b1db4c73c51afdd6",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-08T01:20:58Z",
+    "mode": "release",
+    "rarity": "Uncommon",
+    "files": [
+      "parisienne_mild.filter.png",
+      "parisienne_mild.filter_end.png",
+      "parisienne_mild.pack.png",
+      "parisienne_mild.paper.png",
+      "parisienne_mild.tobacco.png"
+    ]
+  }
+}

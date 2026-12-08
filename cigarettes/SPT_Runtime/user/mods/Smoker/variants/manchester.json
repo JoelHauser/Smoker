@@ -1,0 +1,96 @@
+{
+  "id": "manchester",
+  "itemId": "6b0c9d445af6a930b6d70082",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Manchester Extra",
+  "shortName": "Manchester",
+  "description": "Manchester Extra is a lighter-strength king-size filter cigarette produced by Dubai-based Manchester Cigarettes (J.S.S. Tobacco) as a smooth, lower-tar alternative in its classic lineup.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "manchester.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "manchester.paper.png",
+    "filterTexture": "manchester.filter.png",
+    "bandColor": "#822431"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Strength"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Endurance"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 1,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.5,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 7984,
+    "fleaPrice": 8912,
+    "backgroundColor": "blue"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "d79408e723994929a7888b00308467cb",
+    "creatorVersion": "1.0.0",
+    "build": 4,
+    "builtUtc": "2026-12-08T01:20:52Z",
+    "mode": "release",
+    "rarity": "Common",
+    "files": [
+      "manchester.filter.png",
+      "manchester.pack.png",
+      "manchester.paper.png"
+    ]
+  }
+}

@@ -40,8 +40,15 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## 2026-12-07 evening: MATCHES REMOVED, SETTINGS HIDDEN, ANGLE 25, MENTHOL GONE, CIGARETTES IN THE REPO. PUSHED, NOT INSTALLED
+Installed is still the cleanup build (client 2051d2cd). Curves proven identical with matches removed (.work/nomatch: before.npz vs
+after.npz, 154 arrays, 0 different). Tests 309/309, patchcheck bad 0. cigarettes/ = Joel's 11 custom cigarettes, release exports from
+the private authoring tool (SPT layout); pack.py includes it by default (trial zip: 67 files, 11 variants). Joel keeps the real brand
+names (2026-12-07: "its okay"). In-game checks still open from the cleanup build (doors, Overall tab, raid end), plus: F12 shows only
+the seven entries, weapon-up angle 25, no matches anywhere.
+
 ## RELEASE PLAN (Joel, 2026-12-07): the final release is 1.0.0, after Joel finishes ALL the custom cigarette models; they ship
-packaged with the mod (pack.py --variants EXPORT_DIR ...). Not before. Still to settle then: which F12 "Temporary" debug captures ship,
+packaged with the mod (pack.py; cigarettes/ since 2026-12-07 evening, all 11 done). Not before. Still to settle then: which F12 "Temporary" debug captures ship,
 and no real brand names in what ships (his rule for the page and notes). Steps at release: version 0.2.1 -> 1.0.0 (Directory.Build.props,
 SmokerMetadata), clean build + patchcheck + tests, pack with the variant exports, short release notes, GitHub release on his word.
 
@@ -621,7 +628,7 @@ Props and the bundle (2026-11-30: nothing of the original Nicotine assets left)
   state plays which clip; HandsClaim, UseClock, SnackSounds, ClipLook + BoneSnapshot, GameModels, and the game patches
   SmokePatch, LighterRule, PackEffects); Smoking (SmokeEvents, ObservedSmoke, CigaretteBurn, grips, pace, puffs, TrueLength,
   Ignition, SmokeProbe: F12 diagnostics); Armed (armed smoking, StanceMod); Props (PropKit/PropLayout, CigaretteArt and
-  CigaretteLook, tools, pack art, thrown cigarette, falling match and ash); Effects (flame, exhale, smoke, ember); Audio
+  CigaretteLook, tools, pack art, thrown cigarette, falling ash); Effects (flame, exhale, smoke, ember); Audio
   (SmokeAudio, Sounds, the WAVs). LighterRule also patches player types from assemblies loaded later (Fika). Unity objects:
   compare with == null, never ?. or ?? (they skip Unity's destroyed check). tools/README.md maps the tools.
 - Server: PackItem (a pack as a smokable food item), PackDescription (its text, pure and tested), SmokerContext (config.json:
@@ -663,10 +670,12 @@ Light-ups, golden, discards
 Known and accepted (contact, .work/pass5/cmp_b.txt): grazes <= 3.8 mm, hands 3.3 mm on one frame (1.27 s, V disposable light-ups), press <= 2.4 mm on
 the thickest glove, thinnest glove's pinch <= 2 mm loose, wrists a little past comfort in some cupped start-ups and flicks.
 
-Matches (deferred, debug only: F12 "Experimental: matches")
-- Ignition.Supported / Counts gate them everywhere; build with --skip-matches (keeps the four match clips' curves; they have the old V grip). Joel's
-  match briefs and choices: docs/briefs/matches-and-golden.md. The matchbox strike crowds the left fingers 11-16 mm (2.62-2.83 s): only a design change fixes it.
-- Their code looks idle in a release; it is not dead.
+Removed 2026-12-07 (Joel): MATCHES, everywhere (client, server lighter list, sounds, part file, clip pipeline, labs); git history has
+them (last with matches: 00e8828). Kept on purpose: the matchbox item bundle still loads as GameFinish's material donor
+(GameModels.FinishDonor; the cigarettes' look), and the server's Upgrade strips both match ids from an old config's lighterIds. The
+Wilston Menthol variant is deleted from old configs too (no profile on Joel's server held one). F12: only Smoke info, Smoking sounds,
+Default smoking mode and the four keys are shown; every other entry is Browsable=false (SmokerPlugin.Hidden), still in the .cfg,
+listed by BetterBepInEx's "Show hidden". The weapon-up cigarette angle is fixed at 25 (ArmedSmoke.ExtraAngle; no setting).
 
 Server and variants
 - Data-driven variants: docs/variants.md; SmokerVariants (validation), SmokerDatabase (CreateItemFromClone at Preload+80100). Client: Backend.LoadConfig
@@ -692,7 +701,7 @@ with optics and attachments. Open for Joel: a floor for smokes of 12 s or less.
 
 He tests every build in game and reports with screenshots or by ear; the game is the judge, offline checks prove only timing, continuity and geometry.
 Short plain updates. Build and check offline; install only when he says so (EFT closed, the pair backed up to _backups, hashes checked after). Commit
-and push only when he asks. His private authoring tool is never named or shipped here. Matches stay out of release play.
+and push only when he asks. His private authoring tool is never named or shipped here.
 Solver notes: tool_point returns CAMERA-frame points; hands_overlap caps at max_d; wrist_bend catches folded hands the flex/dev/twist split misses.
 Blender: H:/Tools/blender-4.5/blender-4.5.10-windows-x64/blender.exe. The old 80% memory rule (H:/SPTMods/_runcap/run.py) is suspended.
 Run author.py in the background and watch it (it exits 3 with stacks after --stall-minutes of silence; use 20 beside EFT). `--check --dump FILE.npz` or
@@ -707,7 +716,7 @@ a full build's --dump: compare two dumps to prove a refactor changed nothing.
   geometry from `ToolArt.cs`, and the OBJs previews draw), then
   `python -I tools/clips/author.py --spt H:/SPT4.1.X --art ART [--check] [--preview DIR]` rebuilds the bundle from
   `unity/Source/smoker.base.bundle`. Poses and timing live in `tools/clips/style_classic.py` (cigarette, lighter,
-  smoking styles, discards) and `style_tools.py` (Zibbo, SurvL, matches, hunting matches); the bundle is
+  smoking styles, discards) and `style_tools.py` (Zibbo, SurvL); the bundle is
   only ever written by this script (bundle_clean.py then keeps only clips, shaders and the three carrier materials). Its `tools:` line reports any key past a comfortable wrist (`extreme keys`). Read its output: wrist ranges, motion, the `between keys` line (every curve
   evaluated as the game does between keys; it refuses to write if any rotation passes |q| < 0.9), the `shield`
   and `cup for` fits, and the `continuity` lines (every clip boundary the game or SmokeEvents crosses; keep the worst at a
@@ -716,8 +725,8 @@ a full build's --dump: compare two dumps to prove a refactor changed nothing.
 - Art: `dotnet run -c Release --project tools/art -- OUT` then `python -I tools/art/view.py OUT` renders
   `CigaretteArt.cs` (textures, meshes) with Unity's winding rule, so a mis-wound face shows as a hole.
 - Ignition tools from the game's own models: after the art step, `python -I tools/art/gameart.py --spt C:/HUH --art ART
-  --bin src/Smoker.Client/Generated/toolparts.bin` cuts the Zibbo (lid, wheel), SurvL (flip cap, bail), matchbox
-  (tray) and hunting card (one match) into parts with the game's UVs, merges their geometry into `tools.json` (the
+  --bin src/Smoker.Client/Generated/toolparts.bin` cuts the Zibbo (lid, wheel) and SurvL (flip cap, bail, lever)
+  into parts with the game's UVs, merges their geometry into `tools.json` (the
   clips need it) and writes the part file the client embeds. The game's meshes aren't CPU-readable at runtime, so the
   geometry ships in the DLL; materials never do (`GameModels.PreloadTools` takes the item prefabs' own). The
   part file is game geometry: gitignored, build it locally. Without it the tools fall back to the procedural models.
@@ -725,14 +734,10 @@ a full build's --dump: compare two dumps to prove a refactor changed nothing.
   and varies by up to ~4.5 mm between tops (`handsurvey.py` measured all 76 hands meshes). Fit against
   `handset.FIT` (the thickest: no top may clip), check `handset.THIN` for the gap it leaves.
 - Checks: `author.py ... --check --contact [--only CLIP]` measures clipping every frame (tool in hand, hand in tool,
-  hands, cigarette, match) on several hands meshes; `--closeups DIR` writes contact sheets (penetration in red) and
+  hands, cigarette) on several hands meshes; `--closeups DIR` writes contact sheets (penetration in red) and
   GIFs. `tools/clips/flamesheet.py DIR` renders the flames (`flame.py` mirrors `FlameFx.cs`: change both together).
 - Build without installing: add `-p:DeployToSpt=false` (the default build copies into the SPT plugins folder).
 
-- Matches are on the back burner (Joel, 2026-11-27): build with `--skip-matches` (keeps the four match light-up clips'
-  curves from the current bundle instead of re-solving them: the slowest, hang-prone part). Those kept clips still have
-  the pre-2026-11-27 V grip (cigarette ~1.5 cm off in the fingers with "Experimental: matches" on); rebuild them only when
-  matches come back.
 - Stall watchdog: author.py exits with code 3 and every thread's stack if it prints nothing for `--stall-minutes`
   (default 8; tools/clips/stall.py), after an audit run hung silently 35 min in the classic-match light-up (2026-11-27).
   Check long runs' logs while they run; build only the clips a check needs (`--check --only ...`).
@@ -769,10 +774,10 @@ ABORT 0/1 when `Active` drops early. Every real segment stays below 90% of the s
   the screen" (24 flips on the right palm/IK marker/carrier in the smoking clip). `build.hemispheres` keeps every
   curve on one sign, frame 0 agreeing with the smoking clip's frame 0; the key-only checks could not see it.
 - Brands come from the pack template, the ignition tool from the first `Packs.LighterIds` entry carried
-  (`Ignition.cs`); both are derived, so Fika clients agree. Tool clips (`smoker_start_zibbo/_surv/_match/_hunt`)
+  (`Ignition.cs`); both are derived, so Fika clients agree. Tool clips (`smoker_start_zibbo/_surv`)
   carry a `SmokerTimeline` event (`timeline.py` writes it, `ToolTimeline.cs` reads it from the clip) that poses
-  the tool's parts (lid, cap, tray) and the match (on the right IK marker at the timeline's grip). Moving parts are
-  procedural meshes (`ToolArt.cs`): the game's lighter and matchbox models are single static meshes.
+  the tool's parts (lid, cap, lever). The game's lighter models are single static meshes: their moving parts are cut
+  offline (gameart.py) or built in code (`ToolArt.cs`).
 - The snack's own clips bind arms with Euler curves composed X, then Y, then Z (q = qz*qy*qx, verified palm on
   marker to 0.01 cm); Unity's documented ZXY order is off by 58 cm. Their collarbones equal Smoker's (rest).
 - The segment table in the `SmokerSegment` event is `name:kind:start:end` (d drag, i busy idle, q quiet
