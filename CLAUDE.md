@@ -675,7 +675,7 @@ Removed 2026-12-07 (Joel): MATCHES, everywhere (client, server lighter list, sou
 them (last with matches: 00e8828). Kept on purpose: the matchbox item bundle still loads as GameFinish's material donor
 (GameModels.FinishDonor; the cigarettes' look), and the server's Upgrade strips both match ids from an old config's lighterIds. The
 Wilston Menthol variant is deleted from old configs too (no profile on Joel's server held one). F12: only Smoke info, Smoking sounds,
-Default smoking mode and the four keys are shown; every other entry is Browsable=false (SmokerPlugin.Hidden), still in the .cfg,
+Default smoking mode, Lighter (General; was the hidden Debug "Force ignition tool", value carried over once) and the four keys are shown; every other entry is Browsable=false (SmokerPlugin.Hidden), still in the .cfg,
 listed by BetterBepInEx's "Show hidden". The weapon-up cigarette angle is fixed at 25 (ArmedSmoke.ExtraAngle; no setting).
 
 Server and variants

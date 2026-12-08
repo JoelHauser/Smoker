@@ -51,7 +51,7 @@ So I built it, and it turned into the biggest thing I've made for SPT. Every han
 
 ![An open pack in the woods, one cigarette tapped up](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/pack2.jpg)
 
-- **Lighting it.** Whichever lighter you carry is the one you use: the disposable, the Zibbo, the Golden Zibbo or the SurvL. Each has its own moves, flame and sound. A couple of short draws while it catches.
+- **Lighting it.** Whichever lighter you carry is the one you use (or pick one in F12): the disposable, the Zibbo, the Golden Zibbo or the SurvL. Each has its own moves, flame and sound. A couple of short draws while it catches.
 
 ![A Zibbo flares in a dark room, then the exhale drifts through a beam of light](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/beam.webp)
 
@@ -127,7 +127,7 @@ The keys are in F12 under **General**. The two smoke keys take the pack you used
 
 In the F12 menu, under **Smoker**:
 
-- **General:** how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette.
+- **General:** which lighter you use (Auto picks the first one you carry), how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette.
 
 Everything else is kept out of the menu. It is still in `BepInEx\config\com.smoker.client.cfg` if you want to change it.
 
