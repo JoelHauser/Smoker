@@ -678,6 +678,9 @@ them (last with matches: 00e8828). Kept on purpose: the matchbox item bundle sti
 Wilston Menthol variant is deleted from old configs too (no profile on Joel's server held one). F12: only Smoke info, Smoking sounds,
 Default smoking mode, Lighter (General; was the hidden Debug "Force ignition tool", value carried over once) and the four keys are shown; every other entry is Browsable=false (SmokerPlugin.Hidden), still in the .cfg,
 listed by BetterBepInEx's "Show hidden". The weapon-up cigarette angle is fixed at 25 (ArmedSmoke.ExtraAngle; no setting).
+GUID (Joel 2026-12-07): com.mybutthasarash.smoker for both the client plugin and the server mod (were com.smoker.client /
+com.smoker.server). Settings: BepInEx/config/com.mybutthasarash.smoker.cfg; the client copies com.smoker.client.cfg into it once
+when the new file doesn't exist yet (SmokerPlugin.OwnSettingsFrom; the old file is left).
 
 Server and variants
 - Data-driven variants: docs/variants.md; SmokerVariants (validation), SmokerDatabase (CreateItemFromClone at Preload+80100). Client: Backend.LoadConfig

@@ -61,7 +61,7 @@ Each entry has three separate parts. A rare pack is not automatically a strong o
 
 | Field | Meaning |
 |---|---|
-| `gameplay.cigarettes`, `smokeSeconds` | pack size; seconds per cigarette when the client's 'Smoke duration' (com.smoker.client.cfg) is 0 |
+| `gameplay.cigarettes`, `smokeSeconds` | pack size; seconds per cigarette when the client's 'Smoke duration' (com.mybutthasarash.smoker.cfg) is 0 |
 | `gameplay.durationScale` | 0.25-4, x the smoke's length whichever sets it (0.8 burns 20% faster; the burn-down follows) |
 | `gameplay.requireLighter` | overrides `packs.requireLighter` |
 | `gameplay.energyPerCigarette`, `hydrationPerCigarette`, `painReliefSeconds` | override the shared `packs` values |
