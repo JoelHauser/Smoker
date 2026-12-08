@@ -1,20 +1,17 @@
 """Clipping and contact, every frame of a built light-up clip, as the game samples it.
 
 For each frame of the clip's curves (not its keys: the poses between keys are where clipping hides) this skins the
-game's glove mesh, places the tool's parts (the game's own models, posed by the clip's timeline), the match on the
-right IK marker, the cigarette on its carrier, and measures, in mm:
+game's glove mesh, places the tool's parts (the game's own models, posed by the clip's timeline), the cigarette on
+its carrier, and measures, in mm:
 
   hand in tool   glove vertices inside a tool part (generalised winding number), deepest per finger
   tool in hand   tool vertices inside the glove (the nearest glove vertex's normal), deepest per part: thin parts
-                 (a lid's edge, a wheel, a match) can pass through a finger without any glove vertex inside them
+                 (a lid's edge, a wheel) can pass through a finger without any glove vertex inside them
   hands          left-hand glove vertices inside the right hand's surface (and the reverse)
   cigarette      glove vertices inside the cigarette while it is in the lips (no finger should be there) and, for the
                  left hand, at any time
-  match in hand  how deep the match sits in the pinch (a held match is gripped: some depth is the grip; > 3 mm is a
-                 match passing through a finger)
 
-plus the contacts a clip promises (thumb on the wheel through the strike, the match head on the striker, the flame
-under the tip). A glove's skin pressing on a tool reads 1-2 mm; anything past PENETRATE is reported with its times.
+plus the contacts a clip promises (thumb on the wheel through the strike, the flame under the tip). A glove's skin pressing on a tool reads 1-2 mm; anything past PENETRATE is reported with its times.
 """
 import math
 
@@ -126,31 +123,13 @@ class Checker:
         if shown["lighter"] and tool is not None:
             T, R, S = props["lighter"]
             m = preview.trs(T, R, S)
-            state = {k: tl.at(*k.split("."), t) for k in ("Lid.ry", "Wheel.ry", "Cap.ry", "Tray.tx", "Slot.tx", "Slot.ty", "Slot.rz", "Flap.rx")}
-            state["Slot.vis"] = tl.at("Slot", "vis", t, 1.0)
-            state["Slot.tx"] = tl.at("Slot", "tx", t)
-            state["Slot.ty"] = tl.at("Slot", "ty", t)
+            state = {k: tl.at(*k.split("."), t) for k in ("Lid.ry", "Wheel.ry", "Cap.ry")}
             if hasattr(self.gt, "posed"):
                 for it in self.gt.posed(tool, state):
                     items.append((it["v"] @ m[:3, :3].T + m[:3, 3], it["t"]))
             else:
                 for w, tris, _ in self.gt.tool_parts(tool, tl, t):
                     items.append((w @ m[:3, :3].T + m[:3, 3], tris))
-        # --- the match on the right IK marker
-        match = None
-        if tl is not None and tl.grip is not None and tl.at("Match", "vis", t) > 0.5:
-            T, R, _ = pose.world(0, self.marker_r)
-            import timeline as timeline_mod
-            gp, gr = timeline_mod.match_offset(tl, t)
-            mT = T + rigfk.qrot(R, gp)
-            mR = rigfk.qmul(R, gr)
-            mm = preview.trs(mT, mR, np.ones(3))
-            if hasattr(self.gt, "match_items"):
-                mi = [(it["v"], it["t"]) for it in self.gt.match_items(tool == "hunt")]
-            else:
-                mi = [(w, tris) for w, tris, _ in self.gt._part("hunt_match" if tool == "hunt" else "match")]
-            match = [(v @ mm[:3, :3].T + mm[:3, 3], tt) for v, tt in mi]
-            out["match_pose"] = (mT, mR)
         hn = vertex_normals(V, self.tris)
         # hand in tool / tool in hand
         worst_in, worst_out = (0.0, ""), (0.0, "")
@@ -173,33 +152,6 @@ class Checker:
                     jj = np.argmin(np.linalg.norm(V[hsel] - pv[j], axis=1))
                     worst_out = (float(depth[j]), f"part {k} in {labels[hsel[jj]]}")
         out["hand_in_tool"], out["tool_in_hand"] = worst_in, worst_out
-        # match in hand
-        if match is not None:
-            worst = (0.0, "")
-            for pv, pt in match:
-                lo, hi = pv.min(0), pv.max(0)
-                hsel = np.nonzero(near(V, lo, hi, 0.016))[0]
-                depth = inside_surface(pv, V[hsel], hn[hsel]) if len(hsel) else np.zeros(len(pv))
-                j = int(np.argmax(depth))
-                if depth[j] > worst[0]:
-                    jj = np.argmin(np.linalg.norm(V[hsel] - pv[j], axis=1))
-                    worst = (float(depth[j]), f"match z {(pv[j] - out['match_pose'][0]) @ preview.q2m(out['match_pose'][1])[:, 2] * 100:.1f} cm in {labels[hsel[jj]]}")
-            out["match_in_hand"] = worst
-            # the match in the box/card (only the head on the striker should touch it)
-            if items:
-                wi = (0.0, "")
-                for pv, pt in match:
-                    for k, (tv, tt) in enumerate(items):
-                        lo, hi = tv.min(0), tv.max(0)
-                        s = near(pv, lo, hi, 0.001)
-                        if s.any():
-                            w = winding(pv[s], tv, tt)
-                            ins = pv[s][w > 0.5]
-                            if len(ins):
-                                d = point_tri_distance(ins, tv[tt[:, 0]], tv[tt[:, 1]], tv[tt[:, 2]]).max()
-                                if d > wi[0]:
-                                    wi = (float(d), f"match in part {k}")
-                out["match_in_tool"] = wi
         # hands against each other: L glove vertices behind the R glove's surface (and the reverse)
         worst = (0.0, "")
         for a, b in (("L", "R"), ("R", "L")):
@@ -225,7 +177,7 @@ class Checker:
                 if -gap > cw[0]:
                     cw = (float(-gap), lab)
         out["cigarette"] = cw
-        out["verts"], out["items"], out["match"], out["props"], out["pose"] = V, items, match, props, pose
+        out["verts"], out["items"], out["props"], out["pose"] = V, items, props, pose
         return out
 
     def _in_lips(self, clip, t):
@@ -243,14 +195,14 @@ def run(checker, clip, tool, values, chans, tl, every=1, report=print):
         if k % 10 == 0:
             print(f"    checking {clip} frame {f}/{len(values)}", flush=True)
         r = checker.frame(clip, tool, values, f, tl, idx)
-        rows.append({k: v for k, v in r.items() if k not in ("verts", "items", "match", "props", "pose")})
+        rows.append({k: v for k, v in r.items() if k not in ("verts", "items", "props", "pose")})
     summary = {}
-    for key in ("hand_in_tool", "tool_in_hand", "match_in_hand", "match_in_tool", "hands", "cigarette"):
+    for key in ("hand_in_tool", "tool_in_hand", "hands", "cigarette"):
         series = [(r["t"], r[key]) for r in rows if key in r]
         if not series:
             continue
         worst = max(series, key=lambda s: s[1][0])
-        bad = [round(t, 2) for t, (d, _) in series if d > (PENETRATE if key != "match_in_hand" else 0.003)]
+        bad = [round(t, 2) for t, (d, _) in series if d > PENETRATE]
         summary[key] = {"worst mm": round(worst[1][0] * 1000, 1), "at": round(worst[0], 2), "what": worst[1][1],
                         "frames over": len(bad), "times": spans(bad)}
     report(f"   clipping {clip}: " + "; ".join(f"{k} {v['worst mm']} mm at {v['at']} s ({v['what']}), {v['frames over']} frames over {v['times']}"

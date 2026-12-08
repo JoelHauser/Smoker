@@ -225,11 +225,11 @@ namespace Smoker.Client
             Backend.VariantOf(pack.TemplateId.ToString())?.RequireLighter ?? Backend.Config.Packs.RequireLighter;
 
         /// <summary>Carrying something to light it with: the first of the config's lighter ids the player has on them that
-        /// can light (matches only with "Experimental: matches" on).</summary>
+        /// can light.</summary>
         public static bool HasLighter(Player player)
         {
             var ids = Backend.Config.Packs.LighterIds;
-            return player.Inventory.GetPlayerItems(EPlayerItems.Equipment).Any(i => ids.Contains(i.TemplateId.ToString()) && Ignition.Counts(i.TemplateId.ToString()));
+            return player.Inventory.GetPlayerItems(EPlayerItems.Equipment).Any(i => ids.Contains(i.TemplateId.ToString()));
         }
 
         private static void Refuse(Callback<IMedsController> callback, string reason, string message, bool alert)

@@ -7,7 +7,7 @@ namespace Smoker.Client
     internal enum Brand { Generic, Apollo, Malboro, Wilston, Strike }
 
     /// <summary>What lights the cigarette (from the ignition item Smoker picks in the inventory).</summary>
-    internal enum Tool { Disposable, Zibbo, GoldZibbo, SurvL, Matches, HuntingMatches }
+    internal enum Tool { Disposable, Zibbo, GoldZibbo, SurvL }
 
     /// <summary>Where the ignition tools' parts and flames are, in each tool's own frame (metres; the top is -z, as in
     /// the Crickent model the disposable lighter keeps; x across the wide side, y through the thin side). Shared by the
@@ -31,17 +31,6 @@ namespace Smoker.Client
         public static readonly float[] SurvWheel = { -0.0052f, 0f, -0.0245f };
         public const float SurvWheelRadius = 0.0034f;
         public static readonly float[] SurvWick = { 0.0028f, 0f, -0.0255f };
-
-        // --- matchbox (classic matches): sleeve 52 x 15 x 35 mm, the tray slides out along +x; strikers on the +-z sides
-        public const float BoxHalfX = 0.026f, BoxHalfY = 0.0075f, BoxHalfZ = 0.0175f;
-        public const float TrayOpen = 0.022f;
-        public const float MatchLength = 0.044f, MatchHalfWidth = 0.001f;
-        public const float MatchHeadLength = 0.0042f, MatchHeadRadius = 0.0019f;
-
-        // --- hunting matches: a blister card 92 x 74 x 6 mm; storm matches 60 mm, a 22 mm coated head; striker on -z --
-        public const float CardHalfX = 0.046f, CardHalfY = 0.003f, CardHalfZ = 0.037f;
-        public const float HuntLength = 0.060f, HuntHalfWidth = 0.0013f, HuntCoatLength = 0.022f, HuntCoatRadius = 0.0024f;
-        public const int CardMatches = 7;
     }
 
     internal static partial class CigaretteArt
@@ -395,89 +384,6 @@ namespace Smoker.Client
             return new[] { l, l, l };
         });
 
-        /// <summary>A matchbox label: a dark red border, a cream panel, a simple dark emblem (an original design).</summary>
-        public static Image MatchLabel() => Make(128, 96, (u, v) =>
-        {
-            var border = Step(0.06f, 0.09f, Math.Min(Math.Min(u, 1f - u), Math.Min(v, 1f - v)) * 1.3f);
-            var grain = (Fbm(u, v, 40, 30, 2, 321) - 0.5f) * 0.06f;
-            float r = Lerp(0.42f, 0.9f, border) + grain, g = Lerp(0.1f, 0.84f, border) + grain, b = Lerp(0.08f, 0.68f, border) + grain;
-            var d = (float)Math.Sqrt(Math.Pow((u - 0.5f) * 1.33f, 2) + Math.Pow(v - 0.5f, 2));
-            var emblem = (1f - Step(0.17f, 0.19f, d)) * Step(0.12f, 0.14f, d) + (1f - Step(0.06f, 0.08f, d));
-            r = Lerp(r, 0.18f, emblem * border);
-            g = Lerp(g, 0.12f, emblem * border);
-            b = Lerp(b, 0.1f, emblem * border);
-            return new[] { r, g, b };
-        });
-
-        /// <summary>The striking surface: dark red-brown, gritty, scuffed where matches have been struck.</summary>
-        public static Image Striker() => Make(128, 32, (u, v) =>
-        {
-            var grit = Fbm(u, v, 80, 20, 2, 331) - 0.5f;
-            var scuff = Step(0.55f, 0.8f, Fbm(u, v, 6, 2, 2, 332)) * 0.25f;
-            var l = 0.3f + grit * 0.25f + scuff;
-            return new[] { l * 1.25f, l * 0.75f, l * 0.6f };
-        });
-
-        /// <summary>Plain cardboard (the tray).</summary>
-        public static Image Cardboard() => Make(64, 64, (u, v) =>
-        {
-            var l = 0.8f + (Fbm(u, v, 20, 20, 3, 341) - 0.5f) * 0.1f;
-            return new[] { l, l * 0.93f, l * 0.8f };
-        });
-
-        /// <summary>The matches lying in the tray seen from above (u along them; the heads at u = 0, inside, the tails
-        /// toward the tray's open end at u = 1, where the fingers take one).</summary>
-        public static Image TrayMatches() => Make(128, 64, (u, v) =>
-        {
-            var stick = (float)Math.Abs(Math.Sin(v * Math.PI * 14f));
-            var wood = 0.78f + (Fbm(u, v, 3, 40, 2, 351) - 0.5f) * 0.12f;
-            var l = wood * (0.7f + 0.3f * stick);
-            var head = 1f - Step(0.1f, 0.14f, u + (Fbm(0.3f, v, 1, 14, 1, 352) - 0.5f) * 0.05f);
-            return new[] { Lerp(l, 0.33f, head), Lerp(l * 0.86f, 0.16f, head), Lerp(l * 0.66f, 0.1f, head) };
-        });
-
-        /// <summary>Match wood (aspen): pale, with a faint grain along the stick (v along).</summary>
-        public static Image Wood() => Make(32, 128, (u, v) =>
-        {
-            var grain = Fbm(u, v, 6, 2, 2, 361) - 0.5f;
-            var l = 0.86f + grain * 0.12f;
-            return new[] { l, l * 0.85f, l * 0.64f };
-        });
-
-        /// <summary>A match head: dark red-brown, granular.</summary>
-        public static Image MatchHead() => Make(32, 32, (u, v) =>
-        {
-            var grit = Fbm(u, v, 12, 12, 2, 371) - 0.5f;
-            var l = 0.36f + grit * 0.18f;
-            return new[] { l, l * 0.42f, l * 0.3f };
-        });
-
-        /// <summary>Char on a burnt match or a spent head: black, slightly grey-cracked.</summary>
-        public static Image Char() => Make(32, 32, (u, v) =>
-        {
-            var crack = Step(0.6f, 0.8f, Fbm(u, v, 10, 10, 2, 381));
-            var l = 0.06f + crack * 0.14f;
-            return new[] { l, l, l };
-        });
-
-        /// <summary>A storm match's long coating: grey-brown and granular, a red tip at the end (v = 1).</summary>
-        public static Image HuntCoat() => Make(32, 128, (u, v) =>
-        {
-            var grit = Fbm(u, v, 12, 40, 2, 391) - 0.5f;
-            var l = 0.42f + grit * 0.15f;
-            var tip = Step(0.88f, 0.94f, v);
-            return new[] { Lerp(l * 1.05f, 0.62f, tip), Lerp(l, 0.12f, tip), Lerp(l * 0.9f, 0.1f, tip) };
-        });
-
-        /// <summary>The blister card: grey clear-plastic bumps over a pale printed card.</summary>
-        public static Image Card() => Make(128, 128, (u, v) =>
-        {
-            var grain = (Fbm(u, v, 30, 30, 2, 401) - 0.5f) * 0.05f;
-            var stripe = Step(0.86f, 0.88f, u) * 0.25f;
-            var l = 0.86f + grain - stripe;
-            return new[] { l, l * 0.98f, l * 0.94f };
-        });
-
         // --- tool meshes ---------------------------------------------------------------------------------------
 
         /// <summary>An axis-aligned box (6 faces, or without the faces listed in `skip`: "-x", "+x", ...), UVs per face.</summary>
@@ -598,110 +504,6 @@ namespace Smoker.Client
                 var knurl = (float)Math.Abs(Math.Sin(a * Math.PI * 40)) * 0.00025f;
                 return ToolGeometry.SurvCapRadius + knurl;
             }, 4, true, false, 0f, 1f, new[] { 0f, 0f, 1f });
-            return m;
-        }
-
-        /// <summary>Matchbox sleeve: submesh 0 the label faces (+-y), 1 the striker faces (+-z); open at both x ends.</summary>
-        public static Mesh MatchboxSleeve()
-        {
-            var m = new Mesh();
-            float hx = ToolGeometry.BoxHalfX, hy = ToolGeometry.BoxHalfY, hz = ToolGeometry.BoxHalfZ;
-            Box(m, -hx, hx, -hy, hy, -hz, hz, "-x+x-z+z");
-            m.NextSubmesh();
-            Box(m, -hx, hx, -hy, hy, -hz, hz, "-x+x-y+y");
-            return m;
-        }
-
-        /// <summary>The tray (origin at the sleeve's centre when closed; slides along +x): submesh 0 cardboard walls,
-        /// 1 the matches in it seen from the open +y side (heads toward +x).</summary>
-        public static Mesh MatchboxTray()
-        {
-            var m = new Mesh();
-            float hx = ToolGeometry.BoxHalfX - 0.0005f, hy = ToolGeometry.BoxHalfY - 0.0004f, hz = ToolGeometry.BoxHalfZ - 0.0004f;
-            Box(m, -hx, hx, -hy, hy, -hz, hz, "+y");
-            m.NextSubmesh();
-            Box(m, -hx + 0.001f, hx - 0.001f, -hy, hy - 0.0015f, -hz + 0.0006f, hz - 0.0006f, "-x+x-y-z+z");
-            return m;
-        }
-
-        /// <summary>A match along +z from its tail (0) to the head: submesh 0 the square stick, 1 the head.</summary>
-        public static Mesh Match()
-        {
-            var m = new Mesh();
-            var w = ToolGeometry.MatchHalfWidth;
-            Box(m, -w, w, -w, w, 0f, ToolGeometry.MatchLength - ToolGeometry.MatchHeadLength * 0.5f);
-            m.NextSubmesh();
-            var z0 = ToolGeometry.MatchLength - ToolGeometry.MatchHeadLength;
-            Tube(m, z0, ToolGeometry.MatchLength, (a, t) =>
-                ToolGeometry.MatchHeadRadius * (float)Math.Sqrt(Math.Max(0.02, 1 - Math.Pow(t * 2 - 1, 2))), 6, false, false);
-            return m;
-        }
-
-        /// <summary>A storm match: submesh 0 the stick, 1 the long coated head.</summary>
-        public static Mesh HuntMatch()
-        {
-            var m = new Mesh();
-            var w = ToolGeometry.HuntHalfWidth;
-            Box(m, -w, w, -w, w, 0f, ToolGeometry.HuntLength - ToolGeometry.HuntCoatLength);
-            m.NextSubmesh();
-            var z0 = ToolGeometry.HuntLength - ToolGeometry.HuntCoatLength;
-            Tube(m, z0, ToolGeometry.HuntLength, (a, t) =>
-            {
-                var r = ToolGeometry.HuntCoatRadius * (1f - 0.1f * t);
-                if (t < 0.06f) r *= (float)Math.Sqrt(t / 0.06f) * 0.6f + 0.4f;
-                if (t > 0.94f) r *= (float)Math.Sqrt(Math.Max(0.02, (1f - t) / 0.06f));
-                return r;
-            }, 10, false, false);
-            return m;
-        }
-
-        /// <summary>The blister card: submesh 0 the card, 1 the clear bumps over the matches (along x, heads at +x).</summary>
-        public static Mesh HuntCard()
-        {
-            var m = new Mesh();
-            float hx = ToolGeometry.CardHalfX, hz = ToolGeometry.CardHalfZ;
-            Box(m, -hx, hx, -0.0008f, 0.0008f, -hz, hz);
-            m.NextSubmesh();
-            for (var i = 0; i < ToolGeometry.CardMatches; i++)
-            {
-                var z = -hz + 0.008f + i * (2f * hz - 0.016f) / (ToolGeometry.CardMatches - 1);
-                var from = m.Count;
-                var trisFrom = m.Submeshes[m.Submesh].Count;
-                Tube(m, -0.038f, 0.038f, (a, t) => 0.0034f, 1, true, true);
-                // the tube runs along z: turn it to run along x, half above the card (+y)
-                for (var k = from; k < m.Count; k++)
-                {
-                    var x = m.Vertices[k * 3 + 2];
-                    var y = m.Vertices[k * 3 + 1];
-                    var zz = m.Vertices[k * 3];
-                    m.Vertices[k * 3] = x;
-                    m.Vertices[k * 3 + 1] = Math.Abs(y) * 0.7f + 0.0008f;
-                    m.Vertices[k * 3 + 2] = zz + z;
-                    var nx = m.Normals[k * 3 + 2];
-                    var nz = m.Normals[k * 3];
-                    m.Normals[k * 3] = nx;
-                    m.Normals[k * 3 + 2] = nz;
-                    m.Normals[k * 3 + 1] = Math.Abs(m.Normals[k * 3 + 1]);
-                }
-
-                // the axis swap mirrors: flip the new triangles back to face out
-                var list = m.Submeshes[m.Submesh];
-                for (var k = trisFrom; k < list.Count; k += 3)
-                {
-                    var t = list[k + 1];
-                    list[k + 1] = list[k + 2];
-                    list[k + 2] = t;
-                }
-            }
-
-            return m;
-        }
-
-        /// <summary>The striker strip along the card's -z edge.</summary>
-        public static Mesh CardStriker()
-        {
-            var m = new Mesh();
-            Box(m, -ToolGeometry.CardHalfX + 0.004f, ToolGeometry.CardHalfX - 0.004f, -0.0012f, 0.0012f, -ToolGeometry.CardHalfZ - 0.0012f, -ToolGeometry.CardHalfZ);
             return m;
         }
     }

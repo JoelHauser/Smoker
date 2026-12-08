@@ -2,13 +2,7 @@
 the local game's diffuse maps, for previews), posed exactly as ToolLook/SmokeEvents pose them from a clip's timeline:
 
   Zibbo   Lid.ry (deg about the lighter's +y, at the hinge), Wheel.ry (deg about +y, at the axle)
-  SurvL   Cap.ry (deg about +y, at the cap hinge)
-  box     Tray.tx (m along +x)
-  card    Slot.vis (the match still in its blister), Slot.tx (m along +x: slid out by its tail before the pick),
-          Slot.ty (m along y: pressed out through the back, -y), Slot.rz (deg: tilted, its tail levered out), Flap.rx (deg: the torn seal over it, about its hinge)
-
-and the held match (classic: a stick on the game's matchbox texture; hunting: the game's own storm match) on the right
-hand's grip.
+  SurvL   Cap.ry (deg about +y, at the cap hinge), Lever.tx (m along +x)
 """
 import math
 import os
@@ -17,8 +11,7 @@ import numpy as np
 from PIL import Image
 
 
-TEXTURE = {"zibbo": "lighters_d", "gold": "lighters_d_gold", "surv": "item_barter_flammable_survlighter_D", "match": "matches_d",
-           "hunt": ("item_barter_flammable_huntermatches_plastic_D", "item_barter_flammable_huntermatches_D")}
+TEXTURE = {"zibbo": "lighters_d", "gold": "lighters_d_gold", "surv": "item_barter_flammable_survlighter_D"}
 
 
 def load_obj(path):
@@ -52,12 +45,6 @@ def rz(deg):
     return np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
 
 
-def rx(deg):
-    """About +x, as Unity's Quaternion.AngleAxis(deg, Vector3.right) maps the same coordinates."""
-    a = math.radians(deg)
-    return np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
-
-
 class GameTools:
     def __init__(self, art_dir, G):
         self.G = G
@@ -84,7 +71,7 @@ class GameTools:
             name = tex_name[k] if isinstance(tex_name, tuple) else tex_name
             # the obj's vertices are in the tool frame already (pivot added back): pose about the pivot
             out.append({"v": v @ R.T + T, "t": tris, "uv": uv, "tex": self.tex.get(name), "n": n @ R.T,
-                        "color": (0.9, 0.9, 0.95) if k == 0 and tool == "hunt" else (1, 1, 1), "spec": 0.35 if tool in ("zibbo", "gold") else 0.12})
+                        "color": (1, 1, 1), "spec": 0.35 if tool in ("zibbo", "gold") else 0.12})
         return out
 
     def posed(self, tool, state, gold=False):
@@ -110,25 +97,4 @@ class GameTools:
             items += self._item("surv", "cap", *about(G["SurvCapHinge"], ry(state.get("Cap.ry", 0.0))), tex)
             if ("surv", "lever") in self.parts:             # (the side lever, its own part since 2026-12-05: pressed in along +x)
                 items += self._item("surv", "lever", I, np.array([state.get("Lever.tx", 0.0), 0.0, 0.0]), tex)
-        elif tool == "match":
-            items += self._item("match", "sleeve", I, Z, TEXTURE["match"])
-            items += self._item("match", "tray", I, np.array([state.get("Tray.tx", 0.0), 0, 0]), TEXTURE["match"])
-        elif tool == "hunt":
-            items += self._item("hunt", "card", I, Z, TEXTURE["hunt"])
-            if ("hunt", "flap") in self.parts:
-                # the torn seal over the taken match, turned about its hinge (negative: up out of the back)
-                items += self._item("hunt", "flap", *about(G["HuntFlapHinge"], rx(state.get("Flap.rx", 0.0))), TEXTURE["hunt"])
-            if state.get("Slot.vis", 1.0) > 0.5:
-                # turned about +z (the tail levered out, the head end still in the slot), then moved: as Unity places it
-                items += self._item("hunt", "slot", rz(state.get("Slot.rz", 0.0)),
-                                    np.array([state.get("Slot.tx", 0.0), state.get("Slot.ty", 0.0), 0]), TEXTURE["hunt"])
         return items
-
-    def match_items(self, hunt, spent=0.0):
-        """The held match in its own frame (tail at the origin, along +z)."""
-        tool = "hunt" if hunt else "match"
-        tex = "item_barter_flammable_huntermatches_D" if hunt else "matches_d"
-        v, n, uv, subs = self.parts[(tool, "heldmatch")]
-        char = np.array([1, 1, 1]) * (1 - spent) + np.array([0.18, 0.16, 0.15]) * spent
-        return [{"v": v, "t": t, "uv": uv, "tex": self.tex.get(tex), "n": n, "spec": 0.1, "color": char if k == 1 else (1, 1, 1)}
-                for k, (g, t) in enumerate(sorted(subs.items())) if len(t)]

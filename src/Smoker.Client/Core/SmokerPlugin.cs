@@ -23,7 +23,7 @@ namespace Smoker.Client
     internal enum DiscardVariant { Auto, Flick, Roll, Side }
 
     // Auto, then the Tool / Brand values in order (ToolArt.cs)
-    internal enum ToolChoice { Auto, Disposable, Zibbo, GoldZibbo, SurvL, Matches, HuntingMatches }
+    internal enum ToolChoice { Auto, Disposable, Zibbo, GoldZibbo, SurvL }
 
     internal enum BrandChoice { Auto, Generic, Apollo, Malboro, Wilston, Strike }
 
@@ -64,7 +64,6 @@ namespace Smoker.Client
         internal const float LighterLight = 2f;
         internal static ConfigEntry<float> Pace;
         internal static ConfigEntry<ToolChoice> ForceTool;
-        internal static ConfigEntry<bool> ExperimentalMatches;
         internal static ConfigEntry<SmokingMode> DefaultMode;
         internal static ConfigEntry<KeyboardShortcut> ToggleModeKey;
         internal static ConfigEntry<KeyboardShortcut> ReadyKey, LoweredKey;
@@ -77,14 +76,14 @@ namespace Smoker.Client
         internal static ConfigEntry<bool> FlameCapture;
         internal static ConfigEntry<PackShadingTest> PackShading;
         internal static ConfigEntry<float> EmberBrightness, FlameBrightness, SmokeOpacity, SmokeBrightness;
-        internal static ConfigEntry<float> ArmedLooks, ArmedAngle;
+        internal static ConfigEntry<float> ArmedLooks;
 
         private void Awake()
         {
             Log = Logger;
             ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack.");
             SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", DefaultSmokeSeconds,
-                new ConfigDescription("How long one cigarette burns once it is lit (taking it from the pack, a golden one's reveal and the " +
+                Hidden("How long one cigarette burns once it is lit (taking it from the pack, a golden one's reveal and the " +
                                       "lighting come before it and don't count), armed or not; the PMC fills it with drags and pauses at their " +
                                       "own pace and the cigarette burns down over it. Takes effect on the next cigarette. 0 uses the pack's own " +
                                       "use time (server config smokeSeconds).", new AcceptableValueRange<float>(0f, 900f)));
@@ -106,84 +105,80 @@ namespace Smoker.Client
                 new ConfigDescription("How loud the lighter, the drags and the exhales are (0 turns them off; the game's own volume applies too). Only heard " +
                                       "close by; bots never hear them.", new AcceptableValueRange<float>(0f, 2f)));
             LookDown = Config.Bind("General", "Look down while smoking", true,
-                "Apply the animations' full head movement whatever your Head Bobbing setting (the game scales animation " +
-                "camera moves by Head Bobbing). The light-up is framed for a level view either way.");
+                Hidden("Apply the animations' full head movement whatever your Head Bobbing setting (the game scales animation " +
+                "camera moves by Head Bobbing). The light-up is framed for a level view either way."));
             DebugLog = Config.Bind("Debug", "Animation diagnostics", false,
-                "Log hand, prop, IK and view-squash measurements during each smoke (for tuning the animation; off for normal play).");
+                Hidden("Log hand, prop, IK and view-squash measurements during each smoke (for tuning the animation; off for normal play)."));
             ForceArmedGesture = Config.Bind("Debug", "Force armed gesture", ArmedGesture.Auto,
-                "Testing, with armed smoking: what the left hand takes the cigarette for (Discard counts as Auto). Puffs with both hands on the weapon go on by themselves.");
+                Hidden("Testing, with armed smoking: what the left hand takes the cigarette for (Discard counts as Auto). Puffs with both hands on the weapon go on by themselves."));
             InspectNow = Config.Bind("Debug", "Inspect now", false,
-                "Testing, with an armed cigarette in the lips: tick it and the left hand takes the cigarette out for a look as soon as it is " +
-                "free (it waits up to 20 s; with diagnostics on, the log says what for). Unticks itself.");
+                Hidden("Testing, with an armed cigarette in the lips: tick it and the left hand takes the cigarette out for a look as soon as it is " +
+                "free (it waits up to 20 s; with diagnostics on, the log says what for). Unticks itself."));
             InspectNow.Value = false;
-            InspectKey = Config.Bind("Debug", "Inspect now key", KeyboardShortcut.Empty, "Testing: the same on a key. Unbound by default.");
+            InspectKey = Config.Bind("Debug", "Inspect now key", KeyboardShortcut.Empty, Hidden("Testing: the same on a key. Unbound by default."));
             PutOutKey = Config.Bind("General", "Throw away cigarette (weapon up)", KeyboardShortcut.Empty,
                 "While smoking with your weapon up: the left hand takes the cigarette and tosses it. Using a pack again does the same. " +
                 "In the ordinary smoke, left click throws it away. Unbound by default.");
             // (the 2026-11-29 test tool: it showed the body inside the camera)
             Config.Remove(Config.Bind("Debug", "Capture hand contact", false).Definition);
             PackShading = Config.Bind("Debug", "Pack shading test", PackShadingTest.Normal,
-                "Testing, for black spots on the pack in the hands: each choice takes one suspect away (PlainWalls: no pack art; FlatNormals: no " +
-                "bump map; NoProbes: no light or reflection probes; WallsOnly: no inside and no cigarettes). Takes effect on the next smoke.");
+                Hidden("Testing, for black spots on the pack in the hands: each choice takes one suspect away (PlainWalls: no pack art; FlatNormals: no " +
+                "bump map; NoProbes: no light or reflection probes; WallsOnly: no inside and no cigarettes). Takes effect on the next smoke."));
             CigaretteShadingChoice = Config.Bind("Debug", "Cigarette shading test", CigaretteShadingTest.Normal,
-                "Testing, for black spots on the cigarette: each choice takes one suspect away, at once (NoShadowsOnIt, FlatNormals: no bump map; " +
-                "NoProbes; NoShine; StandardShader; NoTint: no per-cigarette colour; OtherLayer). Keep the pose and change one at a time.");
+                Hidden("Testing, for black spots on the cigarette: each choice takes one suspect away, at once (NoShadowsOnIt, FlatNormals: no bump map; " +
+                "NoProbes; NoShine; StandardShader; NoTint: no per-cigarette colour; OtherLayer). Keep the pose and change one at a time."));
             ForceWear = Config.Bind("Debug", "Force cigarette wear", -1,
-                new ConfigDescription("Testing: every cigarette shows this wear. -1: each cigarette its own.", new AcceptableValueRange<int>(-1, CigaretteArt.WearVariants - 1)));
+                Hidden("Testing: every cigarette shows this wear. -1: each cigarette its own.", new AcceptableValueRange<int>(-1, CigaretteArt.WearVariants - 1)));
             ForceLeft = Config.Bind("Debug", "Force cigarettes left", -1,
-                new ConfigDescription("Testing: the pack you open shows this many cigarettes, the one you take counted (1: the last one, the " +
+                Hidden("Testing: the pack you open shows this many cigarettes, the one you take counted (1: the last one, the " +
                                       "empty pack is crumpled and thrown away). Looks only: the pack's real count is used as always. -1: the real count.",
                                       new AcceptableValueRange<int>(-1, PackShape.Capacity)));
             ForceLight = Config.Bind("Debug", "Force lighting variant", LightVariant.Auto,
-                "Testing: always light up this way, any lighter but matches (Shield: one strike, the free hand cupped round the flame; TwoStrike: a dud " +
+                Hidden("Testing: always light up this way, any lighter (Shield: one strike, the free hand cupped round the flame; TwoStrike: a dud " +
                 "spark first, shielded; Open: one strike, no shield, the free hand rests low). Auto picks one at random, not the same twice in a row. " +
-                "The pack's last cigarette and a golden one always light shielded.");
+                "The pack's last cigarette and a golden one always light shielded."));
             ForcePackStart = Config.Bind("Debug", "Force pack start", PackStartChoice.Auto,
-                "Testing: always take the cigarette out of the pack this way (ToTheMouth: the pack brought to the lips, they take it; Pull: " +
-                "the other hand draws it out and puts it in the lips). Auto picks one at random.");
+                Hidden("Testing: always take the cigarette out of the pack this way (ToTheMouth: the pack brought to the lips, they take it; Pull: " +
+                "the other hand draws it out and puts it in the lips). Auto picks one at random."));
             ForceGrip = Config.Bind("Debug", "Force grip", GripChoice.Auto,
-                "Testing: hold every cigarette this way (V: between index and middle; Pinch: thumb and index; Cupped: the lit end " +
+                Hidden("Testing: hold every cigarette this way (V: between index and middle; Pinch: thumb and index; Cupped: the lit end " +
                 "turned into the hand). Auto picks one per cigarette, not the same twice in a row. Armed smoking (weapon ready) is never in the V: " +
-                "there V means the pinch, Auto picks between Pinch and Cupped.");
+                "there V means the pinch, Auto picks between Pinch and Cupped."));
             ForcePuffs = Config.Bind("Debug", "Force lighting puffs", PuffChoice.Auto,
-                "Testing: the draws taken while the cigarette catches (TwoShort; ShortThenLonger; DrawPauseDraw: three quick ones; " +
-                "fewer where the light-up leaves less time). Auto picks one per cigarette, not the same twice in a row. Off: no lighting draws.");
+                Hidden("Testing: the draws taken while the cigarette catches (TwoShort; ShortThenLonger; DrawPauseDraw: three quick ones; " +
+                "fewer where the light-up leaves less time). Auto picks one per cigarette, not the same twice in a row. Off: no lighting draws."));
             ForceCycle = Config.Bind("Debug", "Force smoking cycle", SmokeCycle.Auto,
-                "Testing: always play this drag or idle (when it fits in the time left). Drags: Classic, Long (elbow propped), " +
+                Hidden("Testing: always play this drag or idle (when it fits in the time left). Drags: Classic, Long (elbow propped), " +
                 "Double, Low (arm hanging), Quick (short puff), Side (side-on from the right), Deep (long pull, breath held), " +
                 "Across (forearm across the body). Idles: Tap, Inspect, Adjust, Glance, Rest, Still, Out (hand held out). " +
-                "Auto mixes drags with idles between them, mostly quiet ones.");
+                "Auto mixes drags with idles between them, mostly quiet ones."));
             ForceTool = Config.Bind("Debug", "Force ignition tool", ToolChoice.Auto,
-                "Testing: always light up with this (your own player only; other players see what they carry). Auto uses the " +
-                "first lighter from the mod's lighter list that you carry. Matches only with \"Experimental: matches\" on.");
-            ExperimentalMatches = Config.Bind("Debug", "Experimental: matches", Ignition.MatchesDefault,
-                "Unfinished: lets classic and hunting matches light up with their work-in-progress animations. Off: matches " +
-                "don't count as something to light with and never animate (carrying only matches is the same as carrying " +
-                "nothing). Applies to how you see every player.");
+                Hidden("Testing: always light up with this (your own player only; other players see what they carry). Auto uses the " +
+                "first lighter from the mod's lighter list that you carry."));
             ForceGolden = Config.Bind("Debug", "Force golden cigarette", GoldenChoice.Auto,
-                "Testing: Golden makes every cigarette you light the rare golden one, Normal never (your own player only). " +
+                Hidden("Testing: Golden makes every cigarette you light the rare golden one, Normal never (your own player only). " +
                 "Auto: each cigarette has its own independent 1 in 100 (1%) chance, fixed for that cigarette of that pack: " +
                 "re-lighting an interrupted one, reloading or another player looking can't reroll it. Not one in every " +
-                "100: a pack of 20 holds at least one about 18% of the time.");
+                "100: a pack of 20 holds at least one about 18% of the time."));
             ForceGoldenSequence = Config.Bind("Debug", "Force golden sequence", GoldenSequence.Auto,
-                "Testing: the golden cigarette's animation (with \"Force golden cigarette\"). The two new ones play only when the pack goes to " +
-                "the mouth (\"Force pack start\") and it isn't the pack's last cigarette.");
+                Hidden("Testing: the golden cigarette's animation (with \"Force golden cigarette\"). The two new ones play only when the pack goes to " +
+                "the mouth (\"Force pack start\") and it isn't the pack's last cigarette."));
             ForceCrumple = Config.Bind("Debug", "Force pack crumple", CrumpleChoice.Auto,
-                "Testing: how the empty pack is crushed (with \"Force cigarettes left\" at 1). A golden last cigarette always plays the first.");
+                Hidden("Testing: how the empty pack is crushed (with \"Force cigarettes left\" at 1). A golden last cigarette always plays the first."));
             FlameCapture = Config.Bind("Debug", "Flame capture at the tip", false,
-                "Temporary (2026-12-05, the flame that vanishes at the cigarette): the first time each light-up's flame meets the tip during a puff, " +
+                Hidden("Temporary (2026-12-05, the flame that vanishes at the cigarette): the first time each light-up's flame meets the tip during a puff, " +
                 "the game pauses a moment and takes a series of screenshots (cigarette hidden, lighter hidden, hands hidden, shadows / lights / " +
-                "camera effects off one at a time) into BepInEx/SmokerFlameCapture. Light each lighter once, shielded and unshielded. Off by default.");
+                "camera effects off one at a time) into BepInEx/SmokerFlameCapture. Light each lighter once, shielded and unshielded. Off by default."));
             SpotKey = Config.Bind("Debug", "Black spot capture", KeyboardShortcut.Empty,
-                "Temporary: press while black spots show and hold still for a few seconds. Takes one screenshot per suspect (shadows, lights, " +
-                "materials, camera effects, hands), each put back, into BepInEx/SmokerBlackSpots. The screen flickers meanwhile. Unbound by default.");
+                Hidden("Temporary: press while black spots show and hold still for a few seconds. Takes one screenshot per suspect (shadows, lights, " +
+                "materials, camera effects, hands), each put back, into BepInEx/SmokerBlackSpots. The screen flickers meanwhile. Unbound by default."));
             ForceBrand = Config.Bind("Debug", "Force cigarette brand", BrandChoice.Auto,
-                "Testing: always smoke this brand's cigarette (your own player only). Auto follows the pack.");
+                Hidden("Testing: always smoke this brand's cigarette (your own player only). Auto follows the pack."));
             Pace = Config.Bind("General", "Animation pace", 0.9f,
-                new ConfigDescription("How fast the smoking animations play (1 = as made; lower is slower and more relaxed). " +
+                Hidden("How fast the smoking animations play (1 = as made; lower is slower and more relaxed). " +
                                       "Replaces the game's skill speed-up while you smoke.", new AcceptableValueRange<float>(0.6f, 1.5f)));
             ForceDiscard = Config.Bind("Debug", "Force discard variant", DiscardVariant.Auto,
-                "Testing: always get rid of the cigarette this way. Auto picks one at random, not the same twice in a row.");
+                Hidden("Testing: always get rid of the cigarette this way. Auto picks one at random, not the same twice in a row."));
 
             DefaultMode = Config.Bind("General", "Default smoking mode", SmokingMode.WeaponReady,
                 "What using a pack does. WeaponReady: light up, then the cigarette stays in your lips and the weapon comes back; your left " +
@@ -202,35 +197,33 @@ namespace Smoker.Client
                 "on you is needed for that, but no cigarette is taken from it). Unbound by default.");
             DefaultMode.SettingChanged += (_, __) => SmokeStart.ModeChanged();
             ArmedLooks = Config.Bind("General", "Weapon-up inspections (per 5 minutes)", 2f,
-                new ConfigDescription("Smoking with the weapon up: about how often the left hand takes the cigarette out for a look, on average over " +
+                Hidden("Smoking with the weapon up: about how often the left hand takes the cigarette out for a look, on average over " +
                                       "five minutes. 2: usually one to three in a five-minute cigarette, never within 70 s of each other or in the first " +
                                       "35 s. A look that can't be taken (patrol or short brace, the hand busy) is skipped, never made up for later. Drags " +
                                       "and puffs aren't affected. 0: no looks. Takes effect on the next cigarette.", new AcceptableValueRange<float>(0f, 6f)));
-            ArmedAngle = Config.Bind("General", "Weapon-up cigarette angle", 12f,
-                new ConfigDescription("Smoking with the weapon up: how many degrees further to the left (away from the weapon) the lips turn the " +
-                                      "cigarette once the lighting hand has let go of it, on top of the 10 degrees it is lit at. Takes effect on the " +
-                                      "next cigarette.", new AcceptableValueRange<float>(0f, 25f)));
             MouthOpen = Config.Bind("Compatibility", "Gear that leaves the mouth free", "",
-                "Item ids (template ids), separated by commas: worn items you can smoke in although the mod thinks they cover the mouth. " +
-                "For modded masks and helmets. See docs/mouth-gear.md.");
+                Hidden("Item ids (template ids), separated by commas: worn items you can smoke in although the mod thinks they cover the mouth. " +
+                "For modded masks and helmets. See docs/mouth-gear.md."));
             MouthCovering = Config.Bind("Compatibility", "Gear that covers the mouth", "",
-                "Item ids, separated by commas: worn items you can't smoke in although the mod thinks they leave the mouth free. One with a " +
-                "hinge still opens when it's raised.");
+                Hidden("Item ids, separated by commas: worn items you can't smoke in although the mod thinks they leave the mouth free. One with a " +
+                "hinge still opens when it's raised."));
             Config.Remove(Config.Bind("Experimental", "Smoke with your weapon up", false).Definition);
             EmberBrightness = Config.Bind("Visuals", "Ember brightness", 1f,
-                new ConfigDescription("How brightly the coal glows, at rest and on a drag (1 = as made).", new AcceptableValueRange<float>(0.25f, 2f)));
+                Hidden("How brightly the coal glows, at rest and on a drag (1 = as made).", new AcceptableValueRange<float>(0.25f, 2f)));
             FlameBrightness = Config.Bind("Visuals", "Flame brightness", 1f,
-                new ConfigDescription("How bright lighter and match flames are drawn (1 = as made; lower it if bloom washes them out).",
+                Hidden("How bright lighter flames are drawn (1 = as made; lower it if bloom washes them out).",
                     new AcceptableValueRange<float>(0.25f, 1.5f)));
             SmokeOpacity = Config.Bind("Visuals", "Smoke opacity", 1f,
-                new ConfigDescription("How thick the cigarette's smoke and your exhale look (1 = as made).", new AcceptableValueRange<float>(0.25f, 2f)));
+                Hidden("How thick the cigarette's smoke and your exhale look (1 = as made).", new AcceptableValueRange<float>(0.25f, 2f)));
             SmokeBrightness = Config.Bind("Visuals", "Smoke brightness", 1f,
-                new ConfigDescription("How light the smoke is drawn, on top of what the scene's light gives it (1 = as made).",
+                Hidden("How light the smoke is drawn, on top of what the scene's light gives it (1 = as made).",
                     new AcceptableValueRange<float>(0.5f, 1.5f)));
 
             // settings that no longer exist, taken out of the file: the cigarette's shader is automatic (GameFinish); the
             // tracker switch and its messages went with the systems they controlled
             Config.Remove(Config.Bind("Visuals", "Game shader on cigarettes", true).Definition);
+            Config.Remove(Config.Bind("General", "Weapon-up cigarette angle", 12f).Definition);       // (fixed at 25: ArmedSmoke.ExtraAngle)
+            Config.Remove(Config.Bind("Debug", "Experimental: matches", false).Definition);           // (matches removed, 2026-12-07)
             Config.Remove(Config.Bind("General", "Enabled", true).Definition);
             Config.Remove(Config.Bind("General", "Notifications", true).Definition);
             Config.Save();
@@ -246,6 +239,11 @@ namespace Smoker.Client
             gameObject.AddComponent<RaidTracker>();
             Log.LogInfo($"Smoker {Version} loaded");
         }
+
+        /// <summary>A setting kept out of the F12 menu (Joel 2026-12-07: most settings hidden). It is still in the .cfg file and works
+        /// as before; BetterBepInEx lists it with "Show hidden".</summary>
+        private static ConfigDescription Hidden(string text, AcceptableValueBase range = null) =>
+            new ConfigDescription(text, range, new ConfigurationManagerAttributes { Browsable = false });
 
         /// <summary>PatchAll, one class at a time: Harmony's PatchAll stops at the first patch that fails, and everything after it
         /// stays unpatched (2026-12-06: one bad target turned every pack back into beef jerky). A failing patch is logged and

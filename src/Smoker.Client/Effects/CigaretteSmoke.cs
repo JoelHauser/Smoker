@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace Smoker.Client
 {
-    /// <summary>Smoke from a cigarette's lit tip (also a match's head, a thrown cigarette). The motion is TipPlume
+    /// <summary>Smoke from a cigarette's lit tip (also a thrown cigarette). The motion is TipPlume
     /// (SmokeSim.cs: plain C#, the same code the offline renderer runs); this only feeds it and draws its particles
     /// through a ParticleSystem with every module off. Not parented: the owner feeds the tip's final position each
     /// frame (from onBeforeRender; Unity emits particles before EFT places the first-person rig), each particle starts
