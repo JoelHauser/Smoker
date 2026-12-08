@@ -63,8 +63,8 @@ So I built it, and it turned into the biggest thing I've made for SPT. Every han
 
 - **Getting rid of it.** A flick, a drop, or a toss to the side. Click while you smoke to throw it away early.
 - **One in a hundred is golden.** You'll know when you take it out.
-- **It does something.** A regular cigarette gives +3 energy, -0.5 hydration and three minutes of painkiller.
-- **More than the game's own packs.** I made custom cigarettes for the mod, with different rarities, and some of them do different things to you.
+- **Every pack does something different.** Depending on the pack, a cigarette can give energy, hydration and pain relief, regenerate health, energy or hydration over time, boost skills, max stamina, stamina recovery or carry weight, slow down how fast you get hungry, stop bleeding or cure a contusion, intoxication or radiation, and some come with a drawback like shaky hands or tunnel vision. The pack's item card shows what one cigarette does.
+- **More than the game's own packs.** I made custom cigarettes for the mod. The rarer the pack, the harder it is to find, the more it's worth and the stronger its effects.
 - **Mouth covered?** Raise your face shield or take off your mask first.
 
 ## Smoke with your weapon up
@@ -91,7 +91,7 @@ Rather put the gun away while you smoke? Switch **Default smoking mode** to Weap
 
 ![Smoke drifting past boxes toward a NO SMOKING sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/sign.webp)
 
-> **Health warning:** this is the only safe way to smoke. In EFT a cigarette costs you half a point of hydration. In real life it costs a lot more.
+> **Health warning:** this is the only safe way to smoke. In EFT the worst a cigarette does is a little thirst or shaky hands. In real life it costs a lot more.
 
 {.is-danger}
 
