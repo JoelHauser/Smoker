@@ -32,7 +32,7 @@ namespace Smoker.Client
         public string VariantId = "";
         public float? DurationScale;                 // x the smoke's length (burn rate)
         public bool? RequireLighter;                 // overrides packs.requireLighter
-        public float? EnergyDrainPercent;            // slower energy drain after a finished cigarette (EnergyDrain)
+        public float? EnergyDrainPercent;            // slower energy drain after a lit cigarette (EnergyDrain)
         public float? EnergyDrainDelay;
         public float? EnergyDrainDuration;
     }

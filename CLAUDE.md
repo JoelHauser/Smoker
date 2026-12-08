@@ -68,6 +68,18 @@ patchcheck bad 0. pack.py refuses a client without toolparts. Game check when in
 hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
 Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
 
+## 2026-12-08 (work laptop): WEAPON-DOWN EFFECTS AT THE LIGHT-UP. BUILT, UNCOMMITTED, NOT INSTALLED, NEVER IN GAME
+Joel: "apply all buffs / debuffs after the animation starts, the user shouldn't have to smoke the whole thing". Weapon up already gave
+everything at the handoff (the use ends naturally there). Weapon down now does too: Hands/LightEffects.cs, called from
+SmokeEvents.SmokerHandoff when !Armed (GiveAtLight: not cancelled, not a resume, your player). It gives the energy/water still due at
+once (use's points zeroed), plays MedEffect.Residue's uninterrupted part for food (cures, pain relief, stimulator; HealerDoneEvent
+raised by reflection), and RaidTracker.SmokedNow counts it (energy drain + "N left"). Its Residue prefix then runs the real residue as
+interrupted, with the gained counters zeroed (the game's undo of a use cut short takes nothing back). Pack cost unchanged (one, floored at
+the end). A cancel BEFORE the handoff still gives nothing. Pack description now says "after lighting a cigarette" (server change).
+Built with C:/HUH: client + server, tests 317/317, patchcheck bad 0. GAME TEST: weapon down, light, put it out right after the light-up:
+energy/water/pain relief/buffs/energy-drain icon all there, one cigarette gone; smoke one to the end: effects once, not twice; light weapon
+down then toggle weapon up mid-smoke: no second set; weapon up then down (resume): no second set.
+
 ## LEAVING OFF HERE (2026-12-08). 1.0.1 RELEASED (v1.0.1 Latest, 2832a66): smoking sounds fixed, CONFIRMED IN GAME by Joel ("works").
 Cause: since cc28347 (raid-start warm-up) every sound played as a 0.00 s clip: AudioClips made in code while the raid loads are
 emptied by a Unity audio reset (AudioSettings.Reset; Sound Engine Backport references it). Found with a diagnostic build
