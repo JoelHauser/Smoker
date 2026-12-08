@@ -152,9 +152,18 @@ namespace Smoker.Client
                 "Double, Low (arm hanging), Quick (short puff), Side (side-on from the right), Deep (long pull, breath held), " +
                 "Across (forearm across the body). Idles: Tap, Inspect, Adjust, Glance, Rest, Still, Out (hand held out). " +
                 "Auto mixes drags with idles between them, mostly quiet ones."));
-            ForceTool = Config.Bind("Debug", "Force ignition tool", ToolChoice.Auto,
-                Hidden("Testing: always light up with this (your own player only; other players see what they carry). Auto uses the " +
-                "first lighter from the mod's lighter list that you carry."));
+            // (Joel 2026-12-07: the lighter is a player's choice in F12 General; until then it was the hidden Debug "Force ignition
+            // tool", whose value carries over once)
+            var oldTool = Config.Bind("Debug", "Force ignition tool", ToolChoice.Auto);
+            ForceTool = Config.Bind("General", "Lighter", ToolChoice.Auto,
+                "Which lighter you light up with. Auto: the first one you carry, in the order disposable, Zibbo, SurvL, Golden Zibbo. " +
+                "Any other choice is always that one, whatever you carry. Your own player only: other players see what they carry.");
+            if (oldTool.Value != ToolChoice.Auto && ForceTool.Value == ToolChoice.Auto)
+            {
+                ForceTool.Value = oldTool.Value;
+            }
+
+            Config.Remove(oldTool.Definition);
             ForceGolden = Config.Bind("Debug", "Force golden cigarette", GoldenChoice.Auto,
                 Hidden("Testing: Golden makes every cigarette you light the rare golden one, Normal never (your own player only). " +
                 "Auto: each cigarette has its own independent 1 in 100 (1%) chance, fixed for that cigarette of that pack: " +

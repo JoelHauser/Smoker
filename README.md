@@ -11,7 +11,7 @@ Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works wi
 ## What happens
 
 - **Taking one out.** Flip the lid, tap one up, then either bring the pack to your lips or draw the cigarette out with your other hand. A pack holds 20. Take the last one and the empty pack is crushed in your fist and thrown away.
-- **Lighting it.** Whichever lighter you carry is the one you use: the disposable, the Zibbo, the Golden Zibbo or the SurvL. Each has its own moves, flame and sound.
+- **Lighting it.** Whichever lighter you carry is the one you use (or pick one in F12): the disposable, the Zibbo, the Golden Zibbo or the SurvL. Each has its own moves, flame and sound.
 - **Smoking it.** Between the fingers, pinched, or cupped with the lit end turned into your palm. Long draws, quick puffs, deep ones held in; in between, your character taps the ash, looks at the ember, glances away.
 - **It burns.** The cigarette burns down, the ash drops, and the coal brightens on every draw. The smoke is lit by the world around you.
 - **Getting rid of it.** A flick, a drop, or a toss to the side. Click while you smoke to throw it away early.
@@ -52,7 +52,7 @@ Unzip into your SPT folder. Both parts are needed:
 
 ## Settings
 
-In F12, under **Smoker**: how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette. Everything else is kept out of the menu; it is still in `BepInEx/config/com.smoker.client.cfg`.
+In F12, under **Smoker**: which lighter you use (Auto picks the first one you carry), how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette. Everything else is kept out of the menu; it is still in `BepInEx/config/com.smoker.client.cfg`.
 
 On the server, `SPT_Runtime/user/mods/Smoker/config.json` holds the effects, the smoke length and whether a lighter is required (it isn't by default). SPT creates it on first start and keeps your values when the mod updates. Restart SPT after changing it.
 
