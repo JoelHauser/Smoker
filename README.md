@@ -24,7 +24,7 @@ Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works wi
 
 Light up, and the cigarette goes in your lips while your weapon comes back up. You draw on it every few seconds with both hands on the gun, and now and then your left hand comes off to take a drag or look at the ember. Aim, fire, lean or move off and it goes straight back into your lips. When it's burnt down, your left hand throws it away at the first safe moment.
 
-Rather put the gun away while you smoke? Set **Default smoking mode** to WeaponLowered in F12. Smoking with the weapon lowered, your character in the inventory's Overall tab smokes along.
+Rather put the gun away while you smoke? Set **Default smoking mode** to WeaponLowered in F12, or bind **Toggle smoking mode** to switch between the two whenever you like, even mid-cigarette. Smoking with the weapon lowered, your character in the inventory's Overall tab smokes along.
 
 ## Install
 
