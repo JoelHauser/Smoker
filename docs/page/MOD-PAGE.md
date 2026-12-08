@@ -39,9 +39,9 @@
 
 ![Hands lit by a lighter at the foot of a dark stairwell](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/idea.jpg)
 
-I don't smoke, and I never have. But a cigarette in a quiet corner of a raid, waiting out the extract timer, is a vibe, and EFT never let you have one.
+EFT has always had cigarettes. You find them in jackets, drawers and dead men's pockets, traders sell them, and they've sat in our stashes for years. You've never been able to smoke a single one.
 
-So I built it, and it turned into the biggest thing I've made for SPT. Every hand pose, lid flip, flame and puff of smoke was made for this mod and checked frame by frame, so it looks like a person smoking and not a canned animation.
+Now you can. Smoker turned into the biggest thing I've made for SPT: every hand pose, lid flip, flame and puff of smoke was made for this mod and checked frame by frame, so it looks like a person smoking and not a canned animation.
 
 ## What happens
 
@@ -86,7 +86,7 @@ You don't have to choose between a cigarette and a gun. Light up, and the cigare
 
 ![A cigarette in hand under a NO AIR sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/noair.jpg)
 
-Rather put the gun away while you smoke? Switch **Default smoking mode** to WeaponLowered in F12.
+Rather put the gun away while you smoke? Switch **Default smoking mode** to WeaponLowered in F12, or bind **Toggle smoking mode** to switch between the two whenever you like, even mid-cigarette: your hands come up and take it from your lips (with a pack on you; no cigarette is taken from it), or it goes back in them and the gun comes up.
 
 ## Anywhere you like
 
@@ -119,6 +119,7 @@ Unzip into your SPT folder. There are two parts, and both are needed:
 | Left click | While you smoke with the weapon lowered, throws the cigarette away early |
 | **Smoke with weapon ready** | Lights up straight from your pockets, rig or backpack, and smokes with your weapon up. Unbound until you set it |
 | **Smoke with weapon lowered** | The same, with the weapon away for the whole cigarette. Unbound until you set it |
+| **Toggle smoking mode** | Switches between weapon up and weapon down, also for the cigarette you're smoking. Unbound until you set it |
 | **Throw away cigarette** | Throws away the cigarette in your lips while your weapon is up. Unbound until you set it |
 
 The keys are in F12 under **General**. The two smoke keys take the pack you used last; otherwise your pockets first, then your rig, then your backpack.
