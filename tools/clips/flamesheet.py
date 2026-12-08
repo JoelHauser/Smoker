@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import flame  # noqa: E402
 import raster  # noqa: E402
 
-KINDS = ["Gas", "Petrol", "Jet", "Match", "Storm"]
+KINDS = ["Gas", "Petrol", "Jet"]
 TIMES = [0.0, 0.02, 0.05, 0.1, 0.18, 0.3, 0.5, 0.8, 1.2, 2.0]
 
 

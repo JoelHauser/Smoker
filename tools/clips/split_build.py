@@ -3,7 +3,7 @@ author.py --gather that gives the curves the smoking clip's signs, runs every ch
 across all the clips) and dumps / writes the bundle exactly as the one-process build does. The workers fit what they need themselves
 (the fit cache in ART/fitcache is shared, a fit made by one is read by the next run).
 
-  python -I tools/clips/split_build.py --spt H:/SPT4.1.X --art ART [--check] [--skip-matches] [--dump F.npz] [--work DIR]
+  python -I tools/clips/split_build.py --spt H:/SPT4.1.X --art ART [--check] [--dump F.npz] [--work DIR]
 
 Proof it equals the one-process build (Joel 2026-12-04: "as long as it preserves quality"): split_build --check --dump A.npz and
 author.py --check --dump B.npz on the same tree, then compare the two dumps (identical, every clip, every value), and the bundles' SHA256.
@@ -30,7 +30,7 @@ def main():
     author = os.path.join(HERE, "author.py")
     common = ["--spt", args.spt, "--art", args.art, "--stall-minutes", args.stall_minutes]
     # (worker-side flags: only what changes what is built; --dump, --check and the like are the gatherer's)
-    build_flags = [a for a in rest if a in ("--skip-matches", "--no-pack", "--no-overrides")]
+    build_flags = [a for a in rest if a in ("--no-pack", "--no-overrides")]
     t0 = time.time()
     procs = {}
     for g in GRIPS:

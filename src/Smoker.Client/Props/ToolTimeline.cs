@@ -5,23 +5,13 @@ using UnityEngine;
 namespace Smoker.Client
 {
     /// <summary>A light-up clip's prop timeline (its SmokerTimeline event; written by tools/clips/timeline.py and
-    /// evaluated the same way): the tools' moving parts, the match (shown, lit, spent, dropped) and the match's grip
-    /// in the right palm. Parsed once per clip and cached.</summary>
+    /// evaluated the same way): the tools' moving parts, the cigarette out of the pack and the pack in the left hand.
+    /// Parsed once per clip and cached.</summary>
     internal sealed class ToolTimeline
     {
         private static readonly Dictionary<string, ToolTimeline> Cache = new Dictionary<string, ToolTimeline>();
         private readonly Dictionary<string, (float T, float V)[]> _channels = new Dictionary<string, (float, float)[]>();
 
-        public bool HasGrip { get; private set; }
-        public Vector3 GripPosition { get; private set; }
-        public Quaternion GripRotation { get; private set; } = Quaternion.identity;
-        public float Drop { get; private set; } = -1f;
-        public bool HasGrip2 { get; private set; }
-        public Vector3 Grip2Position { get; private set; }
-        public Quaternion Grip2Rotation { get; private set; } = Quaternion.identity;
-        public float Grip2Pinch { get; private set; }
-        public float Grip2Sign { get; private set; } = 1f;
-        public bool HasMatch => _channels.ContainsKey("Match.vis");
         /// <summary>The pack startup (tools/clips/pack.py): the pack in the left IK marker's frame.</summary>
         public bool HasPackGrip { get; private set; }
         public Vector3 PackGripPosition { get; private set; }
@@ -72,25 +62,6 @@ namespace Smoker.Client
 
                 var name = section.Substring(0, eq);
                 var body = section.Substring(eq + 1);
-                if (name == "grip")
-                {
-                    var f = body.Split(',');
-                    if (f.Length == 7)
-                    {
-                        var v = new float[7];
-                        for (var i = 0; i < 7; i++)
-                        {
-                            float.TryParse(f[i], NumberStyles.Float, inv, out v[i]);
-                        }
-
-                        tl.GripPosition = new Vector3(v[0], v[1], v[2]);
-                        tl.GripRotation = new Quaternion(v[3], v[4], v[5], v[6]);
-                        tl.HasGrip = true;
-                    }
-
-                    continue;
-                }
-
                 if (name == "pgrip")
                 {
                     var f = body.Split(',');
@@ -105,37 +76,6 @@ namespace Smoker.Client
                         tl.PackGripPosition = new Vector3(v[0], v[1], v[2]);
                         tl.PackGripRotation = new Quaternion(v[3], v[4], v[5], v[6]);
                         tl.HasPackGrip = true;
-                    }
-
-                    continue;
-                }
-
-                if (name == "grip2")
-                {
-                    var f = body.Split(',');
-                    if (f.Length == 9)
-                    {
-                        var v = new float[9];
-                        for (var i = 0; i < 9; i++)
-                        {
-                            float.TryParse(f[i], NumberStyles.Float, inv, out v[i]);
-                        }
-
-                        tl.Grip2Position = new Vector3(v[0], v[1], v[2]);
-                        tl.Grip2Rotation = new Quaternion(v[3], v[4], v[5], v[6]);
-                        tl.Grip2Pinch = v[7];
-                        tl.Grip2Sign = v[8];
-                        tl.HasGrip2 = true;
-                    }
-
-                    continue;
-                }
-
-                if (name == "Match.drop")
-                {
-                    if (float.TryParse(body, NumberStyles.Float, inv, out var d))
-                    {
-                        tl.Drop = d;
                     }
 
                     continue;
@@ -160,27 +100,7 @@ namespace Smoker.Client
 
         public bool Has(string channel) => _channels.ContainsKey(channel);
 
-        /// <summary>The match in the right IK marker's frame at t (tools/clips timeline.match_offset): the grip, or on the
-        /// way from the pick grip to it (Match.regrip 0..1), pivoting between the thumb and index pads about the pinch
-        /// line (the grip's y) through a quarter turn, sliding from the pick's pinch point to the grip's.</summary>
-        public void MatchOffset(float t, out Vector3 position, out Quaternion rotation)
-        {
-            if (!HasGrip2)
-            {
-                position = GripPosition;
-                rotation = GripRotation;
-                return;
-            }
-
-            var u = At("Match.regrip", t, 1f);
-            var pinch = GripPosition + GripRotation * new Vector3(0f, 0f, 0.010f);
-            var mid = GripRotation * Quaternion.AngleAxis(-90f * Grip2Sign, Vector3.up);
-            rotation = u < 0.5f ? Quaternion.Slerp(Grip2Rotation, mid, u * 2f) : Quaternion.Slerp(mid, GripRotation, u * 2f - 1f);
-            var z = Mathf.Lerp(Grip2Pinch, 0.010f, u);
-            position = pinch - rotation * new Vector3(0f, 0f, z);
-        }
-
-        /// <summary>A channel ("Lid.ry", "Cap.tz", "Match.lit"...) at clip time t: vis/lit step, the rest smoothstep
+        /// <summary>A channel ("Lid.ry", "Cap.tz", "Pack.vis"...) at clip time t: vis/lit step, the rest smoothstep
         /// between keys, held outside them.</summary>
         public float At(string channel, float t, float fallback = 0f)
         {

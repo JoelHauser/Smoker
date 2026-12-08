@@ -41,7 +41,6 @@ scene0 = lab.Scene(SPT, author.BASE, rig, chans["smoker_start"])
 grasp.CACHE = os.path.join(ART, "fitcache")
 style.probe = grasp.Probe(scene0, rig, chans["smoker_start"], build.base_row(rig, chans["smoker_start"]),
                           handset.load(SPT, handset.FIT + [handset.DEFAULT]))
-style.fit_match_grip()
 print("ready", flush=True)
 open(os.path.join(HERE, "ready.txt"), "w").write("ready")
 

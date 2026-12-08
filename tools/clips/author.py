@@ -34,8 +34,7 @@ def event(time, name, data="", number=0):
 
 
 # variant clips added to the bundle, and the clip each is cloned from (same bindings)
-TOOL_STARTS = {"smoker_start_zibbo": "zibbo", "smoker_start_surv": "surv", "smoker_start_match": "match",
-               "smoker_start_hunt": "hunt", "smoker_start_zibbo_b": "zibbo", "smoker_start_surv_b": "surv",
+TOOL_STARTS = {"smoker_start_zibbo": "zibbo", "smoker_start_surv": "surv", "smoker_start_zibbo_b": "zibbo", "smoker_start_surv_b": "surv",
                "smoker_start_zibbo_o": "zibbo", "smoker_start_surv_o": "surv"}
 # (_b: two flicks, the first a dud; _o: open, no shield (Joel 2026-12-04); a golden cigarette is lit with the single shielded flick on these)
 NO_GOLD = ("smoker_start_zibbo_b", "smoker_start_surv_b", "smoker_start_zibbo_o", "smoker_start_surv_o")
@@ -44,7 +43,7 @@ LIGHT_STARTS = ["smoker_start", "smoker_start_b", "smoker_start_c"] + list(TOOL_
 GOLD = {n + "_goldencig": n for n in LIGHT_STARTS if n not in NO_GOLD}
 # each session holds the cigarette in one grip (Joel, 2026-11-28): the clips once per grip, the V's under the plain names
 GRIPS = {"v": "", "pinch": "_pinch", "cupped": "_cupped"}
-GRIP_STARTS = [n for n in LIGHT_STARTS if n not in ("smoker_start_match", "smoker_start_hunt")]      # (matches: the V only)
+GRIP_STARTS = list(LIGHT_STARTS)
 VARIANTS = {**{g: "smoker_start" for g in GOLD}, "smoker_start_b": "smoker_start", "smoker_start_c": "smoker_start",
             **{n: "smoker_start" for n in TOOL_STARTS}, "smoker_flick_b": "smoker_flick", "smoker_flick_c": "smoker_flick",
             "smoker_lower": "smoker_abort", "smoker_smoke_pinch": "smoker_smoke_1", "smoker_smoke_cupped": "smoker_smoke_1"}
@@ -58,8 +57,8 @@ for _g in ("_pinch", "_cupped"):
         VARIANTS[_n + _g] = "smoker_flick"
     VARIANTS["smoker_lower" + _g] = "smoker_abort"
 
-# the second pack start (pack.py STARTS, Joel 2026-11-30): every light-up and golden again, as <name>_pull (not the matches)
-for _n in [n for n in list(VARIANTS) + ["smoker_start"] if n.startswith("smoker_start") and "_match" not in n and "_hunt" not in n]:
+# the second pack start (pack.py STARTS, Joel 2026-11-30): every light-up and golden again, as <name>_pull
+for _n in [n for n in list(VARIANTS) + ["smoker_start"] if n.startswith("smoker_start")]:
     VARIANTS[_n + "_pull"] = "smoker_start"
 
 # the last cigarette's start (pack.py start "last", 2026-12-03): the pack crumpled and thrown, after the one-strike light-ups only (ClipLibrary.LightFor),
@@ -72,12 +71,6 @@ for _n in LAST_STARTS:
         for _k in ("_b", "_c"):
             VARIANTS[_n + _g + "_last" + _k] = "smoker_start"           # (pack.LAST_KINDS)
             VARIANTS[_n + _g + "_goldencig" + _k] = "smoker_start"      # (golden.KINDS, the mouth start)
-
-# the match light-ups (matches and hunting matches, golden ones too). Joel 2026-12-05: "the matches of all sort should never go into the
-# build unless I say so": by default they are neither solved nor in the bundle (bundle_clean drops them, its check refuses a bundle
-# that has one); --with-matches builds them. (--skip-matches, keeping the previous bundle's curves, is only meaningful with it.)
-MATCH_CLIPS = ("smoker_start_match", "smoker_start_hunt")
-MATCH_ALL = MATCH_CLIPS + tuple(n + "_goldencig" for n in MATCH_CLIPS)
 
 # the clips the tool checks and closeups know (the golden ones look up their own shifted timeline by clip name)
 CHECK_TOOLS = {**TOOL_STARTS, **{g: TOOL_STARTS[b] for g, b in GOLD.items() if b in TOOL_STARTS}}
@@ -235,16 +228,13 @@ def merge_tables(style, surv_style):
                 dst[k] = v
 
 
-def tool_plan(style, args, matches=True, surv_style=None):
+def tool_plan(style, args, surv_style=None):
     """The tool light-ups to build: all of them, or (checking only) just the ones asked for. The SurvL's by surv_style."""
     surv = surv_style if surv_style is not None else style
     want = {n[:-10] if n.endswith("_goldencig") else n for n in args.only.split(",")} if (args.only and args.check) else set(TOOL_STARTS)
-    if getattr(args, "skip_matches", False) or not matches or not getattr(args, "with_matches", False):
-        want -= set(MATCH_CLIPS)
     makers = {"smoker_start_zibbo": style.start_zibbo, "smoker_start_surv": surv.start_surv,
               "smoker_start_zibbo_b": lambda: style.start_zibbo(double=True), "smoker_start_surv_b": lambda: surv.start_surv(double=True),
-              "smoker_start_zibbo_o": lambda: style.start_zibbo(open_=True), "smoker_start_surv_o": lambda: surv.start_surv(open_=True),
-              "smoker_start_match": style.start_match, "smoker_start_hunt": lambda: style.start_match(hunt=True)}
+              "smoker_start_zibbo_o": lambda: style.start_zibbo(open_=True), "smoker_start_surv_o": lambda: surv.start_surv(open_=True)}
     out = {}
     for name in TOOL_STARTS:
         if name in want:
@@ -272,10 +262,6 @@ def main():
     ap.add_argument("--stall-minutes", type=float, default=8.0, help="exit with the stack of every thread (code 3) if "
                     "nothing is printed for this long (stall.py; 0 disables)")
     ap.add_argument("--views", help="grip views (FP camera + side close-ups) of the clips just built into this folder (grip_views.py)")
-    ap.add_argument("--with-matches", action="store_true", help="build the match light-ups and put them in the bundle (off by default: "
-                    "Joel's word only)")
-    ap.add_argument("--skip-matches", action="store_true", help="don't re-solve the match light-ups (held back from release): "
-                    "keep their curves from the current unity/Build/smoker.bundle")
     ap.add_argument("--audit", help="hand-cigarette contact over every held-cigarette clip on several gloves (grip_audit.py) "
                     "to this file")
     ap.add_argument("--light-audit", help="thumbs, flow (speed jumps, stops, wrist flips), flame and shield cover of the light-ups "
@@ -333,8 +319,6 @@ def main():
         # the hands where the game first shows them (the shipped light-up's frame 0; the shipped abort holds the same pose)
         st.set_entry(rigfk.Pose(rest, parent, chans["smoker_start"], decoded["smoker_start"][1]))
         st.probe = probe
-        if args.with_matches:
-            st.fit_match_grip()             # (only the match light-ups use it)
         return st
     style = make_style()
     surv_style = make_style(style_classic.LIP_DIR_SURV) if tuple(style_classic.LIP_DIR_SURV) != tuple(style.lip_dir_light) else None
@@ -362,7 +346,7 @@ def main():
         if surv_style is not None:
             surv_style.using(grip)
         starts = {"smoker_start": ("smoker_start", style.start("shield")), "smoker_start_b": ("smoker_start", style.start("twostrike")),
-                  "smoker_start_c": ("smoker_start", style.start("open")), **tool_plan(style, args, grip == "v", surv_style)}
+                  "smoker_start_c": ("smoker_start", style.start("open")), **tool_plan(style, args, surv_style)}
         def copy_tables(src, dst):
             """The per-clip tables the checks read, for a second wrapping of the same light-up (pack.register then shifts each)."""
             for table in ("lips_window", "contact_times", "moments", "timelines", "tracks"):
@@ -448,7 +432,7 @@ def main():
             return
     # (a split-build worker without the V grip has no V smoking library: its tables aren't there)
     print(f"shield: {getattr(style, 'shield_report', None)}")
-    print(f"tools: {style.reports}; match pinch gap {style.pinch_gap * 100:.2f} cm")
+    print(f"tools: {style.reports}")
     print(f"smoke segments{[(n, round(a, 2), round(b, 2)) for n, a, b in getattr(style, 'segments', [])]}")
     print(f"inspect wrist (flex, deviation, twist) {[list(w) for w in getattr(style, 'inspect_wrist', [])]}")
     print(f"style wrists (flex, deviation, twist) {({k: [float(x) for x in v] for k, v in getattr(style, 'style_wrists', {}).items()})}")
@@ -577,20 +561,6 @@ def finish(args, rest, parent, rig, env, objs, chans, decoded, order, raw, style
         cliplib.encode(tree, values, events=[event(*e) for e in events], stepped=stepped)
         obj.save_typetree(tree)
     import bundle_clean
-    if not args.with_matches:
-        bundle_clean.UNUSED_CLIPS = set(bundle_clean.UNUSED_CLIPS) | set(MATCH_ALL)
-    if args.skip_matches and args.with_matches:
-        # the held-back match light-ups as the current build has them (curves and events), so the experimental setting still
-        # has them; they keep the grips they were built with
-        prev = UnityPy.load(OUT)
-        kept = []
-        for o in prev.objects:
-            if o.type.name == "AnimationClip":
-                t = o.read_typetree()
-                if t["m_Name"] in MATCH_ALL and t["m_Name"] in objs and t["m_Name"] not in built:
-                    objs[t["m_Name"]].save_typetree(t)
-                    kept.append(t["m_Name"])
-        print(f"kept from the previous build (not re-solved): {sorted(kept)}", flush=True)
     print(f"bundle: {bundle_clean.clean(env)}")   # clips, shaders and carrier materials only (props are built in code)
     data = env.file.save(packer="original")
     with open(OUT, "wb") as fh:

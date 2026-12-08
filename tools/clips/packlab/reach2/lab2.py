@@ -41,12 +41,10 @@ scene0 = lab.Scene(SPT, author.BASE, rig, chans["smoker_start"])
 grasp.CACHE = os.path.join(ART, "fitcache")
 style.probe = grasp.Probe(scene0, rig, chans["smoker_start"], build.base_row(rig, chans["smoker_start"]),
                           handset.load(SPT, handset.FIT + [handset.DEFAULT]))
-style.fit_match_grip()
 import style_classic as _sc
 surv_style = style_tools.Tools(rig, ART, _sc.LIP_DIR_SURV)
 surv_style.set_entry(rigfk.Pose(rest, parent, chans["smoker_start"], decoded["smoker_start"][1]))
 surv_style.probe = style.probe
-surv_style.fit_match_grip()
 print("ready", flush=True)
 open(os.path.join(HERE, "ready.txt"), "w").write("ready")
 

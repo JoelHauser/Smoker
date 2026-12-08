@@ -16,7 +16,6 @@ try:
         s2 = st.Tools(rig, ART)
         s2.set_entry(rigfk.Pose(rest, parent, chans["smoker_start"], decoded["smoker_start"][1]))
         s2.probe = style.probe
-        s2.fit_match_grip()
         s2.using('v')
         s2.start_surv()
 finally:

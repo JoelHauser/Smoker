@@ -1,4 +1,4 @@
-"""Close-up frames of a light-up: the game's glove, the tool (the game's model, posed by the clip's timeline), the match,
+"""Close-up frames of a light-up: the game's glove, the tool (the game's model, posed by the clip's timeline),
 the cigarette and the flame (tools/clips/flame.py: the same flame FlameFx draws), rendered with raster.py from the game
 camera (zoomed on the hands) and from beside, with every glove vertex the checker finds inside something drawn red.
 
@@ -12,7 +12,6 @@ import contact
 import flame as flamefx
 import preview
 import raster
-import rigfk
 
 
 def hand_items(ck, verts, mark=None):
@@ -49,7 +48,7 @@ def penetrating(ck, r):
     """Glove vertices inside a tool part or behind the other hand's surface (for the red marks)."""
     V = r["verts"]
     mark = np.zeros(len(V), bool)
-    for pv, pt in r["items"] + (r["match"] or []):
+    for pv, pt in r["items"]:
         lo, hi = pv.min(0), pv.max(0)
         sel = np.nonzero(contact.near(V, lo, hi, 0.001))[0]
         if len(sel):
@@ -74,8 +73,7 @@ class Shots:
         if shown["lighter"] and tool is not None:
             T, R, S = props["lighter"]
             m = preview.trs(T, R, S)
-            state = {k: tl.at(*k.split("."), t) for k in ("Lid.ry", "Wheel.ry", "Cap.ry", "Tray.tx", "Slot.tx", "Slot.ty", "Slot.rz", "Flap.rx")}
-            state["Slot.vis"] = tl.at("Slot", "vis", t, 1.0)
+            state = {k: tl.at(*k.split("."), t) for k in ("Lid.ry", "Wheel.ry", "Cap.ry")}
             for it in self.gt.posed(tool, state, gold=False):
                 d = dict(it)
                 d["v"] = it["v"] @ m[:3, :3].T + m[:3, 3]
@@ -86,21 +84,6 @@ class Shots:
                 base = m[:3, :3] @ np.asarray(self.gt.G[wick]) + m[:3, 3]
                 kind = "Petrol" if tool == "zibbo" else "Jet"
                 lights.append((kind, base, t, tl_since(values, idx, f, "flame")))
-        if r["match"] is not None:
-            mT, mR = r["match_pose"]
-            mm = preview.trs(mT, mR, np.ones(3))
-            spent = tl.at("Match", "spent", t)
-            for it in self.gt.match_items(tool == "hunt", spent):
-                d = dict(it)
-                d["v"] = it["v"] @ mm[:3, :3].T + mm[:3, 3]
-                d["n"] = it["n"] @ mm[:3, :3].T
-                items.append(d)
-            if tl.at("Match", "lit", t) > 0.5:
-                L = self.gt.G["HuntLength"] if tool == "hunt" else self.gt.G["MatchLength"]
-                hl = self.gt.G["HuntCoatLength"] if tool == "hunt" else self.gt.G["MatchHeadLength"]
-                head = mT + rigfk.qrot(mR, np.array([0, 0, L - hl * 0.5]))
-                lit_at = first_time(tl, "Match", "lit", t)
-                lights.append(("Storm" if tool == "hunt" else "Match", head, t, t - lit_at))
         return r, items, lights
 
     def with_flames(self, items, flames, eye):
@@ -142,7 +125,7 @@ class Shots:
         return raster.render(it, eye, u @ vt, size=size, fov=preview.FOV, label=label + " first person", light_points=lp)
 
     def focus(self, r):
-        pts = [v.mean(0) for v, _ in r["items"]] + ([r["match_pose"][0]] if r["match"] is not None else [])
+        pts = [v.mean(0) for v, _ in r["items"]]
         tip = r["props"]["cigarette"][0]
         if not pts:
             return tip
@@ -157,11 +140,3 @@ def tl_since(values, idx, f, flag):
         g -= 1
     return (f - g) / build.RATE
 
-
-def first_time(tl, part, ch, t):
-    ks = sorted(tl.channels.get((part, ch), []))
-    last = 0.0
-    for kt, kv in ks:
-        if kt <= t + 1e-9 and kv > 0.5:
-            last = kt
-    return last

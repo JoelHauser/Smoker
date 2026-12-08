@@ -100,7 +100,8 @@ namespace Smoker.Client
 
         private static Material Donor()
         {
-            var m = ToolLook.GameMaterials.TryGetValue(Tool.Matches, out var mats) && mats != null && mats.Length > 0 ? mats[0] : null;
+            var mats = GameModels.FinishDonor;
+            var m = mats != null && mats.Length > 0 ? mats[0] : null;
             if (m == null || m.shader == null || !m.shader.isSupported || m.shader.name != Family || !m.HasProperty("_MainTex") ||
                 !m.HasProperty("_BumpMap") || !m.HasProperty("_SpecColor") || !m.HasProperty("_ReflectColor"))
             {

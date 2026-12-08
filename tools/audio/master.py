@@ -9,7 +9,7 @@ from scipy.signal import butter, sosfiltfilt, fftconvolve
 
 SR = 44100
 METAL, PLASTIC, GAS = (2, 18, 45, 35), (3, 22, 45, 30), (8, 40, 40, 12)
-DRAW, EXHALE, MATCH, PAPER = (3, 38, 48, 11), (6, 58, 31, 5), (6, 30, 42, 22), (5, 35, 42, 18)
+DRAW, EXHALE, PAPER = (3, 38, 48, 11), (6, 58, 31, 5), (5, 35, 42, 18)
 # event: (target shares, rms50 dB, wet, [(id, start, seconds, fade in, fade out), ...])
 EVENTS = {
     "lidopen": (METAL, -24, .10, [(460574, 10.06, .38, .002, .20), (264867, .235, .42, .002, .22), (838151, .155, .42, .002, .22), (403589, .555, .45, .002, .25),
@@ -31,8 +31,6 @@ EVENTS = {
                                   (795416, .50, 1.05, .16, .50), (722717, 1.0, 1.8, .30, .80)]),
     "catch": (DRAW, -34, .04, [(787406, .36, .60, .12, .40), (218082, 5.05, .60, .12, .38), (434538, .55, .55, .10, .35), (237402, .25, .70, .15, .45)]),
     "release": (PLASTIC, -38, .05, [(656036, .59, .10, .002, .05), (656036, .775, .10, .002, .05)]),
-    "matchstrike": (MATCH, -24, .08, [(522166, .0, 1.5, .01, .7), (382653, 7.20, 1.4, .01, .7), (462111, 0, 1.6, .01, .8), (437548, 5.42, 1.1, .01, .5)]),
-    "matchbox": (PAPER, -32, .05, [(386771, .0, .9, .02, .3), (386771, 1.2, .9, .02, .3), (382653, 1.48, .35, .02, .15)]),
 }
 # the cigarette pack (2026-12-01): pack.py SOUND_SLAP (the taps; the mouth start's first is played softer), SOUND_OPEN, SOUND_CLOSE.
 # Card and cellophane, not metal. Only on the page when asked for: master.py SOURCES CURRENT OUT packtap,packopen,packclose
@@ -206,7 +204,6 @@ for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if not PACK and list(EVENTS) 
     seq[f"A drag, {nm}"] = line([(.3, pick("draw", j), 1), (2.6, pick("exhale", j), 1)], 4.6)
 LABEL = dict(release="Gas lever released", lidopen="Zibbo lid opens", lidclose="Zibbo lid shuts", zwheel="Zibbo / SurvL wheel (also the failed flick)", wheel="Disposable wheel (also the failed flick)",
              ignite="Flame catches", capopen="SurvL cap opens", capclose="SurvL cap shuts", handle="Lighter handled", draw="Inhale", exhale="Exhale", catch="Tobacco catches",
-             matchstrike="Match strike (debug only)", matchbox="Matchbox (debug only)",
              packtap="Pack tapped on the hand (the mouth start plays the first one softer)", packopen="Pack lid flipped open", packclose="Pack lid shut", packcrush="Empty pack crumpled in the fist")
 h = ['<!doctype html><meta charset="utf-8"><title>Smoker sounds</title><style>body{background:#16181a;color:#ddd;font:15px/1.5 Segoe UI,sans-serif;max-width:980px;margin:24px auto;padding:0 16px}'
      'h2{font-size:17px;margin:26px 0 6px}.r{display:flex;flex-wrap:wrap;gap:8px}button{background:#2a2e32;color:#eee;border:1px solid #3c4248;border-radius:5px;padding:7px 12px;font:inherit;cursor:pointer}'

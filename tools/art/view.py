@@ -258,8 +258,7 @@ def posed(mesh, R=np.eye(3), T=(0, 0, 0)):
 def tools_render():
     import json
     G = json.load(open(os.path.join(OUT, "tools.json")))
-    T = {k: tex(k) for k in ("brushed", "chimney", "case", "plastic", "wheel", "match_label", "striker", "cardboard", "tray_matches",
-                             "wood", "match_head", "hunt_coat", "card")}
+    T = {k: tex(k) for k in ("brushed", "chimney", "case", "plastic", "wheel")}
 
     def parts_of(mesh, mats):
         return [(mesh[0], mesh[1], mesh[2], tris, *mats[k]) for k, tris in mesh[3].items() if k in mats]
@@ -280,34 +279,15 @@ def tools_render():
         out += parts_of(cap, {"sub0": (T["plastic"], (0.85, 0.38, 0.1), False)})
         return out
 
-    def box(tray):
-        out = parts_of(obj("box_sleeve"), {"sub0": (T["match_label"], (1, 1, 1), False), "sub1": (T["striker"], (1, 1, 1), False)})
-        out += parts_of(posed(obj("box_tray"), T=(tray, 0, 0)), {"sub0": (T["cardboard"], (1, 1, 1), False), "sub1": (T["tray_matches"], (1, 1, 1), False)})
-        return out
-
-    def match(R=np.eye(3), P=(0, 0, 0), hunt=False):
-        if hunt:
-            return parts_of(posed(obj("hunt_match"), R, P), {"sub0": (T["wood"], (1, 1, 1), False), "sub1": (T["hunt_coat"], (1, 1, 1), False)})
-        return parts_of(posed(obj("match"), R, P), {"sub0": (T["wood"], (1, 1, 1), False), "sub1": (T["match_head"], (1, 1, 1), False)})
-
-    def card():
-        out = parts_of(obj("hunt_card"), {"sub0": (T["card"], (1, 1, 1), False), "sub1": (T["brushed"], (0.75, 0.75, 0.78), False)})
-        out += parts_of(obj("card_striker"), {"sub0": (T["striker"], (1, 1, 1), False)})
-        return out
-
     eye = (0.09, -0.12, -0.08)
     up = (0, 0, -1)
     shots = [render(zibbo(0), eye, (0, 0, 0.0), up=up, fov=34, size=(420, 360), label="Zibbo closed"),
              render(zibbo(G["ZibboLidOpen"]), eye, (0, 0, -0.005), up=up, fov=34, size=(420, 360), label="Zibbo open"),
              render(zibbo(G["ZibboLidOpen"], True), (-0.1, -0.12, -0.06), (0, 0, -0.005), up=up, fov=34, size=(420, 360), label="Golden Zibbo open, back"),
              render(surv(0, (0, 0), 0), eye, (0, 0, 0.005), up=up, fov=38, size=(420, 360), label="SurvL capped"),
-             render(surv(0, (0.024, 0.012), 165), eye, (0.008, 0, 0.0), up=up, fov=42, size=(420, 360), label="SurvL cap off, hanging"),
-             render(box(0) + match(rot_y(90), (0.0, 0.015, -0.03)), (0.05, -0.14, -0.06), (0, 0, 0), up=up, fov=34, size=(420, 360), label="matchbox closed + match"),
-             render(box(G["TrayOpen"]), (0.05, 0.12, -0.08), (0.01, 0, 0), up=up, fov=34, size=(420, 360), label="matchbox tray out"),
-             render(card() + match(rot_y(90), (0, 0.01, -0.05), hunt=True), (0.02, 0.2, -0.1), (0, 0, 0), up=up, fov=40, size=(420, 360), label="hunting card + storm match"),
-             render(match(np.eye(3), (0, 0, -0.022)), (0.04, 0.03, 0.0), (0, 0, 0), up=(1, 0, 0), fov=30, size=(420, 360), label="match")]
+             render(surv(0, (0.024, 0.012), 165), eye, (0.008, 0, 0.0), up=up, fov=42, size=(420, 360), label="SurvL cap off, hanging")]
     W, H = shots[0].size
-    grid = Image.new("RGB", (W * 3, H * 3))
+    grid = Image.new("RGB", (W * 3, H * 2))
     for i, im in enumerate(shots):
         grid.paste(im, ((i % 3) * W, (i // 3) * H))
     grid.save(os.path.join(OUT, "_tools.png"))
