@@ -155,7 +155,7 @@ namespace Smoker.Client
             StartTimer.Mark("lighter model");
             var head = Hierarchy.Find(root, CameraBone);
             var exhale = head != null ? Attach(instance, head, PropKit.Exhale, PropLayout.Exhale, false) : null;
-            events.SnackRenderers = ShowSnack(instance, false);
+            ShowSnack(instance, false);
 
             // the brand from the pack, the ignition tool from the inventory: both derived, so other players' clients arrive
             // at the same ones. A forced brand (F12, testing) shows that brand's own cigarette, not the variant's art.
@@ -469,7 +469,6 @@ namespace Smoker.Client
             if (events != null)
             {
                 events.enabled = false;         // while its parts are still there: a smoke not yet closed lets go of them
-                events.SnackRenderers = null;   // (the snack is shown again: no guard over real food)
             }
 
             if (Hierarchy.Remove(instance.transform, Ours.Contains) == 0)
@@ -564,23 +563,23 @@ namespace Smoker.Client
             prefab.RebindAnimator(player);
         }
 
-        /// <summary>The snack item's own meshes (the jerky bag) on or off; ours stay as they are. Returns the snack's renderers (for
-        /// SmokeEvents' guard: something else may switch them back on mid-smoke).</summary>
-        private static Renderer[] ShowSnack(GameObject instance, bool visible)
+        /// <summary>The snack item's own meshes (the jerky bag) on or off; ours stay as they are. Hidden, they're kept hidden
+        /// (KeepHidden: another mod may switch them back on every frame) until shown here again.</summary>
+        private static void ShowSnack(GameObject instance, bool visible)
         {
             var item = Hierarchy.Find(instance.transform, ItemBone);
             if (item == null)
             {
-                return Array.Empty<Renderer>();
+                return;
             }
 
-            var snack = item.GetComponentsInChildren<Renderer>(true).Where(r => !Hierarchy.Under(r.transform, Ours)).ToArray();
-            foreach (var renderer in snack)
+            foreach (var renderer in item.GetComponentsInChildren<Renderer>(true))
             {
-                renderer.enabled = visible;
+                if (!Hierarchy.Under(renderer.transform, Ours))
+                {
+                    KeepHidden.Set(renderer, visible);
+                }
             }
-
-            return snack;
         }
     }
 }

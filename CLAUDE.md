@@ -68,10 +68,37 @@ patchcheck bad 0. pack.py refuses a client without toolparts. Game check when in
 hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
 Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
 
+## 1.0.2 RELEASED (2026-12-08, home PC, Joel's word): v1.0.2 full release + Latest, tag moved to the release commit; zip rebuilt
+from the installed build (client 9a4a1e69, server 7d8c1d28). Adds KeepHidden (Total Optimization jerky) + balaclavas/shemaghs to the
+pre-release. Run in game once (Factory, 4 smokes, Player.log clean); balaclava and Total Optimization not seen in that log.
+Credited: EvaNeuH (Forge, jerky bag report). The Forge page still needs 1.0.2 uploaded by Joel.
+
 ## 1.0.2 PRE-RELEASE (2026-12-08, work laptop): GitHub pre-release v1.0.2 (not Latest; 1.0.1 stays Latest). NEVER RUN IN GAME.
 = the two 2026-12-08 changes below (weapon-down effects at the light-up, snack guard). Built here against C:/HUH (DeployToSpt=false):
 317 tests, patchcheck bad 0, bundle unchanged 8a72fd76; zip from pack.py, 67 files. NOT installed anywhere. Promote to a full release
 (gh release edit v1.0.2 --prerelease=false --latest) only on Joel's word after a game test; the Forge page still says 1.0.1.
+
+## 2026-12-08 (home PC): INSTALLED on Joel's word: 1.0.2 + KeepHidden + face covers, uncommitted. Client 9a4a1e69, server 7d8c1d28,
+bundle unchanged. Rollback = .work/install-2026-12-08 (client 910ffd66, server 2c5938da). Never run in game. Check: balaclava smoke,
+Shattered/neoprene still blocked, no jerky bag with Total Optimization, Player.log clean.
+
+## 2026-12-08 (home PC): CLOTH FACE COVERS DON'T BLOCK SMOKING. UNCOMMITTED, INSTALLED (above), NEVER IN GAME
+Joel: smoke with face covers (balaclava); face shields and masks (Shattered) as they were. MouthRules.Open gained every balaclava (with
+or without mouth hole) and shemaghs (Joel: half-masks/neoprene stay blocked, clipping is okay); Covering lost the ski hat and the
+Jack Pyke boonie net (cloth). Still covering: half-masks, neoprene masks, armored masks, gas masks, Respirator, Work Peak training masks, toy/costume masks, Big Pipe's
+pipe, unknown modded face-slot items, lowered jaw shields. Ids from SPT_Data items.json (parent 5a341c4686f77469e155819e, 119 items). The
+cigarette clips through the cloth on balaclavas without a mouth hole (accepted). docs/mouth-gear.md updated. Tests 317/317, patchcheck bad 0.
+
+## 2026-12-08 (home PC): JERKY CAUSE FOUND = TOTAL OPTIMIZATION. KeepHidden REPLACES THE SNACK GUARD. UNCOMMITTED, INSTALLED (above), NEVER IN GAME
+Joel: the jerky glitch came from Kaomagikian/totaloptimization. Its Components/PlayerWeaponSentinel.cs (your player only) sets
+enabled = true and forceRenderingOff = false on EVERY Renderer under HandsController.ControllerGameObject in LateUpdate, every frame
+(rescans each 1 s / on hands change). Anything of ours hidden by Renderer.enabled = false came back: the snack bag, the lighter bundle's
+flame cones (FlameFx.Attach), the flame ribbon once out (FlameFx.Dark), a closed pack's cigarettes (PackModel fillers). SetActive(false)
+objects are safe (it can't activate GameObjects). The old GuardSnack ran in FollowHead only after Smoking(), so it missed the start of the
+light-up, when the bag was seen. Fix: Core/KeepHidden.cs, a static set kept off in Application.onBeforeRender (after every LateUpdate),
+hooked only while non-empty, independent of the smoke; Hide/Show/Set replace those four enabled writes; SmokeEvents.GuardSnack and
+SnackRenderers removed; SmokerPlugin.OnDestroy calls KeepHidden.Unhook. Logs once a session naming the mesh. Tests 317/317, patchcheck bad 0.
+Ships in 1.0.2 (still a pre-release). Rule: hide a renderer under the hands only through KeepHidden (or SetActive), never enabled = false.
 
 ## 2026-12-08 (work laptop): SNACK GUARD. PUSHED TO main (4.1.x), NOT INSTALLED, NEVER IN GAME, NOT RELEASED
 Forge report (EvaNeuH, v1.0.1): a jerky bag at the mouth during the light-up, gone once lit; same with Nicotine. Checked: every renderer

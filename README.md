@@ -19,7 +19,7 @@ Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works wi
 - **Every pack does something different.** Depending on the pack, a cigarette can give energy, hydration and pain relief, regenerate health, energy or hydration over time, boost skills, max stamina, stamina recovery or carry weight, slow down how fast you get hungry, stop bleeding or cure a contusion, intoxication or radiation, and some come with a drawback like shaky hands or tunnel vision. The pack's item card shows what one cigarette does.
 - **11 new cigarette packs.** Added to the game as new items: in containers, lying around and on bots, and on the flea market. The rarer the pack, the harder it is to find, the more it's worth and the stronger its effects.
 - **Its own sounds.** The pack, the lid, every lighter's click, flick and catch, each draw and exhale, the empty pack crushed in your fist. Heard by anyone close by; bots never hear them.
-- **Mouth covered?** Raise your face shield or take off your mask first. Modded gear: [docs/mouth-gear.md](docs/mouth-gear.md).
+- **Mouth covered?** Raise your face shield or take off your mask first. Balaclavas and shemaghs are fine. Modded gear: [docs/mouth-gear.md](docs/mouth-gear.md).
 
 ## Smoke with your weapon up
 

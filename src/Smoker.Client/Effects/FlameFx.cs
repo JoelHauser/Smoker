@@ -316,9 +316,9 @@ namespace Smoker.Client
 
         private void Dark()
         {
-            if (_ribbon != null && _ribbon.enabled)
+            if (_ribbon != null)
             {
-                _ribbon.enabled = false;
+                KeepHidden.Hide(_ribbon);
             }
 
             if (_light != null && _light.enabled)
@@ -362,7 +362,7 @@ namespace Smoker.Client
                 // the bundle's cones (and anything else under the Flame object) off: the ribbon draws the flame
                 foreach (var r in flame.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    r.enabled = false;
+                    KeepHidden.Hide(r);
                 }
 
                 var ribbon = holder.Find("FlameRibbon");
@@ -389,7 +389,7 @@ namespace Smoker.Client
 
                 mesh = ribbon.GetComponent<MeshFilter>().sharedMesh;
                 ribbonRenderer = ribbon.GetComponent<MeshRenderer>();
-                ribbonRenderer.enabled = false;
+                KeepHidden.Hide(ribbonRenderer);
             }
 
             // Small point lights, no shadows (the cheapest that reach the hands, the cigarette and whatever is within half a
@@ -644,7 +644,7 @@ namespace Smoker.Client
 
                 if (_ribbon != null && !_ribbon.enabled)
                 {
-                    _ribbon.enabled = true;
+                    KeepHidden.Show(_ribbon);
                 }
             }
 
