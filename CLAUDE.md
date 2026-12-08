@@ -68,6 +68,11 @@ patchcheck bad 0. pack.py refuses a client without toolparts. Game check when in
 hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
 Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
 
+## 1.0.2 PRE-RELEASE (2026-12-08, work laptop): GitHub pre-release v1.0.2 (not Latest; 1.0.1 stays Latest). NEVER RUN IN GAME.
+= the two 2026-12-08 changes below (weapon-down effects at the light-up, snack guard). Built here against C:/HUH (DeployToSpt=false):
+317 tests, patchcheck bad 0, bundle unchanged 8a72fd76; zip from pack.py, 67 files. NOT installed anywhere. Promote to a full release
+(gh release edit v1.0.2 --prerelease=false --latest) only on Joel's word after a game test; the Forge page still says 1.0.1.
+
 ## 2026-12-08 (work laptop): SNACK GUARD. PUSHED TO main (4.1.x), NOT INSTALLED, NEVER IN GAME, NOT RELEASED
 Forge report (EvaNeuH, v1.0.1): a jerky bag at the mouth during the light-up, gone once lit; same with Nicotine. Checked: every renderer
 of item_food_snacker_beef_container sits under `weapon` (4 SkinnedMeshRenderers: top/bottom, plain + _simple) and ShowSnack hides them all;
