@@ -459,7 +459,7 @@ public sealed class SmokerDatabase(
         var stimulator = globals.Configuration.Health.Effects.Stimulator;
         stimulator.Buffs[SmokeEffects.BuffsName(v)] = buffs;
         item.Properties!.StimulatorBuffs = SmokeEffects.BuffsName(v);
-        logger.Debug($"[Smoker] Variant '{v.Id}': {buffs.Count} effect(s) after a finished cigarette ({string.Join(", ", buffs.Select(b => b.BuffType == "SkillRate" ? b.SkillName : b.BuffType))}).");
+        logger.Debug($"[Smoker] Variant '{v.Id}': {buffs.Count} effect(s) once a cigarette is lit ({string.Join(", ", buffs.Select(b => b.BuffType == "SkillRate" ? b.SkillName : b.BuffType))}).");
     }
 
     /// <summary>Every language's description of a pack gets the lines PackDescription adds under its own (written in English). The

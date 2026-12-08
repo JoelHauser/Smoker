@@ -1890,7 +1890,13 @@ namespace Smoker.Client
         {
             _handoffPassed = true;
             RememberLips();
-            if (!Armed || _handedOff || _ending || !isActiveAndEnabled || Cigarette == null || _burn == null || Owner == null || _lipsTarget < 0.5f)
+            if (!Armed)
+            {
+                GiveAtLight();
+                return;
+            }
+
+            if (_handedOff || _ending || !isActiveAndEnabled || Cigarette == null || _burn == null || Owner == null || _lipsTarget < 0.5f)
             {
                 return;
             }
@@ -1908,6 +1914,29 @@ namespace Smoker.Client
             }
 
             TakeOverArmed(med, ArmedSeconds(), AbortLightState, "armed smoking: the cigarette stays in the lips, the weapon comes back");
+        }
+
+        /// <summary>Weapon down: the cigarette's effects now, at the light-up's handoff, as the weapon up gives them (LightEffects).
+        /// Not for a cancelled smoke, nor for a resumed armed cigarette (it gave its own when it went armed).</summary>
+        private void GiveAtLight()
+        {
+            if (_ending || _cancel != CancelStep.None || Resume != null || Owner == null || !Owner.IsYourPlayer || !isActiveAndEnabled)
+            {
+                return;
+            }
+
+            try
+            {
+                var med = UseEffect();
+                if (LightEffects.Give(med, Owner.ActiveHealthController))
+                {
+                    RaidTracker.SmokedNow(med.MedItem);
+                }
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Log.LogError($"Smoker: weapon down: the cigarette's effects at the light-up: {ex}");
+            }
         }
 
         /// <summary>The cigarette to ArmedSmoke, the hands lowered (abortState) and the use ended naturally right after: the light-up's handoff,

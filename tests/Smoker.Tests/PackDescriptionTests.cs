@@ -34,7 +34,7 @@ namespace Smoker.Tests
         {
             var v = Plain();
             v.Gameplay = new VariantGameplay { Effects = new List<VariantEffect> { new() { Type = "energyDrain", Value = 25, Duration = 300 } } };
-            Assert.Equal("Energy drains 25% slower for 5 min after a finished cigarette.", PackDescription.For(new SmokerConfig(), v));
+            Assert.Equal("Energy drains 25% slower for 5 min after lighting a cigarette.", PackDescription.For(new SmokerConfig(), v));
         }
 
         [Theory]

@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Smoker.Client
 {
     /// <summary>Follows your raids. At the start: the game's lighter and tool models are loaded (GameModels) and every
-    /// finished cigarette is watched for (the item's energy, hydration and painkiller the game applies itself; this only
+    /// cigarette is watched for (finished uses, and weapon-down light-ups: LightEffects) (the item's energy, hydration and painkiller the game applies itself; this only
     /// reports what is left in the pack). At the end: an armed cigarette and any smoking sound are cleaned up. The hideout
     /// isn't a raid.</summary>
     internal sealed class RaidTracker : MonoBehaviour
@@ -20,6 +20,7 @@ namespace Smoker.Client
         private GameWorld _reported;            // the last world the log has a line about (one line per world)
         private bool _failed;
         private Coroutine _warmup;             // SmokeWarmup: the first cigarette's makings, as the raid starts
+        private static RaidTracker _live;      // (the one tracker following a raid: SmokedNow)
 
         private void Start() => SmokerPlugin.Log.LogInfo("Smoker: raid tracker running");
 
@@ -134,6 +135,7 @@ namespace Smoker.Client
             _reported = raid;
             _health = player.ActiveHealthController;
             _health.EffectResidualEvent += OnEffectEnded;
+            _live = this;
             EnergyDrain.Clear();
             GameModels.PreloadLighter();
             GameModels.PreloadTools();
@@ -157,6 +159,10 @@ namespace Smoker.Client
 
             var health = _health;
             _raid = null;
+            if (ReferenceEquals(_live, this))
+            {
+                _live = null;
+            }
             _health = null;
             if (health != null)
             {
@@ -188,6 +194,19 @@ namespace Smoker.Client
             {
                 SmokerPlugin.Log.LogError($"Smoker: after a cigarette: {ex}");
             }
+        }
+
+        /// <summary>A weapon-down cigarette given its effects at the light-up (LightEffects): counted as smoked now, as a finished one
+        /// is (its use will end as interrupted, so OnEffectEnded skips it).</summary>
+        internal static void SmokedNow(Item pack)
+        {
+            var live = _live;
+            if (live == null || live._health == null || pack == null)
+            {
+                return;
+            }
+
+            live.Smoked(pack);
         }
 
         private void Smoked(Item pack)

@@ -146,7 +146,7 @@ public sealed class VariantGameplay
     public double? HydrationPerCigarette { get; set; }
     public double? PainReliefSeconds { get; set; }
 
-    /// <summary>Extra effects of a finished cigarette (SmokeEffects): stimulator buffs, cures, slower energy drain. Empty: none.</summary>
+    /// <summary>Extra effects of a cigarette, given at its light-up (SmokeEffects): stimulator buffs, cures, slower energy drain. Empty: none.</summary>
     public List<VariantEffect>? Effects { get; set; }
 }
 
@@ -235,7 +235,7 @@ public sealed class ResolvedVariant
     public double? DurationScale { get; set; }
     public bool? RequireLighter { get; set; }
 
-    /// <summary>Slower energy drain after a finished cigarette (SmokeEffects energyDrain), done by the client: percent slower,
+    /// <summary>Slower energy drain after a lit cigarette (SmokeEffects energyDrain), done by the client: percent slower,
     /// seconds before it starts, seconds it lasts. Null: none.</summary>
     public double? EnergyDrainPercent { get; set; }
     public double? EnergyDrainDelay { get; set; }
