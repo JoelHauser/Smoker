@@ -49,7 +49,9 @@ the private authoring tool (SPT layout); pack.py includes it by default (trial z
 names (2026-12-07: "its okay"). In-game checks still open from the cleanup build (doors, Overall tab, raid end), plus: F12 shows only
 the seven entries, weapon-up angle 25, no matches anywhere.
 
-## 1.0.0 RELEASED (2026-12-07): GitHub release v1.0.0 (Latest; re-tagged on d61a1be the same night, server start lines at debug level), zip from tools/release/pack.py (67 files, 11 cigarettes), MIT license.
+## 1.0.0 RELEASED (2026-12-07): GitHub release v1.0.0 (Latest; re-tagged on d61a1be the same night, server start lines at debug level).
+INSTALLED from the release zip: client 78038e8c, server 2c5938da, bundle 8a72fd76; UNRUN (first launch moves the settings to
+com.mybutthasarash.smoker.cfg). Rollback: .work/release/installed-before-1.0.0. Zip from tools/release/pack.py (67 files, 11 cigarettes), MIT license.
 Public repo cleaned the same day: docs/previews, docs/briefs, tools/clips/packlab, zgrip*.py, docs/variants.md, docs/custom-cigarettes.md and
 docs/page/SHOTS.md are untracked (still on this PC; .gitignore lists them; the work laptop no longer gets them through git).
 
