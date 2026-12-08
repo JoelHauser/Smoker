@@ -294,7 +294,7 @@ public sealed class SmokerDatabase(
 
                         if (count > 0)
                         {
-                            logger.Info($"[Smoker] Variant '{v.Id}': {itemId} can spawn in {count} container type(s) on {name}.");
+                            logger.Debug($"[Smoker] Variant '{v.Id}': {itemId} can spawn in {count} container type(s) on {name}.");      // (every raid: detail only)
                         }
 
                         return data;
@@ -392,9 +392,14 @@ public sealed class SmokerDatabase(
             }
         }
 
-        logger.Info(added == 0
-            ? $"[Smoker] Variant '{v.Id}': no chosen bot type carries its base pack in the chosen slots, so no bot carries {newId}."
-            : $"[Smoker] Variant '{v.Id}': {newId} added to {added} bot inventory pool(s).");
+        if (added == 0)
+        {
+            logger.Info($"[Smoker] Variant '{v.Id}': no chosen bot type carries its base pack in the chosen slots, so no bot carries {newId}.");
+        }
+        else
+        {
+            logger.Debug($"[Smoker] Variant '{v.Id}': {newId} added to {added} bot inventory pool(s).");
+        }
     }
 
     private void AddTrade(VariantConfig v, string itemId, VariantTrade? t, string kind)
@@ -454,7 +459,7 @@ public sealed class SmokerDatabase(
         var stimulator = globals.Configuration.Health.Effects.Stimulator;
         stimulator.Buffs[SmokeEffects.BuffsName(v)] = buffs;
         item.Properties!.StimulatorBuffs = SmokeEffects.BuffsName(v);
-        logger.Info($"[Smoker] Variant '{v.Id}': {buffs.Count} effect(s) after a finished cigarette ({string.Join(", ", buffs.Select(b => b.BuffType == "SkillRate" ? b.SkillName : b.BuffType))}).");
+        logger.Debug($"[Smoker] Variant '{v.Id}': {buffs.Count} effect(s) after a finished cigarette ({string.Join(", ", buffs.Select(b => b.BuffType == "SkillRate" ? b.SkillName : b.BuffType))}).");
     }
 
     /// <summary>Every language's description of a pack gets the lines PackDescription adds under its own (written in English). The
