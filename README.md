@@ -16,8 +16,8 @@ Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works wi
 - **It burns.** The cigarette burns down, the ash drops, and the coal brightens on every draw. The smoke is lit by the world around you.
 - **Getting rid of it.** A flick, a drop, or a toss to the side. Click while you smoke to throw it away early.
 - **One in a hundred is golden.**
-- **It does something.** A regular cigarette gives +3 energy, -0.5 hydration and three minutes of painkiller. The pack's item card shows it in the game's own rows.
-- **More than the game's own packs.** Custom cigarette items come with the mod, with their own rarities, and some of them do more for you.
+- **Every pack does something different.** Depending on the pack, a cigarette can give energy, hydration and pain relief, regenerate health, energy or hydration over time, boost skills, max stamina, stamina recovery or carry weight, slow down how fast you get hungry, stop bleeding or cure a contusion, intoxication or radiation, and some come with a drawback like shaky hands or tunnel vision. The pack's item card shows what one cigarette does.
+- **More than the game's own packs.** Custom cigarette items come with the mod. The rarer the pack, the harder it is to find, the more it's worth and the stronger its effects.
 - **Mouth covered?** Raise your face shield or take off your mask first. Modded gear: [docs/mouth-gear.md](docs/mouth-gear.md).
 
 ## Smoke with your weapon up
