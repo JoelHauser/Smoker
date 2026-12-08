@@ -45,11 +45,11 @@ So I built it, and it turned into the biggest thing I've made for SPT. Every han
 
 ## What happens
 
-![Four light-ups on four maps: a Zibbo at a factory mural, a Zibbo on a balcony, a SurvL under a NO AIR sign, a disposable lighter in a dark room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/lineup.jpg)
+![Four light-ups: a Zibbo by an oil lamp in a tin shack, a Zibbo over a sunlit courtyard, a SurvL under a NO AIR sign, a disposable lighter in a dark room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/lineup2.jpg)
 
 - **Taking one out.** Flip the lid, tap one up, then either bring the pack to your lips or draw the cigarette out with your other hand. A pack holds 20. Take the last one and the empty pack gets crushed in your fist and thrown away.
 
-![An open pack, one cigarette tapped up](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/pack.jpg)
+![An open pack in the woods, one cigarette tapped up](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/pack2.jpg)
 
 - **Lighting it.** Whichever lighter you carry is the one you use: the disposable, the Zibbo, the Golden Zibbo or the SurvL. Each has its own moves, flame and sound. A couple of short draws while it catches.
 
@@ -65,11 +65,14 @@ So I built it, and it turned into the biggest thing I've made for SPT. Every han
 - **One in a hundred is golden.** You'll know when you take it out.
 - **Every pack does something different.** Depending on the pack, a cigarette can give energy, hydration and pain relief, regenerate health, energy or hydration over time, boost skills, max stamina, stamina recovery or carry weight, slow down how fast you get hungry, stop bleeding or cure a contusion, intoxication or radiation, and some come with a drawback like shaky hands or tunnel vision. The pack's item card shows what one cigarette does.
 - **More than the game's own packs.** I made custom cigarettes for the mod. The rarer the pack, the harder it is to find, the more it's worth and the stronger its effects.
+
+![Three custom packs: one with its patterned cigarette, one drawn from at a sunny window, one opened in a locker room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/custom.jpg)
+
 - **Mouth covered?** Raise your face shield or take off your mask first.
 
 ## Smoke with your weapon up
 
-![A cigarette in the lips with the rifle up in dark offices, then in a ruined lobby, then held in the hand beside the rifle](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/armed.jpg)
+![A cigarette in the lips with the rifle up in a ruined lobby, held in the hand beside the rifle at a window, and over an ashtray on a counter](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/armed2.jpg)
 
 You don't have to choose between a cigarette and a gun. Light up, and the cigarette goes in your lips while your weapon comes back up.
 

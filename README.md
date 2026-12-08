@@ -6,7 +6,7 @@ Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works wi
 - **Keep your gun up.** The cigarette stays in your lips while you move and fight, and your free hand takes a drag when it can.
 - **No two cigarettes play out the same.** Three grips, four lighters, fifteen different draws and idles, three ways to get rid of it.
 
-![Four light-ups on four maps](docs/page/images/lineup.jpg)
+![Four light-ups: a Zibbo by an oil lamp, a Zibbo over a sunlit courtyard, a SurvL, a disposable lighter in the dark](docs/page/images/lineup2.jpg)
 
 ## What happens
 
