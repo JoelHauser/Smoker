@@ -68,13 +68,15 @@ patchcheck bad 0. pack.py refuses a client without toolparts. Game check when in
 hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
 Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
 
-## LEAVING OFF HERE (2026-12-08). 1.0.1 RELEASED (v1.0.1 Latest, 2832a66): smoking sounds fixed, NOT yet heard in game.
+## LEAVING OFF HERE (2026-12-08). 1.0.1 RELEASED (v1.0.1 Latest, 2832a66): smoking sounds fixed, CONFIRMED IN GAME by Joel ("works").
 Cause: since cc28347 (raid-start warm-up) every sound played as a 0.00 s clip: AudioClips made in code while the raid loads are
 emptied by a Unity audio reset (AudioSettings.Reset; Sound Engine Backport references it). Found with a diagnostic build
 (.work/sounddiag: route report + End-key A/B/C test; all three silent, clip length 0). Fix in SmokeAudio: samples kept, clips
 made again on OnAudioConfigurationChanged or an empty clip (at most 3 without a reset); a skipped sound logs why, once.
-Installed in H:\SPT4.1.X: client 910ffd66 (.work/soundfix = the fix WITH the End-key test, not the release DLL). Expect the log
-line "smoking sounds made again (the game's audio was reset)". Rollback 1.0.0 client: .work/sounddiag/installed-1.0.0.dll.
+Installed in H:\SPT4.1.X: client 910ffd66 (.work/soundfix = the fix WITH the End-key test, not the release DLL). Its log
+line was "smoking sounds made again (a clip had come back empty): 45, first 1.82 s": OnAudioConfigurationChanged did NOT
+fire; the empty-clip check in Fresh() is what fixes it. Never remove that check (the reset hook alone is not enough).
+Rollback 1.0.0 client: .work/sounddiag/installed-1.0.0.dll. Open: the Forge page still says 1.0.0 (repo MOD-PAGE says 1.0.1).
 
 ## EARLIER: LEAVING OFF HERE (2026-12-07). The cleanup build above is INSTALLED, unrun; before it CLIENT 37 was FULLY CONFIRMED IN GAME: Joel checked the whole list below ("it all looks good"). PUSHED to smoker main. Nothing open.
 Installed in H:\SPT4.1.X\BepInEx\plugins\Smoker: client ec8a9f6a (.work/pass22/client37) + bundle 8a72fd76 (build 22, unchanged) + server
