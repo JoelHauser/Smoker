@@ -212,7 +212,7 @@ namespace Smoker.Client
 
             if (_fillers != null && _fillers.TryGetComponent<MeshRenderer>(out var cigarettes))
             {
-                cigarettes.enabled = open;
+                KeepHidden.Set(cigarettes, open);
             }
         }
 

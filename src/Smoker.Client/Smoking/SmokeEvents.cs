@@ -511,39 +511,6 @@ namespace Smoker.Client
 
         private readonly GoldReflections _goldReflections = new GoldReflections();
 
-        /// <summary>The snack's own meshes (the jerky bag), hidden by HandsSetup for this smoke.</summary>
-        public Renderer[] SnackRenderers;
-        private static bool _snackGuardSaid;    // (one log line a session)
-
-        /// <summary>Just before each frame is drawn: the snack's meshes off again if anything switched them back on (a report of 2026-12-08:
-        /// a jerky bag at the mouth during the light-up, seen with Nicotine too: another mod on the same hands is the likely cause).
-        /// Says so once, naming the mesh, so a log shows it.</summary>
-        private void GuardSnack()
-        {
-            var snack = SnackRenderers;
-            if (snack == null)
-            {
-                return;
-            }
-
-            for (var i = 0; i < snack.Length; i++)
-            {
-                var r = snack[i];
-                if (r == null || !r.enabled)
-                {
-                    continue;
-                }
-
-                r.enabled = false;
-                if (!_snackGuardSaid)
-                {
-                    _snackGuardSaid = true;
-                    SmokerPlugin.Log.LogWarning($"Smoker: something switched the snack's own mesh ({r.name}) back on mid-smoke; hidden again " +
-                                                "(another mod working on the same hands? Nicotine installed alongside is one)");
-                }
-            }
-        }
-
         public void BeginSmoke()
         {
             if (Golden)
@@ -1792,8 +1759,6 @@ namespace Smoker.Client
                 EndSmoke();
                 return;
             }
-
-            GuardSnack();
 
             if (Cigarette != null)
             {

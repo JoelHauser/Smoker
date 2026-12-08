@@ -311,6 +311,7 @@ namespace Smoker.Client
             SmokeAudio.Silence();
             SmokeAudio.Unhook();
             EnergyDrainIcon.Unload();
+            KeepHidden.Unhook();
         }
     }
 }

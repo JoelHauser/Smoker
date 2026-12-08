@@ -20,7 +20,7 @@
     "Smoke the cigarettes in your stash. Out of the pack, lit with whatever lighter you carry, smoked down to the filter, even with your gun up. No two cigarettes play out the same."
 
   Confirm before posting:
-    - Version on the Forge: 1.0.1 (GitHub release v1.0.1 has the zip).
+    - Version on the Forge: 1.0.2 (GitHub release v1.0.2 has the zip).
     - Licence, and the Forge's "custom AI disclosure" field.
 -->
 
@@ -68,7 +68,7 @@ Now you can. Smoker turned into the biggest thing I've made for SPT: every hand 
 ![Three custom packs: one with its patterned cigarette, one drawn from at a sunny window, one opened in a locker room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/custom.jpg)
 
 - **Its own sounds.** The tap of the pack, the lid snapping open, every lighter's click, flick and catch, each draw and exhale, the empty pack crushed in your fist. All of it is heard by anyone close by, and bots never hear it.
-- **Mouth covered?** Raise your face shield or take off your mask first.
+- **Mouth covered?** Raise your face shield or take off your mask first. Balaclavas and shemaghs are fine.
 
 ## Smoke with your weapon up
 
