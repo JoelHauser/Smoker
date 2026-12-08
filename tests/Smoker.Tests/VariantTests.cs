@@ -17,7 +17,7 @@ namespace Smoker.Tests
         private static List<string> Check(VariantConfig v, SmokerConfig config = null, HashSet<string> ids = null, HashSet<string> items = null) =>
             Variants.Validate(v, config ?? new SmokerConfig(), id => Db.Contains(id), ids ?? new HashSet<string>(), items ?? new HashSet<string>());
 
-        /// <summary>The worked example of docs/variants.md: a new brand from existing assets only (the Strike pack, tinted).</summary>
+        /// <summary>A worked example: a new brand from existing assets only (the Strike pack, tinted).</summary>
         private static VariantConfig Example() => new VariantConfig
         {
             Id = "strike_blue",

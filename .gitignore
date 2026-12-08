@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/README.md
+!/LICENSE
 !/CLAUDE.md
 !/Directory.Build.props
 !/Smoker.sln
@@ -32,3 +33,14 @@ obj/
 .vs/
 *.user
 __pycache__/
+
+# kept on this PC only, out of the public repo (Joel 2026-12-07: "the testing and useless stuff"): animation previews, session
+# notes and briefs, the pose labs' scratch scripts, the abandoned Zibbo grip experiments (style_tools imports them only when
+# ZIBBO_CONTACT / ZIBBO_PHOTO is set), the make-your-own-brand guides, the page's shot list
+docs/previews/
+docs/briefs/
+tools/clips/packlab/
+tools/clips/zgrip*.py
+docs/variants.md
+docs/custom-cigarettes.md
+docs/page/SHOTS.md

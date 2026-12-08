@@ -104,3 +104,7 @@ The animations are written in Python (`tools/clips`); `tools/clips/author.py` bu
 | `docs` | Gear rules, armed smoking, the mod page and design notes |
 
 The smoking sounds are CC0 recordings, credited in [tools/audio/CREDITS.md](tools/audio/CREDITS.md).
+
+## License
+
+[MIT](LICENSE).

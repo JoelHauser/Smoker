@@ -49,6 +49,10 @@ the private authoring tool (SPT layout); pack.py includes it by default (trial z
 names (2026-12-07: "its okay"). In-game checks still open from the cleanup build (doors, Overall tab, raid end), plus: F12 shows only
 the seven entries, weapon-up angle 25, no matches anywhere.
 
+## 1.0.0 RELEASED (2026-12-07): GitHub release v1.0.0 (Latest), zip from tools/release/pack.py (67 files, 11 cigarettes), MIT license.
+Public repo cleaned the same day: docs/previews, docs/briefs, tools/clips/packlab, zgrip*.py, docs/variants.md, docs/custom-cigarettes.md and
+docs/page/SHOTS.md are untracked (still on this PC; .gitignore lists them; the work laptop no longer gets them through git).
+
 ## RELEASE PLAN (Joel, 2026-12-07): the final release is 1.0.0, after Joel finishes ALL the custom cigarette models; they ship
 packaged with the mod (pack.py; cigarettes/ since 2026-12-07 evening, all 11 done). Not before. Still to settle then: which F12 "Temporary" debug captures ship,
 and no real brand names in what ships (his rule for the page and notes). Steps at release: version 0.2.1 -> 1.0.0 (Directory.Build.props,

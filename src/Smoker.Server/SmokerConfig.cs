@@ -10,7 +10,7 @@ public sealed class SmokerConfig
     public bool Enabled { get; set; } = true;
     public PackConfig Packs { get; set; } = new();
 
-    /// <summary>Every kind of cigarette pack (SmokerVariants.cs). Adding a brand = adding an entry here; see docs/variants.md.</summary>
+    /// <summary>Every kind of cigarette pack (SmokerVariants.cs). Adding a brand = adding an entry here (the fields: SmokerVariants.cs).</summary>
     public List<VariantConfig> Variants { get; set; } = Smoker.Server.Variants.Defaults();
 }
 
