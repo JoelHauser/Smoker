@@ -63,10 +63,11 @@ Now you can. Smoker turned into the biggest thing I've made for SPT: every hand 
 - **Getting rid of it.** A flick, a drop, or a toss to the side. Click while you smoke to throw it away early.
 - **One in a hundred is golden.** You'll know when you take it out.
 - **Every pack does something different.** Depending on the pack, a cigarette can give energy, hydration and pain relief, regenerate health, energy or hydration over time, boost skills, max stamina, stamina recovery or carry weight, slow down how fast you get hungry, stop bleeding or cure a contusion, intoxication or radiation, and some come with a drawback like shaky hands or tunnel vision. The pack's item card shows what one cigarette does.
-- **More than the game's own packs.** I made custom cigarettes for the mod. The rarer the pack, the harder it is to find, the more it's worth and the stronger its effects.
+- **11 new cigarette packs.** I made custom cigarettes for the mod, added to the game as new items. You find them in containers, lying around and on bots, and you can buy and sell them on the flea market. The rarer the pack, the harder it is to find, the more it's worth and the stronger its effects.
 
 ![Three custom packs: one with its patterned cigarette, one drawn from at a sunny window, one opened in a locker room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/custom.jpg)
 
+- **Its own sounds.** The tap of the pack, the lid snapping open, every lighter's click, flick and catch, each draw and exhale, the empty pack crushed in your fist. All of it is heard by anyone close by, and bots never hear it.
 - **Mouth covered?** Raise your face shield or take off your mask first.
 
 ## Smoke with your weapon up
