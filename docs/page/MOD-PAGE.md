@@ -15,13 +15,12 @@
   (H:/CIGS/smoker) and raid recordings, built by tools/page/make_page_images.py; two strips move (beam.webp,
   sign.webp). logo2.png is the SMOKER wordmark (tools/page/make_logo.py). thumbnail.png: square, for the Forge.
   Images are served from the repository, so they show once pushed to main.
-  Shots still to get (SHOTS.md): the finish, the grips, the golden cigarette, the crushed pack.
 
   Short-description field:
     "Smoke the cigarettes in your stash. Out of the pack, lit with whatever lighter you carry, smoked down to the filter, even with your gun up. No two cigarettes play out the same."
 
   Confirm before posting:
-    - Version on the Forge, and a GitHub release with the zip (none yet; the plugin says 0.2.1).
+    - Version on the Forge: 1.0.0 (GitHub release v1.0.0 has the zip).
     - Licence, and the Forge's "custom AI disclosure" field.
 -->
 

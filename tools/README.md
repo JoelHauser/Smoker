@@ -14,11 +14,10 @@ from anywhere.
 | The flames, offline | `clips/flamesheet.py DIR` | `clips/flame.py` mirrors `FlameFx.cs`: change both together. |
 | Contact sheets from the game camera | `clips/preview.py` | Also used by `author.py --preview`. |
 | One-off grip fits (dated briefs) | `clips/grip_v.py`, `grip_deep.py`, `grip_fit.py`, `grip_ref.py`, `grip_v_thumb.py`, `grip_views.py`, `mouth_probe.py`, `light_audit.py` | Their output fed the style files; kept to refit. |
-| The Zibbo grip experiments (off) | `clips/zgrip.py`, `zgrip2.py`, `zgrip3.py` | Only with `ZIBBO_PHOTO=1` / `ZIBBO_CONTACT=1` (`style_tools.py`); Joel kept build 15's hold (2026-12-06). Not shipped. |
 | Every hands mesh the game has | `clips/handsurvey.py` | |
 | The art the client draws (ART folder) | `dotnet run --project art -- OUT`, then `art/view.py OUT` | Compiles the client's own `CigaretteArt.cs`, `ToolArt.cs`, `PackLayout.cs`, `SmokeSim.cs` (`art/Program.cs`, `SmokeScenes.cs`). |
 | The tools' moving parts from the game's models | `art/gameart.py` | Writes `src/Smoker.Client/Generated/toolparts.bin` (never committed). |
-| Pack and cigarette art templates | `art/packtemplates.py` | See `docs/custom-cigarettes.md`. |
+| Pack and cigarette art templates | `art/packtemplates.py` | Writes `docs/templates`. |
 | The golden cigarette, the smoke | `art/golden_render.py`, `art/smokeview.py` | Offline looks. |
 | The smoking sounds | `audio/master.py SOURCES CURRENT OUT`, then `audio/apply_picks.py OUT ...` | Joel picks by ear on the page `master.py` writes. Credits: `audio/CREDITS.md`. |
 | A release zip | `release/pack.py` | Runtime files only; refuses a client built without the game tool parts. |
@@ -44,5 +43,3 @@ from anywhere.
 - **Shared numbers:** `proplayout.py` (mirrors `PropLayout.cs`; `PropLayoutTests` checks they agree).
 - **Long runs:** `stall.py` (the watchdog `author.py` uses).
 
-The pose labs' scripts (`clips/packlab/`) are run inside a long-lived lab process (write `cmd.py`, read `out.txt`); they
-import what the lab needs, not what each snippet uses.
