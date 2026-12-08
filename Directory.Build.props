@@ -7,7 +7,7 @@
 
     <DeployToSpt Condition="'$(DeployToSpt)' == ''">true</DeployToSpt>
 
-    <SmokerVersion>1.0.1</SmokerVersion>
+    <SmokerVersion>1.0.2</SmokerVersion>
     <Version>$(SmokerVersion)</Version>
     <Deterministic>true</Deterministic>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
