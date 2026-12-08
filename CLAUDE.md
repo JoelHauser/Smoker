@@ -79,6 +79,19 @@ Next release (1.0.2) carries both 2026-12-08 changes: client AND server (the pac
 installed alongside, for their mod list and LogOutput.log (the guard line names the mesh, not the mod).
 Same report, hydration 100 -> 0 smoking a Marlboro: the code takes 0.5 a cigarette in total (CutPiece(Amount) = value x 1/20 checked in
 the decompile; EndUseIn's rescale matches AddWorkTime: WorkStateTime = now + t). Not reproduced from code: another mod suspected, needs their list.
+Reporter's logs (codepaste.sp-mod.com, PrivateBin: decrypted locally, the key is the URL fragment; scratch script pb_decrypt.py, not kept):
+1. EFT's own errors log (2026-12-08 20:02-21:44): no Smoker/Nicotine/food lines; routine noise only (PerfectCulling NREs, bot cover,
+   missing quests). Useless for this.
+2. BepInEx LogOutput.log: Smoker 1.0.1 loads clean (15 pack kinds, bundle, 45 sounds, tool parts), no Smoker warnings/errors. NOT Nicotine.
+   Fika co-op (Fika.Core 2.4.6; teammates vova / Kaczuch smoked the vanilla 'malboro' pack). Their own two weapon-down smokes (pinch, V);
+   the second switched to weapon up at burnt 0.07 ("the use ends in 0.15s (was 266.42s)": handed over normally). 1.0.1 logs nothing about
+   hydration or the snack, so neither shows. Suspects (not checked: none of these mods is on this laptop):
+   jerky: Total Optimization 1.8.0 (perf mods toggle renderers), BodyCamera 1.0.0 (turned itself off just before a smoke, on during it),
+   EFTEffectManager 1.1.1, 7Bpencil MaterialEditor. Hydration: TraumaCore 1.7.6 (the only health overhaul in the list).
+   Ruled out by name: UIFixes RebindFoodMedsPatch (key binds), SAIN SetInHands_Food_Patch (bots).
+   Side finding: armed "cigarette in the lips is drawn but no camera has seen it for 0.5 s ... on screen (0.34, -0.76)" = below the view;
+   they run Fontaine-FOVFix 5.0.1. Not reported by them: leave unless asked.
+   Asked (draft reply): a raid without Total Optimization and BodyCamera; hydration without TraumaCore. Their full mod list is in the log.
 
 ## 2026-12-08 (work laptop): WEAPON-DOWN EFFECTS AT THE LIGHT-UP. PUSHED 244a701 TO main (4.1.x), NOT INSTALLED, NEVER IN GAME, NOT RELEASED
 Joel: "apply all buffs / debuffs after the animation starts, the user shouldn't have to smoke the whole thing". Weapon up already gave
