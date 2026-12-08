@@ -1,4 +1,4 @@
-![SMOKER](docs/page/images/logo.png)
+![SMOKER](docs/page/images/logo2.png)
 
 Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works with Fika.
 
