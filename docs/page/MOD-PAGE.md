@@ -20,7 +20,7 @@
     "Smoke the cigarettes in your stash. Out of the pack, lit with whatever lighter you carry, smoked down to the filter, even with your gun up. No two cigarettes play out the same."
 
   Confirm before posting:
-    - Version on the Forge: 1.0.2 (GitHub release v1.0.2 has the zip).
+    - Version on the Forge: 1.0.3 (GitHub release v1.0.3 has the zip).
     - Licence, and the Forge's "custom AI disclosure" field.
 -->
 
