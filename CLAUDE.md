@@ -68,6 +68,11 @@ patchcheck bad 0. pack.py refuses a client without toolparts. Game check when in
 hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
 Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
 
+## 2026-12-08 (home PC): PACKS IN THE SCAV JUNKBOX = 1.0.3, RELEASED on Joel's word (v1.0.3 Latest; zip client 7c3172d4, server 4de50339). NOT INSTALLED, NEVER IN GAME
+Joel: cigarettes are food now (PackItem.FoodParent) so the Lucky Scav Junk box (5b7c710788a4506dec015957, filter = BarterItem, Info,
+Electronics... parents) refused them. SmokerDatabase.AllowInJunkbox adds every used variant's item id (the 4 game packs + the 11
+custom, retired ones too) to the box's first grid filter: by id, so other food stays out. Server only; client unchanged.
+
 ## 1.0.2 RELEASED (2026-12-08, home PC, Joel's word): v1.0.2 full release + Latest, tag moved to the release commit; zip rebuilt
 from the installed build (client 9a4a1e69, server 7d8c1d28). Adds KeepHidden (Total Optimization jerky) + balaclavas/shemaghs to the
 pre-release. Run in game once (Factory, 4 smokes, Player.log clean); balaclava and Total Optimization not seen in that log.

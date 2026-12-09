@@ -116,6 +116,8 @@ public sealed class SmokerDatabase(
             RegisterDescriptions(config, used);
         }
 
+        AllowInJunkbox(used);
+
         foreach (var v in used.Where(v => !string.IsNullOrEmpty(v.CloneFrom)))
         {
             if (v.Retired)
@@ -198,6 +200,31 @@ public sealed class SmokerDatabase(
 
         list.AddRange(context.FileVariants.Select(f => ("variants/" + f.File, f.Variant)));
         return list;
+    }
+
+    /// <summary>The Scav junkbox takes barter items by category; a pack made food (PackItem) fell out of it. Every pack goes back in by its
+    /// own id, so the box still refuses other food.</summary>
+    private const string ScavJunkbox = "5b7c710788a4506dec015957";
+
+    private void AllowInJunkbox(List<VariantConfig> used)
+    {
+        if (!templates.Items.TryGetValue(new MongoId(ScavJunkbox), out var box))
+        {
+            logger.Warning("[Smoker] Scav junkbox not found: cigarettes can't be put in it.");
+            return;
+        }
+
+        var filter = box.Properties?.Grids?.FirstOrDefault()?.Properties?.Filters?.FirstOrDefault();
+        if (filter?.Filter == null)
+        {
+            logger.Warning("[Smoker] The Scav junkbox has no item filter to add to: cigarettes can't be put in it.");
+            return;
+        }
+
+        foreach (var v in used)
+        {
+            filter.Filter.Add(new MongoId(v.ItemId));
+        }
     }
 
     private bool Clone(VariantConfig v)
