@@ -52,7 +52,7 @@ namespace Smoker.Client
                 var block = new MaterialPropertyBlock();
                 for (var i = 0; i < UMath.Min(src.sharedMaterials.Length, dst.sharedMaterials.Length); i++)
                 {
-                    src.GetPropertyBlock(block, i);
+                    EngineSafe.Set("Renderer.GetPropertyBlock(material)", () => src.GetPropertyBlock(block, i));
                     dst.SetPropertyBlock(block, i);
                 }
             }

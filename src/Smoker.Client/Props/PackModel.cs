@@ -156,7 +156,7 @@ namespace Smoker.Client
                 else if (test == PackShadingTest.FlatNormals)
                 {
                     var block = new MaterialPropertyBlock();
-                    r.GetPropertyBlock(block, 0);
+                    EngineSafe.Set("Renderer.GetPropertyBlock(material)", () => r.GetPropertyBlock(block, 0));
                     block.SetTexture("_BumpMap", ToolLook.FlatNormal);
                     r.SetPropertyBlock(block, 0);
                 }
@@ -421,7 +421,7 @@ namespace Smoker.Client
                 }
 
                 var art = new MaterialPropertyBlock();
-                r.GetPropertyBlock(art, 0);
+                EngineSafe.Set("Renderer.GetPropertyBlock(material)", () => r.GetPropertyBlock(art, 0));
                 yield return (mesh, r.sharedMaterials, art, toRoot * r.transform.localToWorldMatrix);
             }
         }
@@ -540,7 +540,7 @@ namespace Smoker.Client
             all.RecalculateBounds();
             foreach (var c in perMaterial)
             {
-                UnityEngine.Object.Destroy(c.mesh);
+                EngineSafe.Set("CombineInstance.mesh", () => UnityEngine.Object.Destroy(c.mesh));
             }
 
             _fillers.gameObject.AddComponent<MeshFilter>().sharedMesh = all;

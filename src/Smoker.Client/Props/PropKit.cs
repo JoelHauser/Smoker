@@ -30,7 +30,7 @@ namespace Smoker.Client
         public static GameObject Lighter { get; private set; }
         public static GameObject Exhale { get; private set; }
 
-        public static bool Ready => Cigarette != null && Lighter != null && Particles != null;
+        public static bool Ready => Cigarette != null && Lighter != null && Particles != null && Exhale != null;
 
         /// <summary>Takes the carriers from the loaded bundle and builds the templates. False (with the reason logged) if the
         /// bundle lacks a carrier or a template can't be built: smoking then keeps the game's snack look.</summary>
@@ -121,10 +121,10 @@ namespace Smoker.Client
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             var main = ps.main;
-            main.playOnAwake = false;
+            ParticleModules.PlayOnAwake(ps, false);
             main.loop = false;
             main.maxParticles = 120;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            ParticleModules.SimulationSpace(ps, ParticleSystemSimulationSpace.World);
 
             var emission = ps.emission;
             emission.enabled = false;
@@ -140,7 +140,7 @@ namespace Smoker.Client
             ParticleModules.SizeOverLifetime(ps, 1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.2f));
 
             var renderer = exhale.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            EngineSafe.Set("ParticleSystemRenderer.renderMode", () => renderer.renderMode = ParticleSystemRenderMode.Billboard);
             renderer.sharedMaterial = CigaretteLook.SmokeMaterial(particles);
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;

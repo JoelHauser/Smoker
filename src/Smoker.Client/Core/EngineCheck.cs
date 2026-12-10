@@ -80,9 +80,13 @@ namespace Smoker.Client
             Missing.Clear();
             foreach (var name in Needed)
             {
+                // (IL2CPP.ResolveICall can't tell: for a missing one it returns a stub that throws only when called)
                 try
                 {
-                    IL2CPP.ResolveICall<Any>(name);
+                    if (IL2CPP.il2cpp_resolve_icall(name) == IntPtr.Zero)
+                    {
+                        Missing.Add(name);
+                    }
                 }
                 catch (Exception)
                 {
@@ -98,7 +102,7 @@ namespace Smoker.Client
 
             var blocking = Missing.Exists(n => n.StartsWith("UnityEngine.AnimatorOverrideController::Internal_Create") || n.StartsWith("UnityEngine.AnimatorOverrideController::SetClip"));
             SmokerPlugin.Logger.LogWarning($"Smoker: {Missing.Count} of {Needed.Length} engine functions are missing from this game build" +
-                                           (blocking ? " (incl. AnimatorOverrideController: the smoking animations can't play, the snack's do)" : "") +
+                                           (blocking ? " (incl. AnimatorOverrideController: the smoking animations play through a playable graph instead)" : "") +
                                            ": " + string.Join(", ", Missing));
         }
     }

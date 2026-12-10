@@ -40,7 +40,7 @@ namespace Smoker.Client
             }
 
             ToolTimeline result = null;
-            foreach (var e in clip.events)
+            foreach (var e in ClipEvents.Of(clip))
             {
                 if (e.functionName == "SmokerTimeline")
                 {

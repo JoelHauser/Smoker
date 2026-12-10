@@ -338,9 +338,13 @@ namespace Smoker.Client
             }
 
             StartTimer.What($"{light}+{discard}");
-            var over = ClipLibrary.OverrideFor(original, light, discard, events.SmokeClipName, SessionGrip.Clip(ClipLibrary.Lower, grip));
-            StartTimer.Mark("override");
-            Play(prefab, animator, over, player);
+            // SPT 5: no AnimatorOverrideController on this game build; the snack's controller stays and ours play over it
+            if (animator.runtimeAnimatorController != original)
+            {
+                Play(prefab, animator, original, player);
+            }
+
+            VirtualOverride.Begin(animator, events, ClipLibrary.RolesFor(light, discard, events.SmokeClipName, SessionGrip.Clip(ClipLibrary.Lower, grip)));
             StartTimer.Mark("play");
         }
 
@@ -516,6 +520,7 @@ namespace Smoker.Client
         /// objects gone, the snack's mesh, sounds, pack bones and controller as the game left them.</summary>
         private static void Restore(WeaponPrefab prefab, GameObject instance, Animator animator, Player player)
         {
+            VirtualOverride.End(animator);
             SnackSounds.Set(prefab, false);
             var events = instance.GetComponent<SmokeEvents>();
             if (events != null)
@@ -600,12 +605,14 @@ namespace Smoker.Client
         /// <summary>The hands play this controller from now on (rebound to the player's rig, or on its own).</summary>
         private static void Play(WeaponPrefab prefab, Animator animator, RuntimeAnimatorController controller, Player player)
         {
+            VirtualOverride.End(animator);
             if (animator.runtimeAnimatorController == controller)
             {
                 return;
             }
 
             animator.runtimeAnimatorController = controller;
+            HandsLayers.Forget(animator);
             if (player == null)
             {
                 animator.Rebind();

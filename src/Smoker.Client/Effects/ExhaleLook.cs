@@ -23,14 +23,14 @@ namespace Smoker.Client
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 0.9f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.06f);
             main.startColor = new ParticleSystem.MinMaxGradient { m_Mode = ParticleSystemGradientMode.TwoColors, m_ColorMin = new Color { r = 0.70f, g = 0.70f, b = 0.72f, a = 0.10f }, m_ColorMax = new Color { r = 0.78f, g = 0.78f, b = 0.80f, a = 0.16f } };
-            main.gravityModifier = -0.015f;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.scalingMode = ParticleSystemScalingMode.Shape;
+            EngineSafe.Set("ParticleSystem.main.gravityModifier", () => main.gravityModifier = -0.015f);
+            ParticleModules.SimulationSpace(exhale, ParticleSystemSimulationSpace.World);
+            ParticleModules.ScalingMode(exhale, ParticleSystemScalingMode.Shape);
 
             var slow = exhale.limitVelocityOverLifetime;
-            slow.enabled = true;
+            EngineSafe.Set("LimitVelocityOverLifetime.enabled", () => slow.enabled = true);
             slow.limit = 0.12f;
-            slow.dampen = 0.08f;
+            EngineSafe.Set("LimitVelocityOverLifetime.dampen", () => slow.dampen = 0.08f);
         }
     }
 }

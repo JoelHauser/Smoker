@@ -180,7 +180,7 @@ namespace Smoker.Client
 
         private string Layers(Animator animator)
         {
-            const int hands = 1;
+            var hands = HandsLayers.Of(animator);
             var layers = Enumerable.Range(0, animator.layerCount).Select(i => $"{animator.GetLayerName(i)} {animator.GetLayerWeight(i):0.00}");
             var clips = animator.GetCurrentAnimatorClipInfo(hands);
             return $"layers {string.Join(", ", layers)}; hands layer playing {(clips.Length > 0 ? clips[0].clip.name : "nothing")} at " +

@@ -4,51 +4,61 @@ Repo: JoelHauser/Smoker (git remote `smoker` at home, `origin` on the work lapto
 (`git push <remote> fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
 ## SPT 5.0 PORT: STATUS (branch spt-5.0 of the Smoker repo; worktree H:\SPTMods\_spt5\Smoker, from fp-animation-polish 2478567)
-Updated 2026-12-06 night. 0.3.0. Build: `dotnet build src/Smoker.Client/Smoker.Client.csproj -c Release -p:SptRoot=H:/SPT5.X -p:DeployToSpt=false`
-(client: net10.0, BepInEx 6 IL2CPP, against BepInEx\interop; server compiles vs SPT 5, Buff -> StimulatorBuff). Pack: tools/release/pack.py.
-Installed in H:\SPT5.X: client 34a59dc9 (earlier 8958ad35, dc3d7e41 in .work/installed-backups). Built, NOT installed: e8b58ee6
-(SetPixels32 textures, gradient key setters, Core/EngineCheck.cs). Run in two raids (Factory) 2026-12-06.
+Updated 2026-12-09 ~22:05. 0.3.0. Goal (Joel): the smoking experience 1:1 with the 4.1.x build, weapon down AND weapon up.
+Target: SPT 5.0.0 BLEEDINGEDGEMODS 6827ce8 / SPTushonka 543eed0, BepInEx 6.0.0-be.75, Il2CppInterop 1.6.18, EFT 1.3.5.1.48982, Unity 6000.5.7f1.
+Build: `dotnet build src/Smoker.Client/Smoker.Client.csproj -c Release -p:SptRoot=H:/SPT5.X -p:DeployToSpt=false`; pack:
+`python tools/release/pack.py --out dist/Smoker-0.3.0-SPT5.0-playables.zip` (dist/ is ignored). Checks after every build (SPTStudy, SPT5_PATH=H:\SPT5.X):
+tools/patchsig.cs (41 ok / 0 bad), tools/jitcheck (0 invalid), tools/inlined.cs Type Method before patching anything new.
+Installed in H:\SPT5.X: client 4323f283, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
+2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
-### BLOCKED: engine functions missing from the game build
-EFT 1.3.5 only registers the Unity native functions its own code uses, under obfuscated names; SPTushonka's loader maps engine names
-through a fixed table (logged in tushonka.log, "answered from a table", 544 entries). Il2CppInterop "unstripped" members (an
-`<icall>DelegateField` in the interop instead of a NativeMethodInfoPtr) work only if their icall is in that table or the game compiled
-its wrapper. ~50 that Smoker needs are not ("ICall with signature ... was not resolved" at first call). Blocking:
-AnimatorOverrideController Internal_Create_Injected / SetClip_Injected (the clip swap: the hands can only ever play the snack).
-Also missing: all 4 stripped particle modules' setters (Effects/ParticleModules.cs no-ops them), MainModule playOnAwake /
-simulationSpace / scalingMode / cullingMode / gravityModifier, ParticleSystemRenderer setters, Gradient.SetKeys, Texture2D.SetPixelData,
-RuntimeAnimatorController.animationClips, Renderer.GetPropertyBlock/HasPropertyBlock, CombineInstance.mesh, lighting reads
-(RenderSettings.sun/ambientProbe, LightProbes.GetInterpolatedProbe, SH Evaluate), ReflectionProbe setters.
-Decision (Joel): ask the SPTushonka team; the request, with signatures and a proposed full-mapping method (stock 6000.5.7f1 player,
-changeset 017862109af0, registration tables paired by order; unverified), is docs/spt5-engine-functions-request.md.
-If it doesn't happen: (2) build that mapping ourselves and register the names at start-up, or (3) Playables (AnimationClipPlayable,
-mixer, AnimationPlayableOutput are native here) for the clips + particle templates Instantiated from a bundle. 1 is cheapest, 3 needs nobody.
-How to see it: scratchpad-style icallcheck (unstripped delegate fields reachable from the DLL vs the table in tushonka.log); EngineCheck
-logs the missing ones at load.
+### Where it stands
+- WORKS in game (2026-12-09): props build; the light-up/smoking/flick clips play through Playables at full weight with the game's
+  timing following ours; the full smoke length (F12 300 s); smoke trails world-space; weapon-up takeover mid-smoke burns the full length.
+- FIXED, NOT YET CONFIRMED: weapon-up smoke started armed burned 8 s (now BaseSeconds); weapon-up INSPECTION flung the cigarette
+  to the handguard and back (left hand never moved) -> arm solved after the game's batch (4323f283, see below). NEXT: Joel runs one
+  weapon-up inspection; read the "IK trace, frame" lines (palm after each stage) and check elbow/wrist vs 4.1.
+- Not 1:1 yet (cosmetic, engine functions missing): smoke colour fade, emit cone, texture-sheet tiles, velocity damping/gravity, ambient
+  tint, two reflection-probe settings, per-material property blocks (pack art carry-over unconfirmed). Fix = bake into the bundle.
+- Armed smoking waits for UseClock.Proven (the first normal smoke of a session finds the game's use), then works.
+- Diagnostics still in (remove or gate before release): VirtualOverride.Diagnose/Trace, ArmedSmoke "armed check" lines, IkTrace.
 
-### Seen in game (2 raids)
-- Loads clean; server + client; raid tracker; game tool parts; 154 clips load async; bundle (Unity 2022.3) shaders RUN on Unity 6
-  (Standard, Legacy Particles: "the bundle's X runs"), no fallback needed.
-- MedsController.Setup<T> (generic) patch FIRES on IL2CPP ("watching MedsController set up hands"); the Spawn fallback never ran.
-- Props failed: (1) interop AssetBundle has an INSTANCE LoadAll<T>() (unstripped, returns null) that beat our extension -> renamed
-  LoadAllOf (34a59dc9); (2) then Texture2D.SetPixelData icall missing (fixed in e8b58ee6); then the blocker above.
-- Il2CppInterop warns at load when a patched body is shared ("shares its native body with N other methods"): CanInteract /
-  SupportPickup share `return false` with ~930 methods (bot AI etc.), so their postfixes only compare __instance.Pointer with
-  SmokingFreedom.SmokingHands (set once a frame in RaidTracker.Update). Read the load log for these warnings after every change.
-- Game noise, not ours: "Fatal|Logger.output|Object reference" at the connection step each launch; "Failed prewarm shot delegate".
+### What 1.3.5 changed and how the port handles it (each found in game 2026-12-09)
+- AnimatorOverrideController can't be made/edited -> Hands/VirtualOverride.cs: the snack's controller keeps playing; a PlayableGraph
+  (two AnimationClipPlayables per role: current + next state, since USE crossfades into itself) plays ours over it. Each frame
+  (RaidTracker.Update) the clips are set from the hands layer's state; Animator.speed = pace (BaseSpeed) x snack length / our length, so
+  the game's exit times match our clips. Use NON-generic handle calls (ConnectInternal, PlayableHandle.SetTime/SetInputWeight).
+  AnimatorStateInfo.length already includes Animator.speed: don't divide by the ratio again (StateLength returns it as is).
+- The snack's FP controller has ONE layer, "Hands", at index 0 (0.16.9: layer 1) -> Hands/HandsLayers.cs finds it by name.
+- AnimationClip.events builds an IL2CPP AnimationEvent array, and il2cpp_array_new answers null for that class; the half-built wrapper's
+  finalizer then frees GC handle 0 and crashes the game later (finalizer thread AV, 2026-12-09) -> Hands/ClipEvents.cs reads events one
+  by one (GetEventsInternal + PointerToAnimationEvent) and clears them with SetEventsInternal(null, 0). Never let an interop wrapper
+  constructor throw.
+- UseTime: 1.3.5 doesn't read it through SmokeDurationPatch's getter -> SmokeEvents.EnsureUseLength sets the running MedEffect to
+  SmokeDurationPatch.IntendedSeconds (AddWorkTime), and SmokeDurationPatch.BaseSeconds is the 4.1 rule for every other length read
+  (armed burn, inspect USE TIME). The player's health is PlayerHealthController (a subclass of ActiveHealthController).
+- Left-hand IK (weapon-up gestures): IkProcess is inlined, and the arms are solved in a NATIVE BATCH (Player.EnqueueLocalSceneIkPlayer ->
+  ExecuteLocalSceneIkBatch, which recomputes targets from the weapon markers inside the solve -> ApplyLocalSceneIkPostBatch -> IkApply
+  -> EndLocalSceneIkLateUpdate squashes the FP hands). Writing the FinalIK solver, its PrepareParallelSolve, or the batch arrays does
+  nothing. Fix: ArmedArmSolve = Player.IkApply prefix -> ArmedSmoke.SolveLeftArm: FinalIK's own IKSolverTrigonometric.Solve on the
+  left arm to the steer (computed in the AdjustElbows prefix), bend normal from the elbow goal, palm to the steered rotation.
+- Engine functions: IL2CPP.ResolveICall never throws for a missing icall (it returns a stub that throws "was not resolved" when
+  called); test with IL2CPP.il2cpp_resolve_icall(name) != 0 (EngineCheck does). tushonka.log lists names only once asked. Interop
+  setters of nested types ask for "ParticleSystem+MainModule::..." which the game doesn't answer; ParticleModules calls the
+  "ParticleSystem/MainModule::..." native ones directly (simulationSpace, scalingMode, playOnAwake). Cosmetic calls that stay missing
+  go through Core/EngineSafe.cs (no-op after the first failure, logged once). PropKit.Ready requires the exhale too.
+- docs/spt5-engine-functions-request.md (asking SPTushonka for engine names) is obsolete for the animation; kept for reference.
 
-### What the port changed (unverified where it needs the missing functions)
-- Hands rig IDENTICAL on 1.3.5 (149 bones, bind pose, controllers): the 4.1 bundle is reused. UnityPy 1.25.3 can't read 6000.5
-  bundles; 1.25.4 can (author.py against H:/SPT5.X needs it).
-- Inlined targets moved: IkProcess -> Player.AdjustElbows prefix (left-hand steer) + PlayerBones.RotateHead postfix (MoveToSide);
-  ItemView.UpdateStaticInfo -> GridItemView; HealthEffectsComponent.UseTime -> FoodDrinkTemplate's interface getter; HashForItem
-  inlined, not replaced (changed pack art keeps its cached icon).
-- PackArt doesn't wrap the game's Task: unfinished models dressed by PackArt.Pump. Energy icon: injected SmokerSlowerEnergyDrain +
-  DrainLine, raid strip takes MergedEffectIconData. Flea "cigs" target found by closure shape (SearchQuery._text).
-- Backend JSON System.Text.Json; ReferenceEquals -> Il2CppHelpers.Same (pointer); clip overrides via the indexer (itself missing,
-  see above); ~1,900 Unity math sites -> UMath (managedmath); patchsig 30 ok / 0 bad; jitcheck 0 invalid.
-- Fontaine's Stance Overhaul (Armed/StanceMod.cs): read by reflection only; on 5.0 it exists only if Fontaine ports it (a BepInEx 5
-  plugin can't load); its 4.1 hook was a Player.IkProcess prefix, which is inlined on 1.3.5.
+### Seen in game before 2026-12-09 (still true)
+- Bundle (Unity 2022.3) loads and its shaders run on Unity 6; 154 clips load async; MedsController.Setup<T> patch fires.
+- Interop AssetBundle has an INSTANCE LoadAll<T>() that beat our extension -> LoadAllOf.
+- Folded bodies: CanInteract / SupportPickup share `return false` with ~930 methods: their postfixes only compare __instance.Pointer
+  with SmokingFreedom.SmokingHands. Read the load log for "shares its native body" after every change.
+- Game noise, not ours: "Fatal|Logger.output|Object reference" at the connection step; "Failed prewarm shot delegate";
+  ProceduralWeaponAnimation.get_CurrentScope ArgumentOutOfRange through Inventory Walker's TranslateAxes patch.
+- Hands rig identical on 1.3.5 (149 bones): the 4.1 bundle is reused. UnityPy 1.25.4 reads 6000.5 bundles (1.25.3 can't).
+- Other moved targets: ItemView.UpdateStaticInfo -> GridItemView; HashForItem inlined (changed pack art keeps its cached icon).
+  ~1,900 Unity math sites -> UMath (managedmath). Fontaine's Stance Overhaul is BepInEx 5 only (not on 5.0).
 
 ## HOW TO WORK: FASTER, SAME QUALITY (Joel, 2026-12-02: "how can we get this to go faster" / "i dont want to lose quality")
 

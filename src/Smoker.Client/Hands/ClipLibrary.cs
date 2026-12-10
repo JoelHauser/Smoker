@@ -7,15 +7,12 @@ using UnityEngine;
 namespace Smoker.Client
 {
     /// <summary>smoker.bundle beside the DLL: the authored clips (tools/clips/author.py) and the shader carriers PropKit
-    /// builds the props on. Which clip plays where: the snack's controller is copied once per (controller, light-up,
-    /// discard, smoking library) into an override controller that plays ours in its states.</summary>
+    /// builds the props on. Which clip plays where: ClipRoles; on SPT 5 VirtualOverride plays them over the snack's controller.</summary>
     internal static class ClipLibrary
     {
         private static AssetBundle _bundle;
         private static bool _failed;
         private static readonly Dictionary<string, AnimationClip> Clips = new Dictionary<string, AnimationClip>();
-        private static readonly Dictionary<(RuntimeAnimatorController, string, string, string), AnimatorOverrideController> Overrides =
-            new Dictionary<(RuntimeAnimatorController, string, string, string), AnimatorOverrideController>();
 
         // one smoking library per grip (GripChoice V, Pinch, Cupped); three light-ups for the disposable (LightVariant
         // Shield, TwoStrike, Open); three discards (DiscardVariant Flick, Roll, Side). The first of each set is always built.
@@ -115,6 +112,7 @@ namespace Smoker.Client
             foreach (var clip in clips ?? Enumerable.Empty<AnimationClip>())
             {
                 Clips[clip.name] = clip;
+                ClipEvents.Take(clip);         // (SPT 5: read once here, then handed out by VirtualOverride)
             }
 
             var props = PropKit.Build(_bundle);
@@ -317,7 +315,7 @@ namespace Smoker.Client
             }
 
             var at = -1f;
-            foreach (var e in c.events)
+            foreach (var e in ClipEvents.Of(c))
             {
                 if (e.functionName == name && e.time > at)
                 {
@@ -356,17 +354,11 @@ namespace Smoker.Client
             return set[pick];
         }
 
-        /// <summary>The snack's controller playing ours (ClipRoles says which state gets which), one copy per combination,
-        /// kept while the game keeps the controller.</summary>
-        public static AnimatorOverrideController OverrideFor(RuntimeAnimatorController original, string light, string discard, string smoke, string lowered)
+        /// <summary>Our clip for each of the snack controller's roles (ClipRoles says which state gets which), for VirtualOverride:
+        /// SPT 5 can't make an AnimatorOverrideController, so these play over the snack's own clips.</summary>
+        public static Dictionary<ClipRole, AnimationClip> RolesFor(string light, string discard, string smoke, string lowered)
         {
-            var key = (original, light, discard, smoke);
-            if (Overrides.TryGetValue(key, out var cached))
-            {
-                return cached;
-            }
-
-            var ours = new Dictionary<ClipRole, string>
+            var names = new Dictionary<ClipRole, string>
             {
                 [ClipRole.LightUp] = light,
                 [ClipRole.Smoking] = smoke,
@@ -374,36 +366,15 @@ namespace Smoker.Client
                 [ClipRole.Lowered] = Has(lowered) ? lowered : Has(Lower) ? Lower : Abort,
                 [ClipRole.Empty] = Abort,
             };
-            var result = new AnimatorOverrideController(original) { name = $"{original.name}_{light}_{discard}_{smoke}" };
-            // 1.3.5: GetOverrides/ApplyOverrides take IL2CPP List<KeyValuePair<AnimationClip, AnimationClip>>, a generic the game
-            // may never have compiled; set each slot through the controller's clip indexer instead (a handful, once per controller)
-            var swapped = new List<string>();
-            var seen = new HashSet<string>();
-            // the slots are the base controller's clips (what GetOverrides listed as keys), also when original is itself an override
-            var slots = result.runtimeAnimatorController != null ? result.runtimeAnimatorController.animationClips : original.animationClips;
-            foreach (var slot in slots)
+            var result = new Dictionary<ClipRole, AnimationClip>();
+            foreach (var pair in names)
             {
-                var game = slot != null ? slot.name : "";
-                if (game.Length == 0 || !seen.Add(game))
+                if (pair.Value != null && Clips.TryGetValue(pair.Value, out var clip) && clip != null)
                 {
-                    continue;
-                }
-
-                if (ours.TryGetValue(ClipRoles.RoleOf(game), out var name) && Clips.TryGetValue(name, out var clip))
-                {
-                    result[slot] = clip;
-                    swapped.Add($"{game} -> {name}");
+                    result[pair.Key] = clip;
                 }
             }
 
-            SmokerPlugin.Logger.LogInfo($"Smoker: {original.name} plays {string.Join(", ", swapped)}");
-            // controllers the game has since unloaded (their raid's bundles) leave dead keys: drop them as we add
-            foreach (var dead in Overrides.Keys.Where(k => k.Item1 == null).ToList())
-            {
-                Overrides.Remove(dead);
-            }
-
-            Overrides[key] = result;
             return result;
         }
     }

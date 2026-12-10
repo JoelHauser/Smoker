@@ -229,7 +229,7 @@ namespace Smoker.Client
             _history.Add(s.Name);
             _prevIdle = false;
             _jumpedAt = Time.time;
-            _animator.CrossFade(UseState, SwitchBlend / UMath.Max(state.length, 0.1f), HandsLayer, (s.Start + f * (s.End - s.Start)) / total);
+            VirtualOverride.CrossFade(_animator, UseState, SwitchBlend / UMath.Max(VirtualOverride.StateLength(_animator, state), 0.1f), HandsLayer, (s.Start + f * (s.End - s.Start)) / total);
             return $"{from}: into {s.Name} at {f:0.00} (the lips {(learned ? "as measured" : "guessed")}) now";
         }
 
@@ -347,7 +347,7 @@ namespace Smoker.Client
                 var clip = ClipLibrary.Get(SmokeClipName);
                 if (_segments == null && clip != null)
                 {
-                    foreach (var e in clip.events)
+                    foreach (var e in ClipEvents.Of(clip))
                     {
                         if (e.functionName == nameof(SmokerSegment))
                         {
@@ -371,12 +371,12 @@ namespace Smoker.Client
                     var seg = _segments[drag];
                     var into = UMath.Max(0f, LipsFraction(seg.Name, out _) - ResumeReachLeft);
                     _jumpedAt = Time.time;
-                    _animator.CrossFade(UseState, ResumeBlend / UMath.Max(state.length, 0.1f), HandsLayer, (seg.Start + into * (seg.End - seg.Start)) / total);
+                    VirtualOverride.CrossFade(_animator, UseState, ResumeBlend / UMath.Max(VirtualOverride.StateLength(_animator, state), 0.1f), HandsLayer, (seg.Start + into * (seg.End - seg.Start)) / total);
                 }
                 else
                 {
                     _smokeEntered = false;      // (no table: the smoke picks its first segment as after a light-up)
-                    _animator.CrossFade(UseState, ResumeBlend / UMath.Max(state.length, 0.1f), HandsLayer, 0f);
+                    VirtualOverride.CrossFade(_animator, UseState, ResumeBlend / UMath.Max(VirtualOverride.StateLength(_animator, state), 0.1f), HandsLayer, 0f);
                 }
 
                 from.ToCentre();

@@ -24,7 +24,7 @@ namespace Smoker.Client
         private const float MatchDroppedAt = FlameUntil + 0.25f;
 
         // the exhales: near the end of each drag state (normalized time)
-        private const int HandsLayer = 1;
+        private int HandsLayer => HandsLayers.Of(_animator);
         private static readonly int DragState = Animator.StringToHash("Hands.USE");
         private static readonly int LastDragState = Animator.StringToHash("Hands.USE 1");
         private const float DragExhaleAt = 0.88f;

@@ -177,14 +177,14 @@ namespace Smoker.Client
             go.transform.SetParent(parent, false);
             var ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
-            main.playOnAwake = false;
+            ParticleModules.PlayOnAwake(ps, false);
             main.loop = true;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            ParticleModules.SimulationSpace(ps, ParticleSystemSimulationSpace.World);
             main.startSpeed = 0f;
             main.startLifetime = 10f;
-            main.gravityModifier = 0f;
+            EngineSafe.Set("ParticleSystem.main.gravityModifier", () => main.gravityModifier = 0f);
             main.maxParticles = max;
-            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            EngineSafe.Set("ParticleSystem.main.cullingMode", () => main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate);
             var emission = ps.emission;
             emission.enabled = false;
             ParticleModules.Shape(ps, false);
@@ -192,19 +192,19 @@ namespace Smoker.Client
             r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
-            r.sortMode = ParticleSystemSortMode.Distance;
-            r.minParticleSize = 0f;
-            r.maxParticleSize = maxScreen;
+            EngineSafe.Set("ParticleSystemRenderer.sortMode", () => r.sortMode = ParticleSystemSortMode.Distance);
+            EngineSafe.Set("ParticleSystemRenderer.minParticleSize", () => r.minParticleSize = 0f);
+            EngineSafe.Set("ParticleSystemRenderer.maxParticleSize", () => r.maxParticleSize = maxScreen);
             if (stretched)
             {
-                r.renderMode = ParticleSystemRenderMode.Stretch;
-                r.lengthScale = 1f;
-                r.velocityScale = velocityScale;
-                r.cameraVelocityScale = 0f;
+                EngineSafe.Set("ParticleSystemRenderer.renderMode", () => r.renderMode = ParticleSystemRenderMode.Stretch);
+                EngineSafe.Set("ParticleSystemRenderer.lengthScale", () => r.lengthScale = 1f);
+                EngineSafe.Set("ParticleSystemRenderer.velocityScale", () => r.velocityScale = velocityScale);
+                EngineSafe.Set("ParticleSystemRenderer.cameraVelocityScale", () => r.cameraVelocityScale = 0f);
             }
             else
             {
-                r.renderMode = ParticleSystemRenderMode.Billboard;
+                EngineSafe.Set("ParticleSystemRenderer.renderMode", () => r.renderMode = ParticleSystemRenderMode.Billboard);
             }
 
             go.SetActive(true);
@@ -307,10 +307,13 @@ namespace Smoker.Client
         {
             Probe = Sample(() =>
             {
-                LightProbes.GetInterpolatedProbe(position, null, out SphericalHarmonicsL2 sh);
-                return Luminance(sh);
+                return EngineSafe.Get("LightProbes.GetInterpolatedProbe", () =>
+                {
+                    LightProbes.GetInterpolatedProbe(position, null, out SphericalHarmonicsL2 sh);
+                    return Luminance(sh);
+                }, 0f);
             });
-            Ambient = Sample(() => Luminance(RenderSettings.ambientProbe));
+            Ambient = Sample(() => EngineSafe.Get("RenderSettings.ambientProbe", () => Luminance(RenderSettings.ambientProbe), 0f));
             Sun = Sample(() => SunAt(position));
             var (colour, alpha) = SmokeShade.Map(SmokeShade.Light(Probe, Ambient, Sun));
             _tint = _sampled ? UMath.Lerp(_tint, colour, 0.5f) : colour;
@@ -332,7 +335,7 @@ namespace Smoker.Client
 
         private float SunAt(Vector3 position)
         {
-            var sun = RenderSettings.sun;
+            var sun = EngineSafe.Get("RenderSettings.sun", () => RenderSettings.sun, null);
             if (sun == null)
             {
                 // the scene doesn't name its sun: the strongest directional light, looked up once per scene (a search of
