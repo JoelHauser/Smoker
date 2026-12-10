@@ -4,24 +4,32 @@ Repo: JoelHauser/Smoker (git remote `smoker` at home, `origin` on the work lapto
 (`git push <remote> fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
 ## SPT 5.0 PORT: STATUS (branch spt-5.0 of the Smoker repo; worktree H:\SPTMods\_spt5\Smoker, from fp-animation-polish 2478567)
-Updated 2026-12-09 ~22:05. 0.3.0. Goal (Joel): the smoking experience 1:1 with the 4.1.x build, weapon down AND weapon up.
+Updated 2026-12-09 ~22:10. 0.3.0. Goal (Joel): the smoking experience 1:1 with the 4.1.x build, weapon down AND weapon up.
 Target: SPT 5.0.0 BLEEDINGEDGEMODS 6827ce8 / SPTushonka 543eed0, BepInEx 6.0.0-be.75, Il2CppInterop 1.6.18, EFT 1.3.5.1.48982, Unity 6000.5.7f1.
 Build: `dotnet build src/Smoker.Client/Smoker.Client.csproj -c Release -p:SptRoot=H:/SPT5.X -p:DeployToSpt=false`; pack:
 `python tools/release/pack.py --out dist/Smoker-0.3.0-SPT5.0-playables.zip` (dist/ is ignored). Checks after every build (SPTStudy, SPT5_PATH=H:\SPT5.X):
 tools/patchsig.cs (41 ok / 0 bad), tools/jitcheck (0 invalid), tools/inlined.cs Type Method before patching anything new.
-Installed in H:\SPT5.X: client 4323f283, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
+Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
-### Where it stands
-- WORKS in game (2026-12-09): props build; the light-up/smoking/flick clips play through Playables at full weight with the game's
-  timing following ours; the full smoke length (F12 300 s); smoke trails world-space; weapon-up takeover mid-smoke burns the full length.
-- FIXED, NOT YET CONFIRMED: weapon-up smoke started armed burned 8 s (now BaseSeconds); weapon-up INSPECTION flung the cigarette
-  to the handguard and back (left hand never moved) -> arm solved after the game's batch (4323f283, see below). NEXT: Joel runs one
-  weapon-up inspection; read the "IK trace, frame" lines (palm after each stage) and check elbow/wrist vs 4.1.
+### Where it stands (LEAVING OFF HERE, 2026-12-09 ~22:10)
+- WORKS in game: props build; the light-up/smoking/flick clips play through Playables at full weight with the game's timing following
+  ours; the full smoke length (F12 300 s); smoke trails world-space; weapon-up takeover mid-smoke burns the full length; the weapon-up
+  INSPECTION now moves the left hand off the weapon (arm solved after the game's batch; Joel's screenshot 22:04, "progress, animations work").
+- INSTALLED, NOT YET RUN (4fd2f7c6):
+  1. The inspection hand was a closed fist with the cigarette floating beside it: the game re-grips the fingers after our VisualPass
+     postfix. Arm solve + PoseFingers moved to a Player.IkApply POSTFIX (ArmedArmSolve). The IK trace now logs the index finger's angle
+     off our pinch per stage: if the fist comes back, that line says where the fingers are re-posed.
+  2. Weapon-raised default played as lowered and the toggle (Backspace) needed two presses: armed IntendedSeconds dropped the golden +
+     pack-start extras the 4.1 postfix adds (8.7 s use for a ~13 s light-up with a pack pull: the use ended before the hand-off, "no
+     effect"), and the UseClock.Proven gate I added for that made the first smoke lowered while the mode stayed WeaponReady. Now armed =
+     PlannedUseSeconds + golden + pack (4.1 parity) and the gate is gone.
+- NEXT: Joel runs weapon-raised from the first cigarette (expect "armed smoking planned", "the use set to ~13-15s", one-press toggle)
+  and one inspection (fingers pinch the cigarette; compare elbow/wrist with 4.1). Then the cosmetic list below.
 - Not 1:1 yet (cosmetic, engine functions missing): smoke colour fade, emit cone, texture-sheet tiles, velocity damping/gravity, ambient
   tint, two reflection-probe settings, per-material property blocks (pack art carry-over unconfirmed). Fix = bake into the bundle.
-- Armed smoking waits for UseClock.Proven (the first normal smoke of a session finds the game's use), then works.
-- Diagnostics still in (remove or gate before release): VirtualOverride.Diagnose/Trace, ArmedSmoke "armed check" lines, IkTrace.
+- Diagnostics still in (remove or gate behind Debug before a release): VirtualOverride.Diagnose/Trace, ArmedSmoke "armed check" lines,
+  IkTrace, UseClock.ReportMissing, SceneIkSteer (no longer patched, only read by IkTrace).
 
 ### What 1.3.5 changed and how the port handles it (each found in game 2026-12-09)
 - AnimatorOverrideController can't be made/edited -> Hands/VirtualOverride.cs: the snack's controller keeps playing; a PlayableGraph
@@ -40,7 +48,7 @@ Installed in H:\SPT5.X: client 4323f283, server 86ed391a (zip = install; backups
 - Left-hand IK (weapon-up gestures): IkProcess is inlined, and the arms are solved in a NATIVE BATCH (Player.EnqueueLocalSceneIkPlayer ->
   ExecuteLocalSceneIkBatch, which recomputes targets from the weapon markers inside the solve -> ApplyLocalSceneIkPostBatch -> IkApply
   -> EndLocalSceneIkLateUpdate squashes the FP hands). Writing the FinalIK solver, its PrepareParallelSolve, or the batch arrays does
-  nothing. Fix: ArmedArmSolve = Player.IkApply prefix -> ArmedSmoke.SolveLeftArm: FinalIK's own IKSolverTrigonometric.Solve on the
+  nothing. Fix: ArmedArmSolve = Player.IkApply POSTFIX -> ArmedSmoke.SolveLeftArm then PoseFingers: FinalIK's own IKSolverTrigonometric.Solve on the
   left arm to the steer (computed in the AdjustElbows prefix), bend normal from the elbow goal, palm to the steered rotation.
 - Engine functions: IL2CPP.ResolveICall never throws for a missing icall (it returns a stub that throws "was not resolved" when
   called); test with IL2CPP.il2cpp_resolve_icall(name) != 0 (EngineCheck does). tushonka.log lists names only once asked. Interop

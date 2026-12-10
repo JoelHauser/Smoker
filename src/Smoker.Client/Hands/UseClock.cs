@@ -8,9 +8,8 @@ namespace Smoker.Client
     /// (its delay plus its whole work time) or running (what is left of it). 0 when there is no such effect.</summary>
     internal static class UseClock
     {
-        /// <summary>A use was found on the player this session: the game's use can be followed (and shortened, for armed
-        /// smoking). SPT 5 (2026-12-09): it never was in a raid (armed hand-off: "no effect"), so armed smoking, which
-        /// shortens the use to the light-up and needs to find it again at the hand-off, waits for this.</summary>
+        /// <summary>A use was found on the player this session (diagnostics: ReportMissing stays quiet once it has been). Armed
+        /// smoking no longer waits for it: its hand-off found "no effect" only because its use was too short (IntendedSeconds).</summary>
         public static bool Proven { get; private set; }
 
         private static bool _reported;

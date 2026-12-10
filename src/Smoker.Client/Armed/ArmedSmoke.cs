@@ -70,14 +70,6 @@ namespace Smoker.Client
                 return;
             }
 
-            if (!UseClock.Proven)
-            {
-                // (it shortens the use to the light-up and must find it again at the hand-off; unfound, the game ended the smoke
-                // seconds after lighting and the rest ran at speed: 2026-12-09)
-                SmokerPlugin.Logger.LogInfo("Smoker: armed smoking off for this cigarette (the game's use hasn't been found on this build yet): smoking normally");
-                return;
-            }
-
             if (!SupportedWeapon(player, out var why))
             {
                 SmokerPlugin.Logger.LogInfo($"Smoker: armed smoking off for this cigarette ({why}): smoking normally");
@@ -1830,6 +1822,19 @@ namespace Smoker.Client
         internal static volatile bool SteerOn;
         internal Player SteerPlayer;                       // whose left hand (IkTrace, SceneIkSteer reads)
         internal Transform HeadTransform => _head;
+
+        /// <summary>For IkTrace: the left index finger's first joint and how far it is from our grip's pose (degrees).</summary>
+        internal string FingerNow()
+        {
+            if (_digits == null || _digits[1, 0] == null)
+            {
+                return "finger ?";
+            }
+
+            var t = _digits[1, 0];
+            var want = ArmedGrip.Fingers[_grip, 1, 0];
+            return $"finger {Quaternion.Angle(t.localRotation, want):0} deg off our pinch";
+        }
         internal static string CmFromHead(Transform head, Vector3 world) => Cm(Quaternion.Inverse(head.rotation) * UMath.Sub(world, head.position));
         internal static IntPtr SteerSolver;
         internal static Vector3 SteerPos;
@@ -2403,18 +2408,27 @@ namespace Smoker.Client
         }
     }
 
-    /// <summary>SPT 5: the left arm bent to the gesture's target right after 1.3.5's arm IK batch has posed it (ArmedSmoke.SolveLeftArm).</summary>
+    /// <summary>SPT 5: the left arm bent to the gesture's target, and the fingers posed, at the end of Player.IkApply: after 1.3.5's arm IK
+    /// batch has posed the arm and after the game's own finishing of the hands (2026-12-09: with the solve before IkApply's body the hand came
+    /// up but stayed a fist round the weapon grip, the cigarette beside it), before the FP hands are squashed.</summary>
     [HarmonyPatch(typeof(Player), nameof(Player.IkApply))]
     internal static class ArmedArmSolve
     {
-        [HarmonyPrefix]
-        private static void Prefix(Player __instance)
+        [HarmonyPostfix]
+        private static void Postfix(Player __instance)
         {
             var s = ArmedSmoke.Current;
-            if (s != null && ArmedSmoke.SteerOn && s.Owns(__instance))
+            if (s == null || !s.Owns(__instance))
+            {
+                return;
+            }
+
+            if (ArmedSmoke.SteerOn)
             {
                 s.SolveLeftArm();
             }
+
+            s.PoseFingers();
         }
     }
 
