@@ -202,15 +202,20 @@ namespace Smoker.Client
             var t = BaseSeconds(food.TemplateId.ToString(), seconds);
 
             var pace = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
+            // armed: as the postfix does, the light-up's planned use and then, below, the golden reveal and the pack start on top of it
+            // (2026-12-09: without them the armed use was 8.7 s for a ~13 s light-up with a pack pull, it ended before the hand-off, and
+            // the hand-off found no use: "smoking normally" on a use already cut short)
             if (ArmedSmoke.IsPlanned(food))
             {
-                return ArmedSmoke.PlannedUseSeconds(pace);
+                t = ArmedSmoke.PlannedUseSeconds(pace);
             }
-
-            var ignition = ClipLibrary.IgnitionAt(ClipLibrary.Chosen);
-            if (ignition > 0f)
+            else
             {
-                return t + ignition / UMath.Max(pace, 0.6f);
+                var ignition = ClipLibrary.IgnitionAt(ClipLibrary.Chosen);
+                if (ignition > 0f)
+                {
+                    return t + ignition / UMath.Max(pace, 0.6f);
+                }
             }
 
             if (Ignition.IsGolden(food, true))

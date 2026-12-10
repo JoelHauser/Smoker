@@ -61,7 +61,8 @@ namespace Smoker.Client
                     return;
                 }
 
-                Parts.Add($"{stage} {ArmedSmoke.CmFromHead(Head, PalmBone.position)}{(extra != null ? " " + extra : "")}");
+                var finger = ArmedSmoke.Current != null ? ArmedSmoke.Current.FingerNow() : "";
+                Parts.Add($"{stage} {ArmedSmoke.CmFromHead(Head, PalmBone.position)} {finger}{(extra != null ? " " + extra : "")}");
             }
             catch (Exception ex)
             {
