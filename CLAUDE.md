@@ -4,7 +4,7 @@ Repo: JoelHauser/Smoker (git remote `smoker` at home, `origin` on the work lapto
 (`git push <remote> fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
 ## SPT 5.0 PORT: STATUS (branch spt-5.0 of the Smoker repo; worktree H:\SPTMods\_spt5\Smoker, from fp-animation-polish 2478567)
-Updated 2026-12-09 ~22:10. 0.3.0. Goal (Joel): the smoking experience 1:1 with the 4.1.x build, weapon down AND weapon up.
+Updated 2026-12-09 ~22:20. 0.3.0. Goal (Joel): the smoking experience 1:1 with the 4.1.x build, weapon down AND weapon up.
 Target: SPT 5.0.0 BLEEDINGEDGEMODS 6827ce8 / SPTushonka 543eed0, BepInEx 6.0.0-be.75, Il2CppInterop 1.6.18, EFT 1.3.5.1.48982, Unity 6000.5.7f1.
 Build: `dotnet build src/Smoker.Client/Smoker.Client.csproj -c Release -p:SptRoot=H:/SPT5.X -p:DeployToSpt=false`; pack:
 `python tools/release/pack.py --out dist/Smoker-0.3.0-SPT5.0-playables.zip` (dist/ is ignored). Checks after every build (SPTStudy, SPT5_PATH=H:\SPT5.X):
@@ -12,24 +12,22 @@ tools/patchsig.cs (41 ok / 0 bad), tools/jitcheck (0 invalid), tools/inlined.cs 
 Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
-### Where it stands (LEAVING OFF HERE, 2026-12-09 ~22:10)
-- WORKS in game: props build; the light-up/smoking/flick clips play through Playables at full weight with the game's timing following
-  ours; the full smoke length (F12 300 s); smoke trails world-space; weapon-up takeover mid-smoke burns the full length; the weapon-up
-  INSPECTION now moves the left hand off the weapon (arm solved after the game's batch; Joel's screenshot 22:04, "progress, animations work").
-- INSTALLED, NOT YET RUN (4fd2f7c6):
-  1. The inspection hand was a closed fist with the cigarette floating beside it: the game re-grips the fingers after our VisualPass
-     postfix. Arm solve + PoseFingers moved to a Player.IkApply POSTFIX (ArmedArmSolve). The IK trace now logs the index finger's angle
-     off our pinch per stage: if the fist comes back, that line says where the fingers are re-posed.
-  2. Weapon-raised default played as lowered and the toggle (Backspace) needed two presses: armed IntendedSeconds dropped the golden +
-     pack-start extras the 4.1 postfix adds (8.7 s use for a ~13 s light-up with a pack pull: the use ended before the hand-off, "no
-     effect"), and the UseClock.Proven gate I added for that made the first smoke lowered while the mode stayed WeaponReady. Now armed =
-     PlannedUseSeconds + golden + pack (4.1 parity) and the gate is gone.
-- NEXT: Joel runs weapon-raised from the first cigarette (expect "armed smoking planned", "the use set to ~13-15s", one-press toggle)
-  and one inspection (fingers pinch the cigarette; compare elbow/wrist with 4.1). Then the cosmetic list below.
+### Where it stands (LEAVING OFF HERE, 2026-12-09 ~22:20)
+- CONFIRMED IN GAME on 4fd2f7c6 (= 09e93a6; Joel 22:11 "we got it!"): props build; light-up/smoking/flick play through Playables at
+  full weight with the game's timing following ours; the full smoke length (F12 300 s); smoke trails world-space; weapon-raised from the
+  first cigarette (armed planned, use 13.3 s, takeover burns ~298 s); the mode toggle (Backspace) switches with one press; the weapon-up
+  INSPECTION: the left hand leaves the weapon and pinches the cigarette (IK trace: palm on the steered target from the end of IkApply
+  to render, index finger 0 deg off the pinch).
+- CUSTOM BRANDS copied into H:\SPT5.X 2026-12-09 ~22:15 (Joel: "we still need the custom assets"), NOT YET RUN: the 11 brands of the
+  4.1 install (server SPT_Runtime\user\mods\Smoker\variants\*.json, client BepInEx\plugins\Smoker\art\*.png: pack, paper, filter,
+  filter_end, tobacco). They are local content, not in the repo or the release zip. ImageConversion.LoadImage is game-compiled on 1.3.5
+  (works). Check: the server's "15 cigarette pack type(s) are now smokable (11 new brand(s))"; the brands at traders/flea; a brand's
+  own pack art and paper/filter when smoked. The variant items are clones made by the 5.0 server code: untested on SPT 5.
+- NEXT after the brands: the cosmetic list below; then strip or gate the diagnostics; then a 5.0 release candidate.
 - Not 1:1 yet (cosmetic, engine functions missing): smoke colour fade, emit cone, texture-sheet tiles, velocity damping/gravity, ambient
   tint, two reflection-probe settings, per-material property blocks (pack art carry-over unconfirmed). Fix = bake into the bundle.
 - Diagnostics still in (remove or gate behind Debug before a release): VirtualOverride.Diagnose/Trace, ArmedSmoke "armed check" lines,
-  IkTrace, UseClock.ReportMissing, SceneIkSteer (no longer patched, only read by IkTrace).
+  IkTrace (8 traced frames a session), UseClock.ReportMissing, SceneIkSteer (no longer patched, only read by IkTrace).
 
 ### What 1.3.5 changed and how the port handles it (each found in game 2026-12-09)
 - AnimatorOverrideController can't be made/edited -> Hands/VirtualOverride.cs: the snack's controller keeps playing; a PlayableGraph
