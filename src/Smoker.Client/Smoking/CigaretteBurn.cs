@@ -370,7 +370,7 @@ namespace Smoker.Client
             {
                 var r = part.GetComponent<Renderer>();
                 var other = to.Find(part.name)?.GetComponent<Renderer>();
-                if (r == null || other == null || !r.HasPropertyBlock())
+                if (r == null || other == null || !EngineSafe.Get("Renderer.HasPropertyBlock", () => r.HasPropertyBlock(), true))
                 {
                     continue;
                 }

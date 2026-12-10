@@ -259,9 +259,9 @@ namespace Smoker.Client
             var l = at.GetComponent<Light>();
             l.type = LightType.Point;
             l.intensity = 0f;
-            l.bounceIntensity = 0f;
+            EngineSafe.Set("Light.bounceIntensity", () => l.bounceIntensity = 0f);
             l.shadows = LightShadows.None;
-            l.renderMode = LightRenderMode.ForcePixel;
+            EngineSafe.Set("Light.renderMode", () => l.renderMode = LightRenderMode.ForcePixel);
             l.enabled = false;
             return l;
         }
@@ -444,12 +444,12 @@ namespace Smoker.Client
                 sparksT.gameObject.SetActive(false);
                 var ps = sparksT.gameObject.AddComponent<ParticleSystem>();
                 var main = ps.main;
-                main.playOnAwake = false;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                ParticleModules.PlayOnAwake(ps, false);
+                ParticleModules.SimulationSpace(ps, ParticleSystemSimulationSpace.World);
                 main.startLifetime = new ParticleSystem.MinMaxCurve(0.08f, 0.25f);
                 main.startSpeed = 0f;
                 main.startSize = new ParticleSystem.MinMaxCurve(0.0007f, 0.0014f);
-                main.gravityModifier = 0.5f;
+                EngineSafe.Set("ParticleSystem.main.gravityModifier", () => main.gravityModifier = 0.5f);
                 main.maxParticles = 40;
                 var em = ps.emission;
                 em.enabled = false;
@@ -460,9 +460,9 @@ namespace Smoker.Client
                 g.alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, 0.6f), new GradientAlphaKey(0f, 1f) };
                 ParticleModules.ColorOverLifetime(ps, g);
                 var r = sparksT.GetComponent<ParticleSystemRenderer>();
-                r.renderMode = ParticleSystemRenderMode.Stretch;
-                r.velocityScale = 0.02f;
-                r.lengthScale = 1f;
+                EngineSafe.Set("ParticleSystemRenderer.renderMode", () => r.renderMode = ParticleSystemRenderMode.Stretch);
+                EngineSafe.Set("ParticleSystemRenderer.velocityScale", () => r.velocityScale = 0.02f);
+                EngineSafe.Set("ParticleSystemRenderer.lengthScale", () => r.lengthScale = 1f);
                 r.sharedMaterial = sparkMat;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 sparksT.gameObject.SetActive(true);

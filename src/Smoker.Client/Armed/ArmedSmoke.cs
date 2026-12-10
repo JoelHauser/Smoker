@@ -70,6 +70,14 @@ namespace Smoker.Client
                 return;
             }
 
+            if (!UseClock.Proven)
+            {
+                // (it shortens the use to the light-up and must find it again at the hand-off; unfound, the game ended the smoke
+                // seconds after lighting and the rest ran at speed: 2026-12-09)
+                SmokerPlugin.Logger.LogInfo("Smoker: armed smoking off for this cigarette (the game's use hasn't been found on this build yet): smoking normally");
+                return;
+            }
+
             if (!SupportedWeapon(player, out var why))
             {
                 SmokerPlugin.Logger.LogInfo($"Smoker: armed smoking off for this cigarette ({why}): smoking normally");
@@ -1256,6 +1264,52 @@ namespace Smoker.Client
         private Vector3 _drawnPos;                  // the cigarette as last drawn, from the camera
         private Quaternion _drawnRot = UMath.QuaternionIdentity;
 
+        // SPT 5 check (2026-12-09, Joel: "the cig flies away and comes back" with the weapon up): who moves it, up to 12 times a smoke
+        private bool _poseSet;
+        private int _jumpNotes;
+
+        /// <summary>Before posing: is the cigarette still where the last frame left it (in the camera's frame)? Not: something else moved it.</summary>
+        private void CheckMovedSince()
+        {
+            if (!_poseSet || _jumpNotes >= 12 || _cig == null || _head == null)
+            {
+                return;
+            }
+
+            var found = Quaternion.Inverse(_head.rotation) * UMath.Sub(_cig.position, _head.position);
+            var off = UMath.Magnitude(UMath.Sub(found, _drawnPos));
+            if (off > 0.03f)
+            {
+                _jumpNotes++;
+                var parent = _cig.parent;
+                SmokerPlugin.Logger.LogInfo($"Smoker: armed check: the cigarette was moved since the last frame by something else: found {off * 100f:0.0} cm " +
+                                           $"from where it was put, at {Cm(found)} (put at {Cm(_drawnPos)}), parent {(parent != null ? parent.name : "none")}, " +
+                                           $"in hand {_inHand}, frame {Time.frameCount}");
+            }
+        }
+
+        /// <summary>After posing: did our own pose jump more than 3 cm in one frame?</summary>
+        private void CheckOwnJump(Vector3 at)
+        {
+            if (_poseSet && _jumpNotes < 12)
+            {
+                var step = UMath.Magnitude(UMath.Sub(at, _drawnPos));
+                if (step > 0.03f && Time.deltaTime < 0.1f)
+                {
+                    _jumpNotes++;
+                    var palm = _palm != null ? Quaternion.Inverse(_head.rotation) * UMath.Sub(_palm.position, _head.position) : default;
+                    SmokerPlugin.Logger.LogInfo($"Smoker: armed check: our pose jumped {step * 100f:0.0} cm in one frame: {Cm(_drawnPos)} -> {Cm(at)}; " +
+                                               $"in hand {_inHand}, take {_takeEase:0.00}, pull {_pull:0.00}, lips ease {_lipsEase:0.00}, " +
+                                               $"palm {(_palm != null ? Cm(palm) : "none")}, frame {Time.frameCount}; phase {_phase}, weight {_w:0.00}, " +
+                                               $"steered this frame {_steeredFrame == Time.frameCount} (last {_steeredFrame}), AdjustElbows calls {ArmedIkPatch.Calls}, " +
+                                               $"arm solved {ArmSolved}");
+                }
+            }
+
+            _poseSet = true;
+        }
+
+
         private void Release()
         {
             if (_cig == null)
@@ -1476,7 +1530,9 @@ namespace Smoker.Client
                 }
             }
 
+            IkTrace.Flush();
             GuardVisible();
+            CheckMovedSince();
             // (before rendering: the hands are squashed now, so the palm's matrix is where the glove is drawn)
             MeasureError();
             var camera = _head.rotation;
@@ -1521,6 +1577,7 @@ namespace Smoker.Client
             }
 
             CigaretteShading.Tick(_cig, CigaretteLook.PaperMaterial);
+            CheckOwnJump(at);
             _drawnPos = at;
             _drawnRot = turned;
             _cig.SetPositionAndRotation(UMath.Add(_head.position, camera * at), camera * turned);
@@ -1604,11 +1661,39 @@ namespace Smoker.Client
 
         /// <summary>Player.AdjustElbows prefix (IkProcess is inlined on 1.3.5): the game has just set the left hand's IK target to the weapon's grip for this
         /// frame; blend it toward the gesture's pose.</summary>
+        /// <summary>SPT 5 check (2026-12-09: the left hand never left the weapon for an inspection): the player's IK limbs and the
+        /// bones each one moves, once.</summary>
+        internal static void DescribeLimbs(Player player)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            try
+            {
+                var limbs = Limbs(player);
+                for (var i = 0; limbs != null && i < limbs.Length; i++)
+                {
+                    var solver = limbs[i] != null ? limbs[i].solver : null;
+                    parts.Add(solver == null ? $"[{i}] none"
+                        : $"[{i}] {(solver.bone1?.transform != null ? solver.bone1.transform.name : "?")} > {(solver.bone3?.transform != null ? solver.bone3.transform.name : "?")} " +
+                          $"(weight {solver.IKPositionWeight:0.00}, enabled {limbs[i].enabled})");
+                }
+            }
+            catch (System.Exception ex)
+            {
+                parts.Add($"read failed: {ex.Message}");
+            }
+
+            SmokerPlugin.Logger.LogInfo($"Smoker: armed check: Player.AdjustElbows runs for you; the IK limbs: {string.Join("; ", parts)}");
+        }
+
+        private int _steerNoted = -1;
+
         internal void SteerLeftHand(Player player)
         {
             if (_phase == ArmedPhase.None || _head == null)
             {
                 GiveBackElbow();
+                GiveBackHand();
+                SteerOn = false;
                 return;
             }
 
@@ -1627,6 +1712,8 @@ namespace Smoker.Client
             if (!GesturePose(out var pos, out var rot) || _w <= 0f)
             {
                 GiveBackElbow();
+                GiveBackHand();
+                SteerOn = false;
                 return;
             }
 
@@ -1634,10 +1721,39 @@ namespace Smoker.Client
             SteerElbow(solver);
 
             // off the weapon along the back of the hand, round it, then to the mouth; back the same way, to its grip as it is now
-            var live = solver.IKRotation;
-            solver.SetIKPosition(UMath.Add(UMath.Lerp(solver.IKPosition, pos, _w), ArmedGrip.Detour(_grip, _w, _head.rotation, live * UMath.Vector3Up)));
+            // SPT 5: the game's left-hand IK follows its target transform (the weapon's grip marker), re-read at every solve, so a
+            // position written to the solver is lost (2026-12-09: the palm never left the handguard). A marker of ours stands in for it,
+            // posed below, and the blend starts from the game's marker as it is this frame.
+            var theirs = StandInHand(solver);
+            var basePos = theirs != null ? theirs.position : solver.IKPosition;
+            var live = theirs != null ? theirs.rotation : solver.IKRotation;
+            var before = basePos;
+            if (_steerNoted != (int)_phase && _w > 0.3f)
+            {
+                _steerNoted = (int)_phase;
+                var back = Quaternion.Inverse(_head.rotation);
+                SmokerPlugin.Logger.LogInfo($"Smoker: armed check: steering the left hand ({_phase}, weight {_w:0.00}) from {Cm(back * UMath.Sub(before, _head.position))} " +
+                                           $"toward {Cm(back * UMath.Sub(pos, _head.position))}; hand bone {(solver.bone3?.transform != null ? solver.bone3.transform.name : "?")} " +
+                                           $"now at {(solver.bone3?.transform != null ? Cm(back * UMath.Sub(solver.bone3.transform.position, _head.position)) : "?")}");
+            }
+
+            solver.SetIKPosition(UMath.Add(UMath.Lerp(basePos, pos, _w), ArmedGrip.Detour(_grip, _w, _head.rotation, live * UMath.Vector3Up)));
             var turned = ArmedGrip.Turned(_grip, live, rot, _head.rotation, ArmedGrip.Turn(_w));
             solver.SetIKRotation(look > 0f ? EaseWrist(solver, solver.IKPosition, turned, look) : turned);
+            if (theirs != null && _handOurs != null)
+            {
+                _handOurs.SetPositionAndRotation(solver.IKPosition, solver.IKRotation);
+            }
+
+            // SPT 5: 1.3.5 solves the arms in a native batch that recomputes its targets from the weapon markers, so the target set on the
+            // solver above never reaches the hand (2026-12-09). It is kept here and SolveLeftArm bends the arm to it after the batch (Player.IkApply).
+            SteerPlayer = player;
+            _steerLimb = solver;
+            IkTrace.Arm((int)_phase, _w, solver.bone3?.transform, _head);
+            SteerSolver = solver.Pointer;
+            SteerPos = solver.IKPosition;
+            SteerRot = solver.IKRotation;
+            SteerOn = true;
             _steered = UMath.Sub(solver.IKPosition, _head.position);
             _steeredFrame = Time.frameCount;
         }
@@ -1708,6 +1824,121 @@ namespace Smoker.Client
             }
 
             _elbowOurs.position = UMath.Lerp(_elbowTheirs.position, UMath.Add(solver.bone1.transform.position, _head.rotation * want), weight);
+        }
+
+        // the steered left-hand target, for SolveLeftArm (written in the AdjustElbows prefix, read in the IkApply prefix, both on the main thread)
+        internal static volatile bool SteerOn;
+        internal Player SteerPlayer;                       // whose left hand (IkTrace, SceneIkSteer reads)
+        internal Transform HeadTransform => _head;
+        internal static string CmFromHead(Transform head, Vector3 world) => Cm(Quaternion.Inverse(head.rotation) * UMath.Sub(world, head.position));
+        internal static IntPtr SteerSolver;
+        internal static Vector3 SteerPos;
+        internal static Quaternion SteerRot = UMath.QuaternionIdentity;
+        internal static int SteerApplied;
+
+        private IKSolverLimb _steerLimb;
+        internal static int ArmSolved;
+
+        /// <summary>SPT 5: the left arm bent to the steered target where 1.3.5 has just posed it, at the start of Player.IkApply (ArmedArmSolve).
+        ///
+        /// 1.3.5 solves the arms in a native batch (Player.ExecuteLocalSceneIkBatch) whose targets it recomputes from the weapon's markers
+        /// inside the solve, so a target written anywhere before it is lost; the batch then writes the bones and calls IkApply, still
+        /// unsquashed (the FP hands are pulled toward the camera only after: the IK trace of 2026-12-09, palm z 38 -> 29 cm). So the arm is
+        /// solved again here, with FinalIK's own two-bone solve (what the 4.1 limb solver ran) and its bend normal from the elbow goal
+        /// (ours during a gesture, SteerElbow), and the palm turned to the steered rotation.</summary>
+        internal void SolveLeftArm()
+        {
+            var solver = _steerLimb;
+            if (!SteerOn || solver == null)
+            {
+                return;
+            }
+
+            var b1 = solver.bone1 != null ? solver.bone1.transform : null;
+            var b2 = solver.bone2 != null ? solver.bone2.transform : null;
+            var b3 = solver.bone3 != null ? solver.bone3.transform : null;
+            if (b1 == null || b2 == null || b3 == null)
+            {
+                return;
+            }
+
+            var shoulder = b1.position;
+            var target = SteerPos;
+            var goal = _elbowOurs != null && Il2CppHelpers.Same(_elbowOf, solver) ? _elbowOurs.position
+                : solver.bendGoal != null ? solver.bendGoal.position : b2.position;
+            var bend = UMath.Cross(UMath.Sub(goal, shoulder), UMath.Sub(target, shoulder));
+            if (UMath.SqrMagnitude(bend) < 1e-10f)
+            {
+                bend = UMath.Cross(UMath.Sub(b2.position, shoulder), UMath.Sub(b3.position, shoulder));
+            }
+
+            IKSolverTrigonometric.Solve(b1, b2, b3, target, bend, 1f);
+            b3.rotation = SteerRot;
+            ArmSolved++;
+        }
+
+        /// <summary>Puts the steered target into the left arm's solver; anything else passes. No Unity calls: this may run off the main thread.</summary>
+        internal static void ApplySteer(IKSolverLimb solver)
+        {
+            IkTrace.Mark("FinalIK solver prepares/updates");
+            if (!SteerOn || solver == null || solver.Pointer != SteerSolver)
+            {
+                return;
+            }
+
+            solver.IKPosition = SteerPos;
+            solver.IKRotation = SteerRot;
+            SteerApplied++;
+        }
+
+        // the hand's target: as for the elbow, a marker of ours stands in for the weapon's while the hand is off it
+        private IKSolverLimb _handOf;
+        private Transform _handTheirs, _handOurs;
+        private static bool _handNoted;
+
+        private Transform StandInHand(IKSolverLimb solver)
+        {
+            if (!Il2CppHelpers.Same(solver, _handOf) || !Il2CppHelpers.Same(solver.target, _handOurs))
+            {
+                GiveBackHand();
+                if (solver.target == null)
+                {
+                    if (!_handNoted)
+                    {
+                        _handNoted = true;
+                        SmokerPlugin.Logger.LogInfo("Smoker: armed: the left hand's IK has no target transform: steered through its IK position");
+                    }
+
+                    return null;
+                }
+
+                if (_handOurs == null)
+                {
+                    _handOurs = new GameObject("SmokerLeftHand").transform;
+                }
+
+                _handOf = solver;
+                _handTheirs = solver.target;
+                solver.target = _handOurs;
+                if (!_handNoted)
+                {
+                    _handNoted = true;
+                    SmokerPlugin.Logger.LogInfo($"Smoker: armed: the left hand's IK follows {_handTheirs.name}: a marker of ours stands in for it during gestures");
+                }
+            }
+
+            return _handTheirs;
+        }
+
+        private void GiveBackHand()
+        {
+            if (_handOf != null && _handOurs != null && Il2CppHelpers.Same(_handOf.target, _handOurs))
+            {
+                _handOf.target = _handTheirs;
+            }
+
+            _handOf = null;
+            _handTheirs = null;
         }
 
         private void GiveBackElbow()
@@ -2040,6 +2271,14 @@ namespace Smoker.Client
             }
 
             GiveBackElbow();
+            GiveBackHand();
+            SteerOn = false;
+            if (_handOurs != null)
+            {
+                Destroy(_handOurs.gameObject);
+                _handOurs = null;
+            }
+
             if (_elbowOurs != null)
             {
                 Destroy(_elbowOurs.gameObject);
@@ -2143,13 +2382,38 @@ namespace Smoker.Client
     [HarmonyPatch(typeof(Player), nameof(Player.AdjustElbows))]
     internal static class ArmedIkPatch
     {
+        internal static int Calls;
+        private static bool _described;
+
         [HarmonyPrefix]
         private static void Prefix(Player __instance)
         {
             var s = ArmedSmoke.Current;
             if (s != null && s.Owns(__instance))
             {
+                Calls++;
+                if (!_described)
+                {
+                    _described = true;
+                    ArmedSmoke.DescribeLimbs(__instance);
+                }
+
                 s.SteerLeftHand(__instance);
+            }
+        }
+    }
+
+    /// <summary>SPT 5: the left arm bent to the gesture's target right after 1.3.5's arm IK batch has posed it (ArmedSmoke.SolveLeftArm).</summary>
+    [HarmonyPatch(typeof(Player), nameof(Player.IkApply))]
+    internal static class ArmedArmSolve
+    {
+        [HarmonyPrefix]
+        private static void Prefix(Player __instance)
+        {
+            var s = ArmedSmoke.Current;
+            if (s != null && ArmedSmoke.SteerOn && s.Owns(__instance))
+            {
+                s.SolveLeftArm();
             }
         }
     }

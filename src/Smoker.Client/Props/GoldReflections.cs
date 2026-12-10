@@ -28,14 +28,14 @@ namespace Smoker.Client
                 _probe.mode = ReflectionProbeMode.Realtime;
                 _probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
                 _probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
-                _probe.resolution = 128;
-                _probe.hdr = true;
+                EngineSafe.Set("ReflectionProbe.resolution", () => _probe.resolution = 128);
+                EngineSafe.Set("ReflectionProbe.hdr", () => _probe.hdr = true);
                 _probe.size = new Vector3 { x = 0.6f, y = 0.6f, z = 0.6f };     // only the cigarette sits inside it
-                _probe.boxProjection = false;
-                _probe.importance = 1000;                         // over any map probe nearby
-                _probe.blendDistance = 0.05f;
-                _probe.nearClipPlane = 0.06f;
-                _probe.farClipPlane = 80f;
+                EngineSafe.Set("ReflectionProbe.boxProjection", () => _probe.boxProjection = false);
+                EngineSafe.Set("ReflectionProbe.importance", () => _probe.importance = 1000);                         // over any map probe nearby
+                EngineSafe.Set("ReflectionProbe.blendDistance", () => _probe.blendDistance = 0.05f);
+                EngineSafe.Set("ReflectionProbe.nearClipPlane", () => _probe.nearClipPlane = 0.06f);
+                EngineSafe.Set("ReflectionProbe.farClipPlane", () => _probe.farClipPlane = 80f);
                 _probe.clearFlags = ReflectionProbeClearFlags.Skybox;
             }
 

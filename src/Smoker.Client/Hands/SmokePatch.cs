@@ -24,6 +24,8 @@ namespace Smoker.Client
         /// not give the golden cigarette away.</summary>
         internal static Item Starting;
 
+        private static bool _seen;
+
         [HarmonyPrefix]
         private static void Prefix(ActiveHealthController __instance, Item item, ref Il2CppSystem.Nullable<float> amount)
         {
@@ -33,6 +35,12 @@ namespace Smoker.Client
             }
 
             Starting = pack;
+            if (!_seen)
+            {
+                _seen = true;
+                SmokerPlugin.Logger.LogInfo($"Smoker: the game applies the pack through {__instance.GetIl2CppType().FullName}.DoMedEffect (use time follows the smoke)");
+            }
+
             if (!ClipLibrary.TakeRoll(pack))
             {
                 ClipLibrary.RollPackStart(pack);
@@ -164,6 +172,59 @@ namespace Smoker.Client
     [HarmonyPatch(typeof(FoodDrinkTemplate), "EFT.InventoryLogic.IHealthEffectsComponentTemplate.get_UseTime")]
     internal static class SmokeDurationPatch
     {
+        /// <summary>One cigarette's length as the postfix makes UseTime on 4.1: the F12 duration times the brand's burn rate, or the
+        /// game's own (the server's smokeSeconds) when the duration is 0. SPT 5: reading UseTime doesn't go through the postfix on
+        /// 1.3.5 (2026-12-09: a weapon-up smoke burned the server's 7.4 s, rounded to 8 s, instead of 300 s), so the places that read
+        /// it for a length (the armed burn, the inspect window's USE TIME, the running use) ask this instead.</summary>
+        public static float BaseSeconds(string templateId, float gameSeconds)
+        {
+            var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
+            if (seconds <= 0f)
+            {
+                return gameSeconds;
+            }
+
+            var scale = Backend.VariantOf(templateId)?.DurationScale;
+            return scale is float k && k > 0f ? seconds * k : seconds;
+        }
+        /// <summary>The use length (seconds, one cigarette) the postfix below gives a smoke of this pack starting now, or -1 when it
+        /// leaves the game's own (F12 length 0, a resumed armed smoke). SPT 5: 1.3.5 doesn't read UseTime through the patched
+        /// getter when it starts the use (2026-12-09: the server's 7.4 s ended a 300 s smoke during its light-up), so SmokeEvents
+        /// sets the running use to this instead (EnsureUseLength): the same length 4.1 gets from the patch.</summary>
+        public static float IntendedSeconds(FoodDrink food)
+        {
+            var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
+            if (food == null || seconds <= 0f || SmokeSwitch.IsResume(food))
+            {
+                return -1f;
+            }
+
+            var t = BaseSeconds(food.TemplateId.ToString(), seconds);
+
+            var pace = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
+            if (ArmedSmoke.IsPlanned(food))
+            {
+                return ArmedSmoke.PlannedUseSeconds(pace);
+            }
+
+            var ignition = ClipLibrary.IgnitionAt(ClipLibrary.Chosen);
+            if (ignition > 0f)
+            {
+                return t + ignition / UMath.Max(pace, 0.6f);
+            }
+
+            if (Ignition.IsGolden(food, true))
+            {
+                t += Ignition.GoldenExtraSeconds(pace);
+            }
+
+            if (ClipLibrary.HasPack)
+            {
+                t += Ignition.PackExtraSeconds(pace, ClipLibrary.Pull, ClipLibrary.Last);
+            }
+
+            return t;
+        }
         [HarmonyPostfix]
         private static void Postfix(FoodDrinkTemplate __instance, ref float __result)
         {

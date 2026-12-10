@@ -28,6 +28,9 @@ namespace Smoker.Client
 
         private void Update()
         {
+            // our clips over the snack's (SPT 5), placed before the animators run this frame
+            VirtualOverride.TickAll();
+            IkTrace.MainThread = Environment.CurrentManagedThreadId;
             if (KeyPress.Down(SmokerPlugin.SpotKey.Value))
             {
                 SpotCapture.Run(this);

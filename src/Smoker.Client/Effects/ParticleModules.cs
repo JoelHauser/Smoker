@@ -20,6 +20,12 @@ namespace Smoker.Client
 
         private const string Ps = "UnityEngine.ParticleSystem/";
 
+        // MainModule: its interop setters call these as "ParticleSystem+MainModule::...", a name the game doesn't answer to
+        // (2026-12-09); the native ones are registered as "ParticleSystem/MainModule::..."
+        private static readonly Lazy<SetInt> MainSimulationSpace = Resolve<SetInt>("MainModule::set_simulationSpace");
+        private static readonly Lazy<SetInt> MainScalingMode = Resolve<SetInt>("MainModule::set_scalingMode");
+        private static readonly Lazy<SetBool> MainPlayOnAwake = Resolve<SetBool>("MainModule::set_playOnAwake");
+
         private static readonly Lazy<SetBool> ShapeEnabled = Resolve<SetBool>("ShapeModule::set_enabled");
         private static readonly Lazy<SetInt> ShapeType = Resolve<SetInt>("ShapeModule::set_shapeType");
         private static readonly Lazy<SetFloat> ShapeAngle = Resolve<SetFloat>("ShapeModule::set_angle");
@@ -43,6 +49,14 @@ namespace Smoker.Client
         {
             try
             {
+                // IL2CPP.ResolveICall never throws for a missing one: it hands back a stub that throws "was not resolved"
+                // when called. Ask the resolver directly and leave the setting at its default when it has nothing.
+                if (IL2CPP.il2cpp_resolve_icall(Ps + name) == IntPtr.Zero)
+                {
+                    SmokerPlugin.Logger?.LogInfo($"Smoker: particle setting {name} isn't in this game build; left at its default (cosmetic)");
+                    return null;
+                }
+
                 return IL2CPP.ResolveICall<T>(Ps + name);
             }
             catch (Exception ex)
@@ -51,6 +65,26 @@ namespace Smoker.Client
                 return null;
             }
         });
+
+        // ---- main ----
+
+        public static void SimulationSpace(ParticleSystem ps, ParticleSystemSimulationSpace space)
+        {
+            var self = ps.Pointer;
+            MainSimulationSpace.Value?.Invoke((IntPtr)(&self), (int)space);
+        }
+
+        public static void ScalingMode(ParticleSystem ps, ParticleSystemScalingMode mode)
+        {
+            var self = ps.Pointer;
+            MainScalingMode.Value?.Invoke((IntPtr)(&self), (int)mode);
+        }
+
+        public static void PlayOnAwake(ParticleSystem ps, bool play)
+        {
+            var self = ps.Pointer;
+            MainPlayOnAwake.Value?.Invoke((IntPtr)(&self), play ? (byte)1 : (byte)0);
+        }
 
         // ---- shape ----
 

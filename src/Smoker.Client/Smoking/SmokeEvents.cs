@@ -39,7 +39,7 @@ namespace Smoker.Client
         public WeaponPrefab Prefab;
         private readonly HandsClaim _claim = new HandsClaim();
 
-        private const int HandsLayer = 1;
+        private int HandsLayer => HandsLayers.Of(_animator);      // (1.3.5: layer 0; 0.16.9: layer 1)
         /// <summary>This smoke's smoking library (one per grip: ClipLibrary.SmokeClips).</summary>
         public string SmokeClipName = "smoker_smoke_1";
         public int Grip;                    // 0 V, 1 pinch, 2 cupped: this cigarette's, start to discard (SessionGrip)
@@ -85,6 +85,10 @@ namespace Smoker.Client
         // 1.3.5: the List overload would need an IL2CPP List<AnimatorClipInfo> the game may never have compiled; the array one is safe
         private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<AnimatorClipInfo> ClipInfo;
         private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<AnimatorClipInfo> NextClipInfo;
+
+        /// <summary>The clip the hands show for one the controller plays (SPT 5: the snack's own plays in the controller,
+        /// ours over it through VirtualOverride).</summary>
+        private AnimationClip Shown(AnimationClip played) => VirtualOverride.ClipOf(_animator, played);
         internal static float RightHandIk(Player player) => player._firstPersonRightHand;
         internal static float LeftHandIk(Player player) => player._firstPersonLeftHand;
 
@@ -337,7 +341,7 @@ namespace Smoker.Client
                 Cigarette.gameObject.SetActive(false);
             }
 
-            _animator.CrossFadeInFixedTime(AbortLightState, MidSegmentBlend, HandsLayer, 0f);
+            VirtualOverride.CrossFadeInFixedTime(_animator, AbortLightState, MidSegmentBlend, HandsLayer, 0f);
             if (SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Logger.LogInfo($"Smoker: put out before the cigarette left the pack ({why}): it stays in, the pack is put away");
@@ -428,7 +432,7 @@ namespace Smoker.Client
             if (!_handled && _animator != null && !_ending && !Ignition.IsMatch(Tool))
             {
                 var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
-                if (state.fullPathHash == LightState && _handleAt >= 0f && state.normalizedTime * state.length * UMath.Abs(state.speed * state.speedMultiplier) >= _handleAt)
+                if (state.fullPathHash == LightState && _handleAt >= 0f && state.normalizedTime * VirtualOverride.StateLength(_animator, state) * UMath.Abs(state.speed * state.speedMultiplier) >= _handleAt)
                 {
                     _handled = true;
                     SmokeAudio.Play(SmokeSound.Handle, Lighter, true);
@@ -439,7 +443,7 @@ namespace Smoker.Client
         private static float HandleTime(AnimationClip clip)
         {
             var first = float.MaxValue;
-            foreach (var e in clip.events)
+            foreach (var e in ClipEvents.Of(clip))
             {
                 if (e.functionName == nameof(SmokerLighterClick) || e.functionName == nameof(SmokerToolSound))
                 {
@@ -538,6 +542,7 @@ namespace Smoker.Client
             }
 
             _open = true;
+            _useSet = false;
             _suspended = false;
             _claim.Reset();
             _released = false;
@@ -771,7 +776,7 @@ namespace Smoker.Client
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
             if (_gameAnimatorSpeed < 0f)
             {
-                _gameAnimatorSpeed = _animator.speed;
+                _gameAnimatorSpeed = VirtualOverride.BaseSpeed(_animator);
             }
 
             if (!_paceLogged)
@@ -809,9 +814,9 @@ namespace Smoker.Client
 
             var want = SmokerPlugin.Pace.Value * tempo / stateSpeed;
             _appliedTempo = tempo;
-            if (UMath.Abs(_animator.speed - want) > 1e-4f)
+            if (UMath.Abs(VirtualOverride.BaseSpeed(_animator) - want) > 1e-4f)
             {
-                _animator.speed = want;
+                VirtualOverride.SetBaseSpeed(_animator, want);
             }
         }
 
@@ -839,7 +844,7 @@ namespace Smoker.Client
                 return;
             }
 
-            _animator.CrossFadeInFixedTime(AbortAfterDiscardState, 0.05f, HandsLayer, 0f);
+            VirtualOverride.CrossFadeInFixedTime(_animator, AbortAfterDiscardState, 0.05f, HandsLayer, 0f);
             if (SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Logger.LogInfo($"Smoker: left the discard at {state.normalizedTime:0.00} (its own way out had passed), {Time.time - _releasedAt:0.00} s after the release");
@@ -916,7 +921,7 @@ namespace Smoker.Client
         {
             if (_animator != null && _gameAnimatorSpeed >= 0f)
             {
-                _animator.speed = _gameAnimatorSpeed;
+                VirtualOverride.SetBaseSpeed(_animator, _gameAnimatorSpeed);
             }
 
             _gameAnimatorSpeed = -1f;
@@ -931,6 +936,7 @@ namespace Smoker.Client
             }
 
             ApplyPace();
+            EnsureUseLength();
             var now = Time.time;
             var left = SecondsLeft();
             if (left > 0f)
@@ -1009,7 +1015,7 @@ namespace Smoker.Client
                 _smokeEntered = true;
                 if (_segments == null && PlayingSmoke(out var clip))
                 {
-                    foreach (var e in clip.events)
+                    foreach (var e in ClipEvents.Of(clip))
                     {
                         if (e.functionName == nameof(SmokerSegment))
                         {
@@ -1105,7 +1111,7 @@ namespace Smoker.Client
                     at = "in the lips";
                     Douse();
                     // (by share of the clip: a fixed-time offset counts in the state's own seconds, its speed included)
-                    _animator.CrossFade(LightState, 0.3f / UMath.Max(state.length, 0.3f), HandsLayer, CancelTake.Offset(take - RetrieveLead, clip.length));
+                    VirtualOverride.CrossFade(_animator, LightState, 0.3f / UMath.Max(VirtualOverride.StateLength(_animator, state), 0.3f), HandsLayer, CancelTake.Offset(take - RetrieveLead, clip.length));
                 }
             }
             else
@@ -1171,7 +1177,7 @@ namespace Smoker.Client
         {
             take = float.MaxValue;
             ClipInfo = _animator.GetCurrentAnimatorClipInfo(HandsLayer);
-            clip = ClipInfo.Length > 0 ? ClipInfo[0].clip : null;
+            clip = ClipInfo.Length > 0 ? Shown(ClipInfo[0].clip) : null;
             if (clip == null)
             {
                 return false;
@@ -1179,7 +1185,7 @@ namespace Smoker.Client
 
             var t = UMath.Clamp01(_animator.GetCurrentAnimatorStateInfo(HandsLayer).normalizedTime) * clip.length;
             var lips = new List<KeyValuePair<float, int>>();
-            foreach (var e in clip.events)
+            foreach (var e in ClipEvents.Of(clip))
             {
                 if (e.functionName == nameof(SmokerLips))
                 {
@@ -1261,7 +1267,7 @@ namespace Smoker.Client
             _cancel = CancelStep.Toss;
             Douse();
             // (the start of the gathering lies in the blend, the snap doesn't: it begins at 0.40 and lets go at 0.53)
-            _animator.CrossFadeInFixedTime(DiscardState, 0.25f, HandsLayer, 0.12f);
+            VirtualOverride.CrossFadeInFixedTime(_animator, DiscardState, 0.25f, HandsLayer, 0.12f);
         }
 
         /// <summary>Each frame of a cancel. True: it has the hands.</summary>
@@ -1291,7 +1297,7 @@ namespace Smoker.Client
             if (_cancel != CancelStep.Toss)
             {
                 ClipInfo = _animator.GetCurrentAnimatorClipInfo(HandsLayer);
-                var clip = ClipInfo.Length > 0 ? ClipInfo[0].clip : null;
+                var clip = ClipInfo.Length > 0 ? Shown(ClipInfo[0].clip) : null;
                 if (state.fullPathHash != LightState)
                 {
                     BeginToss();            // (it went on into the smoke by itself: the hand has it)
@@ -1369,7 +1375,7 @@ namespace Smoker.Client
             }
 
             _ending = true;
-            _animator.CrossFadeInFixedTime(DiscardState, blend, HandsLayer, 0f);
+            VirtualOverride.CrossFadeInFixedTime(_animator, DiscardState, blend, HandsLayer, 0f);
             if (SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Logger.LogInfo($"Smoker: discard started ({why}; {SecondsLeft():0.00}s of the use left, " +
@@ -1387,7 +1393,7 @@ namespace Smoker.Client
             // the lowering clip starts on the relaxed pose; from mid-drag (hand at the lips) or mid light-up, take longer
             // to get there than from the rest
             var rest = abortState == AbortState && AtRest();
-            _animator.CrossFadeInFixedTime(abortState, blend ?? (rest ? CancelBlend : MidSegmentBlend), HandsLayer, 0f);
+            VirtualOverride.CrossFadeInFixedTime(_animator, abortState, blend ?? (rest ? CancelBlend : MidSegmentBlend), HandsLayer, 0f);
             if (SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Logger.LogInfo($"Smoker: smoke cancelled ({why}): lowering the hands ({StateName(abortState)}, " +
@@ -1398,7 +1404,7 @@ namespace Smoker.Client
         private bool PlayingSmoke(out AnimationClip clip)
         {
             ClipInfo = _animator.GetCurrentAnimatorClipInfo(HandsLayer);
-            clip = ClipInfo.Length > 0 ? ClipInfo[0].clip : null;
+            clip = ClipInfo.Length > 0 ? Shown(ClipInfo[0].clip) : null;
             if (clip == null)
             {
                 return false;
@@ -1479,7 +1485,7 @@ namespace Smoker.Client
             }
 
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
-            var speed = UMath.Abs(state.speed * state.speedMultiplier * _animator.speed);
+            var speed = UMath.Abs(state.speed * state.speedMultiplier * VirtualOverride.BaseSpeed(_animator));
             _speed = speed > 0.01f ? speed / _appliedTempo : 1f;    // the pace: the measured speed carries the applied tempo
             _tempo = 1f;
 
@@ -1623,7 +1629,7 @@ namespace Smoker.Client
             // the face).
             _current = next;
             var playsOn = ended >= 0 ? ended + 1 : 0;
-            if (next == playsOn && (ended >= 0 || state.normalizedTime * state.length < 0.3f))
+            if (next == playsOn && (ended >= 0 || state.normalizedTime * VirtualOverride.StateLength(_animator, state) < 0.3f))
             {
                 return;
             }
@@ -1665,7 +1671,17 @@ namespace Smoker.Client
             return _leftValue;
         }
 
-        private float ReadSecondsLeft() => UseClock.SecondsLeft(Owner, Controller != null ? Controller.Item : null);
+        private float ReadSecondsLeft()
+        {
+            var item = Controller != null ? Controller.Item : null;
+            var left = UseClock.SecondsLeft(Owner, item);
+            if (left <= 0f && _smokeEntered && !_ending)
+            {
+                UseClock.ReportMissing(Owner, item, "smoking");
+            }
+
+            return left;
+        }
 
         private void OnEnable()
         {
@@ -1891,7 +1907,7 @@ namespace Smoker.Client
         private float ClipSeconds()
         {
             ClipInfo = _animator.GetCurrentAnimatorClipInfo(HandsLayer);
-            return ClipInfo.Length > 0 && ClipInfo[0].clip != null ? ClipInfo[0].clip.length : 0f;
+            return ClipInfo.Length > 0 && Shown(ClipInfo[0].clip) != null ? Shown(ClipInfo[0].clip).length : 0f;
         }
 
         // --- experimental armed smoking (ArmedSmoke) ----------------------------------------------------------------
@@ -1915,7 +1931,8 @@ namespace Smoker.Client
             var food = Controller != null ? Controller.Item?.TryCast<FoodDrink>() : null;
             var n = food?.FoodDrinkComponent != null ? food.FoodDrinkComponent.MaxResource : 0f;
             var effects = food?.HealthEffectsComponent;
-            var seconds = effects != null && n > 0f ? effects.UseTime / n : 0f;
+            var game = effects != null && n > 0f ? effects.UseTime / n : 0f;
+            var seconds = food != null ? SmokeDurationPatch.BaseSeconds(food.TemplateId.ToString(), game) : game;
             if (seconds <= 0f)
             {
                 return 30f;
@@ -1949,6 +1966,7 @@ namespace Smoker.Client
             if (med == null || med.State != EEffectState.Started)
             {
                 SmokerPlugin.Logger.LogInfo($"Smoker: armed: the use isn't running yet ({(med != null ? med.State.ToString() : "no effect")}): smoking normally");
+                UseClock.ReportMissing(Owner, Controller != null ? Controller.Item : null, "armed hand-off");
                 return;
             }
 
@@ -2006,6 +2024,46 @@ namespace Smoker.Client
 
             med.AddWorkTime(seconds, true);
             SmokerPlugin.Logger.LogInfo($"Smoker: armed: the use ends in {seconds:0.00}s (was {old - t:0.00}s)");
+        }
+
+        private bool _useSet;
+
+        /// <summary>Once per smoke, as soon as the game's use is running: its length set to the one 4.1 gets from SmokeDurationPatch
+        /// (the F12 duration plus the light-up). 1.3.5 times the use without reading the patched UseTime, so without this a 300 s
+        /// smoke ended with the server's 7.4 s, during the light-up, and the smoking went straight to the flick (2026-12-09).</summary>
+        private void EnsureUseLength()
+        {
+            if (_useSet || Controller == null || Owner == null)
+            {
+                return;
+            }
+
+            var med = UseEffect();
+            if (med == null || med.State != EEffectState.Started)
+            {
+                return;                         // not applied yet, or still in its delay
+            }
+
+            _useSet = true;
+            var want = SmokeDurationPatch.IntendedSeconds(Controller.Item?.TryCast<FoodDrink>());
+            if (want <= 0f)
+            {
+                return;
+            }
+
+            var into = med.StateCurrentTime;
+            var left = med.WorkStateTime - into;
+            var rest = want - into;
+            if (rest <= left + 0.25f)
+            {
+                SmokerPlugin.Logger.LogInfo($"Smoker: the use already runs {left:0.0}s more (wanted {rest:0.0}s): left as it is");
+                return;
+            }
+
+            var had = med.WorkStateTime;
+            med.AddWorkTime(rest, true);
+            SmokerPlugin.Logger.LogInfo($"Smoker: the use set to {want:0.0}s ({rest:0.0}s from now; the game had given it {had:0.0}s, {left:0.0}s of it left; " +
+                                       $"now {med.WorkStateTime:0.0}s)");
         }
 
         private ActiveHealthController.MedEffect UseEffect() => UseClock.Find(Owner, Controller != null ? Controller.Item : null);
@@ -2199,8 +2257,8 @@ namespace Smoker.Client
 
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
             ClipInfo = _animator.GetCurrentAnimatorClipInfo(HandsLayer);
-            var clip = ClipInfo.Length > 0 ? ClipInfo[0].clip : null;
-            var speed = UMath.Abs(state.speed * state.speedMultiplier * _animator.speed);
+            var clip = ClipInfo.Length > 0 ? Shown(ClipInfo[0].clip) : null;
+            var speed = UMath.Abs(state.speed * state.speedMultiplier * VirtualOverride.BaseSpeed(_animator));
             if (state.fullPathHash != LightState || clip == null || speed < 0.05f)
             {
                 return plenty;
@@ -2208,7 +2266,7 @@ namespace Smoker.Client
 
             var t = UMath.Clamp01(state.normalizedTime) * clip.length;
             var end = float.MaxValue;
-            foreach (var e in clip.events)
+            foreach (var e in ClipEvents.Of(clip))
             {
                 var ends = e.functionName == nameof(SmokerLips) && e.intParameter == 0 || Armed && e.functionName == nameof(SmokerHandoff);
                 if (ends && e.time > t)
@@ -2303,7 +2361,7 @@ namespace Smoker.Client
             var rig = transform.InverseTransformPoint(RightHand.position);
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
             ClipInfo = _animator.GetCurrentAnimatorClipInfo(HandsLayer);
-            var clip = $"{(ClipInfo.Length > 0 ? ClipInfo[0].clip.name : "none")} at {state.normalizedTime:0.00}";
+            var clip = $"{(ClipInfo.Length > 0 ? Shown(ClipInfo[0].clip).name : "none")} at {state.normalizedTime:0.00}";
             // where the hand is on screen (viewport x, y in 0..1 and z > 0 is in view): a jump between two off-screen
             // poses (the weapon put away, the light-up's entry pose low out of view) is never seen
             var view = Camera.main;
@@ -2317,7 +2375,7 @@ namespace Smoker.Client
                                            $"({own:0.0}cm of it the hand's own move{(own < 1.5f ? ": the view turned against the hands" : "")}, " +
                                            $"distance from the eye {UMath.Magnitude(_lastPalm) * 100f:0.0} to {UMath.Magnitude(p) * 100f:0.0}cm); clip " +
                                            $"{clip}" +
-                                           $"{(_animator.IsInTransition(HandsLayer) ? $" blending into {(NextClipInfo.Length > 0 ? NextClipInfo[0].clip.name : "?")}" : "")}, " +
+                                           $"{(_animator.IsInTransition(HandsLayer) ? $" blending into {(NextClipInfo.Length > 0 ? Shown(NextClipInfo[0].clip).name : "?")}" : "")}, " +
                                            $"IK right " +
                                            $"{(Owner != null ? RightHandIk(Owner) : -1f):0.00} left {(Owner != null ? LeftHandIk(Owner) : -1f):0.00}; " +
                                            $"layer weights {LayerWeights()}; dt {Time.deltaTime * 1000f:0}ms; " +
@@ -2602,7 +2660,7 @@ namespace Smoker.Client
                     _animator != null)
                 {
                     ClipInfo = _animator.GetCurrentAnimatorClipInfo(HandsLayer);
-                    var clipName = ClipInfo.Length > 0 && ClipInfo[0].clip != null ? ClipInfo[0].clip.name : "unknown";
+                    var clipName = ClipInfo.Length > 0 && Shown(ClipInfo[0].clip) != null ? Shown(ClipInfo[0].clip).name : "unknown";
                     if (FlameCaptured.Add(clipName))
                     {
                         SpotCapture.RunFlame(this, clipName, Cigarette, Lighter, _flameFx.Ribbon, _flameFx.Near, _flameFx.Pull);
@@ -2639,7 +2697,7 @@ namespace Smoker.Client
             if (state.fullPathHash == LightState)
             {
                 ClipInfo = _animator.GetCurrentAnimatorClipInfo(HandsLayer);
-                clip = ClipInfo.Length > 0 ? ClipInfo[0].clip : null;
+                clip = ClipInfo.Length > 0 ? Shown(ClipInfo[0].clip) : null;
             }
 
             if (clip == null || _ending)
