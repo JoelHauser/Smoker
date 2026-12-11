@@ -96,7 +96,7 @@ namespace Smoker.Client
 
             thrown._bornAt = Time.time;
             thrown._startY = held.position.y;
-            TipGlow.TrackCopy(copy.transform);
+            TipGlow.TrackCopy(held, copy.transform);
             var ember = copy.transform.Find("Ember");
             thrown._ember = ember != null ? ember.gameObject : null;
             if (!lit && thrown._ember != null)
