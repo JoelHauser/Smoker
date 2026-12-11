@@ -189,11 +189,13 @@ namespace Smoker.Client
                 }
 
                 var r = p.Renderer;
-                if (!r.enabled || !r.gameObject.activeInHierarchy || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || !r.HasPropertyBlock())
+                if (!r.enabled || !r.gameObject.activeInHierarchy || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly)
                 {
                     continue;
                 }
 
+                // (SPT 5: Renderer.HasPropertyBlock has no native function in this game build; a renderer without a block reads back
+                // black, which the emission test below skips)
                 r.GetPropertyBlock(Block);
                 var e = Block.GetColor(EmissionId);
                 if (e.maxColorComponent <= 0.001f)

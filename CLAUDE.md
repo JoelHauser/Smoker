@@ -9,6 +9,8 @@ Target: SPT 5.0.0 BLEEDINGEDGEMODS 6827ce8 / SPTushonka 543eed0, BepInEx 6.0.0-b
 Build: `dotnet build src/Smoker.Client/Smoker.Client.csproj -c Release -p:SptRoot=H:/SPT5.X -p:DeployToSpt=false`; pack:
 `python tools/release/pack.py --out dist/Smoker-0.3.0-SPT5.0-playables.zip` (dist/ is ignored). Checks after every build (SPTStudy, SPT5_PATH=H:\SPT5.X):
 tools/patchsig.cs (41 ok / 0 bad), tools/jitcheck (0 invalid), tools/inlined.cs Type Method before patching anything new.
+ALSO tools/icallcheck.cs <dll> (engine functions 1.3.5 can't resolve; jitcheck can't see them): 2026-12-11 the merged TipGlow
+called Renderer.HasPropertyBlock (missing) and stopped on its first frame: no ember. Every new call must be absent from its list.
 Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
@@ -24,6 +26,9 @@ Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups
 - Checks: client + server build against H:/SPT5.X, patchsig all ok (2 hand-checked SKIPs as before), jitcheck 1062 reachable / 0 invalid,
   implicit array copies all inputs, MedEffect.Residue not inlined. tests/ can't build on this branch (it compiles the 5.0 client); the
   same logic passed 317/317 on 4.1.
+- 2026-12-11 later: Joel ran it, NO EMBER: log "the tip glow stopped: ICall ... Renderer::HasPropertyBlock_Injected was not resolved".
+  Fixed (GetPropertyBlock only; no block reads back black and is skipped). icallcheck: same missing set as the pre-merge build.
+  Client 7bbeb6fe INSTALLED (backup _spt5-study/backups/installed-20261211-2), not yet run.
 - Installed 2026-12-11 from dist/Smoker-2.0.0-SPT5.0.zip: client 47e74e77, server 26218fd8, bundle 8a72fd76; backup
   _spt5-study/backups/installed-20261211-1 (client, server, com.smoker.client.cfg). NOT RUN: first check Player.log/LogOutput for
   "the tip glow stopped", "HealerDone", "shares its native body", then the ember (weapon up and down), a weapon-down light-up's effects,
