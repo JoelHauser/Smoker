@@ -461,12 +461,10 @@ class PackStart:
     # --- the right hand after the pack ---------------------------------------------------------------------------------
 
     def join_back(self, name, golden):
-        """The light-up second its own right hand goes on from: the shield's arrival (style_classic.shield_keys); in a golden or
-        match light-up, which do something else next, where it stands just off the cigarette."""
+        """The light-up second its own right hand goes on from: the shield's arrival (style_classic.shield_keys); in a golden
+        light-up, which does something else next, the reveal's open pinch."""
         if golden:                  # straight to the reveal's open pinch at the filter
             return goldlib.GOLD_AT + goldlib.TAKE_OPEN
-        if "match" in name or "hunt" in name:
-            return self.s.RELEASED
         s0 = 1.45 if "zibbo" in name or "surv" in name else 1.42
         return s0 + (0.13 if self.s.held_grip == "v" else 0.10) + self.s.LIGHT_DELAY[self.s.held_grip]
 
@@ -1164,8 +1162,7 @@ def blend(a, b, u):
 
 def remap(tl, f):
     out = tlm.Timeline()
-    out.grip, out.grip2, out.pgrip = tl.grip, tl.grip2, tl.pgrip
-    out.drop = None if tl.drop is None else f(tl.drop)
+    out.pgrip = tl.pgrip
     for (part, ch), ks in tl.channels.items():
         out.channels[(part, ch)] = [(f(t), v) for t, v in ks]
     return out
@@ -1173,8 +1170,6 @@ def remap(tl, f):
 
 def shift(tl, by):
     out = tlm.Timeline()
-    out.grip, out.grip2 = tl.grip, tl.grip2
-    out.drop = None if tl.drop is None else tl.drop + by
     for (part, ch), ks in tl.channels.items():
         out.channels[(part, ch)] = [(t + by, v) for t, v in ks]
     return out

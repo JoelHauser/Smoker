@@ -1,0 +1,118 @@
+{
+  "id": "kentucky_ace",
+  "itemId": "6b12d538b037dcf27055b2b5",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Kentucky Ace",
+  "shortName": "Kentucky",
+  "description": "American cigarette brand crafted from air-cured Kentucky burley and toasted Virginia tobaccos for a bold, earthy, slow-burning smoke. Packaged in vintage cream, crimson, and gold packs featuring an Ace of Spades crest, it offers a straightforward, full-bodied lineup built around traditional Southern tobacco craftsmanship.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "kentucky_ace.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "kentucky_ace.paper.png",
+    "filterTexture": "kentucky_ace.filter.png",
+    "filterEndTexture": "kentucky_ace.filter_end.png",
+    "bandColor": "#B08351",
+    "tobaccoTexture": "kentucky_ace.tobacco.png",
+    "cigaretteGloss": true
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 10,
+    "hydrationPerCigarette": -1.5,
+    "painReliefSeconds": 600,
+    "effects": [
+      {
+        "type": "energyDrain",
+        "value": 5,
+        "delay": 1,
+        "duration": 300
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Charisma"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "StressResistance"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Strength"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.2,
+    "containers": true,
+    "looseLoot": true,
+    "looseLootRarity": 0.15,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.1,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 31936,
+    "fleaPrice": 35648,
+    "backgroundColor": "violet"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "7474824cd5a740b0bd8eae3c7f088636",
+    "creatorVersion": "1.0.0",
+    "build": 8,
+    "builtUtc": "2026-12-08T01:20:48Z",
+    "mode": "release",
+    "rarity": "Rare",
+    "files": [
+      "kentucky_ace.filter.png",
+      "kentucky_ace.filter_end.png",
+      "kentucky_ace.pack.png",
+      "kentucky_ace.paper.png",
+      "kentucky_ace.tobacco.png"
+    ]
+  }
+}

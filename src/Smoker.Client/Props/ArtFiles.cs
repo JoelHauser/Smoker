@@ -114,7 +114,7 @@ namespace Smoker.Client
                 }
                 else
                 {
-                    tmp = new Texture2D(2, 2, TextureFormat.RGBA32, false);     // a temporary, destroyed below
+                    tmp = (new Texture2D(2, 2, TextureFormat.RGBA32, false)).KeepLoaded();     // a temporary, destroyed below
                     if (!ImageConversion.LoadImage(tmp, File.ReadAllBytes(path), false))
                     {
                         Report(file, $"art file {path} is not a readable PNG/JPG: keeping the default look");

@@ -13,16 +13,23 @@ namespace Smoker.Tests
             Id = "wilston_menthol", ItemId = "6b08abfe0e966668cdd164a1", CloneFrom = "573476f124597737e04bf328", Name = "Wilston Menthol cigarettes",
         };
 
-        /// <summary>The menthol pack was a default until 2026-11-30: an old config still lists it. It is retired, not deleted,
-        /// so stashes holding its packs still load.</summary>
+        /// <summary>The menthol pack was a default until 2026-11-30: an old config still lists it, retired or not. It is
+        /// deleted (Joel 2026-12-07), and only it.</summary>
         [Fact]
-        public void TheOldMentholDefaultIsRetiredNotDeleted()
+        public void TheOldMentholDefaultIsDeleted()
         {
             var config = new SmokerConfig();
+            var before = config.Variants.Count;
+            var mine = new VariantConfig { Id = "my_brand", ItemId = "6c1a8e2f4b7d9035e1f2a3b6", CloneFrom = "573476f124597737e04bf328", Name = "Mine" };
+            var retired = OldMenthol();
+            retired.Retired = true;
             config.Variants.Add(OldMenthol());
+            config.Variants.Add(mine);
+            config.Variants.Add(retired);
             var notes = SmokerContext.Upgrade(config);
-            var menthol = config.Variants.Single(v => v.Id == "wilston_menthol");
-            Assert.True(menthol.Retired);
+            Assert.DoesNotContain(config.Variants, v => v.Id == "wilston_menthol");
+            Assert.Contains(mine, config.Variants);
+            Assert.Equal(before + 1, config.Variants.Count);
             Assert.Single(notes);
             Assert.Empty(SmokerContext.Upgrade(config));            // once only
         }

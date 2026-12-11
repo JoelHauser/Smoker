@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Comfort.Common;
 using EFT;
-using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using RootMotion.FinalIK;
@@ -221,6 +220,7 @@ namespace Smoker.Client
                 var copy = Instantiate(held.gameObject, TrueLength.DrawnPosition(held), TrueLength.DrawnRotation(held));
                 s._cig = copy.transform;             // (from the start: a failure below cleans it up)
                 copy.name = "SmokerArmedCigarette";
+                TipGlow.TrackCopy(held, copy.transform);       // the coal and ash glow on the copy (its surfaces can't)
                 copy.transform.localScale = TrueLength.CigaretteScale;
                 CigaretteBurn.CopyLook(held, copy.transform);
                 BurnTip.Freeze(copy.transform);
@@ -292,7 +292,7 @@ namespace Smoker.Client
             // (Joel 2026-12-04, screenshot: "cig needs to be angled more". The light-up can only turn it 10 deg: the right arm is out of reach
             // past that (ArmedSide). The rest is done by the lips once that hand has let go: turned about where the lips hold it, the filter end
             // staying in the mouth, away from the weapon.)
-            var extra = SmokerPlugin.ArmedAngle != null ? SmokerPlugin.ArmedAngle.Value : 0f;
+            var extra = ExtraAngle;
             if (drawn && extra > 0.1f)
             {
                 var pivot = UMath.Add(s._homePos, s._homeRot * new Vector3 { x = 0f, y = 0f, z = LipDepth });
@@ -1400,9 +1400,6 @@ namespace Smoker.Client
         /// <summary>A cigarette still in the lips or a hand (not yet thrown away).</summary>
         public bool HasCigarette => _cig != null && !_discarded;
 
-        /// <summary>Put out by the player, on its way out.</summary>
-        public bool Cancelled => _cancelled;
-
         /// <summary>Only a burnt-out butt is left in the lips and no hand has it.</summary>
         public bool CanMakeWay => _discardDue && _phase == ArmedPhase.None;
 
@@ -2211,9 +2208,13 @@ namespace Smoker.Client
             rot = _homeRot;
         }
 
+        /// <summary>Degrees the lips turn the cigarette further left once the lighting hand lets go, on top of the 10 it is lit at
+        /// (Joel 2026-12-07: 25, fixed; was the F12 "Weapon-up cigarette angle", default 12).</summary>
+        internal const float ExtraAngle = 25f;
+
         public void ToCentre()
         {
-            var extra = SmokerPlugin.ArmedAngle != null ? SmokerPlugin.ArmedAngle.Value : 0f;
+            var extra = ExtraAngle;
             var pos = _homePos;
             var rot = _homeRot;
             if (extra > 0.1f)

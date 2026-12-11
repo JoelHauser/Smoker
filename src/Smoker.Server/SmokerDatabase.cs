@@ -3,7 +3,6 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
-using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Mod;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Modding.Custom;
@@ -117,6 +116,8 @@ public sealed class SmokerDatabase(
             RegisterDescriptions(config, used);
         }
 
+        AllowInJunkbox(used);
+
         foreach (var v in used.Where(v => !string.IsNullOrEmpty(v.CloneFrom)))
         {
             if (v.Retired)
@@ -199,6 +200,31 @@ public sealed class SmokerDatabase(
 
         list.AddRange(context.FileVariants.Select(f => ("variants/" + f.File, f.Variant)));
         return list;
+    }
+
+    /// <summary>The Scav junkbox takes barter items by category; a pack made food (PackItem) fell out of it. Every pack goes back in by its
+    /// own id, so the box still refuses other food.</summary>
+    private const string ScavJunkbox = "5b7c710788a4506dec015957";
+
+    private void AllowInJunkbox(List<VariantConfig> used)
+    {
+        if (!templates.Items.TryGetValue(new MongoId(ScavJunkbox), out var box))
+        {
+            logger.Warning("[Smoker] Scav junkbox not found: cigarettes can't be put in it.");
+            return;
+        }
+
+        var filter = box.Properties?.Grids?.FirstOrDefault()?.Properties?.Filters?.FirstOrDefault();
+        if (filter?.Filter == null)
+        {
+            logger.Warning("[Smoker] The Scav junkbox has no item filter to add to: cigarettes can't be put in it.");
+            return;
+        }
+
+        foreach (var v in used)
+        {
+            filter.Filter.Add(new MongoId(v.ItemId));
+        }
     }
 
     private bool Clone(VariantConfig v)
@@ -295,7 +321,7 @@ public sealed class SmokerDatabase(
 
                         if (count > 0)
                         {
-                            logger.Info($"[Smoker] Variant '{v.Id}': {itemId} can spawn in {count} container type(s) on {name}.");
+                            logger.Debug($"[Smoker] Variant '{v.Id}': {itemId} can spawn in {count} container type(s) on {name}.");      // (every raid: detail only)
                         }
 
                         return data;
@@ -363,7 +389,7 @@ public sealed class SmokerDatabase(
         }
 
         var types = settings.Types is { Count: > 0 } t ? new HashSet<string>(t, StringComparer.OrdinalIgnoreCase) : null;
-        var slots = settings.Slots is { Count: > 0 } s ? settings.Slots : ["Pockets", "Backpack", "TacticalVest"];
+        var slots = settings.Slots is { Count: > 0 } s ? s : ["Pockets", "Backpack", "TacticalVest"];
         var added = 0;
         foreach (var (name, bot) in bots.Types)
         {
@@ -393,9 +419,14 @@ public sealed class SmokerDatabase(
             }
         }
 
-        logger.Info(added == 0
-            ? $"[Smoker] Variant '{v.Id}': no chosen bot type carries its base pack in the chosen slots, so no bot carries {newId}."
-            : $"[Smoker] Variant '{v.Id}': {newId} added to {added} bot inventory pool(s).");
+        if (added == 0)
+        {
+            logger.Info($"[Smoker] Variant '{v.Id}': no chosen bot type carries its base pack in the chosen slots, so no bot carries {newId}.");
+        }
+        else
+        {
+            logger.Debug($"[Smoker] Variant '{v.Id}': {newId} added to {added} bot inventory pool(s).");
+        }
     }
 
     private void AddTrade(VariantConfig v, string itemId, VariantTrade? t, string kind)
@@ -455,7 +486,7 @@ public sealed class SmokerDatabase(
         var stimulator = globals.Configuration.Health.Effects.Stimulator;
         stimulator.Buffs[SmokeEffects.BuffsName(v)] = buffs;
         item.Properties!.StimulatorBuffs = SmokeEffects.BuffsName(v);
-        logger.Info($"[Smoker] Variant '{v.Id}': {buffs.Count} effect(s) after a finished cigarette ({string.Join(", ", buffs.Select(b => b.BuffType == "SkillRate" ? b.SkillName : b.BuffType))}).");
+        logger.Debug($"[Smoker] Variant '{v.Id}': {buffs.Count} effect(s) once a cigarette is lit ({string.Join(", ", buffs.Select(b => b.BuffType == "SkillRate" ? b.SkillName : b.BuffType))}).");
     }
 
     /// <summary>Every language's description of a pack gets the lines PackDescription adds under its own (written in English). The

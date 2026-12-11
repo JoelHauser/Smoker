@@ -46,6 +46,7 @@ namespace Smoker.Client
         private static readonly CigaretteArt.Mesh Scratch = new CigaretteArt.Mesh();      // (the main thread's alone)
         private static readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
         private static readonly List<Vector2> Uv = new List<Vector2>();
+        private static readonly List<Color32> White = new List<Color32>();
 
         private void Fill(ref Mesh mesh, CigaretteArt.Mesh from, string part)
         {
@@ -69,6 +70,12 @@ namespace Smoker.Client
             mesh.vertices = V.ToArray();
             mesh.normals = N.ToArray();
             mesh.uv = Uv.ToArray();
+            while (White.Count < from.Count)
+            {
+                White.Add(new Color32 { r = 255, g = 255, b = 255, a = 255 });        // TipGlow's additive shader multiplies by them (none read as black)
+            }
+
+            mesh.colors32 = White.GetRange(0, from.Count).ToArray();
             if (made)
             {
                 mesh.SetTriangles(from.Submeshes[0].ToArray(), 0, true);

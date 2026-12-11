@@ -18,10 +18,7 @@ namespace Smoker.Client
     {
         public PreviewSmoke(System.IntPtr pointer) : base(pointer) { }
 
-        private const int HandsLayer = 1;
-        private static readonly int UseState = Animator.StringToHash("Hands.USE");
         private static readonly int ThirdPersonParam = Animator.StringToHash("ThirdPerson");
-        private const float DrawBlend = 0.2f;
 
         // the exhale from the menu body's head bone: forward and a little down, as ObservedSmoke does for other players
         private const float MouthForward = 0.11f, MouthDown = 0.035f, BreathDip = 0.25f;
@@ -305,5 +302,8 @@ namespace Smoker.Client
                 _exhale.Clear();
             }
         }
+
+        // (a pooled prefab destroyed without End: the menu poser's patch no longer walks a dead entry, and the list doesn't grow)
+        private void OnDestroy() => Active.Remove(this);
     }
 }

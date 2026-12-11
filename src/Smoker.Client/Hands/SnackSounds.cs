@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using EFT;
 using HarmonyLib;
 
 namespace Smoker.Client

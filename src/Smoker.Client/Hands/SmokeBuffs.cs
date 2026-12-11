@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;
@@ -63,11 +62,12 @@ namespace Smoker.Client
         }
     }
 
-    /// <summary>Slower energy drain after a finished cigarette (the server's effect energyDrain): the game has no such effect (its
+    /// <summary>Slower energy drain after a cigarette (the server's effect energyDrain): the game has no such effect (its
     /// EnergyRate buffs add or take a fixed amount a second whatever the drain is), so this scales the game's own passive drain,
     /// Existence.GetEnergyDamage (energy lost a second; EFT 0.16.9), on your player while it lasts. Food, drinks, stims, sprinting
     /// and every other change of energy are untouched.
-    /// Rules: given only by a cigarette smoked to the end (RaidTracker's finished use, never one put out or cancelled), once per
+    /// Rules: given once the cigarette is lit (weapon up: its use's natural end at the handoff; weapon down: LightEffects at the light-up;
+    /// never a smoke cancelled before it was lit), once per
     /// cigarette. One dose per pack kind: another cigarette of the same kind starts its time again (never adds up). Different kinds
     /// don't add up either: the strongest dose in effect applies. At most 90% slower (the server refuses more), so the drain can
     /// never stop or turn into a gain. Everything ends with the raid: nothing is saved, no modifier outlives it.</summary>
@@ -87,7 +87,7 @@ namespace Smoker.Client
         private static ActiveHealthController _health;
         private static bool _wasActive;
 
-        /// <summary>A finished cigarette of this pack on your player, at this time (Time.time).</summary>
+        /// <summary>A lit cigarette of this pack on your player, at this time (Time.time).</summary>
         public static void Smoked(Item pack, ActiveHealthController health, float now)
         {
             var v = pack == null ? null : Backend.VariantOf(pack.TemplateId);

@@ -1,0 +1,107 @@
+{
+  "id": "gold_flake",
+  "itemId": "6b0f635b2099cc9289415178",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Gold Flake",
+  "shortName": "Gold Flake",
+  "description": "W.D. \u0026 H.O. Wills\u0027 Gold Flake Honey Dew is a historic British cigarette brand originally introduced in Bristol and London in the late 19th century, renowned for its rich, full-bodied flavor.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "gold_flake.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "gold_flake.paper.png",
+    "filterTexture": "gold_flake.filter.png",
+    "filterEndTexture": "gold_flake.filter_end.png",
+    "bandColor": "#6B3F20",
+    "tobaccoTexture": "gold_flake.tobacco.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 9,
+    "painReliefSeconds": 540,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Endurance"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Strength"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Health"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "StressResistance"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.05,
+    "containers": true,
+    "looseLoot": true
+  },
+  "item": {
+    "handbookPrice": 63872,
+    "fleaPrice": 71296,
+    "backgroundColor": "yellow"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "eaf25df0765b4744af01cd8046d553d7",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-08T01:20:45Z",
+    "mode": "release",
+    "rarity": "Very rare",
+    "files": [
+      "gold_flake.filter.png",
+      "gold_flake.filter_end.png",
+      "gold_flake.pack.png",
+      "gold_flake.paper.png",
+      "gold_flake.tobacco.png"
+    ]
+  }
+}

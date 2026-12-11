@@ -18,17 +18,12 @@ namespace Smoker.Client
 
         public SessionGrip(System.Random random) => _random = random;
 
-        /// <summary>The grip (0..2) of this cigarette; `forced` (0..2, the F12 test setting) wins and isn't remembered;
-        /// `onlyV`: a light-up that exists in the V alone (the held-back matches). Never the last cigarette's again.
+        /// <summary>The grip (0..2) of this cigarette; `forced` (0..2, the F12 test setting) wins and isn't remembered.
+        /// Never the last cigarette's again.
         /// `notV`: armed smoking (Joel 2026-12-04: the V "does not look good there"): pinch or cupped only; a forced V is the pinch, a V
         /// remembered for this cigarette (lit before without the weapon) is picked again. Chosen before the light-up: never begun in the V.</summary>
-        public int For(string cigarette, int forced, bool onlyV, bool notV = false)
+        public int For(string cigarette, int forced, bool notV = false)
         {
-            if (onlyV)
-            {
-                return 0;
-            }
-
             if (forced >= 0 && forced < Count)
             {
                 return notV && forced == 0 ? NotVFallback : forced;

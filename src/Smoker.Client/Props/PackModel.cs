@@ -212,7 +212,7 @@ namespace Smoker.Client
 
             if (_fillers != null && _fillers.TryGetComponent<MeshRenderer>(out var cigarettes))
             {
-                cigarettes.enabled = open;
+                KeepHidden.Set(cigarettes, open);
             }
         }
 
@@ -647,7 +647,7 @@ namespace Smoker.Client
         {
             if (GameModels.PackMaterials.TryGetValue(bundle, out var m) && m != null)
             {
-                return m;
+                return HandsStencil.For(m);
             }
 
             GameModels.PreloadPacks();

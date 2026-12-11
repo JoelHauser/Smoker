@@ -5,8 +5,8 @@ using SPTarkov.Server.Core.Models.Spt.Tables.Globals;
 
 namespace Smoker.Server;
 
-/// <summary>One extra effect of a finished cigarette (gameplay.effects). Every one starts when the cigarette is finished, never
-/// for one put out early (the game's MedEffect.Residue only applies an uninterrupted use), and lasts as set.</summary>
+/// <summary>One extra effect of a cigarette (gameplay.effects). Every one starts once the cigarette is lit (since 2026-12-08, weapon up
+/// or down: the client gives a cigarette's effects at the light-up, so one put out early keeps them), and lasts as set.</summary>
 public sealed class VariantEffect
 {
     /// <summary>A key of <see cref="SmokeEffects.Kinds"/>: healthRate, skill, energyDrain...</summary>
@@ -15,7 +15,7 @@ public sealed class VariantEffect
     /// <summary>The amount in the kind's unit (HP per second, skill levels, percent...); unused by the kinds with none.</summary>
     public double Value { get; set; }
 
-    /// <summary>Seconds after the cigarette is finished before it starts.</summary>
+    /// <summary>Seconds after the cigarette is lit before it starts.</summary>
     public double Delay { get; set; }
 
     /// <summary>Seconds it lasts once started; unused by the instant kinds.</summary>
@@ -27,7 +27,7 @@ public sealed class VariantEffect
 
 /// <summary>The effects a cigarette can have on top of energy, hydration and pain relief, and how each reaches the game.
 /// Most are the game's own stimulator buffs (the system energy drinks, Superwater and stims use), registered in the globals under
-/// <see cref="BuffsName"/> and named in the pack's StimulatorBuffs; the game applies them once per finished cigarette, a second
+/// <see cref="BuffsName"/> and named in the pack's StimulatorBuffs; the game applies them once per cigarette (at its light-up), a second
 /// cigarette of the same pack refreshing them (the client keeps it at one cigarette's worth: StimStrength). The cures are the
 /// game's damage-effect removals (effects_damage), also at the end. energyDrain has no game equivalent: the client scales the
 /// game's passive energy drain while it lasts (EnergyDrain).</summary>
@@ -178,7 +178,7 @@ public static class SmokeEffects
         return list;
     }
 
-    /// <summary>The damage effects a finished cigarette removes.</summary>
+    /// <summary>The damage effects a cigarette removes (at its light-up).</summary>
     public static IEnumerable<DamageEffectType> Cures(IEnumerable<VariantEffect>? effects) =>
         (effects ?? []).Select(e => Kinds.TryGetValue(e.Type, out var k) ? k.Cure : null).OfType<DamageEffectType>().Distinct();
 
@@ -197,7 +197,7 @@ public static class SmokeEffects
         }
 
         var when = drain.Delay > 0 ? $"starting {Time(drain.Delay)} after" : "after";
-        return $"Energy drains {N(drain.Value)}% slower for {Time(drain.Duration)} {when} a finished cigarette.";
+        return $"Energy drains {N(drain.Value)}% slower for {Time(drain.Duration)} {when} lighting a cigarette.";
     }
 
     public static string Label(VariantEffect e) => e.Type == "skill" ? $"skill {e.Skill}" : e.Type;

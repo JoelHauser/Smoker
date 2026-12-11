@@ -8,8 +8,6 @@ namespace Smoker.Client
         Gas,        // the disposable lighter: a small steady butane flame, blue at the root
         Petrol,     // the Zibbo's wick: taller, lazier, yellower, its tip licking
         Jet,        // the SurvL's stormproof jet: a narrow roaring blue cone with a bright inner cone
-        Match,      // a match: flares as the head catches, settles to a small flame
-        Storm,      // a storm match: fierce and sputtering while the coat burns
     }
 
     /// <summary>A flame's shape, colours and motion. Sizes in metres; colours linear 0..1 (rgb brightness, a opacity).</summary>
@@ -20,7 +18,7 @@ namespace Smoker.Client
         public Color Root, Body, Tip, Core;
         public float BlueTo;                 // how far up the root colour reaches (fraction of the height)
         public float FlareTime, FlareSize, Settle;
-        public float OutTime;                // seconds to die down once its source stops (gas cut, lid shut, match shaken)
+        public float OutTime;                // seconds to die down once its source stops (gas cut, lid shut)
         public float Light;                  // relative light strength
         public Color LightColor;
         public float LightRange;
@@ -49,26 +47,6 @@ namespace Smoker.Client
                         Tip = new Color { r = 0.95f, g = 0.50f, b = 0.25f, a = 0.16f }, Core = new Color { r = 0.75f, g = 0.88f, b = 1f, a = 0.85f }, BlueTo = 0.75f,
                         FlareTime = 0.05f, FlareSize = 0.35f, Settle = 0.08f, OutTime = 0.06f,
                         Light = 0.45f, LightColor = new Color { r = 0.72f, g = 0.78f, b = 1f, a = 1f }, LightRange = 0.35f, Stretch = 1.10f,
-                    };
-                case FlameKind.Match:
-                    return new FlameStyle
-                    {
-                        Height = 0.019f, Width = 0.0095f, CoreHeight = 0.55f, CoreWidth = 0.45f, CoreLift = 0.06f,
-                        Sway = 0.0016f, SwayRate = 2.6f, Flicker = 0.16f, FlickerRate = 5f, Jitter = 0.05f, Lick = 0.18f,
-                        Root = new Color { r = 0.45f, g = 0.40f, b = 0.85f, a = 0.35f }, Body = new Color { r = 1f, g = 0.62f, b = 0.20f, a = 0.62f },
-                        Tip = new Color { r = 0.90f, g = 0.34f, b = 0.08f, a = 0.30f }, Core = new Color { r = 1f, g = 0.90f, b = 0.62f, a = 0.80f }, BlueTo = 0.12f,
-                        FlareTime = 0.3f, FlareSize = 0.85f, Settle = 0.45f, OutTime = 0.25f,
-                        Light = 0.8f, LightColor = new Color { r = 1f, g = 0.64f, b = 0.32f, a = 1f }, LightRange = 0.45f, Stretch = 1.12f,
-                    };
-                case FlameKind.Storm:
-                    return new FlameStyle
-                    {
-                        Height = 0.030f, Width = 0.0135f, CoreHeight = 0.65f, CoreWidth = 0.55f, CoreLift = 0.02f,
-                        Sway = 0.0022f, SwayRate = 4f, Flicker = 0.26f, FlickerRate = 11f, Jitter = 0.12f, Lick = 0.25f,
-                        Root = new Color { r = 1f, g = 0.80f, b = 0.55f, a = 0.75f }, Body = new Color { r = 1f, g = 0.62f, b = 0.22f, a = 0.70f },
-                        Tip = new Color { r = 0.95f, g = 0.36f, b = 0.10f, a = 0.32f }, Core = new Color { r = 1f, g = 0.95f, b = 0.80f, a = 0.90f }, BlueTo = 0.02f,
-                        FlareTime = 0.25f, FlareSize = 0.7f, Settle = 0.4f, OutTime = 0.3f,
-                        Light = 1.25f, LightColor = new Color { r = 1f, g = 0.70f, b = 0.40f, a = 1f }, LightRange = 0.6f, Stretch = 1.06f,
                     };
                 default:
                     return new FlameStyle
@@ -341,9 +319,9 @@ namespace Smoker.Client
 
         private void Dark()
         {
-            if (_ribbon != null && _ribbon.enabled)
+            if (_ribbon != null)
             {
-                _ribbon.enabled = false;
+                KeepHidden.Hide(_ribbon);
             }
 
             if (_light != null && _light.enabled)
@@ -361,15 +339,6 @@ namespace Smoker.Client
 
         public void SetWheel(Transform wheel) => _wheel = wheel;
 
-        /// <summary>For a flame whose carrier is going away for good (a dropped match): its ribbon mesh is its own, free it.</summary>
-        public void Dispose()
-        {
-            if (_mesh != null)
-            {
-                UnityEngine.Object.Destroy(_mesh);
-            }
-        }
-
         public static FlameFx Attach(Transform lighter, Transform flame, Material particleTemplate, Transform wheel = null)
         {
             if (lighter == null || flame == null)
@@ -377,7 +346,7 @@ namespace Smoker.Client
                 return null;
             }
 
-            // The ribbon and its light live in a holder beside the Flame object (under the lighter or match) that follows
+            // The ribbon and its light live in a holder beside the Flame object (under the lighter) that follows
             // the flame while it burns: the clips switch the Flame object itself off, and anything under it vanished in that
             // frame. Out here the flame can die down over its kind's OutTime first.
             var holder = lighter.Find(HolderName);
@@ -396,7 +365,7 @@ namespace Smoker.Client
                 // the bundle's cones (and anything else under the Flame object) off: the ribbon draws the flame
                 foreach (var r in flame.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    r.enabled = false;
+                    KeepHidden.Hide(r);
                 }
 
                 var ribbon = holder.Find("FlameRibbon");
@@ -423,7 +392,7 @@ namespace Smoker.Client
 
                 mesh = ribbon.GetComponent<MeshFilter>().sharedMesh;
                 ribbonRenderer = ribbon.GetComponent<MeshRenderer>();
-                ribbonRenderer.enabled = false;
+                KeepHidden.Hide(ribbonRenderer);
             }
 
             // Small point lights, no shadows (the cheapest that reach the hands, the cigarette and whatever is within half a
@@ -562,7 +531,7 @@ namespace Smoker.Client
             return s - UMath.Floor(s);
         }
 
-        /// <summary>How long a flame takes to bloom from the spark to its flare (a gas lighter ~0.04 s, a match ~0.12 s):
+        /// <summary>How long a flame takes to bloom from the spark to its flare (a gas lighter ~0.04 s, the Zibbo's wick longer):
         /// short enough to read as catching, long enough not to pop on in one frame.</summary>
         public static float Rise(FlameStyle st) => UMath.Clamp(st.FlareTime * 0.45f, 0.035f, 0.12f);
 
@@ -676,7 +645,7 @@ namespace Smoker.Client
 
                 if (_ribbon != null && !_ribbon.enabled)
                 {
-                    _ribbon.enabled = true;
+                    KeepHidden.Show(_ribbon);
                 }
             }
 
@@ -712,7 +681,7 @@ namespace Smoker.Client
         {
             var grow = Catch(st, since);
             // catching: the first spark-sized flame fades in over the bloom instead of appearing at full strength;
-            // going out: it sinks toward its root and fades (gas cut: fast; a match shaken out: a little longer)
+            // going out: it sinks toward its root and fades (gas cut: fast)
             var appear = Edge(0f, Rise(st), since);
             var fall = Edge(0f, 1f, dying);
             var fade = appear * (1f - fall) * (1f - fall) * UMath.Max(0f, bright);

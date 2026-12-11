@@ -17,7 +17,7 @@ namespace Smoker.Client
         public const string GlowName = "smoker_glow";
         public const string ParticlesName = "smoker_particles";
 
-        /// <summary>Standard, opaque: cloned for every procedural part (paper, tools, matches).</summary>
+        /// <summary>Standard, opaque: cloned for every procedural part (paper, tools).</summary>
         public static Material Opaque { get; private set; }
 
         /// <summary>Standard with _EMISSION: the coal and the ash.</summary>

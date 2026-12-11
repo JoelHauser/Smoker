@@ -12,7 +12,24 @@ tools/patchsig.cs (41 ok / 0 bad), tools/jitcheck (0 invalid), tools/inlined.cs 
 Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
-### Where it stands (LEAVING OFF HERE, 2026-12-09 ~22:20)
+### Where it stands (LEAVING OFF HERE, 2026-12-11): 4.1's 1.0.4 MERGED IN = 2.0.0, INSTALLED IN H:\SPT5.X, NOT YET RUN
+- Merged fp-animation-polish at v1.0.4 (d0db49e): matches removed, GUID com.mybutthasarash.smoker (OwnSettingsFrom carries
+  com.smoker.client.cfg over once), hidden F12 settings, sounds fix, weapon-down effects at the light-up (LightEffects), KeepHidden,
+  face covers, junkbox, winter snow/stencil (HandsStencil, GameFinish ash/coal), TipGlow + the armed-copy ember fix, cold breath.
+- 5.0 changes on top: TipGlow's Camera.onPreCull through Il2CppSystem.Delegate.Combine/Remove with a kept delegate, its PreCull wrapped
+  (nothing escapes native); LightEffects reads ActiveHealthController.HealerDoneEventField (the event's interop field; AccessTools.Field
+  returns null on IL2CPP) and Cast<IHealthEffect>(); mesh vertex colours as colors32 arrays (CigaretteLook.ToMesh, BurnTip.Fill: no
+  List overloads); SmokeAudio's remade clips KeepLoaded; managedmath (6 sites), structctors (1). keeploaded.py is NOT idempotent: it
+  doubled every existing wrap and broke UnityEngine.Sprite.Create (fixed by hand): run it only on files without wraps.
+- Checks: client + server build against H:/SPT5.X, patchsig all ok (2 hand-checked SKIPs as before), jitcheck 1062 reachable / 0 invalid,
+  implicit array copies all inputs, MedEffect.Residue not inlined. tests/ can't build on this branch (it compiles the 5.0 client); the
+  same logic passed 317/317 on 4.1.
+- Installed 2026-12-11 from dist/Smoker-2.0.0-SPT5.0.zip: client 47e74e77, server 26218fd8, bundle 8a72fd76; backup
+  _spt5-study/backups/installed-20261211-1 (client, server, com.smoker.client.cfg). NOT RUN: first check Player.log/LogOutput for
+  "the tip glow stopped", "HealerDone", "shares its native body", then the ember (weapon up and down), a weapon-down light-up's effects,
+  a winter raid (no snow on the pack/cigarette, bigger breath), sounds.
+
+### Before that (2026-12-09 ~22:20)
 - CONFIRMED IN GAME on 4fd2f7c6 (= 09e93a6; Joel 22:11 "we got it!"): props build; light-up/smoking/flick play through Playables at
   full weight with the game's timing following ours; the full smoke length (F12 300 s); smoke trails world-space; weapon-raised from the
   first cigarette (armed planned, use 13.3 s, takeover burns ~298 s); the mode toggle (Backspace) switches with one press; the weapon-up
@@ -103,7 +120,151 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
-## LEAVING OFF HERE (2026-12-06 ~17:15, home PC). CLIENT 37 INSTALLED + CONFIRMED IN GAME ("works great!"). PUSHED to smoker main.
+## LEAVING OFF HERE (2026-12-11 evening, home PC): EMBER FIXED, CONFIRMED IN GAME BY JOEL ("it looks like its working now!"). UNCOMMITTED
+Cause: armed smoking Instantiates the hands' cigarette (ArmedSmoke) and that copy's Ash/Ember (p0 surfaces since the snow fix, no
+emission) were never given to TipGlow, so no glow once armed (the lips preview copy too). Standard surfaces had glowed by themselves, which
+is why it appeared with the snow fix. Fix: TipGlow.TrackCopy(source, copy) in ArmedSmoke, PreviewLips and ThrownCigarette, matching only the
+source's own parts, never twice (before it matched every tracked Ash/Ember by name: a thrown copy could glow double).
+WRONG THEORY, kept so nobody re-chases it: EFT's clouds at AfterForwardOpaque leaving CameraTarget bound. A one-off screen capture
+(BepInEx/SmokerGlowCapture/2026-12-11_10-43-55, crops scored vs glow off) showed the glow arriving at every event tried, AfterForwardOpaque
+(after the cloud buffers) included, with or without own matrices. TipGlow stays at AfterLighting (the event confirmed in game).
+INSTALLED in H:/SPT4.1.X on Joel's word: dd5fa466 = the fix without the capture (tests 317/317, patchcheck bad 0), unrun. Rollbacks in
+.work/install-2026-12-11-snow/ (capture build: Smoker.Client.dll.capture-1910e5af).
+Still unchecked in game: drag vs rest across the burn, after ashing, dark/bright, bloom off, golden, thrown copy brightness.
+
+## LEAVING OFF HERE (2026-12-11, home PC): WINTER SNOW ON THE HELD PACK/CIGARETTE. OPEN ISSUE: NO EMBER ON A DRAG
+Installed in H:/SPT4.1.X only (client e7fee2e2; the FIKA install has no Smoker). Rollbacks, one per try, in
+.work/install-2026-12-11-snow/. Pushed to smoker main, not released.
+- FIXED, confirmed in game: snow no longer sticks to the pack, the paper or the lighters (HandsStencil: their p0 materials get
+  _StencilType 2 = hands, the game's own value for hands and weapon LOD0; items ship with 1). Snow on the ash: gone in the last
+  builds (the ash and coal are now in p0 too), confirmed on the TipGlow builds.
+- FIXED LATER THE SAME DAY (see above: untracked armed copy). Was: THE EMBER (the coal's and the ash's glow) DOES NOT SHOW, at rest or on a drag, since the ash/coal left Standard. The glow
+  is TipGlow (command buffer, AfterForwardOpaque, Particles/Additive from the parts' emission maps, tint = MPB _EmissionColor / 2,
+  soft particles off). The log says it draws ("tip glow drawing (soft particles on, off for it, MBOIT keywords: )"). Builds tried:
+  6ad54689 no vertex colours (black); 5f8bdfac colours back, surface Offset +1 (= forward here: hid the glow); e7fee2e2 (installed)
+  no Offset, glow mesh 2% larger about its centre - NOT YET SEEN IN GAME. If e7fee2e2 still shows no ember, suspects in order:
+  the command buffer's draw not landing in the frame the player sees (EFT/DLSS target), the legacy additive shader's MBOIT passes,
+  the tint. The fallback that certainly glows is the ash/coal back on Standard (CigaretteLook.AshMaterial/EmberMaterial) at the
+  cost of snow on the ash: one line in GameFinish.DressGlowing (want = standard).
+- Tried and failed (details in "Facts to keep", Props): forward queue (TAA static at the tip); stencil stamps under/after Standard;
+  writing _DisableSnowMask; an additive second material on the part (soft particles + no vertex colours).
+- Also in this push, unconfirmed in game: winter breath bigger (BreathCloud.Cold), armed lip puffs every 16-26 s (Joel: "drags too
+  much"). Game crashes (NVIDIA driver, nvwgf2umx) twice right as TraceSix logged it was starting ray tracing, early in the raid
+  with a smoke going; Smoker logged nothing wrong. Unresolved; Joel was asked to wait ~1 min into a raid before smoking.
+
+## 2026-12-07 evening: MATCHES REMOVED, SETTINGS HIDDEN, ANGLE 25, MENTHOL GONE, CIGARETTES IN THE REPO. PUSHED + INSTALLED, UNRUN
+INSTALLED on Joel's word (built from 14f618d): client d40840f7 + server 7776abe0; then b1c11f8's client 9a7505c2 (Lighter visible in
+F12 General; rollback client d40840f7 in .work/nomatch/installed-d40840f7), bundle 8a72fd76 unchanged; Joel's variant files in the
+install left as the authoring tool installed them. Rollback (the cleanup build): .work/nomatch/installed-cleanup-build. Curves proven identical with matches removed (.work/nomatch: before.npz vs
+after.npz, 154 arrays, 0 different). Tests 309/309, patchcheck bad 0. cigarettes/ = Joel's 11 custom cigarettes, release exports from
+the private authoring tool (SPT layout); pack.py includes it by default (trial zip: 67 files, 11 variants). Joel keeps the real brand
+names (2026-12-07: "its okay"). In-game checks still open from the cleanup build (doors, Overall tab, raid end), plus: F12 shows only
+the seven entries, weapon-up angle 25, no matches anywhere.
+
+## 1.0.0 RELEASED (2026-12-07): GitHub release v1.0.0 (Latest; re-tagged on d61a1be the same night, server start lines at debug level).
+INSTALLED from the release zip: client 78038e8c, server 2c5938da, bundle 8a72fd76; UNRUN (first launch moves the settings to
+com.mybutthasarash.smoker.cfg). Rollback: .work/release/installed-before-1.0.0. Zip from tools/release/pack.py (67 files, 11 cigarettes), MIT license.
+Public repo cleaned the same day: docs/previews, docs/briefs, tools/clips/packlab, zgrip*.py, docs/variants.md, docs/custom-cigarettes.md and
+docs/page/SHOTS.md are untracked (still on this PC; .gitignore lists them; the work laptop no longer gets them through git).
+
+## RELEASE PLAN (Joel, 2026-12-07): the final release is 1.0.0, after Joel finishes ALL the custom cigarette models; they ship
+packaged with the mod (pack.py; cigarettes/ since 2026-12-07 evening, all 11 done). Not before. Still to settle then: which F12 "Temporary" debug captures ship,
+and no real brand names in what ships (his rule for the page and notes). Steps at release: version 0.2.1 -> 1.0.0 (Directory.Build.props,
+SmokerMetadata), clean build + patchcheck + tests, pack with the variant exports, short release notes, GitHub release on his word.
+
+## CLEANUP PASS (2026-12-07, after client 37): f4a0564 (code) + f4028c3 (release/docs), PUSHED to smoker main, INSTALLED 2026-12-07 (client 2051d2cd + server 28ab985d, bundle 8a72fd76 unchanged), UNRUN. Rollback (client 37 + its
+server): .work/pass22/installed-client37
+Built client = client 37 minus dead code, plus: DoorReach one extendable timer per player, PreviewSmoke leaves Active on destroy, raid end
+cancels PendingUse and forgets PackRefund / ClipLibrary roll items, FleaSearch warns once. Bundle unchanged (8a72fd76). Tests 320/320,
+patchcheck bad 0. pack.py refuses a client without toolparts. Game check when installed: two doors back to back while smoking (left
+hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
+Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
+
+## 2026-12-08 (home PC): PACKS IN THE SCAV JUNKBOX = 1.0.3, RELEASED (v1.0.3 Latest; client 7c3172d4, server 4de50339), INSTALLED 2026-12-09 (rollback .work/install-1.0.3), not yet run
+Joel: cigarettes are food now (PackItem.FoodParent) so the Lucky Scav Junk box (5b7c710788a4506dec015957, filter = BarterItem, Info,
+Electronics... parents) refused them. SmokerDatabase.AllowInJunkbox adds every used variant's item id (the 4 game packs + the 11
+custom, retired ones too) to the box's first grid filter: by id, so other food stays out. Server only; client unchanged.
+
+## 1.0.2 RELEASED (2026-12-08, home PC, Joel's word): v1.0.2 full release + Latest, tag moved to the release commit; zip rebuilt
+from the installed build (client 9a4a1e69, server 7d8c1d28). Adds KeepHidden (Total Optimization jerky) + balaclavas/shemaghs to the
+pre-release. Run in game once (Factory, 4 smokes, Player.log clean); balaclava and Total Optimization not seen in that log.
+Credited: EvaNeuH (Forge, jerky bag report). The Forge page still needs 1.0.2 uploaded by Joel.
+
+## 1.0.2 PRE-RELEASE (2026-12-08, work laptop): GitHub pre-release v1.0.2 (not Latest; 1.0.1 stays Latest). NEVER RUN IN GAME.
+= the two 2026-12-08 changes below (weapon-down effects at the light-up, snack guard). Built here against C:/HUH (DeployToSpt=false):
+317 tests, patchcheck bad 0, bundle unchanged 8a72fd76; zip from pack.py, 67 files. NOT installed anywhere. Promote to a full release
+(gh release edit v1.0.2 --prerelease=false --latest) only on Joel's word after a game test; the Forge page still says 1.0.1.
+
+## 2026-12-08 (home PC): INSTALLED on Joel's word: 1.0.2 + KeepHidden + face covers, uncommitted. Client 9a4a1e69, server 7d8c1d28,
+bundle unchanged. Rollback = .work/install-2026-12-08 (client 910ffd66, server 2c5938da). Never run in game. Check: balaclava smoke,
+Shattered/neoprene still blocked, no jerky bag with Total Optimization, Player.log clean.
+
+## 2026-12-08 (home PC): CLOTH FACE COVERS DON'T BLOCK SMOKING. UNCOMMITTED, INSTALLED (above), NEVER IN GAME
+Joel: smoke with face covers (balaclava); face shields and masks (Shattered) as they were. MouthRules.Open gained every balaclava (with
+or without mouth hole) and shemaghs (Joel: half-masks/neoprene stay blocked, clipping is okay); Covering lost the ski hat and the
+Jack Pyke boonie net (cloth). Still covering: half-masks, neoprene masks, armored masks, gas masks, Respirator, Work Peak training masks, toy/costume masks, Big Pipe's
+pipe, unknown modded face-slot items, lowered jaw shields. Ids from SPT_Data items.json (parent 5a341c4686f77469e155819e, 119 items). The
+cigarette clips through the cloth on balaclavas without a mouth hole (accepted). docs/mouth-gear.md updated. Tests 317/317, patchcheck bad 0.
+
+## 2026-12-08 (home PC): JERKY CAUSE FOUND = TOTAL OPTIMIZATION. KeepHidden REPLACES THE SNACK GUARD. UNCOMMITTED, INSTALLED (above), NEVER IN GAME
+Joel: the jerky glitch came from Kaomagikian/totaloptimization. Its Components/PlayerWeaponSentinel.cs (your player only) sets
+enabled = true and forceRenderingOff = false on EVERY Renderer under HandsController.ControllerGameObject in LateUpdate, every frame
+(rescans each 1 s / on hands change). Anything of ours hidden by Renderer.enabled = false came back: the snack bag, the lighter bundle's
+flame cones (FlameFx.Attach), the flame ribbon once out (FlameFx.Dark), a closed pack's cigarettes (PackModel fillers). SetActive(false)
+objects are safe (it can't activate GameObjects). The old GuardSnack ran in FollowHead only after Smoking(), so it missed the start of the
+light-up, when the bag was seen. Fix: Core/KeepHidden.cs, a static set kept off in Application.onBeforeRender (after every LateUpdate),
+hooked only while non-empty, independent of the smoke; Hide/Show/Set replace those four enabled writes; SmokeEvents.GuardSnack and
+SnackRenderers removed; SmokerPlugin.OnDestroy calls KeepHidden.Unhook. Logs once a session naming the mesh. Tests 317/317, patchcheck bad 0.
+Ships in 1.0.2 (still a pre-release). Rule: hide a renderer under the hands only through KeepHidden (or SetActive), never enabled = false.
+
+## 2026-12-08 (work laptop): SNACK GUARD. PUSHED TO main (4.1.x), NOT INSTALLED, NEVER IN GAME, NOT RELEASED
+Forge report (EvaNeuH, v1.0.1): a jerky bag at the mouth during the light-up, gone once lit; same with Nicotine. Checked: every renderer
+of item_food_snacker_beef_container sits under `weapon` (4 SkinnedMeshRenderers: top/bottom, plain + _simple) and ShowSnack hides them all;
+nothing of ours re-shows them mid-smoke. Nicotine installed alongside (same 4 vanilla pack ids, same MedsController.Setup prefix, its
+Restore re-shows the meshes on a pooled prefab it once dressed) is one way. Guard: HandsSetup keeps the snack's renderers
+(SmokeEvents.SnackRenderers, cleared in Restore); SmokeEvents.GuardSnack in onBeforeRender (FollowHead) switches any back off and logs
+once a session "something switched the snack's own mesh (...) back on mid-smoke". Tests 317/317, patchcheck bad 0.
+Next release (1.0.2) carries both 2026-12-08 changes: client AND server (the pack description text). Ask the reporter whether Nicotine was
+installed alongside, for their mod list and LogOutput.log (the guard line names the mesh, not the mod).
+Same report, hydration 100 -> 0 smoking a Marlboro: the code takes 0.5 a cigarette in total (CutPiece(Amount) = value x 1/20 checked in
+the decompile; EndUseIn's rescale matches AddWorkTime: WorkStateTime = now + t). Not reproduced from code: another mod suspected, needs their list.
+Reporter's logs (codepaste.sp-mod.com, PrivateBin: decrypted locally, the key is the URL fragment; scratch script pb_decrypt.py, not kept):
+1. EFT's own errors log (2026-12-08 20:02-21:44): no Smoker/Nicotine/food lines; routine noise only (PerfectCulling NREs, bot cover,
+   missing quests). Useless for this.
+2. BepInEx LogOutput.log: Smoker 1.0.1 loads clean (15 pack kinds, bundle, 45 sounds, tool parts), no Smoker warnings/errors. NOT Nicotine.
+   Fika co-op (Fika.Core 2.4.6; teammates vova / Kaczuch smoked the vanilla 'malboro' pack). Their own two weapon-down smokes (pinch, V);
+   the second switched to weapon up at burnt 0.07 ("the use ends in 0.15s (was 266.42s)": handed over normally). 1.0.1 logs nothing about
+   hydration or the snack, so neither shows. Suspects (not checked: none of these mods is on this laptop):
+   jerky: Total Optimization 1.8.0 (perf mods toggle renderers), BodyCamera 1.0.0 (turned itself off just before a smoke, on during it),
+   EFTEffectManager 1.1.1, 7Bpencil MaterialEditor. Hydration: TraumaCore 1.7.6 (the only health overhaul in the list).
+   Ruled out by name: UIFixes RebindFoodMedsPatch (key binds), SAIN SetInHands_Food_Patch (bots).
+   Side finding: armed "cigarette in the lips is drawn but no camera has seen it for 0.5 s ... on screen (0.34, -0.76)" = below the view;
+   they run Fontaine-FOVFix 5.0.1. Not reported by them: leave unless asked.
+   Asked (draft reply): a raid without Total Optimization and BodyCamera; hydration without TraumaCore. Their full mod list is in the log.
+
+## 2026-12-08 (work laptop): WEAPON-DOWN EFFECTS AT THE LIGHT-UP. PUSHED 244a701 TO main (4.1.x), NOT INSTALLED, NEVER IN GAME, NOT RELEASED
+Joel: "apply all buffs / debuffs after the animation starts, the user shouldn't have to smoke the whole thing". Weapon up already gave
+everything at the handoff (the use ends naturally there). Weapon down now does too: Hands/LightEffects.cs, called from
+SmokeEvents.SmokerHandoff when !Armed (GiveAtLight: not cancelled, not a resume, your player). It gives the energy/water still due at
+once (use's points zeroed), plays MedEffect.Residue's uninterrupted part for food (cures, pain relief, stimulator; HealerDoneEvent
+raised by reflection), and RaidTracker.SmokedNow counts it (energy drain + "N left"). Its Residue prefix then runs the real residue as
+interrupted, with the gained counters zeroed (the game's undo of a use cut short takes nothing back). Pack cost unchanged (one, floored at
+the end). A cancel BEFORE the handoff still gives nothing. Pack description now says "after lighting a cigarette" (server change).
+Built with C:/HUH: client + server, tests 317/317, patchcheck bad 0. GAME TEST: weapon down, light, put it out right after the light-up:
+energy/water/pain relief/buffs/energy-drain icon all there, one cigarette gone; smoke one to the end: effects once, not twice; light weapon
+down then toggle weapon up mid-smoke: no second set; weapon up then down (resume): no second set.
+
+## LEAVING OFF HERE (2026-12-08). 1.0.1 RELEASED (v1.0.1 Latest, 2832a66): smoking sounds fixed, CONFIRMED IN GAME by Joel ("works").
+Cause: since cc28347 (raid-start warm-up) every sound played as a 0.00 s clip: AudioClips made in code while the raid loads are
+emptied by a Unity audio reset (AudioSettings.Reset; Sound Engine Backport references it). Found with a diagnostic build
+(.work/sounddiag: route report + End-key A/B/C test; all three silent, clip length 0). Fix in SmokeAudio: samples kept, clips
+made again on OnAudioConfigurationChanged or an empty clip (at most 3 without a reset); a skipped sound logs why, once.
+Installed in H:\SPT4.1.X: client 910ffd66 (.work/soundfix = the fix WITH the End-key test, not the release DLL). Its log
+line was "smoking sounds made again (a clip had come back empty): 45, first 1.82 s": OnAudioConfigurationChanged did NOT
+fire; the empty-clip check in Fresh() is what fixes it. Never remove that check (the reset hook alone is not enough).
+Rollback 1.0.0 client: .work/sounddiag/installed-1.0.0.dll. Open: the Forge page still says 1.0.0 (repo MOD-PAGE says 1.0.1).
+
+## EARLIER: LEAVING OFF HERE (2026-12-07). The cleanup build above is INSTALLED, unrun; before it CLIENT 37 was FULLY CONFIRMED IN GAME: Joel checked the whole list below ("it all looks good"). PUSHED to smoker main. Nothing open.
 Installed in H:\SPT4.1.X\BepInEx\plugins\Smoker: client ec8a9f6a (.work/pass22/client37) + bundle 8a72fd76 (build 22, unchanged) + server
 unchanged. Backups of every earlier client this round: .work/pass22/installed-clientNN (24..36; 36 is the BROKEN one).
 
@@ -135,7 +296,7 @@ What this round (clients 25-37, 2026-12-06) added, all confirmed in game by 37 u
 Install routine this round: Joel says "install"; hard-check EFT AND SPT.Server closed (an install was refused once for the server),
 back up the installed client to .work/pass22/installed-clientNN, copy, compare sha256. Joel asked to batch: build everything he
 reported, then one install.
-OPEN: weapon-down switch feel (ask Joel what is still clunky; a video beats a 4th theory); Overall tab lip placement (unverified close up).
+CLOSED 2026-12-07 (Joel: "it all looks good"): weapon-down switch feel, Overall tab lip placement close up, standing from prone, meds/food while smoking (pack + armed), inspect/inventory keeps the lips cigarette, grip-door hand reach.
 
 ## EARLIER: LEAVING OFF HERE (2026-12-06 ~16:30, home PC). CLIENT 36 INSTALLED on Joel's word (ded45ab2, bundle 8a72fd76), NOT YET RUN. Rollback = .work/pass22/installed-client34 (b658d15f)
 Joel: "i should be able to take items or use them if im smoking while not armed". Why "Use" never reached Proceed: ReadyToApplyItem
@@ -281,7 +442,7 @@ now ALSO the committed unity/Build/smoker.bundle (it was still build 15: a pack 
    first-person clips can't drive the menu body; drags line up. Armed: the item in hands is the weapon, the preview is untouched.
    NOT RUN IN GAME. Debug log line: "Overall tab: the character smokes along (...)".
 2. Perf/cleanup: warm-up logs its longest step's name; per-gesture armed Note behind diagnostics; energy-drain patch no closure per
-   tick; CigaretteBurn.CopyTo also carries _wasDrawing (IL test found it). SmokerCreator (local c113e0e): DLL capability checks
+   tick; CigaretteBurn.CopyTo also carries _wasDrawing (IL test found it). The private authoring tool (its own repo): DLL capability checks
    memoized (2.46 ms + 7.6 MB/validation -> 0.06 ms + 0), image cache LRU 48.
 3. Tests: tests/Smoker.Tests/IlNames.cs reads the client DLL's IL by name (no dependency loading); PreviewTests: preview never calls
    SmokeAudio/health/use/pack/switch code nor writes outside itself; CopyTo carries every field Reset/Update/TapAsh write.
@@ -464,7 +625,7 @@ server 913b552d. Rollback of that: H:/SPTMods/_backups/smoker-installed-before-f
 GAME TEST (Joel): mouth start: the left wrist coming up from below to the mouth; armed cigarette in the mouth: eating / quick-slot med /
 UseLooseLoot item refused with "Toss your cigarette first ..."; flea search "cigs" lists custom packs; the flame pass + energy icon list
 in the sections below (not yet reported on).
-SmokerCreator (private, own repo): vanilla packs' effects window incl. "Save to all four packs", committed locally e08cea2, exe republished.
+The private authoring tool (own repo): vanilla packs' effects window incl. "Save to all four packs", committed locally e08cea2, exe republished.
 
 ## PICK UP HERE (2026-12-05 later, home PC): INSTALLED FLAME + ICON; ITEM BLOCK BUILT; MOUTH WRIST IN PROGRESS
 
@@ -565,7 +726,7 @@ _backups first, compile with -p:DeployToSpt=false and copy, check hashes), then 
 pass's list (end of this section).
 BUILD 13 never finished: .work/pass16/build13.log stops at 18:13 mid light-ups, no bundle; build 14 (frozen2) replaced it. The pack lab
 (.work/pass15/lab, lab2.py) was left running idle since 17:40 that evening: stop it, or reuse it (~12 min to start fresh).
-No clip, bundle, timing, look or setting changed. 263 tests (8 new: PackRefundTests). SmokerCreator untouched (67 tests pass).
+No clip, bundle, timing, look or setting changed. 263 tests (8 new: PackRefundTests). The private authoring tool untouched (67 tests pass).
 FIXED (confirmed from the game's decompiled code, not seen in game):
 - PUT-BACK COST A CIGARETTE: MedEffect.Residue floors the pack's resource even for an interrupted use, so a cancel while the cigarette
   was still in the pack (shown going back in) cost a whole one. PackRefund: SmokePatch records the start, SmokeEvents.LeftPack says when
@@ -671,7 +832,7 @@ Props and the bundle (2026-11-30: nothing of the original Nicotine assets left)
   state plays which clip; HandsClaim, UseClock, SnackSounds, ClipLook + BoneSnapshot, GameModels, and the game patches
   SmokePatch, LighterRule, PackEffects); Smoking (SmokeEvents, ObservedSmoke, CigaretteBurn, grips, pace, puffs, TrueLength,
   Ignition, SmokeProbe: F12 diagnostics); Armed (armed smoking, StanceMod); Props (PropKit/PropLayout, CigaretteArt and
-  CigaretteLook, tools, pack art, thrown cigarette, falling match and ash); Effects (flame, exhale, smoke, ember); Audio
+  CigaretteLook, tools, pack art, thrown cigarette, falling ash); Effects (flame, exhale, smoke, ember); Audio
   (SmokeAudio, Sounds, the WAVs). LighterRule also patches player types from assemblies loaded later (Fika). Unity objects:
   compare with == null, never ?. or ?? (they skip Unity's destroyed check). tools/README.md maps the tools.
 - Server: PackItem (a pack as a smokable food item), PackDescription (its text, pure and tested), SmokerContext (config.json:
@@ -706,6 +867,17 @@ Light-ups, golden, discards
   (2026-12-03); no multiplier or randomness.
 - Cigarette materials: GameFinish clones the matchbox's p0 material (ash and coal stay Standard: they glow); Standard until it has loaded. This
   bundle's Standard has NO _NORMALMAP / _METALLICGLOSSMAP variants. The paper's texture is cropped as it burns (_MainTex_ST, _BumpMap_ST).
+- Winter snow (SnowWetRenderer, a G-buffer screen pass) skips stencil 2 = hands (_StencilType; hands + weapon LOD0 are 2, the matchbox,
+  lighters and packs 1). Every p0 material in the hands goes through HandsStencil (Mark our clones, For = marked copy of an item's shared
+  material). Ash and Ember: surface in p0 too (GameFinish.DressGlowing, Make + Offset 1,1), glow drawn by TipGlow: a CommandBuffer at
+  AfterLighting on CameraManager.Camera (every cigarette copy must go through TipGlow.TrackCopy or it has no ember), Particles/Additive per part from its emission map, _TintColor from the part's
+  MPB _EmissionColor, SOFTPARTICLES_ON off for those draws; the meshes need white vertex colours (ToMesh, BurnTip.Fill), without
+  them the glow is black (first TipGlow build: no ember). The glow is DrawMesh'd 2% larger about the mesh centre; the surface has NO
+  Offset: p0's _Factor/_Units ("Z Offset Forward") pull FORWARD for positive values here (reversed Z), which hid the +1 builds' glow.
+- Cold breath: BreathCloud.Cold (ExhaleFx from Seasons.Controller.Status: Winter/Storm 1.6, AutumnLate/SpringEarly 1.25) scales size,
+  growth, life (+50% per unit) and breath length (+25%). Armed lip puffs every 16-26 s (was 5-9.5; Joel 2026-12-11 "drags too much"). Standard kept with no matchbox. Failed 2026-12-11 (don't retry): forward
+  queue (TAA static); stencil stamp under/after Standard; writing _DisableSnowMask (Hidden/Snowy: t0 depth, t1 _DisableSnowMask,
+  t2 GBuffer0 copy; still snowed); additive second material on the part (soft particles: no ember). Not run in game.
 - Smoke light: max(light probes, ambient) + sun by raycast; readings under 0.02 count as unknown (lit Factory reads 0.002).
 - Faces layout: the game's front is -y; PackLayout.Frame turns the net 180 deg. Single-cigarette items were removed (Joel: packs only); a variant's
   cigaretteItem is ignored with one log line.
@@ -713,10 +885,15 @@ Light-ups, golden, discards
 Known and accepted (contact, .work/pass5/cmp_b.txt): grazes <= 3.8 mm, hands 3.3 mm on one frame (1.27 s, V disposable light-ups), press <= 2.4 mm on
 the thickest glove, thinnest glove's pinch <= 2 mm loose, wrists a little past comfort in some cupped start-ups and flicks.
 
-Matches (deferred, debug only: F12 "Experimental: matches")
-- Ignition.Supported / Counts gate them everywhere; build with --skip-matches (keeps the four match clips' curves; they have the old V grip). Joel's
-  match briefs and choices: docs/briefs/matches-and-golden.md. The matchbox strike crowds the left fingers 11-16 mm (2.62-2.83 s): only a design change fixes it.
-- Their code looks idle in a release; it is not dead.
+Removed 2026-12-07 (Joel): MATCHES, everywhere (client, server lighter list, sounds, part file, clip pipeline, labs); git history has
+them (last with matches: 00e8828). Kept on purpose: the matchbox item bundle still loads as GameFinish's material donor
+(GameModels.FinishDonor; the cigarettes' look), and the server's Upgrade strips both match ids from an old config's lighterIds. The
+Wilston Menthol variant is deleted from old configs too (no profile on Joel's server held one). F12: only Smoke info, Smoking sounds,
+Default smoking mode, Lighter (General; was the hidden Debug "Force ignition tool", value carried over once) and the four keys are shown; every other entry is Browsable=false (SmokerPlugin.Hidden), still in the .cfg,
+listed by BetterBepInEx's "Show hidden". The weapon-up cigarette angle is fixed at 25 (ArmedSmoke.ExtraAngle; no setting).
+GUID (Joel 2026-12-07): com.mybutthasarash.smoker for both the client plugin and the server mod (were com.smoker.client /
+com.smoker.server). Settings: BepInEx/config/com.mybutthasarash.smoker.cfg; the client copies com.smoker.client.cfg into it once
+when the new file doesn't exist yet (SmokerPlugin.OwnSettingsFrom; the old file is left).
 
 Server and variants
 - Data-driven variants: docs/variants.md; SmokerVariants (validation), SmokerDatabase (CreateItemFromClone at Preload+80100). Client: Backend.LoadConfig
@@ -742,7 +919,7 @@ with optics and attachments. Open for Joel: a floor for smokes of 12 s or less.
 
 He tests every build in game and reports with screenshots or by ear; the game is the judge, offline checks prove only timing, continuity and geometry.
 Short plain updates. Build and check offline; install only when he says so (EFT closed, the pair backed up to _backups, hashes checked after). Commit
-and push only when he asks. His private authoring tool is never named or shipped here. Matches stay out of release play.
+and push only when he asks. His private authoring tool is never named or shipped here.
 Solver notes: tool_point returns CAMERA-frame points; hands_overlap caps at max_d; wrist_bend catches folded hands the flex/dev/twist split misses.
 Blender: H:/Tools/blender-4.5/blender-4.5.10-windows-x64/blender.exe. The old 80% memory rule (H:/SPTMods/_runcap/run.py) is suspended.
 Run author.py in the background and watch it (it exits 3 with stacks after --stall-minutes of silence; use 20 beside EFT). `--check --dump FILE.npz` or
@@ -757,7 +934,7 @@ a full build's --dump: compare two dumps to prove a refactor changed nothing.
   geometry from `ToolArt.cs`, and the OBJs previews draw), then
   `python -I tools/clips/author.py --spt H:/SPT4.1.X --art ART [--check] [--preview DIR]` rebuilds the bundle from
   `unity/Source/smoker.base.bundle`. Poses and timing live in `tools/clips/style_classic.py` (cigarette, lighter,
-  smoking styles, discards) and `style_tools.py` (Zibbo, SurvL, matches, hunting matches); the bundle is
+  smoking styles, discards) and `style_tools.py` (Zibbo, SurvL); the bundle is
   only ever written by this script (bundle_clean.py then keeps only clips, shaders and the three carrier materials). Its `tools:` line reports any key past a comfortable wrist (`extreme keys`). Read its output: wrist ranges, motion, the `between keys` line (every curve
   evaluated as the game does between keys; it refuses to write if any rotation passes |q| < 0.9), the `shield`
   and `cup for` fits, and the `continuity` lines (every clip boundary the game or SmokeEvents crosses; keep the worst at a
@@ -766,8 +943,8 @@ a full build's --dump: compare two dumps to prove a refactor changed nothing.
 - Art: `dotnet run -c Release --project tools/art -- OUT` then `python -I tools/art/view.py OUT` renders
   `CigaretteArt.cs` (textures, meshes) with Unity's winding rule, so a mis-wound face shows as a hole.
 - Ignition tools from the game's own models: after the art step, `python -I tools/art/gameart.py --spt C:/HUH --art ART
-  --bin src/Smoker.Client/Generated/toolparts.bin` cuts the Zibbo (lid, wheel), SurvL (flip cap, bail), matchbox
-  (tray) and hunting card (one match) into parts with the game's UVs, merges their geometry into `tools.json` (the
+  --bin src/Smoker.Client/Generated/toolparts.bin` cuts the Zibbo (lid, wheel) and SurvL (flip cap, bail, lever)
+  into parts with the game's UVs, merges their geometry into `tools.json` (the
   clips need it) and writes the part file the client embeds. The game's meshes aren't CPU-readable at runtime, so the
   geometry ships in the DLL; materials never do (`GameModels.PreloadTools` takes the item prefabs' own). The
   part file is game geometry: gitignored, build it locally. Without it the tools fall back to the procedural models.
@@ -775,14 +952,10 @@ a full build's --dump: compare two dumps to prove a refactor changed nothing.
   and varies by up to ~4.5 mm between tops (`handsurvey.py` measured all 76 hands meshes). Fit against
   `handset.FIT` (the thickest: no top may clip), check `handset.THIN` for the gap it leaves.
 - Checks: `author.py ... --check --contact [--only CLIP]` measures clipping every frame (tool in hand, hand in tool,
-  hands, cigarette, match) on several hands meshes; `--closeups DIR` writes contact sheets (penetration in red) and
+  hands, cigarette) on several hands meshes; `--closeups DIR` writes contact sheets (penetration in red) and
   GIFs. `tools/clips/flamesheet.py DIR` renders the flames (`flame.py` mirrors `FlameFx.cs`: change both together).
 - Build without installing: add `-p:DeployToSpt=false` (the default build copies into the SPT plugins folder).
 
-- Matches are on the back burner (Joel, 2026-11-27): build with `--skip-matches` (keeps the four match light-up clips'
-  curves from the current bundle instead of re-solving them: the slowest, hang-prone part). Those kept clips still have
-  the pre-2026-11-27 V grip (cigarette ~1.5 cm off in the fingers with "Experimental: matches" on); rebuild them only when
-  matches come back.
 - Stall watchdog: author.py exits with code 3 and every thread's stack if it prints nothing for `--stall-minutes`
   (default 8; tools/clips/stall.py), after an audit run hung silently 35 min in the classic-match light-up (2026-11-27).
   Check long runs' logs while they run; build only the clips a check needs (`--check --only ...`).
@@ -795,7 +968,8 @@ discard start (with its reason and the time left), cancel, release velocity, and
   src/Smoker.Client/Audio` copies the picked ones. Sources are the freesound previews named in CREDITS.md (<id>.mp3).
 - Checks after a build: `tools/clips/frame_check.py` (every frame, three gloves, straight from a bundle, ~10 min at 12 jobs), `light_audit.py`,
   `author.py --audit / --views / --framing / --light-audit`. tool_checks knows only the Zibbo and SurvL.
-- Release zip: `tools/release/pack.py` (runtime files only; refuses documents, dev exports and stray files).
+- Release zip: build with `-p:DeployToSpt=false`, then `tools/release/pack.py --out ZIP` (runtime files only; refuses documents, dev
+  exports, stray files, and a client DLL without the embedded game tool parts).
 
 ## The game's controller (item_food_snacker_beef, hands layer)
 
@@ -818,10 +992,10 @@ ABORT 0/1 when `Active` drops early. Every real segment stays below 90% of the s
   the screen" (24 flips on the right palm/IK marker/carrier in the smoking clip). `build.hemispheres` keeps every
   curve on one sign, frame 0 agreeing with the smoking clip's frame 0; the key-only checks could not see it.
 - Brands come from the pack template, the ignition tool from the first `Packs.LighterIds` entry carried
-  (`Ignition.cs`); both are derived, so Fika clients agree. Tool clips (`smoker_start_zibbo/_surv/_match/_hunt`)
+  (`Ignition.cs`); both are derived, so Fika clients agree. Tool clips (`smoker_start_zibbo/_surv`)
   carry a `SmokerTimeline` event (`timeline.py` writes it, `ToolTimeline.cs` reads it from the clip) that poses
-  the tool's parts (lid, cap, tray) and the match (on the right IK marker at the timeline's grip). Moving parts are
-  procedural meshes (`ToolArt.cs`): the game's lighter and matchbox models are single static meshes.
+  the tool's parts (lid, cap, lever). The game's lighter models are single static meshes: their moving parts are cut
+  offline (gameart.py) or built in code (`ToolArt.cs`).
 - The snack's own clips bind arms with Euler curves composed X, then Y, then Z (q = qz*qy*qx, verified palm on
   marker to 0.01 cm); Unity's documented ZXY order is off by 58 cm. Their collarbones equal Smoker's (rest).
 - The segment table in the `SmokerSegment` event is `name:kind:start:end` (d drag, i busy idle, q quiet

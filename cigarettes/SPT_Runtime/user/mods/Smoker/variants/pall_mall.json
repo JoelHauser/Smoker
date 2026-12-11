@@ -1,0 +1,79 @@
+{
+  "id": "pall_mall",
+  "itemId": "6b1752f9eb77c0e85054eb5d",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Pall Mall",
+  "shortName": "Pall Mall",
+  "description": "Pall Mall Blue is a smooth, lighter-strength filter cigarette produced by British American Tobacco for international markets as a milder alternative to the full-flavor Pall Mall Red.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "pall_mall.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "pall_mall.paper.png",
+    "filterTexture": "pall_mall.filter.png",
+    "filterEndTexture": "pall_mall.filter_end.png",
+    "bandColor": "#41465D",
+    "tobaccoTexture": "pall_mall.tobacco.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 1,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.5,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 7984,
+    "fleaPrice": 8912,
+    "backgroundColor": "blue"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "6359a8ad6dc74680aeb01c8dfd18c1d0",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-08T01:20:56Z",
+    "mode": "release",
+    "rarity": "Common",
+    "files": [
+      "pall_mall.filter.png",
+      "pall_mall.filter_end.png",
+      "pall_mall.pack.png",
+      "pall_mall.paper.png",
+      "pall_mall.tobacco.png"
+    ]
+  }
+}

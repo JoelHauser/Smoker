@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using Comfort.Common;
-using EFT;
 using UnityEngine;
 
 namespace Smoker.Client
@@ -396,13 +394,11 @@ namespace Smoker.Client
             }
 
             var ash = AshLength * AshUnits;
-            var ashStart = end + FrontZ;
             // the burn line tilts with the uneven burn (char, coal and the ash's base together); the ash bends at its
             // base toward the ground on top of that
             var canoe = Quaternion.AngleAxis(_everLit ? _canoe : 0f, _canoeAxis);
             // the ash bends along its length, its foot staying on the coal: the meshes carry that (the char's, the coal's and the
             // ash's are all in the paper end's frame)
-            var basePoint = new Vector3 { x = 0f, y = 0f, z = ashStart };
             var bend = ash * UMath.Sin(_droop * Mathf.Deg2Rad);
             if (_everLit)
             {

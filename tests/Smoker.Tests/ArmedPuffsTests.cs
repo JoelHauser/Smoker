@@ -36,7 +36,7 @@ namespace Smoker.Tests
             var rng = new System.Random(1);
             var p = new ArmedPuffs(0f, () => (float)rng.NextDouble());
             var (draws, breaths) = Run(p, 0f, 60f, _ => true);
-            Assert.InRange(draws, 5, 9);
+            Assert.InRange(draws, 2, 4);                     // a draw every 16-26 s after the exhale (was 5-9 a minute)
             Assert.InRange(draws - breaths, 0, 1);           // one breath per draw
         }
 

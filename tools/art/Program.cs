@@ -112,15 +112,6 @@ internal static class Program
         Tex("brushed", CigaretteArt.Brushed());
         Tex("chimney", CigaretteArt.Chimney());
         Tex("case", CigaretteArt.Case());
-        Tex("match_label", CigaretteArt.MatchLabel());
-        Tex("striker", CigaretteArt.Striker());
-        Tex("cardboard", CigaretteArt.Cardboard());
-        Tex("tray_matches", CigaretteArt.TrayMatches());
-        Tex("wood", CigaretteArt.Wood());
-        Tex("match_head", CigaretteArt.MatchHead());
-        Tex("char", CigaretteArt.Char());
-        Tex("hunt_coat", CigaretteArt.HuntCoat());
-        Tex("card", CigaretteArt.Card());
         Obj("zibbo_case", CigaretteArt.ZibboCase());
         Obj("zibbo_chimney", CigaretteArt.ZibboChimney());
         Obj("zibbo_lid", CigaretteArt.ZibboLid());
@@ -128,12 +119,6 @@ internal static class Program
         Obj("surv_body", CigaretteArt.SurvBody());
         Obj("surv_cap", CigaretteArt.SurvCap());
         Obj("surv_wheel", CigaretteArt.Wheel(ToolGeometry.SurvWheelRadius, 0.0045f));
-        Obj("box_sleeve", CigaretteArt.MatchboxSleeve());
-        Obj("box_tray", CigaretteArt.MatchboxTray());
-        Obj("match", CigaretteArt.Match());
-        Obj("hunt_match", CigaretteArt.HuntMatch());
-        Obj("hunt_card", CigaretteArt.HuntCard());
-        Obj("card_striker", CigaretteArt.CardStriker());
 
         // the shared geometry, for tools/clips (grips, flame points, part pivots)
         var inv2 = CultureInfo.InvariantCulture;

@@ -520,8 +520,6 @@ def join_time(frame, step=1.0 / 30.0):
 
 def shift_timeline(tl, at, by):
     out = Timeline()
-    out.grip, out.grip2 = tl.grip, tl.grip2
-    out.drop = None if tl.drop is None else (tl.drop + by if tl.drop > at else tl.drop)
     for (part, ch), ks in tl.channels.items():
         out.channels[(part, ch)] = [(t + by if t > at else t, v) for t, v in ks]
     return out

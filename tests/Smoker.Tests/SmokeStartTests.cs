@@ -64,8 +64,14 @@ namespace Smoker.Tests
         public void FaceItems()
         {
             Assert.False(MouthRules.Covers(Face("572b7f1624597762ae139822")));     // balaclava with a mouth hole
-            Assert.True(MouthRules.Covers(Face("67a9e9f09de6826a650ee074")));      // the same name, without one
+            Assert.False(MouthRules.Covers(Face("67a9e9f09de6826a650ee074")));     // balaclava without one: cloth
             Assert.True(MouthRules.Covers(Face("572b7fa524597762b747ce82")));      // half-mask
+            Assert.True(MouthRules.Covers(Face("5b4326435acfc433000ed01d")));      // neoprene mask
+            Assert.False(MouthRules.Covers(Face("5ab8f85d86f7745cd93a1cf5")));     // shemagh
+            Assert.True(MouthRules.Covers(Face("5b432b2f5acfc4771e1c6622")));      // Shattered armored mask
+            Assert.True(MouthRules.Covers(Face("5b432c305acfc40019478128")));      // GP-5 gas mask
+            Assert.True(MouthRules.Covers(Face("5bd071d786f7747e707b93a3")));      // Jason mask
+            Assert.True(MouthRules.Covers(Face("62a61bbf8ec41a51b34758d2")));      // Big Pipe's pipe: in the mouth
             Assert.False(MouthRules.Covers(Face("5bd073a586f7747e6f135799")));     // mustache
             Assert.True(MouthRules.Covers(Face("modded")));                        // unknown: covered
             // a welding mask: a shield with no hinge, the jaw protected

@@ -10,7 +10,7 @@ public sealed class SmokerConfig
     public bool Enabled { get; set; } = true;
     public PackConfig Packs { get; set; } = new();
 
-    /// <summary>Every kind of cigarette pack (SmokerVariants.cs). Adding a brand = adding an entry here; see docs/variants.md.</summary>
+    /// <summary>Every kind of cigarette pack (SmokerVariants.cs). Adding a brand = adding an entry here (the fields: SmokerVariants.cs).</summary>
     public List<VariantConfig> Variants { get; set; } = Smoker.Server.Variants.Defaults();
 }
 
@@ -33,15 +33,12 @@ public sealed class PackConfig
     public bool RequireLighter { get; set; } = false;
 
     // Lighters that count as "something to light it with". The order is also the client's preference when several are
-    // carried (the first one carried is the one used and shown). The two match ids stay listed for the client's F12
-    // "Experimental: matches" setting; with it off (the default) the client skips them.
+    // carried (the first one carried is the one used and shown).
     public List<string> LighterIds { get; set; } =
     [
         "56742c284bdc2d98058b456d",     // Crickent lighter
         "56742c2e4bdc2d95058b456d",     // Zibbo lighter
         "5e2af37686f774755a234b65",     // SurvL Survivor Lighter
-        "5e2af2bc86f7746d3f3c33fc",     // Hunting matches
-        "57347b8b24597737dd42e192",     // Classic matches
         "5939a00786f7742fe8132936",     // Golden Zibbo lighter
     ];
 

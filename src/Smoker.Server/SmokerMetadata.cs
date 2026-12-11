@@ -6,11 +6,11 @@ namespace Smoker.Server;
 
 public record SmokerMetadata : IModMetadata
 {
-    public string ModGuid { get; init; } = "com.smoker.server";
+    public string ModGuid { get; init; } = "com.mybutthasarash.smoker";
     public string Name { get; init; } = "Smoker";
     public string Author { get; init; } = "JoelHauser";
     public List<string>? Contributors { get; init; }
-    public Version Version { get; init; } = new("0.3.0");
+    public Version Version { get; init; } = new("2.0.0");
     public Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string>? Incompatibilities { get; init; }

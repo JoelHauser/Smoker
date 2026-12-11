@@ -2,7 +2,7 @@
 apply_picks.py MASTERED OUT [PACK_MASTERED [CRUSH_MASTERED]]; without a pack / crush folder those sounds are left as they are"""
 import os, shutil, sys
 PICKS = {"lidopen": "ABCEF", "lidclose": "ACE", "zwheel": "ACDF", "wheel": "CD", "ignite": "BE", "zignite": "ignite:BE", "capopen": "D", "capclose": "D",
-         "handle": "ABD", "draw": "CF", "exhale": "EF", "catch": "ABCD", "release": "AB", "matchstrike": "AB", "matchbox": "AC"}
+         "handle": "ABD", "draw": "CF", "exhale": "EF", "catch": "ABCD", "release": "AB"}
 # the cigarette pack (2026-12-01, master.py ... packtap,packopen,packclose)
 PACK_PICKS = {"packtap": "BCEFK", "packopen": "I", "packclose": "CH"}
 # the empty pack crumpled (2026-12-03, master.py ... packcrush)

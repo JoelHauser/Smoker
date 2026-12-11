@@ -208,24 +208,49 @@ namespace Smoker.Client
         private Player _player;
         private float _at;
 
+        private static DoorReach _current;
+
+        /// <summary>One timer: a second grip set before the first let down extends it (two timers let the first drop the weight
+        /// while the second door's reach was still on).</summary>
         internal static void LetDownAfter(Player player, float seconds)
         {
-            var go = new UnityEngine.GameObject("SmokerDoorReach");
-            var r = go.AddComponent<DoorReach>();
-            r._player = player;
-            r._at = UnityEngine.Time.time + seconds;
+            if (_current == null || !ReferenceEquals(_current._player, player))
+            {
+                if (_current != null)
+                {
+                    _current.LetDown();
+                }
+
+                _current = new UnityEngine.GameObject("SmokerDoorReach").AddComponent<DoorReach>();
+                _current._player = player;
+            }
+
+            _current._at = UnityEngine.Time.time + seconds;
+        }
+
+        private void LetDown()
+        {
+            if (_player != null)
+            {
+                _player.ThirdIkWeight.Target = 0f;
+            }
+
+            Destroy(gameObject);
         }
 
         private void Update()
         {
             if (_player == null || UnityEngine.Time.time >= _at)
             {
-                if (_player != null)
-                {
-                    _player.ThirdIkWeight.Target = 0f;
-                }
+                LetDown();
+            }
+        }
 
-                Destroy(gameObject);
+        private void OnDestroy()
+        {
+            if (ReferenceEquals(_current, this))
+            {
+                _current = null;
             }
         }
     }

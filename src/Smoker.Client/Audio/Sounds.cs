@@ -6,7 +6,7 @@ namespace Smoker.Client
 {
     internal enum SmokeSound
     {
-        Wheel, MetalWheel, Ignite, MetalIgnite, Release, Handle, LidOpen, LidClose, CapOpen, CapClose, Draw, Exhale, Catch, MatchStrike, Matchbox, PackTap, PackOpen, PackClose, PackCrush,
+        Wheel, MetalWheel, Ignite, MetalIgnite, Release, Handle, LidOpen, LidClose, CapOpen, CapClose, Draw, Exhale, Catch, PackTap, PackOpen, PackClose, PackCrush,
     }
 
     /// <summary>What each sound is (file, level, reach). Plain C#, for tests.</summary>
@@ -29,7 +29,6 @@ namespace Smoker.Client
                 case SmokeSound.LidClose: return (gain, 0.02f, 12f);
                 case SmokeSound.CapOpen:
                 case SmokeSound.CapClose: return (gain, 0.02f, 10f);
-                case SmokeSound.MatchStrike: return (gain, 0.03f, 10f);
                 case SmokeSound.PackTap: return (gain, 0.04f, 6f);
                 case SmokeSound.PackOpen:
                 case SmokeSound.PackClose: return (gain, 0.03f, 5f);

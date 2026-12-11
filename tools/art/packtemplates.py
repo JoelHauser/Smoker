@@ -1,4 +1,4 @@
-"""Authoring templates for custom cigarette packs and cigarettes (docs/custom-cigarettes.md explains them).
+"""Authoring templates for custom cigarette packs and cigarettes.
 
     dotnet run -c Release --project tools/art -- ART
     python -I tools/art/packtemplates.py --art ART --out docs/templates [--spt H:/SPT4.1.X]

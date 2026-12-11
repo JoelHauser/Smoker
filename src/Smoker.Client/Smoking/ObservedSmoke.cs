@@ -6,9 +6,8 @@ namespace Smoker.Client
 {
     /// <summary>Another player smoking, seen in third person. Their hands keep the game's own third-person eating animation;
     /// on it: their brand's cigarette in the right hand, and for the light-up the ignition tool their own client picked from
-    /// the same inventory in the left (the Zibbo's lid open and the SurvL's cap off while lit; for matches the box, with a
-    /// match struck in the right hand and dropped once the cigarette catches). Then the coal glows and a breath of smoke
-    /// follows each drag.
+    /// the same inventory in the left (the Zibbo's lid open and the SurvL's cap off while lit). Then the coal glows and a
+    /// breath of smoke follows each drag.
     ///
     /// The light-up runs on a fixed timeline from the moment the hands are theirs (the eating animation has no events to
     /// hang it on): see the constants. The exhales follow the hands layer's use states.</summary>
@@ -21,7 +20,6 @@ namespace Smoker.Client
         private const float FlameFrom = StrikeAt - 0.06f;
         private const float FlameUntil = StrikeAt + 0.6f;
         private const float ToolPutAwayAt = 1.25f;
-        private const float MatchDroppedAt = FlameUntil + 0.25f;
 
         // the exhales: near the end of each drag state (normalized time)
         private int HandsLayer => HandsLayers.Of(_animator);
@@ -39,31 +37,27 @@ namespace Smoker.Client
         public Tool Tool;
         public Transform ToolProp;
         public ToolLook.Rig ToolRig;
-        public Transform Match;
         public Material ParticleTemplate;
 
         private Animator _animator;
-        private Transform _toolFlame, _matchFlame;
-        private FlameFx _toolFx, _matchFx;
+        private Transform _toolFlame;
+        private FlameFx _toolFx;
         private float _startedAt;
         private readonly HandsClaim _claim = new HandsClaim();
-        private bool _struck, _matchDropped, _exhaled;
+        private bool _struck, _exhaled;
         private int _state;
-
-        private bool Matches => Ignition.IsMatch(Tool);
 
         public void BeginSmoke()
         {
             _animator = GetComponent<Animator>();
             _startedAt = -1f;
             _claim.Reset();
-            _struck = _matchDropped = _exhaled = false;
+            _struck = _exhaled = false;
             _state = 0;
             // (a pooled prefab is reused for whoever smokes next: their own bones, and the diagnostics' clock from this smoke)
             _shoulderBones = null;
             _shoulderLogAt = -1f;
             _toolFlame = ToolProp != null ? ToolProp.Find(PropLayout.Flame) : null;
-            _matchFlame = Match != null ? Match.Find(PropLayout.Flame) : null;
             if (Ember != null)
             {
                 Ember.SetActive(false);
@@ -71,31 +65,22 @@ namespace Smoker.Client
 
             try
             {
-                _toolFx = _toolFlame != null && !Matches ? FlameFx.Attach(ToolProp, _toolFlame, ParticleTemplate, ToolRig?.Wheel) : null;
+                _toolFx = _toolFlame != null ? FlameFx.Attach(ToolProp, _toolFlame, ParticleTemplate, ToolRig?.Wheel) : null;
                 if (_toolFx != null)
                 {
                     _toolFx.Kind = ToolRig != null ? ToolRig.Flame : FlameKind.Gas;
                     _toolFx.HeightScale = 1f;
                 }
-
-                _matchFx = _matchFlame != null ? FlameFx.Attach(Match, _matchFlame, ParticleTemplate, null) : null;
-                if (_matchFx != null)
-                {
-                    _matchFx.Kind = MatchFlame;
-                    _matchFx.LightScale = 0.8f;
-                }
             }
             catch (System.Exception ex)
             {
-                _toolFx = _matchFx = null;
+                _toolFx = null;
                 SmokerPlugin.Logger.LogWarning($"Smoker: another player's lighter flame stays plain: {ex.Message}");
             }
 
             ShowTool(false, false);
             enabled = true;
         }
-
-        private FlameKind MatchFlame => Tool == Tool.HuntingMatches ? FlameKind.Storm : FlameKind.Match;
 
         /// <summary>Whether this is still their smoke (HandsClaim; a death shows as their hands moving on).</summary>
         private bool Smoking() => _claim.Holds(Prefab, Owner, Controller, endOnDeath: false);
@@ -158,31 +143,15 @@ namespace Smoker.Client
                 }
 
                 var from = Cigarette != null ? Cigarette : transform;
-                if (Matches)
-                {
-                    SmokeAudio.Play(SmokeSound.MatchStrike, from, false);
-                }
-                else
-                {
-                    var plain = Tool == Tool.Disposable;
-                    SmokeAudio.Play(plain ? SmokeSound.Wheel : SmokeSound.MetalWheel, from, false);
-                    SmokeAudio.Play(plain ? SmokeSound.Ignite : SmokeSound.MetalIgnite, from, false);
-                }
-            }
-
-            if (Match != null && Matches && !_matchDropped && since >= MatchDroppedAt)
-            {
-                _matchDropped = true;
-                if (Match.gameObject.activeInHierarchy)
-                {
-                    FallingMatch.Drop(Match, UMath.Vector3Zero, Tool == Tool.HuntingMatches, 5f, MatchFlame);
-                }
+                var plain = Tool == Tool.Disposable;
+                SmokeAudio.Play(plain ? SmokeSound.Wheel : SmokeSound.MetalWheel, from, false);
+                SmokeAudio.Play(plain ? SmokeSound.Ignite : SmokeSound.MetalIgnite, from, false);
             }
 
             ShowTool(since < ToolPutAwayAt, since >= FlameFrom && since < FlameUntil);
         }
 
-        /// <summary>The tool (and match) shown or not, and burning or not; the lid open / cap off while lit.</summary>
+        /// <summary>The tool shown or not, and burning or not; the lid open / cap off while lit.</summary>
         private void ShowTool(bool shown, bool flame)
         {
             if (ToolProp != null && ToolProp.gameObject.activeSelf != shown)
@@ -192,25 +161,10 @@ namespace Smoker.Client
 
             if (_toolFlame != null)
             {
-                _toolFlame.gameObject.SetActive(shown && flame && !Matches);
+                _toolFlame.gameObject.SetActive(shown && flame);
             }
 
             ToolRig?.Lit(shown && flame);
-            if (Match == null)
-            {
-                return;
-            }
-
-            var match = Matches && shown && !_matchDropped;
-            if (Match.gameObject.activeSelf != match)
-            {
-                Match.gameObject.SetActive(match);
-            }
-
-            if (_matchFlame != null)
-            {
-                _matchFlame.gameObject.SetActive(match && flame);
-            }
         }
 
         private void ExhaleAfterDrags()
@@ -247,7 +201,6 @@ namespace Smoker.Client
         private void UprightFlames()
         {
             Upright(ToolProp, _toolFlame, _toolFx);
-            Upright(Match, _matchFlame, _matchFx);
         }
 
         private static void Upright(Transform holder, Transform flame, FlameFx fx)
