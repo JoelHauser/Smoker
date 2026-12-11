@@ -40,10 +40,24 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## LEAVING OFF HERE (2026-12-11, late): DOORS / INVENTORY NO LONGER DROP AN ARMED CIGARETTE. CONFIRMED IN GAME BY JOEL ("all looks good"), INSTALLED (4.1.X + FIKA), UNCOMMITTED
+Player report: "I'll take one out and notice after a minute that it's gone ... caught it dropping to the floor when I opened a door".
+Cause (decompiled 0.16.9): a door with an idle weapon goes MovementState.ExecuteDoorInteraction -> MovementContext.SetInteractInHands ->
+AnimatedInteractions.SetInteraction, so IsInteractionPlaying -> NeedsHandNow -> Drop() whenever the cigarette was in the hand (drag,
+look, ash). Grip doors (LeftHandInteractionTarget) the same. The inventory: the 2026-12-06 "inventory puts it back" fix only covered
+an inspect (LookWatch); opening the inventory doesn't call LookTrigger, so the weapon going not-idle still dropped it. Pickups, backpack
+drop, bipod, helmet toggle (HelmetRailGear) share SetInteractInHands. Fix: HandsWatch (ArmedSmoke.cs) marks SetInteractInHands /
+SetIKInteraction (not the stance's marker) for 1.2 s, plus IsInventoryOpened; NeedsHandNow then puts it back (Rescue) instead of
+dropping; and if the game's animation already took the hand (IK weight < 0.95) it goes BackToLips() instead of falling. Reload,
+weapon switch, death, covered mouth, a toss under way still drop. Client 14e94d22 (patchcheck ok 29 bad 0 against both installs, tests 317/317)
+INSTALLED on Joel's word in H:/SPT4.1.X (client only; rollback .work/install-2026-12-11-doors/) and in H:/SPT4.1.X FIKA (first Smoker
+there: the 1.0.4 zip, server a49e8cdd, bundle 8a72fd76, 11 variants, then client 14e94d22; to undo, remove both Smoker folders). Unrun.
+Game check: mid-drag/look, open a door (push, pull, grip door), open the inventory, pick something up: cigarette back in the lips.
+
 ## LEAVING OFF HERE (2026-12-11 night): 1.0.4 RELEASED (v1.0.4 Latest, d0db49e) + SPT 5.0 PORT 2.0.0 (spt-5.0 dcaa89e) INSTALLED IN H:/SPT5.X
 1.0.4 = ember fix (armed copy tracked) + winter (snow off held pack/paper/lighters, cold breath, fewer armed puffs). Zip from pack.py
 (67 files) in .work/release/Smoker-1.0.4.zip, notes .work/release/notes-1.0.4.md: client 364cfa9e, server a49e8cdd, bundle 8a72fd76.
-H:/SPT4.1.X still runs dd5fa466 (same code as 1.0.4, logs 1.0.3). Forge page not updated (Joel's job). The 5.0 merge, its IL2CPP
+H:/SPT4.1.X: 1.0.4 installed from the release zip 2026-12-11 (rollback .work/install-1.0.4), unrun. Forge page not updated (Joel's job). The 5.0 merge, its IL2CPP
 changes and what to check first are in the spt-5.0 worktree's CLAUDE.md (H:/SPTMods/_spt5/Smoker).
 
 ## LEAVING OFF HERE (2026-12-11 evening, home PC): EMBER FIXED, CONFIRMED IN GAME BY JOEL ("it looks like its working now!"). UNCOMMITTED
