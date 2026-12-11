@@ -42,7 +42,7 @@ namespace Smoker.Client
 
         /// <summary>The GUID before 2026-12-07; its settings file is carried over once (OwnSettingsFrom).</summary>
         private const string OldGuid = "com.smoker.client";
-        public const string Version = "1.0.3";
+        public const string Version = "1.0.4";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> ShowSmokeInfo;
