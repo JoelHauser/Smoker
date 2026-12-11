@@ -23,9 +23,13 @@ namespace Smoker.Client
             (Tool.Zibbo, "assets/content/items/barter/lighters/item_zibbo.bundle"),
             (Tool.GoldZibbo, "assets/content/items/barter/lighters/item_zibbo_gold.bundle"),
             (Tool.SurvL, "assets/content/items/barter/item_barter_flammable_survlighter/item_barter_flammable_survlighter.bundle"),
-            (Tool.Matches, "assets/content/items/barter/matches/item_matches.bundle"),
-            (Tool.HuntingMatches, "assets/content/items/barter/item_barter_flammable_huntermatches/item_barter_flammable_huntermatches.bundle"),
         };
+
+        // The game's classic matchbox: not a tool here, only the material the cigarettes' finish is cloned from (GameFinish).
+        private const string FinishDonorBundle = "assets/content/items/barter/matches/item_matches.bundle";
+
+        /// <summary>The matchbox's LOD0 materials once loaded (GameFinish.Donor reads [0]); dropped when the raid's bundles unload.</summary>
+        internal static Material[] FinishDonor;
 
         private static Mesh _crickentMesh;
         private static Material[] _crickentMaterials;
@@ -80,8 +84,14 @@ namespace Smoker.Client
                 ToolLook.GameMaterials.Remove(dead);
             }
 
+            if (FinishDonor != null && (FinishDonor.Length == 0 || FinishDonor[0] == null))
+            {
+                FinishDonor = null;
+            }
+
             var wanted = ToolBundles.Where(b => !ToolLook.GameMaterials.ContainsKey(b.Tool)).ToList();
-            if (_toolsLoading || !GameParts.Available || wanted.Count == 0 || !Singleton<ObjectsFactory>.Instantiated)
+            var donor = FinishDonor == null;
+            if (_toolsLoading || !GameParts.Available || (wanted.Count == 0 && !donor) || !Singleton<ObjectsFactory>.Instantiated)
             {
                 return;
             }
@@ -89,8 +99,18 @@ namespace Smoker.Client
             _toolsLoading = true;
             try
             {
-                await Load(wanted.Select(b => b.Bundle));
+                await Load(wanted.Select(b => b.Bundle).Concat(donor ? new[] { FinishDonorBundle } : Array.Empty<string>()));
                 var found = new List<string>();
+                if (donor)
+                {
+                    var box = Renderer(Singleton<IEasyAssets>.Instance.GetAsset<GameObject>(FinishDonorBundle));
+                    if (box != null && box.sharedMaterials.Length > 0 && box.sharedMaterials[0] != null)
+                    {
+                        FinishDonor = box.sharedMaterials;
+                        found.Add($"the cigarettes' finish ({box.sharedMaterials[0].shader.name})");
+                    }
+                }
+
                 foreach (var (tool, bundle) in wanted)
                 {
                     var renderer = Renderer(Singleton<IEasyAssets>.Instance.GetAsset<GameObject>(bundle));
@@ -207,7 +227,7 @@ namespace Smoker.Client
             if (filter.sharedMesh != _crickentMesh)
             {
                 filter.sharedMesh = _crickentMesh;
-                model.GetComponent<MeshRenderer>().sharedMaterials = _crickentMaterials;
+                model.GetComponent<MeshRenderer>().sharedMaterials = HandsStencil.For(_crickentMaterials);
             }
         }
     }

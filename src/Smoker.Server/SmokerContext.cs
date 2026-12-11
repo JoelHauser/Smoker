@@ -81,11 +81,15 @@ public sealed class SmokerContext
     }
 
     /// <summary>A brand that was a default and was taken out (id, item id). Configs written while it was a default still
-    /// list it: it is retired there, not deleted, so a stash that holds its packs still loads (an item the server doesn't
-    /// know breaks the profile). Retired, it no longer spawns or sells.</summary>
+    /// list it: the entry is deleted there (Joel 2026-12-07: the Wilston Menthol is gone from the mod; no profile on his server
+    /// held one, and none was ever released). A variant of the player's own is never touched.</summary>
     private static readonly (string Id, string ItemId)[] RemovedDefaults = [("wilston_menthol", "6b08abfe0e966668cdd164a1")];
 
-    /// <summary>A config from an older version, completed: brands that stopped being defaults are retired. (Its old
+    /// <summary>Classic and hunting matches: in the lighter list until 2026-12-07, when matches left the mod (Joel). Taken out of
+    /// an older config's list, so carrying only matches is carrying nothing to light with, as it was.</summary>
+    internal static readonly string[] RemovedLighters = ["57347b8b24597737dd42e192", "5e2af2bc86f7746d3f3c33fc"];
+
+    /// <summary>A config from an older version, completed: brands that stopped being defaults are deleted. (Its old
     /// effectProfiles and buffSets, from the buzz, are ignored when read and left out when the file is rewritten.) What it
     /// did, for the log.</summary>
     public static List<string> Upgrade(SmokerConfig config)
@@ -97,13 +101,17 @@ public sealed class SmokerContext
             notes.Add("packs.itemSound: the old default (food) is gone; packs keep their own sound when moved.");
         }
 
-        foreach (var v in config.Variants ?? [])
+        var matches = config.Packs?.LighterIds?.RemoveAll(id => RemovedLighters.Contains(id, StringComparer.OrdinalIgnoreCase)) ?? 0;
+        if (matches > 0)
         {
-            if (v != null && !v.Retired && RemovedDefaults.Any(r => r.Id == v.Id && string.Equals(r.ItemId, v.ItemId, StringComparison.OrdinalIgnoreCase)))
-            {
-                v.Retired = true;
-                notes.Add($"Variant '{v.Id}' is no longer part of the mod: retired (packs already in stashes keep working; no new ones spawn or sell).");
-            }
+            notes.Add("packs.lighterIds: matches are no longer part of the mod and were taken out of the list.");
+        }
+
+        var removed = config.Variants?.RemoveAll(v => v != null &&
+            RemovedDefaults.Any(r => r.Id == v.Id && string.Equals(r.ItemId, v.ItemId, StringComparison.OrdinalIgnoreCase))) ?? 0;
+        if (removed > 0)
+        {
+            notes.Add($"{removed} variant(s) no longer part of the mod removed: {string.Join(", ", RemovedDefaults.Select(r => r.Id))}.");
         }
 
         return notes;

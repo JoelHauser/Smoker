@@ -1,6 +1,6 @@
 """Packs a Smoker release zip from the built files, optionally with finished cigarette variants from export folders.
 
-    python -I tools/release/pack.py --out Smoker-0.3.0-SPT5.0.zip [--variants EXPORT_DIR ...]
+    python -I tools/release/pack.py --out Smoker-2.0.0-SPT5.0.zip [--variants EXPORT_DIR ...]   (default: cigarettes/)
 
 Build first: dotnet build Smoker.sln -c Release -p:SptRoot=<SPT> -p:DeployToSpt=false
 
@@ -18,6 +18,7 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+CIGARETTES = REPO / "cigarettes"      # the custom cigarettes that ship: release exports, SPT layout
 CLIENT = "BepInEx/plugins/Smoker"
 SERVER = "SPT_Runtime/user/mods/Smoker"
 VARIANTS = SERVER + "/variants"
@@ -27,6 +28,7 @@ BUILT = {
     CLIENT + "/smoker.bundle": REPO / "unity/Build/smoker.bundle",
     SERVER + "/Smoker.Server.dll": REPO / "src/Smoker.Server/bin/Release/net10.0/Smoker.Server.dll",
 }
+TOOLPARTS = b"Smoker.toolparts.bin"
 ART_FIELDS = ("packTexture", "packNormal", "paperTexture", "filterTexture", "filterEndTexture", "tobaccoTexture")
 
 
@@ -91,7 +93,8 @@ def check_variants(files):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--variants", nargs="*", default=[], help="variant export folders (SPT layout)")
+    ap.add_argument("--variants", nargs="*", default=None,
+                    help="variant export folders (SPT layout); default: the repo's cigarettes/ (the custom cigarettes that ship)")
     a = ap.parse_args()
 
     entries = {}
@@ -99,6 +102,13 @@ def main():
         if not f.is_file():
             fail(f"{f} is missing: build Smoker in Release first")
         entries[rel] = f
+    # a client built without src/Smoker.Client/Generated/toolparts.bin (a worktree, a fresh clone) has no game parts: no pack in the
+    # hands in game (CLAUDE.md). Its embedded resource's name is in the DLL's metadata.
+    if TOOLPARTS not in BUILT[CLIENT + "/Smoker.Client.dll"].read_bytes():
+        fail("the client DLL has no game tool parts (src/Smoker.Client/Generated/toolparts.bin was missing when it was built): "
+             "build them with tools/art/gameart.py, then build the client again")
+    if a.variants is None:
+        a.variants = [str(CIGARETTES)] if CIGARETTES.is_dir() else []
     for export in a.variants:
         export = Path(export)
         if not export.is_dir():

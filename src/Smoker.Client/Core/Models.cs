@@ -32,7 +32,7 @@ namespace Smoker.Client
         public string VariantId = "";
         public float? DurationScale;                 // x the smoke's length (burn rate)
         public bool? RequireLighter;                 // overrides packs.requireLighter
-        public float? EnergyDrainPercent;            // slower energy drain after a finished cigarette (EnergyDrain)
+        public float? EnergyDrainPercent;            // slower energy drain after a lit cigarette (EnergyDrain)
         public float? EnergyDrainDelay;
         public float? EnergyDrainDuration;
     }
@@ -62,8 +62,6 @@ namespace Smoker.Client
             "56742c284bdc2d98058b456d",
             "56742c2e4bdc2d95058b456d",
             "5e2af37686f774755a234b65",
-            "5e2af2bc86f7746d3f3c33fc",
-            "57347b8b24597737dd42e192",     // Classic matches
             "5939a00786f7742fe8132936",     // Golden Zibbo lighter
         };
     }

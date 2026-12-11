@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using Comfort.Common;
 using EFT;
 using EFT.Animations;
 using EFT.HealthSystem;
@@ -102,21 +101,13 @@ namespace Smoker.Client
         public ToolLook.Rig ToolRig;
         public Material OpaqueTemplate;
         private Tool _flameTool = (Tool)(-1);
-        private Transform _match;
-        private FlameFx _matchFx;
-        private CigaretteSmoke _matchSmoke;
-        private float _matchSmokeUntil = -1f;
-        private bool _matchLit, _matchDropped, _partsMoved;
-        private Vector3 _matchLast;
-        private bool _matchLastKnown;
-        private Vector3 _matchVelocity;
+        private bool _partsMoved;
         private ToolTimeline _timeline;
         private string _timelineClip;
         private AnimationClip _namedClip;                  // the clip _namedSmoke was worked out for, and for which library
         private string _namedFor;
         private bool _namedSmoke;
         private AnimationClip _timelineOf;
-        private readonly MaterialPropertyBlock _matchBlock = new MaterialPropertyBlock();
 
         /// <summary>Clip event: the thumb turns the wheel (a dud or not: the ignition is heard when the flame really comes, Hear).</summary>
         public void SmokerLighterClick()
@@ -348,8 +339,7 @@ namespace Smoker.Client
             }
         }
 
-        /// <summary>Clip event: the tools' mechanisms (ToolSounds kinds: lid open/close, cap off/on, match strike, tray,
-        /// match shaken out).</summary>
+        /// <summary>Clip event: the tools' mechanisms (ToolSounds kinds: lid open/close, cap off/on).</summary>
         public void SmokerToolSound(int kind)
         {
             switch (kind)
@@ -358,9 +348,6 @@ namespace Smoker.Client
                 case ToolSounds.LidClose: SmokeAudio.Play(SmokeSound.LidClose, Lighter, true); break;
                 case ToolSounds.CapOff: SmokeAudio.Play(SmokeSound.CapOpen, Lighter, true); break;
                 case ToolSounds.CapOn: SmokeAudio.Play(SmokeSound.CapClose, Lighter, true); break;
-                // (matches, debug only; a match shaken out is hardly heard: nothing)
-                case ToolSounds.MatchStrike: SmokeAudio.Play(SmokeSound.MatchStrike, _match != null ? _match : Lighter, true); break;
-                case ToolSounds.Tray: SmokeAudio.Play(SmokeSound.Matchbox, Lighter, true); break;
             }
         }
 
@@ -401,7 +388,7 @@ namespace Smoker.Client
         /// lighter taken up a moment before it is first worked.</summary>
         private void Hear()
         {
-            var flame = Flame != null && Flame.gameObject.activeInHierarchy && !Ignition.IsMatch(Tool);
+            var flame = Flame != null && Flame.gameObject.activeInHierarchy;
             if (flame != _flameOn)
             {
                 _flameOn = flame;
@@ -429,7 +416,7 @@ namespace Smoker.Client
                 }
             }
 
-            if (!_handled && _animator != null && !_ending && !Ignition.IsMatch(Tool))
+            if (!_handled && _animator != null && !_ending)
             {
                 var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer);
                 if (state.fullPathHash == LightState && _handleAt >= 0f && state.normalizedTime * VirtualOverride.StateLength(_animator, state) * UMath.Abs(state.speed * state.speedMultiplier) >= _handleAt)
@@ -655,48 +642,21 @@ namespace Smoker.Client
                 SmokerPlugin.Logger.LogWarning($"Smoker: keeping the plain flame: {ex.Message}");
             }
 
-            // matches: the match the right hand takes (hidden until the timeline shows it), its flame and light
             _timeline = null;
             _timelineClip = null;
             _timelineOf = null;
-            _matchDropped = false;
-            _matchLit = false;
             _flameLogged = false;
             _closestLogged = false;
             _closest = float.MaxValue;
             _closestText = null;
             _flameSince = -1f;
-            _matchLastKnown = false;
-            _matchSmokeUntil = -1f;
-            HideMatches();
-            _match = null;
             try
             {
-                if (Ignition.IsMatch(Tool) && RightMarker != null && OpaqueTemplate != null)
-                {
-                    _match = ToolLook.Match(RightMarker, Tool == Tool.HuntingMatches, OpaqueTemplate);
-                    var flame = _match.Find("Flame");
-                    if (_matchFx == null || !_matchFx.Serves(_match))
-                    {
-                        _matchFx = flame != null ? FlameFx.Attach(_match, flame, ParticleTemplate, null) : null;
-                    }
-
-                    if (_matchFx != null)
-                    {
-                        _matchFx.Kind = Tool == Tool.HuntingMatches ? FlameKind.Storm : FlameKind.Match;
-                        _matchFx.HeightScale = 1f;
-                        _matchFx.LightScale = 1f;
-                    }
-
-                    ToolLook.Char(_match, 0f, _matchBlock);
-                }
-
                 ToolRig?.Rest();
             }
             catch (Exception ex)
             {
-                _match = null;
-                SmokerPlugin.Logger.LogWarning($"Smoker: no match this time: {ex.Message}");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the tool's parts couldn't be put at rest: {ex.Message}");
             }
             var before = _burn != null && SmokerPlugin.DebugLog.Value ? _burn.Describe() : null;
             _burn = CigaretteBurn.For(Cigarette, CigaretteTemplate);
@@ -1773,7 +1733,6 @@ namespace Smoker.Client
             }
 
             _goldReflections.End();
-            _matchSmoke?.Break();
             _pendingMeasure = null;
             StopAllCoroutines();
             _measuring = null;
@@ -1795,9 +1754,8 @@ namespace Smoker.Client
                 }
             }
 
-            // the tool closed, the match never left burning in a hidden hand
+            // the tool closed
             ToolsAtRest();
-            HideMatches();
             enabled = false;
         }
 
@@ -1806,7 +1764,6 @@ namespace Smoker.Client
             Close();
             _goldReflections.Destroy();
             _smoke?.DestroyNow();
-            _matchSmoke?.DestroyNow();
             if (_exhaleFx != null)
             {
                 Destroy(_exhaleFx.gameObject);
@@ -1952,7 +1909,13 @@ namespace Smoker.Client
         {
             _handoffPassed = true;
             RememberLips();
-            if (!Armed || _handedOff || _ending || !isActiveAndEnabled || Cigarette == null || _burn == null || Owner == null || _lipsTarget < 0.5f)
+            if (!Armed)
+            {
+                GiveAtLight();
+                return;
+            }
+
+            if (_handedOff || _ending || !isActiveAndEnabled || Cigarette == null || _burn == null || Owner == null || _lipsTarget < 0.5f)
             {
                 return;
             }
@@ -1971,6 +1934,29 @@ namespace Smoker.Client
             }
 
             TakeOverArmed(med, ArmedSeconds(), AbortLightState, "armed smoking: the cigarette stays in the lips, the weapon comes back");
+        }
+
+        /// <summary>Weapon down: the cigarette's effects now, at the light-up's handoff, as the weapon up gives them (LightEffects).
+        /// Not for a cancelled smoke, nor for a resumed armed cigarette (it gave its own when it went armed).</summary>
+        private void GiveAtLight()
+        {
+            if (_ending || _cancel != CancelStep.None || Resume != null || Owner == null || !Owner.IsYourPlayer || !isActiveAndEnabled)
+            {
+                return;
+            }
+
+            try
+            {
+                var med = UseEffect();
+                if (LightEffects.Give(med, Owner.ActiveHealthController))
+                {
+                    RaidTracker.SmokedNow(med.MedItem);
+                }
+            }
+            catch (Exception ex)
+            {
+                SmokerPlugin.Logger.LogError($"Smoker: weapon down: the cigarette's effects at the light-up: {ex}");
+            }
         }
 
         /// <summary>The cigarette to ArmedSmoke, the hands lowered (abortState) and the use ended naturally right after: the light-up's handoff,
@@ -2164,7 +2150,7 @@ namespace Smoker.Client
             }
 
             var state = _animator.GetCurrentAnimatorStateInfo(HandsLayer).fullPathHash;
-            var flame = Flame != null && Flame.gameObject.activeSelf || _matchLit;
+            var flame = Flame != null && Flame.gameObject.activeSelf;
             return _ignition.Step(state == LightState, state == UseState, flame, ember);
         }
 
@@ -2682,9 +2668,8 @@ namespace Smoker.Client
 
         private static bool _toolWarned;
 
-        /// <summary>While the light-up plays: its timeline poses the tool's moving parts and the match (in the right hand
-        /// at the clip's grip: shown, lit, charring, dropped). Any other time everything is closed, and a match still in
-        /// the hand (a cancel) is dropped where it is: nothing stays lit.</summary>
+        /// <summary>While the light-up plays: its timeline poses the tool's moving parts. Any other time everything is
+        /// closed.</summary>
         private void ApplyTools(Vector3 bodyUp)
         {
             if (_animator == null)
@@ -2703,7 +2688,6 @@ namespace Smoker.Client
             if (clip == null || _ending)
             {
                 ToolsAtRest();
-                TickMatch(bodyUp);
                 TickPack(null, 0f, false);
                 return;
             }
@@ -2724,7 +2708,6 @@ namespace Smoker.Client
             if (_timeline == null)
             {
                 ToolsAtRest();
-                TickMatch(bodyUp);
                 TickPack(null, 0f, false);
                 return;
             }
@@ -2745,10 +2728,6 @@ namespace Smoker.Client
                     rig.SetScrewCap(_timeline.At("Cap.tx", t), _timeline.At("Cap.tz", t), _timeline.At("Cap.ry", t), _timeline.At("Cap.rz", t));
                 }
 
-                rig.SetTray(_timeline.At("Tray.tx", t));
-                rig.SetSlot(_timeline.At("Slot.vis", t, 1f) > 0.5f, _timeline.At("Slot.tx", t), _timeline.At("Slot.ty", t),
-                    _timeline.At("Slot.rz", t));
-                rig.SetFlap(_timeline.At("Flap.rx", t));
                 // the wheel rolls under the thumb as the clip moves it (its Wheel.ry channel); FlameFx only throws sparks
                 var wheelDriven = _timeline.Has("Wheel.ry");
                 if (wheelDriven)
@@ -2764,30 +2743,6 @@ namespace Smoker.Client
                 _partsMoved = true;
             }
 
-            if (_match != null && _timeline.HasMatch)
-            {
-                if (_timeline.HasGrip)
-                {
-                    _timeline.MatchOffset(t, out var mp, out var mr);
-                    _match.SetLocalPositionAndRotation(mp, mr);
-                }
-
-                if (!_matchDropped && _timeline.Drop >= 0f && t >= _timeline.Drop)
-                {
-                    DropMatch("its time in the clip");
-                }
-
-                var shown = !_matchDropped && _timeline.At("Match.vis", t) > 0.5f;
-                if (_match.gameObject.activeSelf != shown)
-                {
-                    _match.gameObject.SetActive(shown);
-                }
-
-                SetMatchLit(shown && _timeline.At("Match.lit", t) > 0.5f);
-                ToolLook.Char(_match, _timeline.At("Match.spent", t), _matchBlock);
-            }
-
-            TickMatch(bodyUp);
             LogFlameAtTip();
         }
 
@@ -2796,8 +2751,8 @@ namespace Smoker.Client
         private float _closest = float.MaxValue;
         private string _closestText;
 
-        /// <summary>Diagnostics: where a flame's root (the match's, else the lighter's) is against the cigarette's tip:
-        /// once 0.6 s after it is lit (2026-11-24: in game the match did not seem to light the tip), and, when it goes
+        /// <summary>Diagnostics: where the lighter's flame root is against the cigarette's tip:
+        /// once 0.6 s after it is lit, and, when it goes
         /// out, the closest it came while lit (the 0.6 s sample can land while the flame is still travelling to the tip:
         /// the clips put the tip ~2 cm above the wick, in the upper flame, on purpose).</summary>
         private void LogFlameAtTip()
@@ -2807,8 +2762,7 @@ namespace Smoker.Client
                 return;
             }
 
-            var mflame = _match != null && _matchLit ? _match.Find("Flame") : null;
-            var flame = mflame != null ? mflame : (Flame != null && Flame.gameObject.activeInHierarchy ? Flame : null);
+            var flame = Flame != null && Flame.gameObject.activeInHierarchy ? Flame : null;
             if (flame == null)
             {
                 if (_flameSince >= 0f && !_closestLogged && _closestText != null)
@@ -2845,89 +2799,7 @@ namespace Smoker.Client
             }
 
             _flameLogged = true;
-            SmokerPlugin.Logger.LogInfo($"Smoker: {(mflame != null ? "match" : "lighter")} flame 0.6 s after lighting: {Describe()}");
-        }
-
-        private void SetMatchLit(bool lit)
-        {
-            var flame = _match != null ? _match.Find("Flame") : null;
-            if (flame != null && flame.gameObject.activeSelf != lit)
-            {
-                flame.gameObject.SetActive(lit);
-            }
-
-            if (_matchLit && !lit)
-            {
-                _matchSmokeUntil = Time.time + 1.6f;      // a wisp off the head once it's out
-            }
-
-            _matchLit = lit;
-        }
-
-        /// <summary>The match's flame burns upright (the body's up, as the lighter's does) and flickers; a thin wisp rises
-        /// from the head for a moment after it goes out.</summary>
-        private void TickMatch(Vector3 bodyUp)
-        {
-            if (_match == null)
-            {
-                return;
-            }
-
-            var flame = _match.Find("Flame");
-            var head = flame != null ? flame.position : _match.position;
-            var dt = Time.deltaTime;
-            if (_matchLastKnown && dt > 0f)
-            {
-                _matchVelocity = UMath.Div((UMath.Sub(head, _matchLast)), dt);
-            }
-
-            _matchLast = head;
-            _matchLastKnown = _match.gameObject.activeInHierarchy;
-            if (flame != null && flame.gameObject.activeInHierarchy)
-            {
-                flame.rotation = Quaternion.LookRotation(bodyUp, UMath.SqrMagnitude(Vector3.ProjectOnPlane(_match.up, bodyUp)) > 1e-6f ? _match.up : _match.right);
-            }
-
-            _matchFx?.Tick(bodyUp);
-            if (Time.time < _matchSmokeUntil && _match.gameObject.activeInHierarchy)
-            {
-                if (_matchSmoke == null || !_matchSmoke.Alive)
-                {
-                    _matchSmoke = CigaretteSmoke.Create("SmokerMatchSmoke", CigaretteLook.SmokeMaterial(ParticleTemplate));
-                }
-
-                var left = (_matchSmokeUntil - Time.time) / 1.6f;
-                _matchSmoke?.Feed(head, _matchVelocity, dt, 40f * left, 0.9f * left);
-            }
-            else
-            {
-                _matchSmoke?.Break();
-            }
-        }
-
-        /// <summary>The match leaves the fingers where it is (with the hand's velocity): spent, or for a storm match (or a
-        /// cancel mid-light) still burning, which it does for a few seconds on the ground.</summary>
-        private void DropMatch(string why)
-        {
-            if (_match == null || _matchDropped)
-            {
-                return;
-            }
-
-            _matchDropped = true;
-            var burning = _matchLit;
-            if (_match.gameObject.activeInHierarchy)
-            {
-                FallingMatch.Drop(_match, _matchVelocity, burning, Tool == Tool.HuntingMatches ? 5f : 2.5f,
-                    Tool == Tool.HuntingMatches ? FlameKind.Storm : FlameKind.Match);
-                if (SmokerPlugin.DebugLog.Value)
-                {
-                    SmokerPlugin.Logger.LogInfo($"Smoker: dropped the match ({why}; {(burning ? "still burning" : "out")})");
-                }
-            }
-
-            SetMatchLit(false);
-            _match.gameObject.SetActive(false);
+            SmokerPlugin.Logger.LogInfo($"Smoker: lighter flame 0.6 s after lighting: {Describe()}");
         }
 
         private void ToolsAtRest()
@@ -2936,29 +2808,6 @@ namespace Smoker.Client
             {
                 ToolRig?.Rest();
                 _partsMoved = false;
-            }
-
-            if (_match != null && _match.gameObject.activeSelf)
-            {
-                DropMatch("the light-up was left");
-            }
-        }
-
-        private void HideMatches()
-        {
-            if (RightMarker == null)
-            {
-                return;
-            }
-
-            foreach (var name in new[] { "SmokerMatch", "SmokerMatchHunt" })
-            {
-                var m = RightMarker.Find(name);
-                if (m != null)
-                {
-                    m.Find("Flame")?.gameObject.SetActive(false);
-                    m.gameObject.SetActive(false);
-                }
             }
         }
 

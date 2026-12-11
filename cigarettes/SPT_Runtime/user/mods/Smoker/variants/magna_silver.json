@@ -1,0 +1,82 @@
+{
+  "id": "magna_silver",
+  "itemId": "6b17585703a82f7619562ebf",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Magna Silver",
+  "shortName": "Magna Silver",
+  "description": "Magna Silver is a lighter-strength filter cigarette originally introduced by R.J. Reynolds and produced internationally by Japan Tobacco International (JTI) as a smoother, value-oriented alternative to full-flavor varieties.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "magna_silver.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "magna_silver.paper.png",
+    "filterTexture": "magna_silver.filter.png",
+    "filterEndTexture": "magna_silver.filter_end.png",
+    "bandColor": "#B9BEC4",
+    "tobaccoTexture": "magna_silver.tobacco.png",
+    "cigaretteGloss": true
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 4.5,
+    "painReliefSeconds": 270,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.5,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.25,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 15968,
+    "fleaPrice": 17824,
+    "backgroundColor": "green"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "ccf3809d4b9b49ac8cca0fb4bf0d81d2",
+    "creatorVersion": "1.0.0",
+    "build": 2,
+    "builtUtc": "2026-12-08T01:20:50Z",
+    "mode": "release",
+    "rarity": "Uncommon",
+    "files": [
+      "magna_silver.filter.png",
+      "magna_silver.filter_end.png",
+      "magna_silver.pack.png",
+      "magna_silver.paper.png",
+      "magna_silver.tobacco.png"
+    ]
+  }
+}

@@ -13,19 +13,18 @@
 
   Art (docs/page/images): thin letterboxed strips like Mercy's, single or stacked, all from Joel's own shots
   (H:/CIGS/smoker) and raid recordings, built by tools/page/make_page_images.py; two strips move (beam.webp,
-  sign.webp). logo.png is the SMOKER wordmark (tools/page/make_logo.py). thumbnail.png: square, for the Forge.
+  sign.webp). logo2.png is the SMOKER wordmark (tools/page/make_logo.py). thumbnail.png: square, for the Forge.
   Images are served from the repository, so they show once pushed to main.
-  Shots still to get (SHOTS.md): the finish, the grips, the golden cigarette, the crushed pack.
 
   Short-description field:
     "Smoke the cigarettes in your stash. Out of the pack, lit with whatever lighter you carry, smoked down to the filter, even with your gun up. No two cigarettes play out the same."
 
   Confirm before posting:
-    - Version on the Forge, and a GitHub release with the zip (none yet; the plugin says 0.2.1).
+    - Version on the Forge: 1.0.3 (GitHub release v1.0.3 has the zip).
     - Licence, and the Forge's "custom AI disclosure" field.
 -->
 
-![SMOKER](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/logo.png)
+![SMOKER](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/logo2.png)
 
 > **What this mod does:** it lets you smoke the cigarettes in your stash.
 >
@@ -39,19 +38,19 @@
 
 ![Hands lit by a lighter at the foot of a dark stairwell](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/idea.jpg)
 
-I don't smoke, and I never have. But a cigarette in a quiet corner of a raid, waiting out the extract timer, is a vibe, and EFT never let you have one.
+EFT has always had cigarettes. You find them in jackets, drawers and dead men's pockets, traders sell them, and they've sat in our stashes for years. You've never been able to smoke a single one.
 
-So I built it, and it turned into the biggest thing I've made for SPT. Every hand pose, lid flip, flame and puff of smoke was made for this mod and checked frame by frame, so it looks like a person smoking and not a canned animation.
+Now you can. Smoker turned into the biggest thing I've made for SPT: every hand pose, lid flip, flame and puff of smoke was made for this mod and checked frame by frame, so it looks like a person smoking and not a canned animation.
 
 ## What happens
 
-![Four light-ups on four maps: a Zibbo at a factory mural, a Zibbo on a balcony, a SurvL under a NO AIR sign, a disposable lighter in a dark room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/lineup.jpg)
+![Four light-ups: a Zibbo by an oil lamp in a tin shack, a Zibbo over a sunlit courtyard, a SurvL under a NO AIR sign, a disposable lighter in a dark room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/lineup2.jpg)
 
 - **Taking one out.** Flip the lid, tap one up, then either bring the pack to your lips or draw the cigarette out with your other hand. A pack holds 20. Take the last one and the empty pack gets crushed in your fist and thrown away.
 
-![An open pack, one cigarette tapped up](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/pack.jpg)
+![An open pack in the woods, one cigarette tapped up](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/pack2.jpg)
 
-- **Lighting it.** Whichever lighter you carry is the one you use: the disposable, the Zibbo, the Golden Zibbo or the SurvL. Each has its own moves, flame and sound. A couple of short draws while it catches.
+- **Lighting it.** Whichever lighter you carry is the one you use (or pick one in F12): the disposable, the Zibbo, the Golden Zibbo or the SurvL. Each has its own moves, flame and sound. A couple of short draws while it catches.
 
 ![A Zibbo flares in a dark room, then the exhale drifts through a beam of light](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/beam.webp)
 
@@ -63,13 +62,17 @@ So I built it, and it turned into the biggest thing I've made for SPT. Every han
 
 - **Getting rid of it.** A flick, a drop, or a toss to the side. Click while you smoke to throw it away early.
 - **One in a hundred is golden.** You'll know when you take it out.
-- **It does something.** A regular cigarette gives +3 energy, -0.5 hydration and three minutes of painkiller.
-- **More than the game's own packs.** I made custom cigarettes for the mod, with different rarities, and some of them do different things to you.
-- **Mouth covered?** Raise your face shield or take off your mask first.
+- **Every pack does something different.** Depending on the pack, a cigarette can give energy, hydration and pain relief, regenerate health, energy or hydration over time, boost skills, max stamina, stamina recovery or carry weight, slow down how fast you get hungry, stop bleeding or cure a contusion, intoxication or radiation, and some come with a drawback like shaky hands or tunnel vision. The pack's item card shows what one cigarette does.
+- **11 new cigarette packs.** I made custom cigarettes for the mod, added to the game as new items. You find them in containers, lying around and on bots, and you can buy and sell them on the flea market. The rarer the pack, the harder it is to find, the more it's worth and the stronger its effects.
+
+![Three custom packs: one with its patterned cigarette, one drawn from at a sunny window, one opened in a locker room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/custom.jpg)
+
+- **Its own sounds.** The tap of the pack, the lid snapping open, every lighter's click, flick and catch, each draw and exhale, the empty pack crushed in your fist. All of it is heard by anyone close by, and bots never hear it.
+- **Mouth covered?** Raise your face shield or take off your mask first. Balaclavas and shemaghs are fine.
 
 ## Smoke with your weapon up
 
-![A cigarette in the lips with the rifle up in dark offices, then in a ruined lobby, then held in the hand beside the rifle](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/armed.jpg)
+![A cigarette in the lips with the rifle up in a ruined lobby, held in the hand beside the rifle at a window, and over an ashtray on a counter](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/armed2.jpg)
 
 You don't have to choose between a cigarette and a gun. Light up, and the cigarette goes in your lips while your weapon comes back up.
 
@@ -83,7 +86,7 @@ You don't have to choose between a cigarette and a gun. Light up, and the cigare
 
 ![A cigarette in hand under a NO AIR sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/noair.jpg)
 
-Rather put the gun away while you smoke? Switch **Default smoking mode** to WeaponLowered in F12.
+Rather put the gun away while you smoke? Switch **Default smoking mode** to WeaponLowered in F12, or bind **Toggle smoking mode** to switch between the two whenever you like, even mid-cigarette: your hands come up and take it from your lips (with a pack on you; no cigarette is taken from it), or it goes back in them and the gun comes up.
 
 ## Anywhere you like
 
@@ -91,7 +94,7 @@ Rather put the gun away while you smoke? Switch **Default smoking mode** to Weap
 
 ![Smoke drifting past boxes toward a NO SMOKING sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/sign.webp)
 
-> **Health warning:** this is the only safe way to smoke. In EFT a cigarette costs you half a point of hydration. In real life it costs a lot more.
+> **Health warning:** this is the only safe way to smoke. In EFT the worst a cigarette does is a little thirst or shaky hands. In real life it costs a lot more.
 
 {.is-danger}
 
@@ -116,6 +119,7 @@ Unzip into your SPT folder. There are two parts, and both are needed:
 | Left click | While you smoke with the weapon lowered, throws the cigarette away early |
 | **Smoke with weapon ready** | Lights up straight from your pockets, rig or backpack, and smokes with your weapon up. Unbound until you set it |
 | **Smoke with weapon lowered** | The same, with the weapon away for the whole cigarette. Unbound until you set it |
+| **Toggle smoking mode** | Switches between weapon up and weapon down, also for the cigarette you're smoking. Unbound until you set it |
 | **Throw away cigarette** | Throws away the cigarette in your lips while your weapon is up. Unbound until you set it |
 
 The keys are in F12 under **General**. The two smoke keys take the pack you used last; otherwise your pockets first, then your rig, then your backpack.
@@ -124,9 +128,9 @@ The keys are in F12 under **General**. The two smoke keys take the pack you used
 
 In the F12 menu, under **Smoker**:
 
-- **General:** how long a cigarette lasts, how fast the animation plays, how loud smoking is, your default smoking mode, the keys above, whether to see what's left in the pack after each cigarette, and whether the camera follows the animation's head movement (off lets your Head Bobbing setting scale it).
-- **Visuals:** how bright the ember and the flame are, and how thick and bright the smoke is.
-- **Debug:** for testing; leave it alone.
+- **General:** which lighter you use (Auto picks the first one you carry), how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette.
+
+Everything else is kept out of the menu. It is still in `BepInEx\config\com.mybutthasarash.smoker.cfg` if you want to change it.
 
 On the server, `SPT_Runtime\user\mods\Smoker\config.json` holds the effects, the smoke length, whether a lighter is required (it isn't by default), and the pack types. Restart SPT after changing it. Your values are kept when the mod updates.
 
@@ -144,4 +148,4 @@ On the server, `SPT_Runtime\user\mods\Smoker\config.json` holds the effects, the
 
 ### Uninstall
 
-Delete `BepInEx\plugins\Smoker\` and `SPT_Runtime\user\mods\Smoker\`. To remove the client settings too, delete `BepInEx\config\com.smoker.client.cfg`.
+Delete `BepInEx\plugins\Smoker\` and `SPT_Runtime\user\mods\Smoker\`. To remove the client settings too, delete `BepInEx\config\com.mybutthasarash.smoker.cfg`.

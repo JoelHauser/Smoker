@@ -1,0 +1,86 @@
+{
+  "id": "american_spirit",
+  "itemId": "6b10c8a307694cabf3d31063",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "American Spirit",
+  "shortName": "American",
+  "description": "Natural American Spirit Blue is an American filter cigarette produced by the Santa Fe Natural Tobacco Company, known for its densely packed, additive-free whole-leaf tobacco blend.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "american_spirit.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "american_spirit.paper.png",
+    "filterTexture": "american_spirit.filter.png",
+    "filterEndTexture": "american_spirit.filter_end.png",
+    "bandColor": "#89B5CA",
+    "tobaccoTexture": "american_spirit.tobacco.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Health"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Charisma"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 1,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.5,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 7984,
+    "fleaPrice": 8912,
+    "backgroundColor": "blue"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "41be1e8d5e96405997e151147ce776ec",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-08T01:20:41Z",
+    "mode": "release",
+    "rarity": "Common",
+    "files": [
+      "american_spirit.filter.png",
+      "american_spirit.filter_end.png",
+      "american_spirit.pack.png",
+      "american_spirit.paper.png",
+      "american_spirit.tobacco.png"
+    ]
+  }
+}

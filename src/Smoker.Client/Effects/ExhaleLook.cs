@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using Comfort.Common;
-using EFT;
 using UnityEngine;
 
 namespace Smoker.Client

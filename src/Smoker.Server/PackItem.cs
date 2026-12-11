@@ -1,9 +1,6 @@
 using SPTarkov.Server.Core.Models.Common;
-using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
-using SPTarkov.Server.Core.Models.Spt.Mod;
-using SPTarkov.Server.Core.Models.Spt.Tables;
 
 namespace Smoker.Server;
 
@@ -45,7 +42,7 @@ public static class PackItem
         p.EffectsDamage = pain > 0
             ? new Dictionary<DamageEffectType, EffectsDamageProperties> { [DamageEffectType.Pain] = new() { Delay = 0, Duration = pain * cigarettes } }
             : new Dictionary<DamageEffectType, EffectsDamageProperties>();
-        // removed by a finished cigarette, as Superwater removes radiation (MedEffect.Residue: present is enough)
+        // removed by a cigarette (at its light-up), as Superwater removes radiation (MedEffect.Residue: present is enough)
         foreach (var cure in SmokeEffects.Cures(g.Effects))
         {
             p.EffectsDamage[cure] = new() { Delay = 0, Duration = 0 };

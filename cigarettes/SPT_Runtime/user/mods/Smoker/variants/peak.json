@@ -1,0 +1,104 @@
+{
+  "id": "peak",
+  "itemId": "6b17526d3b0ebb2890cba558",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Mine (\u5CF0)",
+  "shortName": "Mine (\u5CF0)",
+  "description": "Mine (\u5CF0) is a Japanese cigarette brand originally created by Japan Tobacco and widely produced for the Taiwanese market, known for its rich, smooth charcoal-filtered tobacco blend.",
+  "look": {
+    "cigarette": "Wilston",
+    "packTexture": "peak.pack.png",
+    "packLayout": "faces",
+    "paperTexture": "peak.paper.png",
+    "filterTexture": "peak.filter.png",
+    "filterEndTexture": "peak.filter_end.png",
+    "bandColor": "#A58754",
+    "tobaccoTexture": "peak.tobacco.png",
+    "cigaretteGloss": true
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 6,
+    "painReliefSeconds": 360,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "MagDrills"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Strength"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Endurance"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.2,
+    "containers": true,
+    "looseLoot": true,
+    "looseLootRarity": 0.15,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.1,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "handbookPrice": 31936,
+    "fleaPrice": 35648,
+    "backgroundColor": "violet"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "1e90d4c48d694aa684388e62ad9c82d3",
+    "creatorVersion": "1.0.0",
+    "build": 4,
+    "builtUtc": "2026-12-08T01:21:02Z",
+    "mode": "release",
+    "rarity": "Rare",
+    "files": [
+      "peak.filter.png",
+      "peak.filter_end.png",
+      "peak.pack.png",
+      "peak.paper.png",
+      "peak.tobacco.png"
+    ]
+  }
+}

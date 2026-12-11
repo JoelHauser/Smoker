@@ -63,7 +63,11 @@ namespace Smoker.Client
         {
             _head = head;
             _mouth = mouth;
-            _cloud?.Breathe(strength);
+            if (_cloud != null)
+            {
+                _cloud.Cold = ColdNow();
+                _cloud.Breathe(strength);
+            }
             SmokeAudio.Play(SmokeSound.Exhale, head, true, UMath.Lerp(0.45f, 1f, strength), strength < 0.5f ? 0.3f : strength < 0.8f ? 0.65f : -1f, mouth);
             if (head != null)
             {
@@ -72,6 +76,29 @@ namespace Smoker.Client
                 {
                     SmokerPlugin.Logger.LogInfo($"Smoker: exhale {strength:0.00}, {_light.Describe()}");
                 }
+            }
+        }
+
+        /// <summary>The season's cold: winter (and its storms) a big cloud, late autumn / early spring between.</summary>
+        private static float ColdNow()
+        {
+            try
+            {
+                switch (Seasons.Controller?.Status)
+                {
+                    case ESeasonStatus.Winter:
+                    case ESeasonStatus.Storm:
+                        return 1.6f;
+                    case ESeasonStatus.AutumnLate:
+                    case ESeasonStatus.SpringEarly:
+                        return 1.25f;
+                    default:
+                        return 1f;
+                }
+            }
+            catch
+            {
+                return 1f;
             }
         }
 

@@ -22,7 +22,7 @@ namespace Smoker.Client
         private static readonly HashSet<string> Ours = new HashSet<string>
         {
             PropLayout.Cigarette, PropLayout.Lighter, PropLayout.Exhale, ObservedCigarette, ObservedExhale, ObservedTool,
-            "SmokerMatch", "SmokerMatchHunt", PackModel.Name,
+            PackModel.Name,
         };
 
         // the snack prefab's bones: the props ride its pack carriers, which our clips animate
@@ -257,13 +257,13 @@ namespace Smoker.Client
             var rig = ToolLook.Dress(lighter, tool, opaque, PropLayout.FlamePosition);
             StartTimer.Mark("tool");
             StartTimer.What(tool.ToString());
-            if (tool != Tool.Disposable && !Ignition.IsMatch(tool) && rig == null)
+            if (tool != Tool.Disposable && rig == null)
             {
                 (tool, toolClip) = (Tool.Disposable, null);
             }
 
             var armed = ArmedSmoke.IsPlanned(controller.Item);
-            var grip = Grips.For(Ignition.CigaretteKey(controller.Item), (int)SmokerPlugin.ForceGrip.Value - 1, Ignition.IsMatch(tool), armed);
+            var grip = Grips.For(Ignition.CigaretteKey(controller.Item), (int)SmokerPlugin.ForceGrip.Value - 1, armed);
             if (armed && SmokerPlugin.ForceGrip.Value == GripChoice.V)
             {
                 SmokerPlugin.Logger.LogInfo("Smoker: armed smoking has no V grip: the pinch instead (F12 Force grip V applies to smoking without the weapon)");
@@ -375,7 +375,6 @@ namespace Smoker.Client
             ToolLook.ApplyGolden(cigarette, Ignition.IsGolden(controller.Item, false), opaque, wear);
 
             // the tool they carry (the same derivation as their own client's) in the left hand for the light-up; for
-            // matches the box there and a match in the right hand
             var (tool, _) = Ignition.Choose(player, false);
             Transform toolProp = null;
             ToolLook.Rig rig = null;
@@ -388,14 +387,6 @@ namespace Smoker.Client
                 GameModels.DressLighter(toolProp);
                 rig = ToolLook.Dress(toolProp, tool, opaque, PropLayout.FlamePosition);
                 toolProp.gameObject.SetActive(false);
-            }
-
-            Transform match = null;
-            if (Ignition.IsMatch(tool))
-            {
-                match = ToolLook.Match(hand, tool == Tool.HuntingMatches, opaque);
-                match.localPosition = UMath.Add(HoldPosition, new Vector3 { x = 0.004f, y = -0.006f, z = 0.0f });
-                match.localRotation = HoldRotation * Quaternion.Euler(0f, 25f, 0f);
             }
 
             var exhale = Attach(instance, root, PropKit.Exhale, ObservedExhale, false);
@@ -413,7 +404,6 @@ namespace Smoker.Client
             smoke.Tool = tool;
             smoke.ToolProp = toolProp;
             smoke.ToolRig = rig;
-            smoke.Match = match;
             smoke.ParticleTemplate = PropKit.Particles;
             smoke.BeginSmoke();
         }
@@ -622,7 +612,8 @@ namespace Smoker.Client
             prefab.RebindAnimator(player);
         }
 
-        /// <summary>The snack item's own meshes (the beef stick) on or off; ours stay as they are.</summary>
+        /// <summary>The snack item's own meshes (the jerky bag) on or off; ours stay as they are. Hidden, they're kept hidden
+        /// (KeepHidden: another mod may switch them back on every frame) until shown here again.</summary>
         private static void ShowSnack(GameObject instance, bool visible)
         {
             var item = Hierarchy.Find(instance.transform, ItemBone);
@@ -635,7 +626,7 @@ namespace Smoker.Client
             {
                 if (!Hierarchy.Under(renderer.transform, Ours))
                 {
-                    renderer.enabled = visible;
+                    KeepHidden.Set(renderer, visible);
                 }
             }
         }
