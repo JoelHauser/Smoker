@@ -14,6 +14,13 @@ called Renderer.HasPropertyBlock (missing) and stopped on its first frame: no em
 Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
+### LEAVING OFF HERE (2026-12-11, latest): 4.1's 1.0.5 MERGED IN = 2.0.1 (doors/inventory/pickups put the armed cigarette back)
+- HandsWatch ported: TryCast for the firearm, Il2CppHelpers.Same for the player, __instance._player (no ____player field injection).
+  MovementContext.SetInteractInHands / SetIKInteraction not inlined on 1.3.5 (inlined.cs: no InlinedInto).
+- Checks: patchsig ok 44 bad 0 skip 2 (the usual two), icallcheck missing set identical to 7bbeb6fe, jitcheck 1062 / 0 invalid.
+- dist/Smoker-2.0.1-SPT5.0.zip (67 files): client 4757b12c, server 49977932, bundle 8a72fd76. INSTALLED in H:\SPT5.X (backup
+  _spt5-study/backups/installed-20261211-3), unrun. No GitHub release for 5.0 (none exists yet). Game check: a door/inventory mid-drag.
+
 ### Where it stands (LEAVING OFF HERE, 2026-12-11): 4.1's 1.0.4 MERGED IN = 2.0.0, INSTALLED IN H:\SPT5.X, NOT YET RUN
 - Merged fp-animation-polish at v1.0.4 (d0db49e): matches removed, GUID com.mybutthasarash.smoker (OwnSettingsFrom carries
   com.smoker.client.cfg over once), hidden F12 settings, sounds fix, weapon-down effects at the light-up (LightEffects), KeepHidden,
@@ -126,6 +133,26 @@ d. frame_check on all 90 clips: --only "$(cat tools/clips/packlab/reach2/fc_clip
 e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 GB commit free, or over 20 GB of ours (Joel's limit). Its paths are
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
+
+## LEAVING OFF HERE (2026-12-11, late): DOORS / INVENTORY NO LONGER DROP AN ARMED CIGARETTE. CONFIRMED IN GAME BY JOEL ("all looks good"), INSTALLED (4.1.X + FIKA), UNCOMMITTED
+Player report: "I'll take one out and notice after a minute that it's gone ... caught it dropping to the floor when I opened a door".
+Cause (decompiled 0.16.9): a door with an idle weapon goes MovementState.ExecuteDoorInteraction -> MovementContext.SetInteractInHands ->
+AnimatedInteractions.SetInteraction, so IsInteractionPlaying -> NeedsHandNow -> Drop() whenever the cigarette was in the hand (drag,
+look, ash). Grip doors (LeftHandInteractionTarget) the same. The inventory: the 2026-12-06 "inventory puts it back" fix only covered
+an inspect (LookWatch); opening the inventory doesn't call LookTrigger, so the weapon going not-idle still dropped it. Pickups, backpack
+drop, bipod, helmet toggle (HelmetRailGear) share SetInteractInHands. Fix: HandsWatch (ArmedSmoke.cs) marks SetInteractInHands /
+SetIKInteraction (not the stance's marker) for 1.2 s, plus IsInventoryOpened; NeedsHandNow then puts it back (Rescue) instead of
+dropping; and if the game's animation already took the hand (IK weight < 0.95) it goes BackToLips() instead of falling. Reload,
+weapon switch, death, covered mouth, a toss under way still drop. Client 14e94d22 (patchcheck ok 29 bad 0 against both installs, tests 317/317)
+INSTALLED on Joel's word in H:/SPT4.1.X (client only; rollback .work/install-2026-12-11-doors/) and in H:/SPT4.1.X FIKA (first Smoker
+there: the 1.0.4 zip, server a49e8cdd, bundle 8a72fd76, 11 variants, then client 14e94d22; to undo, remove both Smoker folders). Unrun.
+Game check: mid-drag/look, open a door (push, pull, grip door), open the inventory, pick something up: cigarette back in the lips.
+
+## LEAVING OFF HERE (2026-12-11 night): 1.0.4 RELEASED (v1.0.4 Latest, d0db49e) + SPT 5.0 PORT 2.0.0 (spt-5.0 dcaa89e) INSTALLED IN H:/SPT5.X
+1.0.4 = ember fix (armed copy tracked) + winter (snow off held pack/paper/lighters, cold breath, fewer armed puffs). Zip from pack.py
+(67 files) in .work/release/Smoker-1.0.4.zip, notes .work/release/notes-1.0.4.md: client 364cfa9e, server a49e8cdd, bundle 8a72fd76.
+H:/SPT4.1.X: 1.0.4 installed from the release zip 2026-12-11 (rollback .work/install-1.0.4), unrun. Forge page not updated (Joel's job). The 5.0 merge, its IL2CPP
+changes and what to check first are in the spt-5.0 worktree's CLAUDE.md (H:/SPTMods/_spt5/Smoker).
 
 ## LEAVING OFF HERE (2026-12-11 evening, home PC): EMBER FIXED, CONFIRMED IN GAME BY JOEL ("it looks like its working now!"). UNCOMMITTED
 Cause: armed smoking Instantiates the hands' cigarette (ArmedSmoke) and that copy's Ash/Ember (p0 surfaces since the snow fix, no
