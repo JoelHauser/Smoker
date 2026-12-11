@@ -1,0 +1,231 @@
+using System.Collections.Generic;
+using System.Linq;
+using EFT.CameraControl;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Smoker.Client
+{
+    /// <summary>The ash's and the coal's glow. Their surfaces are in the game's shader with the hands stencil (GameFinish),
+    /// which is what keeps winter snow off (as on the paper and the pack); that shader can't glow, so the glow is drawn here,
+    /// additive, from the parts' own emission maps and the _EmissionColor CigaretteBurn puts in their property blocks.
+    /// Drawn by a command buffer on the game camera after the opaque lighting, before TAA/DLSS (the surface under it gives the
+    /// motion vectors), with soft particles switched off for these draws only: on a mesh lying on its own surface they
+    /// faded the glow to nothing. The meshes carry white vertex colours: the shader multiplies by them, and none reads as
+    /// black (the first TipGlow build drew nothing). The glow's mesh is the part's own, 2% larger about its centre, so it lies
+    /// just in front of the surface: the p0 shader's Offset (_Factor/_Units, "Z Offset Forward") pulls forward for positive
+    /// values on this reversed-Z device, so the +1 meant as "behind" had hidden every glow drawn on it (and -1 had hidden the
+    /// stencil/mask stamps).
+    /// Failed 2026-12-11 (don't retry): the forward queue (no motion vectors: static at the tip); a stencil stamp under or
+    /// after Standard and writing the game's _DisableSnowMask (snow stayed: how Hidden/Snowy spares the hands isn't that);
+    /// an additive second material on the part (soft particles: no ember).</summary>
+    internal static class TipGlow
+    {
+        private sealed class Part
+        {
+            public Renderer Renderer;
+            public Material Glow;
+        }
+
+        private static readonly List<Part> Parts = new List<Part>();
+        private static readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int TintId = Shader.PropertyToID("_TintColor");
+        private static readonly int MainTexSt = Shader.PropertyToID("_MainTex_ST");
+        private static readonly Dictionary<Texture, Material> Glows = new Dictionary<Texture, Material>();
+        private static Shader _additive;
+        private static bool _hooked, _searched, _logged;
+        private static CommandBuffer _buffer;
+        private static Camera _camera;
+
+        /// <summary>Whether glows can be drawn (the additive shader is there): the caller keeps Standard otherwise.</summary>
+        public static bool Available
+        {
+            get
+            {
+                if (!_searched)
+                {
+                    _searched = true;
+                    var s = Shader.Find("Legacy Shaders/Particles/Additive");
+                    _additive = s != null && s.isSupported ? s : null;
+                    SmokerPlugin.Log.LogInfo(_additive != null
+                        ? "Smoker: the ash and coal glow drawn separately (snow-proof surfaces)"
+                        : "Smoker: no additive shader: the ash and coal stay Standard (winter snow can lie on them)");
+                }
+
+                return _additive != null && PropKit.Particles != null;
+            }
+        }
+
+        /// <summary>Glow this part with its Standard material's emission map (a part already tracked is left as it is).</summary>
+        public static void Track(Renderer r, Material standard)
+        {
+            if (r == null || standard == null || !standard.HasProperty("_EmissionMap") || !Available)
+            {
+                return;
+            }
+
+            Parts.RemoveAll(p => p.Renderer == null);
+            if (Parts.Exists(p => p.Renderer == r))
+            {
+                return;
+            }
+
+            var map = standard.GetTexture("_EmissionMap");
+            if (map == null)
+            {
+                return;
+            }
+
+            Parts.Add(new Part { Renderer = r, Glow = new Material(Glow(map)) { name = standard.name + "_glow" } });
+            Hook();
+        }
+
+        /// <summary>A copy of a cigarette (thrown): its ash and coal glow on too.</summary>
+        public static void TrackCopy(Transform copy)
+        {
+            foreach (var p in Parts.ToArray())
+            {
+                if (p.Renderer == null)
+                {
+                    continue;
+                }
+
+                var mine = copy.Find(p.Renderer.name)?.GetComponent<Renderer>();
+                if (mine != null && mine != p.Renderer)
+                {
+                    Parts.Add(new Part { Renderer = mine, Glow = new Material(p.Glow) });
+                }
+            }
+        }
+
+        private static Material Glow(Texture map)
+        {
+            if (!Glows.TryGetValue(map, out var m) || m == null)
+            {
+                m = new Material(PropKit.Particles) { name = "smoker_tip_glow", shader = _additive, mainTexture = map };
+                Object.DontDestroyOnLoad(m);
+                Glows[map] = m;
+            }
+
+            return m;
+        }
+
+        private static void Hook()
+        {
+            if (!_hooked)
+            {
+                Camera.onPreCull += PreCull;
+                _hooked = true;
+            }
+        }
+
+        private static void PreCull(Camera cam)
+        {
+            if (cam == null || cam != CameraManager.Instance.Camera)
+            {
+                return;
+            }
+
+            if (_camera != cam)
+            {
+                Detach();
+                _buffer = _buffer ?? new CommandBuffer { name = "Smoker tip glow" };
+                cam.AddCommandBuffer(CameraEvent.AfterForwardOpaque, _buffer);
+                _camera = cam;
+            }
+
+            _buffer.Clear();
+            var soft = Shader.IsKeywordEnabled("SOFTPARTICLES_ON");
+            var any = false;
+            for (var i = Parts.Count - 1; i >= 0; i--)
+            {
+                var p = Parts[i];
+                if (p.Renderer == null)
+                {
+                    if (p.Glow != null)
+                    {
+                        Object.Destroy(p.Glow);
+                    }
+
+                    Parts.RemoveAt(i);
+                    continue;
+                }
+
+                var r = p.Renderer;
+                if (!r.enabled || !r.gameObject.activeInHierarchy || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || !r.HasPropertyBlock())
+                {
+                    continue;
+                }
+
+                r.GetPropertyBlock(Block);
+                var e = Block.GetColor(EmissionId);
+                if (e.maxColorComponent <= 0.001f)
+                {
+                    continue;
+                }
+
+                // the additive shader doubles colour and tint; alpha 0.5 keeps the map's alpha (1) whole
+                p.Glow.SetColor(TintId, new Color(e.r * 0.5f, e.g * 0.5f, e.b * 0.5f, 0.5f));
+                var st = Block.GetVector(MainTexSt);
+                if (st.x != 0f || st.y != 0f)
+                {
+                    p.Glow.SetVector(MainTexSt, st);
+                }
+
+                var mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh == null)
+                {
+                    continue;
+                }
+
+                if (!any && soft)
+                {
+                    _buffer.DisableShaderKeyword("SOFTPARTICLES_ON");
+                }
+
+                any = true;
+                var c = mesh.bounds.center;
+                var m = r.localToWorldMatrix * Matrix4x4.Translate(c) * Matrix4x4.Scale(Vector3.one * 1.02f) * Matrix4x4.Translate(-c);
+                _buffer.DrawMesh(mesh, m, p.Glow, 0, 0);
+            }
+
+            if (any && soft)
+            {
+                _buffer.EnableShaderKeyword("SOFTPARTICLES_ON");
+            }
+
+            if (any && !_logged)
+            {
+                _logged = true;
+                SmokerPlugin.Log.LogInfo($"Smoker: tip glow drawing (soft particles {(soft ? "on, off for it" : "off")}, MBOIT keywords: " +
+                    $"{string.Join(" ", new[] { "MBOIT_PARTICLES_ON", "MBOIT_PARTICLES_OFF", "MBOIT_PARTICLES_MOMENTS", "MBOIT_PARTICLES_NORM", "MBOIT_PARTICLES_OUT" }.Where(Shader.IsKeywordEnabled))})");
+            }
+        }
+
+        private static void Detach()
+        {
+            if (_camera != null && _buffer != null)
+            {
+                _camera.RemoveCommandBuffer(CameraEvent.AfterForwardOpaque, _buffer);
+            }
+
+            _camera = null;
+        }
+
+        /// <summary>Plugin teardown.</summary>
+        public static void Unhook()
+        {
+            if (_hooked)
+            {
+                Camera.onPreCull -= PreCull;
+                _hooked = false;
+            }
+
+            Detach();
+            _buffer?.Release();
+            _buffer = null;
+            Parts.Clear();
+        }
+    }
+}

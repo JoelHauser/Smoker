@@ -215,7 +215,7 @@ namespace Smoker.Client
             if (filter.sharedMesh != _crickentMesh)
             {
                 filter.sharedMesh = _crickentMesh;
-                model.GetComponent<MeshRenderer>().sharedMaterials = _crickentMaterials;
+                model.GetComponent<MeshRenderer>().sharedMaterials = HandsStencil.For(_crickentMaterials);
             }
         }
     }

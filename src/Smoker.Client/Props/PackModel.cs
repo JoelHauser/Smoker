@@ -647,7 +647,7 @@ namespace Smoker.Client
         {
             if (GameModels.PackMaterials.TryGetValue(bundle, out var m) && m != null)
             {
-                return m;
+                return HandsStencil.For(m);
             }
 
             GameModels.PreloadPacks();

@@ -7,7 +7,8 @@ namespace Smoker.Client
     internal sealed class ArmedPuffs
     {
         public const float FirstMin = 2.5f, FirstMax = 4f;
-        public const float PauseMin = 5f, PauseMax = 9.5f;           // from an exhale to the next draw
+        public const float PauseMin = 16f, PauseMax = 26f;           // from an exhale to the next draw (was 5-9.5: ~40 in a
+                                                                    // five-minute smoke, Joel 2026-12-11 "drags too much")
         public const float DrawMin = 1.0f, DrawMax = 1.7f;
         public const float HoldMin = 0.45f, HoldMax = 0.9f;
 
