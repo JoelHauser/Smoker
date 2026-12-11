@@ -1,6 +1,6 @@
 """Packs a Smoker release zip from the built files, optionally with finished cigarette variants from export folders.
 
-    python -I tools/release/pack.py --out Smoker-2.0.1-SPT5.0.zip [--variants EXPORT_DIR ...]   (default: cigarettes/)
+    python -I tools/release/pack.py --out Smoker-2.0.0-SPT5.0.zip [--variants EXPORT_DIR ...]   (default: cigarettes/)
 
 Build first: dotnet build Smoker.sln -c Release -p:SptRoot=<SPT> -p:DeployToSpt=false
 

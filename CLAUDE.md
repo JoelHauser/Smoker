@@ -14,11 +14,12 @@ called Renderer.HasPropertyBlock (missing) and stopped on its first frame: no em
 Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
-### LEAVING OFF HERE (2026-12-11, latest): 4.1's 1.0.5 MERGED IN = 2.0.1 (doors/inventory/pickups put the armed cigarette back)
+### LEAVING OFF HERE (2026-12-11, latest): 4.1's 1.0.5 MERGED IN, STILL 2.0.0 (doors/inventory/pickups put the armed cigarette back)
+- VERSION RULE (Joel 2026-12-11): the 5.0 build stays 2.0.0 until the official 5.0 release; merges from 4.1 never bump it.
 - HandsWatch ported: TryCast for the firearm, Il2CppHelpers.Same for the player, __instance._player (no ____player field injection).
   MovementContext.SetInteractInHands / SetIKInteraction not inlined on 1.3.5 (inlined.cs: no InlinedInto).
 - Checks: patchsig ok 44 bad 0 skip 2 (the usual two), icallcheck missing set identical to 7bbeb6fe, jitcheck 1062 / 0 invalid.
-- dist/Smoker-2.0.1-SPT5.0.zip (67 files): client 4757b12c, server 49977932, bundle 8a72fd76. INSTALLED in H:\SPT5.X (backup
+- dist/Smoker-2.0.0-SPT5.0.zip (67 files, rebuilt at 2.0.0): client a82cab2c, server a4423fe3, bundle 8a72fd76. INSTALLED in H:\SPT5.X (backup
   _spt5-study/backups/installed-20261211-3), unrun. No GitHub release for 5.0 (none exists yet). Game check: a door/inventory mid-drag.
 
 ### Where it stands (LEAVING OFF HERE, 2026-12-11): 4.1's 1.0.4 MERGED IN = 2.0.0, INSTALLED IN H:\SPT5.X, NOT YET RUN
