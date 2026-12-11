@@ -40,6 +40,12 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## LEAVING OFF HERE (2026-12-11 night): 1.0.4 RELEASED (v1.0.4 Latest, d0db49e) + SPT 5.0 PORT 2.0.0 (spt-5.0 dcaa89e) INSTALLED IN H:/SPT5.X
+1.0.4 = ember fix (armed copy tracked) + winter (snow off held pack/paper/lighters, cold breath, fewer armed puffs). Zip from pack.py
+(67 files) in .work/release/Smoker-1.0.4.zip, notes .work/release/notes-1.0.4.md: client 364cfa9e, server a49e8cdd, bundle 8a72fd76.
+H:/SPT4.1.X still runs dd5fa466 (same code as 1.0.4, logs 1.0.3). Forge page not updated (Joel's job). The 5.0 merge, its IL2CPP
+changes and what to check first are in the spt-5.0 worktree's CLAUDE.md (H:/SPTMods/_spt5/Smoker).
+
 ## LEAVING OFF HERE (2026-12-11 evening, home PC): EMBER FIXED, CONFIRMED IN GAME BY JOEL ("it looks like its working now!"). UNCOMMITTED
 Cause: armed smoking Instantiates the hands' cigarette (ArmedSmoke) and that copy's Ash/Ember (p0 surfaces since the snow fix, no
 emission) were never given to TipGlow, so no glow once armed (the lips preview copy too). Standard surfaces had glowed by themselves, which
