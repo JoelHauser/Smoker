@@ -28,7 +28,9 @@ Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups
   same logic passed 317/317 on 4.1.
 - 2026-12-11 later: Joel ran it, NO EMBER: log "the tip glow stopped: ICall ... Renderer::HasPropertyBlock_Injected was not resolved".
   Fixed (GetPropertyBlock only; no block reads back black and is skipped). icallcheck: same missing set as the pre-merge build.
-  Client 7bbeb6fe INSTALLED (backup _spt5-study/backups/installed-20261211-2), not yet run.
+  Client 7bbeb6fe INSTALLED (backup _spt5-study/backups/installed-20261211-2). CONFIRMED IN GAME (Joel, weapon up): the ember
+  glows, sounds play, no cigarette jumps (the 12 "armed check: moved by something else" lines are head motion, noise). Log clean.
+  Still unrun on 5.0: a weapon-down smoke ("effects given at the light-up" + energy/water/pain relief), a winter raid.
 - Installed 2026-12-11 from dist/Smoker-2.0.0-SPT5.0.zip: client 47e74e77, server 26218fd8, bundle 8a72fd76; backup
   _spt5-study/backups/installed-20261211-1 (client, server, com.smoker.client.cfg). NOT RUN: first check Player.log/LogOutput for
   "the tip glow stopped", "HealerDone", "shares its native body", then the ember (weapon up and down), a weapon-down light-up's effects,
