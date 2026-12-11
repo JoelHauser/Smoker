@@ -41,8 +41,8 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
 ## 1.0.5 RELEASED (2026-12-11, v1.0.5 Latest, 00764db): the door/inventory fix below. Zip .work/release/Smoker-1.0.5.zip (67 files),
-client 264d03a5, server b9334dbd, bundle 8a72fd76; installed = release in H:/SPT4.1.X and H:/SPT4.1.X FIKA. SPT 5.0 port 2.0.1 = this merged
-(spt-5.0 8e6f51f, installed H:/SPT5.X, unrun; see that worktree's CLAUDE.md). Forge page not updated (Joel's job).
+client 264d03a5, server b9334dbd, bundle 8a72fd76; installed = release in H:/SPT4.1.X and H:/SPT4.1.X FIKA. SPT 5.0 port (still 2.0.0 until its official release, Joel) = this merged
+(spt-5.0 1ca4fc4, installed H:/SPT5.X, unrun; see that worktree's CLAUDE.md). Forge page not updated (Joel's job).
 
 ## LEAVING OFF HERE (2026-12-11, late): DOORS / INVENTORY NO LONGER DROP AN ARMED CIGARETTE. CONFIRMED IN GAME BY JOEL ("all looks good"), INSTALLED (4.1.X + FIKA), UNCOMMITTED
 Player report: "I'll take one out and notice after a minute that it's gone ... caught it dropping to the floor when I opened a door".
