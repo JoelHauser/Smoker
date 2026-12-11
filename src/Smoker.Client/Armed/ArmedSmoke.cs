@@ -40,7 +40,7 @@ namespace Smoker.Client
     ///   leaning, mounted, left-shouldered, interacting, looting or with the inventory open, the left IK weight full).
     ///   The moment that stops holding mid-gesture the hand goes back to the live grip in 0.15 s (no input is ever
     ///   blocked). A cigarette out of the lips then: put back first, quickly (aiming, firing, a step: Rescue), or dropped
-    ///   when the left hand is needed at once (reload, inventory, a door, another weapon).
+    ///   when the left hand is needed at once (reload, another weapon); a door, a pickup or the inventory put it back (HandsWatch).
     /// Local player only: other players (Fika) see the light-up, then nothing.</summary>
     internal sealed partial class ArmedSmoke : MonoBehaviour
     {
@@ -409,12 +409,18 @@ namespace Smoker.Client
             var firing = Time.time - _triggerAt < 0.45f;
             // a light / laser / scope-mode switch plays the weapon's mod-toggle state (not idle) for a moment: the hand is wanted,
             // not this instant: the cigarette goes back in the lips (Rescue), never dropped (Joel 2026-12-04: a toggle mid-look threw it).
-            // So does inspecting the weapon, and opening the inventory (Joel 2026-12-06: both threw a cigarette being looked at).
-            return !(p.HandsController?.TryCast<Player.FirearmController>() is Player.FirearmController fc) || fc.FirearmsAnimator == null ||
-                   !firing && !ModToggleWatch.Recent(fc.FirearmsAnimator) && !LookWatch.Recent(fc.FirearmsAnimator) && !fc.FirearmsAnimator.IsIdling() ||
+            // So does inspecting the weapon (Joel 2026-12-06: it threw a cigarette being looked at). A door, a pickup, the inventory
+            // opening, a helmet toggle (HandsWatch) put it back too (a player report 2026-12-11: a door dropped it to the floor).
+            if (!(p.HandsController?.TryCast<Player.FirearmController>() is Player.FirearmController fc) || fc.FirearmsAnimator == null)
+            {
+                return true;
+            }
+
+            var everyday = HandsWatch.Recent(p);
+            return !firing && !everyday && !ModToggleWatch.Recent(fc.FirearmsAnimator) && !LookWatch.Recent(fc.FirearmsAnimator) && !fc.FirearmsAnimator.IsIdling() ||
                    firing && fc.IsInReloadOperation() ||
-                   p.LeftHandInteractionTarget != null && !StanceMod.Owns(p.LeftHandInteractionTarget) || mc == null || mc.IsInMountedState || mc.IsStationaryWeaponInHands ||
-                   mc.LeftStanceEnabled || mc.PlayerAnimator != null && mc.PlayerAnimator.AnimatedInteractions != null &&
+                   !everyday && p.LeftHandInteractionTarget != null && !StanceMod.Owns(p.LeftHandInteractionTarget) || mc == null || mc.IsInMountedState || mc.IsStationaryWeaponInHands ||
+                   mc.LeftStanceEnabled || !everyday && mc.PlayerAnimator != null && mc.PlayerAnimator.AnimatedInteractions != null &&
                    mc.PlayerAnimator.AnimatedInteractions.IsInteractionPlaying ||
                    p.ActiveHealthController != null && p.ActiveHealthController.IsBodyPartDestroyed(EBodyPart.LeftArm);
         }
@@ -1695,6 +1701,12 @@ namespace Smoker.Client
 
             if (solver.IKPositionWeight < 0.95f && _phase != ArmedPhase.Abort)
             {
+                // a door's or a pickup's own hand animation: the hand can't be steered to the lips, but the cigarette isn't lost for it
+                if (_inHand && _phase != ArmedPhase.Toss && HandsWatch.Recent(player))
+                {
+                    BackToLips();
+                }
+
                 Abort($"the game took the left hand (IK weight {solver.IKPositionWeight:0.00})", true);
             }
 
@@ -2379,6 +2391,64 @@ namespace Smoker.Client
             if (ArmedSmoke.Current != null && SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Logger.LogInfo("Smoker: armed: the weapon is being inspected");
+            }
+        }
+    }
+
+    /// <summary>The game taking the left hand for something everyday: a door (its push or pull animation, or the grip door's hand
+    /// target), a pickup, the backpack, a bipod, a helmet toggle (MovementContext.SetInteractInHands / SetIKInteraction, EFT 0.16.9),
+    /// or the inventory open. An armed gesture is put back in the lips for it, not dropped (a player report 2026-12-11: "I'll take one
+    /// out and notice after a minute that it's gone ... caught it dropping to the floor when I opened a door").</summary>
+    internal static class HandsWatch
+    {
+        /// <summary>The interaction starting and the quarter second the cigarette takes to go back.</summary>
+        internal const float Window = 1.2f;
+
+        private static Player _last;
+        private static float _at = -10f;
+
+        internal static bool Recent(Player p) =>
+            p != null && (p.IsInventoryOpened || Il2CppHelpers.Same(p, _last) && Time.time - _at < Window);
+
+        internal static void Mark(Player p, string what)
+        {
+            if (p == null)
+            {
+                return;
+            }
+
+            _last = p;
+            _at = Time.time;
+            var s = ArmedSmoke.Current;
+            if (s != null && s.Owns(p) && SmokerPlugin.DebugLog.Value)
+            {
+                SmokerPlugin.Logger.LogInfo($"Smoker: armed: the left hand is wanted for {what}");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SetInteractInHands))]
+    internal static class HandsWatchInteractPatch
+    {
+        [HarmonyPostfix]
+        private static void Postfix(MovementContext __instance, EInteraction interaction)
+        {
+            if (interaction != EInteraction.None)
+            {
+                HandsWatch.Mark(__instance._player, interaction.ToString());
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SetIKInteraction))]
+    internal static class HandsWatchGripPatch
+    {
+        [HarmonyPostfix]
+        private static void Postfix(MovementContext __instance, GripPose grip)
+        {
+            if (grip != null && !StanceMod.Owns(grip))
+            {
+                HandsWatch.Mark(__instance._player, "a door's grip");
             }
         }
     }

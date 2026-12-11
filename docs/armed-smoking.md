@@ -55,7 +55,8 @@ in `SmokeEvents.SmokerHandoff`, `LighterRule` (plan / one at a time), `SmokeDura
    ends when the hand is home.
 6. Interruptions: any gate failure (or a stance change) mid-gesture sends the hand back to the live grip in 0.15 s. With the
    cigarette in the hand: aiming, firing, a lean or a step leave it 0.26 s to go back in the lips first (no input waits for
-   it); a reload, the inventory, a door, another weapon drop it. Death drops it. The raid ending or the player vanishing cleans
+   it), and so do a door, a pickup and the inventory (HandsWatch; the hand already taken by the game's animation: straight back to
+   the lips); a reload or another weapon drop it. Death drops it. The raid ending or the player vanishing cleans
    everything up (copy, smoke, exhale, IK and finger override).
 
 ## The light-up at the side of the mouth (2026-12-03, ArmedSide)
@@ -112,7 +113,7 @@ speed, what the wrist's turn adds at the cigarette, and the fingers' push.
 - Before the approach was fitted the glove went through the cigarette on every reach; now 0.2 mm in at most before the fingers close.
 - The dark spots on the paper are neither the glove nor its shadow (captures of 2026-11-29: the paper is white with the arms hidden and still casting
   shadow, black with them shown and casting none): a screen-space effect. Not fixed.
-- A shot puts the cigarette back in the lips; only a reload, the inventory, a door or another weapon drops it. Putting it out: use a
+- A shot puts the cigarette back in the lips; only a reload or another weapon drops it (doors, pickups and the inventory put it back since 2026-12-11). Putting it out: use a
   pack again, or the F12 key (`CancelByPlayer`).
 
 ## Switching mid-smoke (2026-12-06, SmokeSwitch)
