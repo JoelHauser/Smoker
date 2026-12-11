@@ -32,6 +32,32 @@ namespace Smoker.Client
             return Math.Min(0.47f, 0.02f + 0.38f * gloss * gloss + 0.25f * metallic * gloss);
         }
 
+        /// <summary>The ash and the coal: their surface in the game's shader (hands stencil: winter snow stays off, as on the
+        /// paper) with TipGlow drawing their glow, or Standard (glowing itself) with no matchbox or no glow shader.</summary>
+        private static void DressGlowing(Transform cigarette, Material donor)
+        {
+            foreach (var (name, standard) in new[] { ("Ash", CigaretteLook.AshMaterial), ("Ember", CigaretteLook.EmberMaterial) })
+            {
+                var r = cigarette.Find(name)?.GetComponent<Renderer>();
+                if (r == null || standard == null)
+                {
+                    continue;
+                }
+
+                var want = standard;
+                if (donor != null && TipGlow.Available)
+                {
+                    want = Make(standard, donor, name, 0);
+                    TipGlow.Track(r, standard);
+                }
+
+                if (r.sharedMaterial != want)
+                {
+                    r.sharedMaterial = want;
+                }
+            }
+        }
+
         /// <summary>After ApplyBrand (which has just put the smoke's own Standard materials on), before ApplyGolden.</summary>
         public static void Apply(Transform cigarette, int wear)
         {
@@ -50,6 +76,7 @@ namespace Smoker.Client
                 }
 
                 var donor = Donor();
+                DressGlowing(cigarette, _failed ? null : donor);
                 if (donor == null || _failed)
                 {
                     return;
@@ -151,6 +178,7 @@ namespace Smoker.Client
                 m.SetColor("_Color", from.HasProperty("_Color") ? from.GetColor("_Color") : Color.white);
             }
 
+            HandsStencil.Mark(m);
             UnityEngine.Object.DontDestroyOnLoad(m);
             Made[key] = m;
             return m;

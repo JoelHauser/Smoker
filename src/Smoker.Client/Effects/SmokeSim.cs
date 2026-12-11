@@ -447,6 +447,10 @@ namespace Smoker.Client
 
         public bool Breathing => _time - _breathAt < _length;
 
+        /// <summary>Cold air (ExhaleFx sets it from the season): 1 mild; above 1 the breath's vapour condenses into a bigger,
+        /// wider, longer-lived cloud.</summary>
+        public float Cold { get; set; } = 1f;
+
         /// <summary>End the breath in progress (what is out carries on).</summary>
         public void Hush() => _length = 0f;
 
@@ -456,7 +460,7 @@ namespace Smoker.Client
         {
             _strength = Math.Max(0.1f, Math.Min(1f, strength));
             _breathAt = _time;
-            _length = _rng.Range(0.95f, 1.3f) * (0.4f + 0.6f * _strength);
+            _length = _rng.Range(0.95f, 1.3f) * (0.4f + 0.6f * _strength) * (1f + 0.25f * (Cold - 1f));
             _bodyCarry = 0f;
             _wispCarry = 0f;
             _aimSeed = _rng.Range(0f, 100f);
@@ -518,13 +522,13 @@ namespace Smoker.Client
                 _inherit[i] = V3.ClampLength(headVelocity, 3f);
                 _wisp[i] = wisp;
                 _turbGain[i] = wisp ? _rng.Range(1.3f, 1.8f) : _rng.Range(0.8f, 1.1f);
-                _size0[i] = (wisp ? _rng.Range(0.006f, 0.01f) : _rng.Range(0.016f, 0.024f)) * (0.75f + 0.25f * _strength);
-                _growth[i] = wisp ? 0.55f : 1f;
+                _size0[i] = (wisp ? _rng.Range(0.006f, 0.01f) : _rng.Range(0.016f, 0.024f)) * (0.75f + 0.25f * _strength) * Cold;
+                _growth[i] = (wisp ? 0.55f : 1f) * Cold;
                 _tau0[i] = (wisp ? 0.45f : 0.6f) * (0.6f + 0.4f * _strength) * _rng.Range(0.75f, 1.2f) * (0.55f + 0.45f * flow);
                 _spin[i] = _rng.Range(-35f, 35f);
                 Pos[i] = mouth + _rng.InSphere() * 0.006f;
                 Age[i] = 0f;
-                Life[i] = wisp ? _rng.Range(1.8f, 2.6f) : _rng.Range(2.6f, 3.5f);
+                Life[i] = (wisp ? _rng.Range(1.8f, 2.6f) : _rng.Range(2.6f, 3.5f)) * (1f + 0.5f * (Cold - 1f));
                 Rot[i] = _rng.Range(0f, 360f);
                 Seed[i] = _rng.NextUInt();
                 Size[i] = _size0[i];

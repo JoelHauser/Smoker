@@ -13,6 +13,10 @@ namespace Smoker.Client
         /// <summary>The ordinary paper (BuildCigarette's).</summary>
         public static Material PaperMaterial { get; private set; }
         public static Material TobaccoMaterial { get; private set; }
+
+        /// <summary>The ash's and the coal's own Standard materials (emission maps), for GameFinish and TipGlow.</summary>
+        public static Material AshMaterial { get; private set; }
+        public static Material EmberMaterial { get; private set; }
         private static Material _smoke, _flame, _spark;
         private static readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>();
 
@@ -57,6 +61,7 @@ namespace Smoker.Client
             mesh.SetVertices(v);
             mesh.SetNormals(n);
             mesh.SetUVs(0, uv);
+            mesh.SetColors(Enumerable.Repeat((Color32)Color.white, m.Count).ToList());      // TipGlow's additive shader multiplies by them
             mesh.subMeshCount = m.Submeshes.Count;
             for (var s = 0; s < m.Submeshes.Count; s++)
             {
@@ -152,10 +157,10 @@ namespace Smoker.Client
                 AddPart(root, "Scorch", ToMesh(CigaretteArt.Cylinder(r + 0.000005f, Length("Scorch")), "scorch"),
                     GameFinish.StandardScorch = Clone(opaque, "scorch", Tex("scorch", CigaretteArt.Scorch), Color.white, 0.06f));
                 AddPart(root, "Ash", ToMesh(CigaretteArt.AshColumn(), "ash"),
-                    Clone(glowing, "ash", Tex("ash", CigaretteArt.Ash), Color.white, 0.03f, 0f, Tex("ash_glow", CigaretteArt.AshGlow),
+                    AshMaterial = Clone(glowing, "ash", Tex("ash", CigaretteArt.Ash), Color.white, 0.03f, 0f, Tex("ash_glow", CigaretteArt.AshGlow),
                         new Color(0.05f, 0.05f, 0.05f)));
                 AddPart(root, "Ember", ToMesh(CigaretteArt.EmberRing(), "ember"),
-                    Clone(glowing, "ember", Tex("ember", CigaretteArt.Ember), Color.white, 0.05f, 0f, Tex("ember_glow", CigaretteArt.EmberGlow),
+                    EmberMaterial = Clone(glowing, "ember", Tex("ember", CigaretteArt.Ember), Color.white, 0.05f, 0f, Tex("ember_glow", CigaretteArt.EmberGlow),
                         new Color(0.8f, 0.8f, 0.8f)));
 
                 var smoke = new GameObject(PropLayout.SmokePoint).transform;

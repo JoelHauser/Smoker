@@ -312,6 +312,7 @@ namespace Smoker.Client
             SmokeAudio.Unhook();
             EnergyDrainIcon.Unload();
             KeepHidden.Unhook();
+            TipGlow.Unhook();
         }
     }
 }

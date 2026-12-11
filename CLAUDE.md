@@ -40,6 +40,26 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## LEAVING OFF HERE (2026-12-11, home PC): WINTER SNOW ON THE HELD PACK/CIGARETTE. OPEN ISSUE: NO EMBER ON A DRAG
+Installed in H:/SPT4.1.X only (client e7fee2e2; the FIKA install has no Smoker). Rollbacks, one per try, in
+.work/install-2026-12-11-snow/. Pushed to smoker main, not released.
+- FIXED, confirmed in game: snow no longer sticks to the pack, the paper or the lighters (HandsStencil: their p0 materials get
+  _StencilType 2 = hands, the game's own value for hands and weapon LOD0; items ship with 1). Snow on the ash: gone in the last
+  builds (the ash and coal are now in p0 too), confirmed on the TipGlow builds.
+- OPEN: THE EMBER (the coal's and the ash's glow) DOES NOT SHOW, at rest or on a drag, since the ash/coal left Standard. The glow
+  is TipGlow (command buffer, AfterForwardOpaque, Particles/Additive from the parts' emission maps, tint = MPB _EmissionColor / 2,
+  soft particles off). The log says it draws ("tip glow drawing (soft particles on, off for it, MBOIT keywords: )"). Builds tried:
+  6ad54689 no vertex colours (black); 5f8bdfac colours back, surface Offset +1 (= forward here: hid the glow); e7fee2e2 (installed)
+  no Offset, glow mesh 2% larger about its centre - NOT YET SEEN IN GAME. If e7fee2e2 still shows no ember, suspects in order:
+  the command buffer's draw not landing in the frame the player sees (EFT/DLSS target), the legacy additive shader's MBOIT passes,
+  the tint. The fallback that certainly glows is the ash/coal back on Standard (CigaretteLook.AshMaterial/EmberMaterial) at the
+  cost of snow on the ash: one line in GameFinish.DressGlowing (want = standard).
+- Tried and failed (details in "Facts to keep", Props): forward queue (TAA static at the tip); stencil stamps under/after Standard;
+  writing _DisableSnowMask; an additive second material on the part (soft particles + no vertex colours).
+- Also in this push, unconfirmed in game: winter breath bigger (BreathCloud.Cold), armed lip puffs every 16-26 s (Joel: "drags too
+  much"). Game crashes (NVIDIA driver, nvwgf2umx) twice right as TraceSix logged it was starting ray tracing, early in the raid
+  with a smoke going; Smoker logged nothing wrong. Unresolved; Joel was asked to wait ~1 min into a raid before smoking.
+
 ## 2026-12-07 evening: MATCHES REMOVED, SETTINGS HIDDEN, ANGLE 25, MENTHOL GONE, CIGARETTES IN THE REPO. PUSHED + INSTALLED, UNRUN
 INSTALLED on Joel's word (built from 14f618d): client d40840f7 + server 7776abe0; then b1c11f8's client 9a7505c2 (Lighter visible in
 F12 General; rollback client d40840f7 in .work/nomatch/installed-d40840f7), bundle 8a72fd76 unchanged; Joel's variant files in the
@@ -68,7 +88,7 @@ patchcheck bad 0. pack.py refuses a client without toolparts. Game check when in
 hand reaches both), Overall tab open/close a few times while smoking, a raid end mid-smoke then a new raid's first smoke.
 Scripts and analyzer reports: .work/cleanup (onerefs.py, coderefs.py, hotpaths.py, pyunused.py).
 
-## 2026-12-08 (home PC): PACKS IN THE SCAV JUNKBOX = 1.0.3, RELEASED on Joel's word (v1.0.3 Latest; zip client 7c3172d4, server 4de50339). NOT INSTALLED, NEVER IN GAME
+## 2026-12-08 (home PC): PACKS IN THE SCAV JUNKBOX = 1.0.3, RELEASED (v1.0.3 Latest; client 7c3172d4, server 4de50339), INSTALLED 2026-12-09 (rollback .work/install-1.0.3), not yet run
 Joel: cigarettes are food now (PackItem.FoodParent) so the Lucky Scav Junk box (5b7c710788a4506dec015957, filter = BarterItem, Info,
 Electronics... parents) refused them. SmokerDatabase.AllowInJunkbox adds every used variant's item id (the 4 game packs + the 11
 custom, retired ones too) to the box's first grid filter: by id, so other food stays out. Server only; client unchanged.
@@ -755,6 +775,17 @@ Light-ups, golden, discards
   (2026-12-03); no multiplier or randomness.
 - Cigarette materials: GameFinish clones the matchbox's p0 material (ash and coal stay Standard: they glow); Standard until it has loaded. This
   bundle's Standard has NO _NORMALMAP / _METALLICGLOSSMAP variants. The paper's texture is cropped as it burns (_MainTex_ST, _BumpMap_ST).
+- Winter snow (SnowWetRenderer, a G-buffer screen pass) skips stencil 2 = hands (_StencilType; hands + weapon LOD0 are 2, the matchbox,
+  lighters and packs 1). Every p0 material in the hands goes through HandsStencil (Mark our clones, For = marked copy of an item's shared
+  material). Ash and Ember: surface in p0 too (GameFinish.DressGlowing, Make + Offset 1,1), glow drawn by TipGlow: a CommandBuffer at
+  AfterForwardOpaque on CameraManager.Camera, Particles/Additive per part from its emission map, _TintColor from the part's
+  MPB _EmissionColor, SOFTPARTICLES_ON off for those draws; the meshes need white vertex colours (ToMesh, BurnTip.Fill), without
+  them the glow is black (first TipGlow build: no ember). The glow is DrawMesh'd 2% larger about the mesh centre; the surface has NO
+  Offset: p0's _Factor/_Units ("Z Offset Forward") pull FORWARD for positive values here (reversed Z), which hid the +1 builds' glow.
+- Cold breath: BreathCloud.Cold (ExhaleFx from Seasons.Controller.Status: Winter/Storm 1.6, AutumnLate/SpringEarly 1.25) scales size,
+  growth, life (+50% per unit) and breath length (+25%). Armed lip puffs every 16-26 s (was 5-9.5; Joel 2026-12-11 "drags too much"). Standard kept with no matchbox. Failed 2026-12-11 (don't retry): forward
+  queue (TAA static); stencil stamp under/after Standard; writing _DisableSnowMask (Hidden/Snowy: t0 depth, t1 _DisableSnowMask,
+  t2 GBuffer0 copy; still snowed); additive second material on the part (soft particles: no ember). Not run in game.
 - Smoke light: max(light probes, ambient) + sun by raycast; readings under 0.02 count as unknown (lit Factory reads 0.002).
 - Faces layout: the game's front is -y; PackLayout.Frame turns the net 180 deg. Single-cigarette items were removed (Joel: packs only); a variant's
   cigaretteItem is ignored with one log line.

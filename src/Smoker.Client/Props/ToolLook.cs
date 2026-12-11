@@ -220,6 +220,7 @@ namespace Smoker.Client
                     m.SetColor("_Color", Color.white);
                 }
 
+                HandsStencil.Mark(m);
                 UnityEngine.Object.DontDestroyOnLoad(m);
                 return m;
             }
@@ -484,7 +485,7 @@ namespace Smoker.Client
                 var m = new Material[part.MaterialSlots.Length];
                 for (var i = 0; i < m.Length; i++)
                 {
-                    m[i] = mats[Mathf.Min(part.MaterialSlots[i], mats.Length - 1)];
+                    m[i] = HandsStencil.For(mats[Mathf.Min(part.MaterialSlots[i], mats.Length - 1)]);
                 }
 
                 return Part(root, name, part.Mesh(key), m, part.Pivot);
