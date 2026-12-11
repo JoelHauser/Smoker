@@ -299,7 +299,6 @@ public sealed class SmokerDatabase(
                             return data;
                         }
 
-                        var count = 0;
                         foreach (var (container, details) in data)
                         {
                             if (containers != null && !containers.Contains(container.ToString()))
@@ -316,12 +315,6 @@ public sealed class SmokerDatabase(
 
                             list.Add(new ItemDistribution { Tpl = newId, RelativeProbability = (float)Math.Max(1, Math.Round(found.RelativeProbability!.Value * rarity)) });
                             details.ItemDistribution = list;
-                            count++;
-                        }
-
-                        if (count > 0)
-                        {
-                            logger.Debug($"[Smoker] Variant '{v.Id}': {itemId} can spawn in {count} container type(s) on {name}.");      // (every raid: detail only)
                         }
 
                         return data;
@@ -423,10 +416,6 @@ public sealed class SmokerDatabase(
         {
             logger.Info($"[Smoker] Variant '{v.Id}': no chosen bot type carries its base pack in the chosen slots, so no bot carries {newId}.");
         }
-        else
-        {
-            logger.Debug($"[Smoker] Variant '{v.Id}': {newId} added to {added} bot inventory pool(s).");
-        }
     }
 
     private void AddTrade(VariantConfig v, string itemId, VariantTrade? t, string kind)
@@ -486,7 +475,6 @@ public sealed class SmokerDatabase(
         var stimulator = globals.Configuration.Health.Effects.Stimulator;
         stimulator.Buffs[SmokeEffects.BuffsName(v)] = buffs;
         item.Properties!.StimulatorBuffs = SmokeEffects.BuffsName(v);
-        logger.Debug($"[Smoker] Variant '{v.Id}': {buffs.Count} effect(s) once a cigarette is lit ({string.Join(", ", buffs.Select(b => b.BuffType == "SkillRate" ? b.SkillName : b.BuffType))}).");
     }
 
     /// <summary>Every language's description of a pack gets the lines PackDescription adds under its own (written in English). The
