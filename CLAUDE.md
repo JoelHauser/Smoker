@@ -19,7 +19,7 @@ Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups
 - HandsWatch ported: TryCast for the firearm, Il2CppHelpers.Same for the player, __instance._player (no ____player field injection).
   MovementContext.SetInteractInHands / SetIKInteraction not inlined on 1.3.5 (inlined.cs: no InlinedInto).
 - Checks: patchsig ok 44 bad 0 skip 2 (the usual two), icallcheck missing set identical to 7bbeb6fe, jitcheck 1062 / 0 invalid.
-- dist/Smoker-2.0.0-SPT5.0.zip (67 files, rebuilt at 2.0.0): client a82cab2c, server a4423fe3, bundle 8a72fd76. INSTALLED in H:\SPT5.X (backup
+- dist/Smoker-2.0.0-SPT5.0.zip (67 files, rebuilt at 2.0.0): client a82cab2c, server f87ef771 (per-cigarette debug lines removed), bundle 8a72fd76. INSTALLED in H:\SPT5.X (backup
   _spt5-study/backups/installed-20261211-3), unrun. No GitHub release for 5.0 (none exists yet). Game check: a door/inventory mid-drag.
 
 ### Where it stands (LEAVING OFF HERE, 2026-12-11): 4.1's 1.0.4 MERGED IN = 2.0.0, INSTALLED IN H:\SPT5.X, NOT YET RUN
