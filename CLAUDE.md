@@ -40,13 +40,25 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## LEAVING OFF HERE (2026-12-11 evening, home PC): EMBER FIXED, CONFIRMED IN GAME BY JOEL ("it looks like its working now!"). UNCOMMITTED
+Cause: armed smoking Instantiates the hands' cigarette (ArmedSmoke) and that copy's Ash/Ember (p0 surfaces since the snow fix, no
+emission) were never given to TipGlow, so no glow once armed (the lips preview copy too). Standard surfaces had glowed by themselves, which
+is why it appeared with the snow fix. Fix: TipGlow.TrackCopy(source, copy) in ArmedSmoke, PreviewLips and ThrownCigarette, matching only the
+source's own parts, never twice (before it matched every tracked Ash/Ember by name: a thrown copy could glow double).
+WRONG THEORY, kept so nobody re-chases it: EFT's clouds at AfterForwardOpaque leaving CameraTarget bound. A one-off screen capture
+(BepInEx/SmokerGlowCapture/2026-12-11_10-43-55, crops scored vs glow off) showed the glow arriving at every event tried, AfterForwardOpaque
+(after the cloud buffers) included, with or without own matrices. TipGlow stays at AfterLighting (the event confirmed in game).
+INSTALLED in H:/SPT4.1.X on Joel's word: dd5fa466 = the fix without the capture (tests 317/317, patchcheck bad 0), unrun. Rollbacks in
+.work/install-2026-12-11-snow/ (capture build: Smoker.Client.dll.capture-1910e5af).
+Still unchecked in game: drag vs rest across the burn, after ashing, dark/bright, bloom off, golden, thrown copy brightness.
+
 ## LEAVING OFF HERE (2026-12-11, home PC): WINTER SNOW ON THE HELD PACK/CIGARETTE. OPEN ISSUE: NO EMBER ON A DRAG
 Installed in H:/SPT4.1.X only (client e7fee2e2; the FIKA install has no Smoker). Rollbacks, one per try, in
 .work/install-2026-12-11-snow/. Pushed to smoker main, not released.
 - FIXED, confirmed in game: snow no longer sticks to the pack, the paper or the lighters (HandsStencil: their p0 materials get
   _StencilType 2 = hands, the game's own value for hands and weapon LOD0; items ship with 1). Snow on the ash: gone in the last
   builds (the ash and coal are now in p0 too), confirmed on the TipGlow builds.
-- OPEN: THE EMBER (the coal's and the ash's glow) DOES NOT SHOW, at rest or on a drag, since the ash/coal left Standard. The glow
+- FIXED LATER THE SAME DAY (see above: untracked armed copy). Was: THE EMBER (the coal's and the ash's glow) DOES NOT SHOW, at rest or on a drag, since the ash/coal left Standard. The glow
   is TipGlow (command buffer, AfterForwardOpaque, Particles/Additive from the parts' emission maps, tint = MPB _EmissionColor / 2,
   soft particles off). The log says it draws ("tip glow drawing (soft particles on, off for it, MBOIT keywords: )"). Builds tried:
   6ad54689 no vertex colours (black); 5f8bdfac colours back, surface Offset +1 (= forward here: hid the glow); e7fee2e2 (installed)
@@ -778,7 +790,7 @@ Light-ups, golden, discards
 - Winter snow (SnowWetRenderer, a G-buffer screen pass) skips stencil 2 = hands (_StencilType; hands + weapon LOD0 are 2, the matchbox,
   lighters and packs 1). Every p0 material in the hands goes through HandsStencil (Mark our clones, For = marked copy of an item's shared
   material). Ash and Ember: surface in p0 too (GameFinish.DressGlowing, Make + Offset 1,1), glow drawn by TipGlow: a CommandBuffer at
-  AfterForwardOpaque on CameraManager.Camera, Particles/Additive per part from its emission map, _TintColor from the part's
+  AfterLighting on CameraManager.Camera (every cigarette copy must go through TipGlow.TrackCopy or it has no ember), Particles/Additive per part from its emission map, _TintColor from the part's
   MPB _EmissionColor, SOFTPARTICLES_ON off for those draws; the meshes need white vertex colours (ToMesh, BurnTip.Fill), without
   them the glow is black (first TipGlow build: no ember). The glow is DrawMesh'd 2% larger about the mesh centre; the surface has NO
   Offset: p0's _Factor/_Units ("Z Offset Forward") pull FORWARD for positive values here (reversed Z), which hid the +1 builds' glow.

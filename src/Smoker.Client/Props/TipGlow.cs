@@ -9,13 +9,15 @@ namespace Smoker.Client
     /// <summary>The ash's and the coal's glow. Their surfaces are in the game's shader with the hands stencil (GameFinish),
     /// which is what keeps winter snow off (as on the paper and the pack); that shader can't glow, so the glow is drawn here,
     /// additive, from the parts' own emission maps and the _EmissionColor CigaretteBurn puts in their property blocks.
-    /// Drawn by a command buffer on the game camera after the opaque lighting, before TAA/DLSS (the surface under it gives the
-    /// motion vectors), with soft particles switched off for these draws only: on a mesh lying on its own surface they
-    /// faded the glow to nothing. The meshes carry white vertex colours: the shader multiplies by them, and none reads as
-    /// black (the first TipGlow build drew nothing). The glow's mesh is the part's own, 2% larger about its centre, so it lies
-    /// just in front of the surface: the p0 shader's Offset (_Factor/_Units, "Z Offset Forward") pulls forward for positive
-    /// values on this reversed-Z device, so the +1 meant as "behind" had hidden every glow drawn on it (and -1 had hidden the
-    /// stencil/mask stamps).
+    /// Drawn by a command buffer on the game camera at AfterLighting, into the lit image like the game's own ambient passes
+    /// there: after the depth of the opaque world (fingers, the weapon and walls hide it) and before TAA/DLSS (the surface under
+    /// it gives the motion vectors). Every copy of a cigarette (armed, the lips preview, thrown) must be given to TrackCopy:
+    /// its p0 surfaces can't glow, so an untracked copy shows no ember at all (2026-12-11: the armed copy was the missing
+    /// ember; a screen capture then showed the glow arriving at every camera event tried, AfterForwardOpaque included).
+    /// Soft particles are switched off for these draws only: on a mesh lying on its own surface they fade the glow to nothing.
+    /// The meshes carry white vertex colours: the shader multiplies by them. The glow's mesh is the part's own, 2% larger about
+    /// its centre, so it lies just in front of the surface; the surface has no Offset (p0's _Factor/_Units pull forward for
+    /// positive values on this reversed-Z device).
     /// Failed 2026-12-11 (don't retry): the forward queue (no motion vectors: static at the tip); a stencil stamp under or
     /// after Standard and writing the game's _DisableSnowMask (snow stayed: how Hidden/Snowy spares the hands isn't that);
     /// an additive second material on the part (soft particles: no ember).</summary>
@@ -37,6 +39,9 @@ namespace Smoker.Client
         private static bool _hooked, _searched, _logged;
         private static CommandBuffer _buffer;
         private static Camera _camera;
+
+        /// <summary>Where in the game camera's frame the glow is drawn (into the lit image, before TAA/DLSS).</summary>
+        private const CameraEvent At = CameraEvent.AfterLighting;
 
         /// <summary>Whether glows can be drawn (the additive shader is there): the caller keeps Standard otherwise.</summary>
         public static bool Available
@@ -81,18 +86,25 @@ namespace Smoker.Client
             Hook();
         }
 
-        /// <summary>A copy of a cigarette (thrown): its ash and coal glow on too.</summary>
-        public static void TrackCopy(Transform copy)
+        /// <summary>A copy of a cigarette (armed, the lips preview, thrown): its ash and coal glow too. Only the source's own parts are
+        /// matched (every cigarette's are named Ash and Ember), and a part already tracked isn't added twice (it would glow double).</summary>
+        public static void TrackCopy(Transform source, Transform copy)
         {
+            if (source == null || copy == null)
+            {
+                return;
+            }
+
+            Parts.RemoveAll(p => p.Renderer == null);
             foreach (var p in Parts.ToArray())
             {
-                if (p.Renderer == null)
+                if (p.Renderer.transform.parent != source)
                 {
                     continue;
                 }
 
                 var mine = copy.Find(p.Renderer.name)?.GetComponent<Renderer>();
-                if (mine != null && mine != p.Renderer)
+                if (mine != null && mine != p.Renderer && !Parts.Exists(q => q.Renderer == mine))
                 {
                     Parts.Add(new Part { Renderer = mine, Glow = new Material(p.Glow) });
                 }
@@ -131,7 +143,7 @@ namespace Smoker.Client
             {
                 Detach();
                 _buffer = _buffer ?? new CommandBuffer { name = "Smoker tip glow" };
-                cam.AddCommandBuffer(CameraEvent.AfterForwardOpaque, _buffer);
+                cam.AddCommandBuffer(At, _buffer);
                 _camera = cam;
             }
 
@@ -165,6 +177,14 @@ namespace Smoker.Client
                     continue;
                 }
 
+                var mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh == null)
+                {
+                    continue;
+                }
+
+                var c = mesh.bounds.center;
+                var m = r.localToWorldMatrix * Matrix4x4.Translate(c) * Matrix4x4.Scale(Vector3.one * 1.02f) * Matrix4x4.Translate(-c);
                 // the additive shader doubles colour and tint; alpha 0.5 keeps the map's alpha (1) whole
                 p.Glow.SetColor(TintId, new Color(e.r * 0.5f, e.g * 0.5f, e.b * 0.5f, 0.5f));
                 var st = Block.GetVector(MainTexSt);
@@ -173,20 +193,12 @@ namespace Smoker.Client
                     p.Glow.SetVector(MainTexSt, st);
                 }
 
-                var mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
-                if (mesh == null)
-                {
-                    continue;
-                }
-
                 if (!any && soft)
                 {
                     _buffer.DisableShaderKeyword("SOFTPARTICLES_ON");
                 }
 
                 any = true;
-                var c = mesh.bounds.center;
-                var m = r.localToWorldMatrix * Matrix4x4.Translate(c) * Matrix4x4.Scale(Vector3.one * 1.02f) * Matrix4x4.Translate(-c);
                 _buffer.DrawMesh(mesh, m, p.Glow, 0, 0);
             }
 
@@ -198,7 +210,7 @@ namespace Smoker.Client
             if (any && !_logged)
             {
                 _logged = true;
-                SmokerPlugin.Log.LogInfo($"Smoker: tip glow drawing (soft particles {(soft ? "on, off for it" : "off")}, MBOIT keywords: " +
+                SmokerPlugin.Log.LogInfo($"Smoker: tip glow drawing at {At} on {cam.name}, {cam.actualRenderingPath}, HDR {cam.allowHDR} (soft particles {(soft ? "on, off for it" : "off")}, MBOIT keywords: " +
                     $"{string.Join(" ", new[] { "MBOIT_PARTICLES_ON", "MBOIT_PARTICLES_OFF", "MBOIT_PARTICLES_MOMENTS", "MBOIT_PARTICLES_NORM", "MBOIT_PARTICLES_OUT" }.Where(Shader.IsKeywordEnabled))})");
             }
         }
@@ -207,7 +219,7 @@ namespace Smoker.Client
         {
             if (_camera != null && _buffer != null)
             {
-                _camera.RemoveCommandBuffer(CameraEvent.AfterForwardOpaque, _buffer);
+                _camera.RemoveCommandBuffer(At, _buffer);
             }
 
             _camera = null;

@@ -218,6 +218,7 @@ namespace Smoker.Client
                 var copy = Instantiate(held.gameObject, TrueLength.DrawnPosition(held), TrueLength.DrawnRotation(held));
                 s._cig = copy.transform;             // (from the start: a failure below cleans it up)
                 copy.name = "SmokerArmedCigarette";
+                TipGlow.TrackCopy(held, copy.transform);       // the coal and ash glow on the copy (its surfaces can't)
                 copy.transform.localScale = TrueLength.CigaretteScale;
                 CigaretteBurn.CopyLook(held, copy.transform);
                 BurnTip.Freeze(copy.transform);

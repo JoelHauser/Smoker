@@ -29,6 +29,7 @@ namespace Smoker.Client
 
             var copy = Instantiate(source.gameObject, facing, true);
             copy.name = "SmokerPreviewLips";
+            TipGlow.TrackCopy(source, copy.transform);
             Hierarchy.SetLayer(copy.transform, layer);
             var lips = copy.AddComponent<PreviewLips>();
             lips._from = from;
