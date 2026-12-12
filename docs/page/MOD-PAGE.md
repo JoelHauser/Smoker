@@ -68,7 +68,7 @@ Now you can. Smoker turned into the biggest thing I've made for SPT: every hand 
 ![Three custom packs: one with its patterned cigarette, one drawn from at a sunny window, one opened in a locker room](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/custom.jpg)
 
 - **Its own sounds.** The tap of the pack, the lid snapping open, every lighter's click, flick and catch, each draw and exhale, the empty pack crushed in your fist. All of it is heard by anyone close by, and bots never hear it.
-- **Mouth covered?** Raise your face shield or take off your mask first. Balaclavas and shemaghs are fine.
+- **Mouth covered?** Raise your face shield or take off your mask first. Balaclavas and shemaghs are fine. Or turn on **Smoke through masks and face shields** in F12.
 
 ## Smoke with your weapon up
 

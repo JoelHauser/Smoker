@@ -45,7 +45,7 @@ namespace Smoker.Client
         public const string Version = "1.0.5";
 
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> ShowSmokeInfo;
+        internal static ConfigEntry<bool> Notifications, SmokeThroughMasks;
         internal static ConfigEntry<bool> LookDown;
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<float> SmokeSeconds;
@@ -85,7 +85,13 @@ namespace Smoker.Client
         {
             Log = Logger;
             OwnSettingsFrom(OldGuid);
-            ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack.");
+            Config.Remove(Config.Bind("General", "Smoke info", true).Definition);     // (2026-12-12: folded into Notifications)
+            Notifications = Config.Bind("General", "Notifications", true,
+                "Show Smoker's messages in the game's notifications: weapon up / weapon down, why a cigarette can't be lit (no lighter, " +
+                "mouth covered...) and what's left in the pack after each cigarette. Off: none of them.");
+            SmokeThroughMasks = Config.Bind("General", "Smoke through masks and face shields", false,
+                "On: masks, helmet mandibles and lowered face shields no longer stop you smoking or make the cigarette fall; it is drawn " +
+                "through them. Off: take the mask off or raise the shield first.");
             SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", DefaultSmokeSeconds,
                 Hidden("How long one cigarette burns once it is lit (taking it from the pack, a golden one's reveal and the " +
                                       "lighting come before it and don't count), armed or not; the PMC fills it with drags and pauses at their " +

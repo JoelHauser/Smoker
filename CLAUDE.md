@@ -44,6 +44,16 @@ Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an
 client 264d03a5, server b9334dbd, bundle 8a72fd76; installed = release in H:/SPT4.1.X and H:/SPT4.1.X FIKA. SPT 5.0 port (still 2.0.0 until its official release, Joel) = this merged
 (spt-5.0 1ca4fc4, installed H:/SPT5.X, unrun; see that worktree's CLAUDE.md). Forge page not updated (Joel's job).
 
+## LEAVING OFF HERE (2026-12-12): F12 "NOTIFICATIONS" + "SMOKE THROUGH MASKS AND FACE SHIELDS", "SMOKE INFO" REMOVED. INSTALLED, COMMITTED + PUSHED (smoker main), UNRELEASED, UNRUN
+Notifications (default on; off gates SmokeStart.Say, LighterRule.Refuse, RaidTracker's pack note; replaces Smoke info, Config.Remove'd).
+Smoke through masks and face shields (default off; on, MouthAccess.Blocked returns null: start, lowered, armed). README, MOD-PAGE,
+docs/mouth-gear.md updated (and docs/page/SHOTS.md, which is gitignored: local only). Tests 317/317, patchcheck ok 29 bad 0 against both installs. Client 025597b6 INSTALLED on
+Joel's word in H:/SPT4.1.X and H:/SPT4.1.X FIKA (rollback .work/install-2026-12-12-settings/, both 264d03a5). Same edits in the 5.0
+worktree (spt-5.0, uncommitted there), installed in H:/SPT5.X (its CLAUDE.md). Game check: F12 shows both, Smoke info gone; Notifications off = no mode-toggle message;
+masks on + lowered shield: lights up and smokes, a shield lowered mid-smoke doesn't drop it.
+Open question from the same day: the ember "flashing" - suspected DLSS (Quality, preset K, Sharpen 0.6) on a tiny HDR additive spot;
+Joel asked to test with DLSS off / Sharpen 0. No code change for it yet.
+
 ## LEAVING OFF HERE (2026-12-11, late): DOORS / INVENTORY NO LONGER DROP AN ARMED CIGARETTE. CONFIRMED IN GAME BY JOEL ("all looks good"), INSTALLED (4.1.X + FIKA), UNCOMMITTED
 Player report: "I'll take one out and notice after a minute that it's gone ... caught it dropping to the floor when I opened a door".
 Cause (decompiled 0.16.9): a door with an idle weapon goes MovementState.ExecuteDoorInteraction -> MovementContext.SetInteractInHands ->
@@ -832,7 +842,7 @@ the thickest glove, thinnest glove's pinch <= 2 mm loose, wrists a little past c
 Removed 2026-12-07 (Joel): MATCHES, everywhere (client, server lighter list, sounds, part file, clip pipeline, labs); git history has
 them (last with matches: 00e8828). Kept on purpose: the matchbox item bundle still loads as GameFinish's material donor
 (GameModels.FinishDonor; the cigarettes' look), and the server's Upgrade strips both match ids from an old config's lighterIds. The
-Wilston Menthol variant is deleted from old configs too (no profile on Joel's server held one). F12: only Smoke info, Smoking sounds,
+Wilston Menthol variant is deleted from old configs too (no profile on Joel's server held one). F12: only Notifications (2026-12-12: replaced Smoke info, removed from the .cfg; off silences every Smoker notification: SmokeStart.Say, LighterRule.Refuse, the pack note), Smoke through masks and face shields (2026-12-12, default off: MouthAccess.Blocked returns null, start + lowered + armed), Smoking sounds,
 Default smoking mode, Lighter (General; was the hidden Debug "Force ignition tool", value carried over once) and the four keys are shown; every other entry is Browsable=false (SmokerPlugin.Hidden), still in the .cfg,
 listed by BetterBepInEx's "Show hidden". The weapon-up cigarette angle is fixed at 25 (ArmedSmoke.ExtraAngle; no setting).
 GUID (Joel 2026-12-07): com.mybutthasarash.smoker for both the client plugin and the server mod (were com.smoker.client /
