@@ -19,6 +19,11 @@ namespace Smoker.Client
         /// with anything else there too, raising it wouldn't help.</summary>
         public static string Blocked(Player player)
         {
+            if (SmokerPlugin.SmokeThroughMasks != null && SmokerPlugin.SmokeThroughMasks.Value)
+            {
+                return null;            // (F12: the player chose to smoke through whatever they wear)
+            }
+
             try
             {
                 ReadLists();

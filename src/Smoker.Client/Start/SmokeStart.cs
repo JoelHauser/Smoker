@@ -349,8 +349,13 @@ namespace Smoker.Client
             SmokerPlugin.Log.LogInfo($"Smoker: smoking mode {mode}{(lit ? " (for the next cigarette: this one keeps its own)" : "")}");
         }
 
-        public static void Say(string text, bool alert = true) =>
-            NotificationManager.DisplayMessageNotification(text, ENotificationDurationType.Default, alert ? ENotificationIconType.Alert : ENotificationIconType.Default);
+        public static void Say(string text, bool alert = true)
+        {
+            if (SmokerPlugin.Notifications.Value)
+            {
+                NotificationManager.DisplayMessageNotification(text, ENotificationDurationType.Default, alert ? ENotificationIconType.Alert : ENotificationIconType.Default);
+            }
+        }
 
         /// <summary>The raid is over.</summary>
         public static void Reset()

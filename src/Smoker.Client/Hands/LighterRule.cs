@@ -234,8 +234,11 @@ namespace Smoker.Client
 
         private static void Refuse(Callback<IMedsController> callback, string reason, string message, bool alert)
         {
-            NotificationManager.DisplayMessageNotification(message, ENotificationDurationType.Default,
-                alert ? ENotificationIconType.Alert : ENotificationIconType.Default);
+            if (SmokerPlugin.Notifications.Value)
+            {
+                NotificationManager.DisplayMessageNotification(message, ENotificationDurationType.Default,
+                    alert ? ENotificationIconType.Alert : ENotificationIconType.Default);
+            }
             callback?.Invoke(new Result<IMedsController>(null, reason));
         }
     }
