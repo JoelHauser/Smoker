@@ -44,8 +44,9 @@ Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an
 client 264d03a5, server b9334dbd, bundle 8a72fd76; installed = release in H:/SPT4.1.X and H:/SPT4.1.X FIKA. SPT 5.0 port (still 2.0.0 until its official release, Joel) = this merged
 (spt-5.0 1ca4fc4, installed H:/SPT5.X, unrun; see that worktree's CLAUDE.md). Forge page not updated (Joel's job).
 
-## LEAVING OFF HERE (2026-12-12): F12 "NOTIFICATIONS" + "SMOKE THROUGH MASKS AND FACE SHIELDS", "SMOKE INFO" REMOVED. INSTALLED, COMMITTED + PUSHED (smoker main), UNRELEASED, UNRUN
-Notifications (default on; off gates SmokeStart.Say, LighterRule.Refuse, RaidTracker's pack note; replaces Smoke info, Config.Remove'd).
+## LEAVING OFF HERE (2026-12-12): F12 "SHOW NOTIFICATIONS" + "SMOKE THROUGH MASKS AND FACE SHIELDS", "SMOKE INFO" REMOVED. INSTALLED, COMMITTED + PUSHED (smoker main), UNRELEASED, UNRUN
+FIX AFTER 23b6763: the switch was missing from F12 (an old cleanup line removes a setting called "Notifications"); renamed "Show
+notifications"; client d3782804 INSTALLED in both 4.1 installs (rollback .work/install-2026-12-12-shownotif/ = 025597b6), uncommitted. Show notifications (default on; off gates SmokeStart.Say, LighterRule.Refuse, RaidTracker's pack note; replaces Smoke info, Config.Remove'd).
 Smoke through masks and face shields (default off; on, MouthAccess.Blocked returns null: start, lowered, armed). README, MOD-PAGE,
 docs/mouth-gear.md updated (and docs/page/SHOTS.md, which is gitignored: local only). Tests 317/317, patchcheck ok 29 bad 0 against both installs. Client 025597b6 INSTALLED on
 Joel's word in H:/SPT4.1.X and H:/SPT4.1.X FIKA (rollback .work/install-2026-12-12-settings/, both 264d03a5). Same edits in the 5.0
@@ -842,7 +843,7 @@ the thickest glove, thinnest glove's pinch <= 2 mm loose, wrists a little past c
 Removed 2026-12-07 (Joel): MATCHES, everywhere (client, server lighter list, sounds, part file, clip pipeline, labs); git history has
 them (last with matches: 00e8828). Kept on purpose: the matchbox item bundle still loads as GameFinish's material donor
 (GameModels.FinishDonor; the cigarettes' look), and the server's Upgrade strips both match ids from an old config's lighterIds. The
-Wilston Menthol variant is deleted from old configs too (no profile on Joel's server held one). F12: only Notifications (2026-12-12: replaced Smoke info, removed from the .cfg; off silences every Smoker notification: SmokeStart.Say, LighterRule.Refuse, the pack note), Smoke through masks and face shields (2026-12-12, default off: MouthAccess.Blocked returns null, start + lowered + armed), Smoking sounds,
+Wilston Menthol variant is deleted from old configs too (no profile on Joel's server held one). F12: only Show notifications (2026-12-12; NOT named "Notifications": that key is the first version's, still Config.Remove'd at the end of Awake, which silently deleted the new entry in 23b6763; replaced Smoke info, removed from the .cfg; off silences every Smoker notification: SmokeStart.Say, LighterRule.Refuse, the pack note), Smoke through masks and face shields (2026-12-12, default off: MouthAccess.Blocked returns null, start + lowered + armed), Smoking sounds,
 Default smoking mode, Lighter (General; was the hidden Debug "Force ignition tool", value carried over once) and the four keys are shown; every other entry is Browsable=false (SmokerPlugin.Hidden), still in the .cfg,
 listed by BetterBepInEx's "Show hidden". The weapon-up cigarette angle is fixed at 25 (ArmedSmoke.ExtraAngle; no setting).
 GUID (Joel 2026-12-07): com.mybutthasarash.smoker for both the client plugin and the server mod (were com.smoker.client /
