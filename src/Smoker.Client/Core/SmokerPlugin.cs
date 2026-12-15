@@ -42,7 +42,7 @@ namespace Smoker.Client
 
         /// <summary>The GUID before 2026-12-07; its settings file is carried over once (OwnSettingsFrom).</summary>
         private const string OldGuid = "com.smoker.client";
-        public const string Version = "1.0.5";
+        public const string Version = "1.0.6";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Notifications, SmokeThroughMasks;
@@ -86,7 +86,8 @@ namespace Smoker.Client
             Log = Logger;
             OwnSettingsFrom(OldGuid);
             Config.Remove(Config.Bind("General", "Smoke info", true).Definition);     // (2026-12-12: folded into Notifications)
-            Notifications = Config.Bind("General", "Notifications", true,
+            // ("Show notifications", not "Notifications": that name was the first version's tracker switch, still removed below)
+            Notifications = Config.Bind("General", "Show notifications", true,
                 "Show Smoker's messages in the game's notifications: weapon up / weapon down, why a cigarette can't be lit (no lighter, " +
                 "mouth covered...) and what's left in the pack after each cigarette. Off: none of them.");
             SmokeThroughMasks = Config.Bind("General", "Smoke through masks and face shields", false,
