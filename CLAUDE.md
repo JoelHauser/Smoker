@@ -40,6 +40,11 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## 1.0.6 RELEASED (2026-12-14, v1.0.6 Latest, 7fdba24): mirrored cigarette print fixed (CigaretteArt.PrintedCylinder), F12 "Show
+notifications" + "Smoke through masks and face shields". Zip dist/Smoker-1.0.6.zip (67 files), client b7b9cf54, server 4f7cba2e. Tests 319/319,
+patchcheck ok 29 bad 0 against both installs. NOT installed: both 4.1 installs hold d1df1634 (same code, logs 1.0.5), unrun. 5.0 port
+has the print fix (23dd890b in SPT5.X, uncommitted on spt-5.0, still 2.0.0). Forge page not updated (Joel's job).
+
 ## 1.0.5 RELEASED (2026-12-11, v1.0.5 Latest, 00764db): the door/inventory fix below. Zip .work/release/Smoker-1.0.5.zip (67 files),
 client 264d03a5, server b9334dbd, bundle 8a72fd76; installed = release in H:/SPT4.1.X and H:/SPT4.1.X FIKA. SPT 5.0 port (still 2.0.0 until its official release, Joel) = this merged
 (spt-5.0 1ca4fc4, installed H:/SPT5.X, unrun; see that worktree's CLAUDE.md). Forge page not updated (Joel's job).
