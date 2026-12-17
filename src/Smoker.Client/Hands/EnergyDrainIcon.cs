@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using SPTushonka.Reflection.Il2Cpp;
 using System;
 using System.Collections.Generic;
@@ -327,10 +329,11 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyPatch(typeof(CharacterHealthPanel), nameof(CharacterHealthPanel.UpdateActiveEffects))]
-        private static class RaidPanelPatch
+        internal sealed class RaidPanelPatch : SmokerPatch
         {
-            [HarmonyPostfix]
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(CharacterHealthPanel), nameof(CharacterHealthPanel.UpdateActiveEffects));
+
+            [PatchPostfix]
             private static void Postfix(CharacterHealthPanel __instance)
             {
                 try
@@ -356,10 +359,11 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyPatch(typeof(EffectsPanel), nameof(EffectsPanel.UpdateEffects))]
-        private static class HealthScreenPatch
+        internal sealed class HealthScreenPatch : SmokerPatch
         {
-            [HarmonyPostfix]
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(EffectsPanel), nameof(EffectsPanel.UpdateEffects));
+
+            [PatchPostfix]
             private static void Postfix(EffectsPanel __instance)
             {
                 try

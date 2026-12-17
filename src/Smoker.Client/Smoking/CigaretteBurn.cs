@@ -368,12 +368,19 @@ namespace Smoker.Client
             {
                 var r = part.GetComponent<Renderer>();
                 var other = to.Find(part.name)?.GetComponent<Renderer>();
-                if (r == null || other == null || !EngineSafe.Get("Renderer.HasPropertyBlock", () => r.HasPropertyBlock(), true))
+                if (r == null || other == null)
                 {
                     continue;
                 }
 
+                // SPT 5: Renderer.HasPropertyBlock has no native function on 1.3.5; an empty block read back means the part has
+                // none, and copying it would wipe the copy's own (4.1 skipped those parts the same way)
                 r.GetPropertyBlock(block);
+                if (block.isEmpty)
+                {
+                    continue;
+                }
+
                 other.SetPropertyBlock(block);
             }
         }

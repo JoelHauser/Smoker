@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Patching;
 using System.Collections.Generic;
 using HarmonyLib;
 
@@ -9,9 +10,8 @@ namespace Smoker.Client
     {
         private static readonly HashSet<BaseSoundPlayer> Quiet = new HashSet<BaseSoundPlayer>();
 
-        public static void Patch(Harmony harmony)
+        public static void Patch()
         {
-            var prefix = new HarmonyMethod(typeof(SnackSounds), nameof(Prefix));
             foreach (var handler in new[] { "SoundEventHandler", "SoundAtPointEventHandler", "EventReceiver" })
             {
                 var method = AccessTools.Method(typeof(BaseSoundPlayer), handler, new[] { typeof(string) });
@@ -21,11 +21,20 @@ namespace Smoker.Client
                     continue;
                 }
 
-                harmony.Patch(method, prefix: prefix);
+                new HandlerPatch(method).TryEnable();
             }
         }
 
-        private static bool Prefix(BaseSoundPlayer __instance) => !Quiet.Contains(__instance);
+        /// <summary>One of the sound player's animation-event handlers (SPT 5: ModulePatch, one instance per handler).</summary>
+        private sealed class HandlerPatch : SmokerTargetPatch
+        {
+            internal HandlerPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [PatchPrefix]
+            private static bool Prefix(BaseSoundPlayer __instance) => !Quiet.Contains(__instance);
+        }
 
         /// <summary>The prefab's sound player quiet or not. Players destroyed with their raid's prefabs are dropped as we go.</summary>
         public static void Set(WeaponPrefab prefab, bool quiet)

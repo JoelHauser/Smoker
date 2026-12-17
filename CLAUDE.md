@@ -4,15 +4,54 @@ Repo: JoelHauser/Smoker (git remote `smoker` at home, `origin` on the work lapto
 (`git push <remote> fp-animation-polish:main`), only when Joel asks. Commit as joel.hauser@gmail.com.
 
 ## SPT 5.0 PORT: STATUS (branch spt-5.0 of the Smoker repo; worktree H:\SPTMods\_spt5\Smoker, from fp-animation-polish 2478567)
-Updated 2026-12-09 ~22:20. 0.3.0. Goal (Joel): the smoking experience 1:1 with the 4.1.x build, weapon down AND weapon up.
-Target: SPT 5.0.0 BLEEDINGEDGEMODS 6827ce8 / SPTushonka 543eed0, BepInEx 6.0.0-be.75, Il2CppInterop 1.6.18, EFT 1.3.5.1.48982, Unity 6000.5.7f1.
+Goal (Joel): the smoking experience 1:1 with the 4.1.x build, weapon down AND weapon up.
+Target: SPT 5.0.0 BLEEDINGEDGEMODS 64eb88e / SPTushonka 40f94a9, BepInEx 6.0.0-be.86, Il2CppInterop 1.6.25, EFT 1.3.5.1.48982, Unity 6000.5.7f1.
 Build: `dotnet build src/Smoker.Client/Smoker.Client.csproj -c Release -p:SptRoot=H:/SPT5.X -p:DeployToSpt=false`; pack:
-`python tools/release/pack.py --out dist/Smoker-0.3.0-SPT5.0-playables.zip` (dist/ is ignored). Checks after every build (SPTStudy, SPT5_PATH=H:\SPT5.X):
-tools/patchsig.cs (41 ok / 0 bad), tools/jitcheck (0 invalid), tools/inlined.cs Type Method before patching anything new.
+`python tools/release/pack.py --out dist/Smoker-2.0.0-SPT5.0.zip` (dist/ is ignored). Checks after every build (SPTStudy, SPT5_PATH=H:\SPT5.X):
+SPT's analyzer (patchsig can't see ModulePatch patches), tools/jitcheck (0 invalid), tools/inlined.cs Type Method before patching anything new.
 ALSO tools/icallcheck.cs <dll> (engine functions 1.3.5 can't resolve; jitcheck can't see them): 2026-12-11 the merged TipGlow
 called Renderer.HasPropertyBlock (missing) and stopped on its first frame: no ember. Every new call must be absent from its list.
-Installed in H:\SPT5.X: client 4fd2f7c6, server 86ed391a (zip = install; backups _spt5-study/backups/installed-20261209-N). Install rule (Joel,
+Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
+
+### LEAVING OFF HERE (2026-12-16): STILL 2.0.0, CLIENT DF7FDD3B INSTALLED IN H:\SPT5.X, COMMITTED LOCALLY, NOT PUSHED
+Holds everything up to 4.1's 1.0.6. Fixes asked for on 5.0 stay here: Joel, "those changes were specifically for 5.0" (4.1 is untouched; a patch of
+two that had been made there is _backups/smoker41-undone-golden-changes-2026-12-16.patch).
+Done, each seen in game by Joel unless it says otherwise:
+- **Every patch through ModulePatch** (SPT will disable mods that don't: analyzer SPT0014, not enforced yet). Core/SmokerPatch.cs: the base, and
+  EnableAll's explicit list in the old PatchAll order (the analyzer must see each one enabled). SmokerTargetPatch: one instance per run-time target.
+  SPT0003 on SmokingInteractPatch and SmokingPickupPatch is known: folded bodies, told apart by pointer.
+- **Doors with the weapon down** (SmokingBusyPatch): "OpenDoor" asks MovementContext.CanInteract, and 1.3.5's smoking hands count as in an
+  interaction ("busy", hand progress 0). Only that answer is cleared. Search skips the check, which is why containers always worked.
+- **Golden cigarette lit the hands and close walls** (weapon down, up and down with the puffs): its realtime reflection probe. Removed on 5.0
+  (Props/GoldReflections.cs; a 4.1 merge will want it back). It uses the map's reflections.
+- **A lit cigarette changed look going weapon down** (golden turned plain): HandsSetup asked the pack again, which already counts the next one.
+  ArmedSmoke keeps Golden + Seed, SmokeSwitch.Resume carries them, DressLikeThis hands over the paper/filter/band/tobacco materials.
+- **Ember blinking on and off**: TipGlow's _InvFade 1e6 + TowardEye 0.5 mm, so soft particles can't fade the glow. Stopped with that change; that
+  1.3.5 flips SOFTPARTICLES_ON mid-frame is inferred. If it returns: NOT DLSS, the clips, the draw list (240/240 frames) or the brightness.
+- **Golden "SPT" stamp** the right way round again after 1.0.6's PrintedCylinder (stampU = 0.5 - GoldStampU, round axis flipped).
+- CigaretteBurn.CopyLook skips empty property blocks (HasPropertyBlock has no native function on 1.3.5). By code.
+To check in game: the clean build itself (DF7FDD3B; diagnostics and two dead workarounds were removed after the last confirmed one), an item off
+the ground while smoking, a winter raid. Known noise: get_CurrentScope ArgumentOutOfRange (Inventory Walker's patch).
+BepInEx.Configuration.KeyboardShortcut is [Obsolete] since be.86 and still works; Better BepInEx 5.0 now draws both types, so this mod may move.
+Backups of every step: H:/SPTMods/_backups/*2026-12-16.
+
+### 2026-12-13: MIRRORED CIGARETTE PRINT FIXED (committed 2026-12-16), STILL 2.0.0
+- Creator text on the paper/tipping read backwards: Tube's u is counter-clockwise (right-handed), Unity is left-handed.
+  CigaretteArt.PrintedCylinder (u = 0.5 - angle, the u 0.25 face unchanged) for Paper, Filter, Band. Same change as 4.1 (tested there:
+  PrintedCylinderTests, copied here; this test project does not build against SPT5.X, as before).
+- Client 23dd890b INSTALLED in SPT5.X 2026-12-13 (patchsig ok 44/0/2, jitcheck 1062/0 invalid, icall set identical to 7f3e5855;
+  backup H:/SPTMods/_backups/smoker5-client-before-printfix-2026-12-13 = 7f3e5855), unrun.
+
+### 2026-12-12: TWO F12 SETTINGS FROM 4.1 (committed 2026-12-16), STILL 2.0.0
+- FIX: the switch is "Show notifications" (key "Notifications" is the first version's and is Config.Remove'd at the end of Awake: it
+  vanished from F12). Client 7f3e5855 INSTALLED in SPT5.X 2026-12-12 (patchsig ok 44/0/2, jitcheck 0 invalid,
+  icall set unchanged; backup _spt5-study/backups/installed-20261212-2 = 25daac80), unrun.
+- Same edits as 4.1 (applied by hand, not merged: 4.1's are uncommitted too): "Smoke info" removed (Config.Remove), "Notifications"
+  (default on; off gates SmokeStart.Say, LighterRule.Refuse, RaidTracker's pack note), "Smoke through masks and face shields" (default
+  off; on, MouthAccess.Blocked returns null). docs/page/SHOTS.md doesn't exist here.
+- Checks: patchsig ok 44 bad 0 skip 2, jitcheck 1062 / 0 invalid, icallcheck missing set identical to the installed a82cab2c (12).
+- Client 25daac80 INSTALLED in H:\SPT5.X (backup _spt5-study/backups/installed-20261212-1 = a82cab2c), unrun. dist/ zip not rebuilt.
 
 ### LEAVING OFF HERE (2026-12-11, latest): 4.1's 1.0.5 MERGED IN, STILL 2.0.0 (doors/inventory/pickups put the armed cigarette back)
 - VERSION RULE (Joel 2026-12-11): the 5.0 build stays 2.0.0 until the official 5.0 release; merges from 4.1 never bump it.

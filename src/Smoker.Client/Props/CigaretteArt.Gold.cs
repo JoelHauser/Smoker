@@ -67,6 +67,10 @@ namespace Smoker.Client
 
                 var s = new GoldSurface();
                 var circ = 2f * (float)Math.PI * PaperRadiusMm;
+                // the paper's mesh maps u = 0.5 - angle (CigaretteArt.PrintedCylinder, 1.0.6: so prints read the right way round):
+                // the stamp's u for its angle, and the round axis runs the other way (2026-12-16, Joel: the golden stamp read
+                // backwards; it was laid out on the old counter-clockwise mapping)
+                var stampU = 0.5f - GoldStampU;
                 Parallel.For(0, GoldH, y =>
                 {
                     var v = (y + 0.5f) / GoldH;
@@ -75,7 +79,7 @@ namespace Smoker.Client
                     for (var xi = 0; xi < GoldW; xi++)
                     {
                         var u = (xi + 0.5f) / GoldW;
-                        var du = u - GoldStampU;
+                        var du = u - stampU;
                         du -= (float)Math.Floor(du + 0.5f);
                         var yr = du * circ;
                         var i = y * GoldW + xi;
@@ -95,7 +99,7 @@ namespace Smoker.Client
 
                             // the letters, cut in (negative inside): sloped walls to a flat floor
                             var tx = GoldTextToTip ? x : -x;
-                            var ty = GoldTextToTip ? yr : -yr;
+                            var ty = GoldTextToTip ? -yr : yr;
                             const float scale = 2.3f / 3.6f;            // 2.3 mm cap height
                             var dl = Letters(tx / scale, ty / scale) * scale;
                             var cut = Clamp01(-dl / CutWall);

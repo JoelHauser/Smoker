@@ -597,6 +597,16 @@ namespace Smoker.Client
             return m;
         }
 
+        /// <summary>An open cylinder whose texture reads the right way round from outside in Unity (left-handed): u runs
+        /// clockwise about +z, mirrored about u 0.25 (u = 0.5 - angle) so the side a print faces is where it was. Tube's
+        /// counter-clockwise u showed any printed text backwards (the paper's and tipping's art; needs Repeat in u).</summary>
+        public static Mesh PrintedCylinder(float radius, float length)
+        {
+            var m = new Mesh();
+            Tube(m, -length / 2f, length / 2f, (a, t) => radius, 1, false, false, 0.5f, -0.5f);
+            return m;
+        }
+
         public const int AshVariants = 4;
         // per ash variant: lump amplitude, taper toward the tip, slant of the broken end (m across the radius), its seed
         private static readonly float[] AshLump = { 1f, 1.35f, 0.75f, 1.15f };

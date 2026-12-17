@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -46,7 +48,7 @@ namespace Smoker.Client
         private static readonly HashSet<Type> SeenControllers = new HashSet<Type>();
         private static bool _thirdPersonLogged;
 
-        public static void Patch(Harmony harmony)
+        public static void Patch()
         {
             var setup = AccessTools.Method(typeof(Player.MedsController), "Setup");
             if (setup == null)
@@ -60,7 +62,7 @@ namespace Smoker.Client
             // animation starts) for a controller Setup's prefix never saw.
             try
             {
-                harmony.Patch(setup.MakeGenericMethod(typeof(Player.MedsController)), prefix: new HarmonyMethod(typeof(HandsSetup), nameof(BeforeSetup)));
+                new SetupPatch(setup.MakeGenericMethod(typeof(Player.MedsController))).Enable();
             }
             catch (Exception ex)
             {
@@ -70,14 +72,36 @@ namespace Smoker.Client
             var spawn = AccessTools.DeclaredMethod(typeof(Player.MedsController), nameof(Player.MedsController.Spawn));
             if (spawn != null)
             {
-                harmony.Patch(spawn, prefix: new HarmonyMethod(typeof(HandsSetup), nameof(BeforeSpawn)));
+                new SpawnPatch(spawn).TryEnable();
             }
             else if (_setupHooked == false)
             {
                 SmokerPlugin.Logger.LogWarning("Smoker: MedsController.Spawn not found: if Setup<T> isn't patched either, smoking keeps the snack animation");
             }
 
-            SnackSounds.Patch(harmony);
+            SnackSounds.Patch();
+        }
+
+        /// <summary>MedsController.Setup&lt;MedsController&gt; (SPT 5: ModulePatch, one class per target).</summary>
+        private sealed class SetupPatch : SmokerTargetPatch
+        {
+            internal SetupPatch(MethodBase target) : base(target)
+            {
+            }
+
+            [PatchPrefix]
+            private static void Prefix(Player.MedsController controller, Player player, Item item) => BeforeSetup(controller, player, item);
+        }
+
+        /// <summary>MedsController.Spawn.</summary>
+        private sealed class SpawnPatch : SmokerTargetPatch
+        {
+            internal SpawnPatch(MethodBase target) : base(target)
+            {
+            }
+
+            [PatchPrefix]
+            private static void Prefix(Player.MedsController __instance) => BeforeSpawn(__instance);
         }
 
         private static IntPtr _lastSetUp;
@@ -205,13 +229,17 @@ namespace Smoker.Client
             var brand = Ignition.BrandOf(controller.Item, true);
             var variant = SmokerPlugin.ForceBrand.Value == BrandChoice.Auto && controller.Item != null
                 ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null;
-            var seed = SeedOf(controller.Item);
+            // (the armed cigarette smoked on with the weapon down, SmokeSwitch: no pack comes out, the hands take it from the lips. It is
+            // the cigarette it was lit as: the pack has already counted it, so its roll and look would now be the next one's)
+            var resume = SmokeSwitch.For(controller.Item);
+            var seed = resume != null ? resume.Seed : SeedOf(controller.Item);
             var wear = WearOf(seed);
-            var golden = Ignition.IsGolden(controller.Item, true);
+            var golden = resume != null ? resume.Golden : Ignition.IsGolden(controller.Item, true);
             StartTimer.Mark("look");
             ToolLook.ApplyBrand(cigarette, brand, variant, opaque, wear);
             StartTimer.Mark("brand");
             ToolLook.ApplyGolden(cigarette, golden, opaque, wear);
+            resume?.From?.DressLikeThis(cigarette);
             StartTimer.Mark("golden");
             StartTimer.What($"{brand}{(variant != null ? "/" + controller.Item?.TemplateId : "")}");
             if (golden)
@@ -223,8 +251,6 @@ namespace Smoker.Client
             // from the item, whatever made the hands again), dressed as the one taken; a golden one is the hands' own cigarette, gold
             // in the pack already. The last cigarette's pack is cut to crumple (ClipLibrary.Last: rolled as the use started)
             PackModel pack = null;
-            // (the armed cigarette smoked on with the weapon down, SmokeSwitch: no pack comes out, the hands take it from the lips)
-            var resume = SmokeSwitch.For(controller.Item);
             try
             {
                 if (resume == null)

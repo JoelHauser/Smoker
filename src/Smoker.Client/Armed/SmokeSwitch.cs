@@ -19,6 +19,8 @@ namespace Smoker.Client
             public ArmedSmoke From;
             public float Seconds;       // burn left when it was asked for
             public int Grip;
+            public bool Golden;         // the lit cigarette's own (the pack already counts the next one: asking it again rolls that one)
+            public uint Seed;
             public float AskedAt;
             public bool Started;        // the game applied the pack (SmokePatch)
         }
@@ -74,7 +76,7 @@ namespace Smoker.Client
                 return why;
             }
 
-            Pending = new Resume { Pack = pack, From = from, Seconds = seconds, Grip = grip, AskedAt = Time.time };
+            Pending = new Resume { Pack = pack, From = from, Seconds = seconds, Grip = grip, Golden = from.Golden, Seed = from.Seed, AskedAt = Time.time };
             why = SmokeStart.UseLowered(player, pack);
             if (why != null)
             {

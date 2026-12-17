@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using EFT;
@@ -96,10 +98,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.VisualPass))]
-    internal static class IkTraceVisualPass
+    internal sealed class IkTraceVisualPass : SmokerPatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.VisualPass));
+
+        [PatchPrefix]
         private static void Prefix(Player __instance)
         {
             if (IkTrace.Ours(__instance))
@@ -108,7 +111,7 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(Player __instance)
         {
             if (IkTrace.Ours(__instance))
@@ -118,10 +121,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.AdjustElbows))]
-    internal static class IkTraceAdjustElbows
+    internal sealed class IkTraceAdjustElbows : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.AdjustElbows));
+
+        [PatchPostfix]
         private static void Postfix(Player __instance)
         {
             if (IkTrace.Ours(__instance))
@@ -131,10 +135,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.EnqueueLocalSceneIkPlayer))]
-    internal static class IkTraceEnqueue
+    internal sealed class IkTraceEnqueue : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.EnqueueLocalSceneIkPlayer));
+
+        [PatchPostfix]
         private static void Postfix(Player player)
         {
             if (IkTrace.Ours(player))
@@ -144,24 +149,27 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.ExecuteLocalSceneIkBatch))]
-    internal static class IkTraceBatch
+    internal sealed class IkTraceBatch : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.ExecuteLocalSceneIkBatch));
+
+        [PatchPostfix]
         private static void Postfix() => IkTrace.Mark("batch solved", SceneIkSteer.EntryNow());
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.ApplyLocalSceneIkPostBatch))]
-    internal static class IkTraceBatchApply
+    internal sealed class IkTraceBatchApply : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.ApplyLocalSceneIkPostBatch));
+
+        [PatchPostfix]
         private static void Postfix(int startQueueIndex, int endQueueIndex) => IkTrace.Mark($"batch applied [{startQueueIndex},{endQueueIndex})");
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.EndLocalSceneIkLateUpdate))]
-    internal static class IkTraceEnd
+    internal sealed class IkTraceEnd : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.EndLocalSceneIkLateUpdate));
+
+        [PatchPostfix]
         private static void Postfix(Player player)
         {
             if (IkTrace.Ours(player))
@@ -171,10 +179,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.IkApply))]
-    internal static class IkTraceIkApply
+    internal sealed class IkTraceIkApply : SmokerPatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.IkApply));
+
+        [PatchPrefix]
         private static void Prefix(Player __instance)
         {
             if (IkTrace.Ours(__instance))
@@ -183,7 +192,7 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(Player __instance)
         {
             if (IkTrace.Ours(__instance))
@@ -193,10 +202,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.FBBIKUpdate))]
-    internal static class IkTraceFbbik
+    internal sealed class IkTraceFbbik : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FBBIKUpdate));
+
+        [PatchPostfix]
         private static void Postfix(Player __instance)
         {
             if (IkTrace.Ours(__instance))

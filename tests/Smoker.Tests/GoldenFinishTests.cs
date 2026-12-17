@@ -11,7 +11,8 @@ namespace Smoker.Tests
         private static int Texel(float alongMm, float roundMm)
         {
             var v = alongMm / 49f;
-            var u = CigaretteArt.GoldStampU + roundMm / (2f * (float)Math.PI * 3.9f);
+            // the paper maps u = 0.5 - angle (PrintedCylinder): the stamp's texture u, its round axis reversed
+            var u = 0.5f - CigaretteArt.GoldStampU - roundMm / (2f * (float)Math.PI * 3.9f);
             u -= (float)Math.Floor(u);
             var x = Math.Min(CigaretteArt.GoldW - 1, (int)(u * CigaretteArt.GoldW));
             var y = Math.Min(CigaretteArt.GoldH - 1, (int)(v * CigaretteArt.GoldH));

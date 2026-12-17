@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using EFT;
 using EFT.HealthSystem;
@@ -10,10 +12,11 @@ namespace Smoker.Client
     /// <summary>What a pack's inspect window and tooltips say. The server describes the whole pack (its use time, energy,
     /// hydration and painkiller are a pack's worth, spread over every cigarette), but one use smokes one cigarette: each
     /// figure is shown for one.</summary>
-    [HarmonyPatch(typeof(FoodDrink), MethodType.Constructor, typeof(string), typeof(FoodDrinkTemplate))]
-    internal static class PackEffects
+    internal sealed class PackEffects : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredConstructor(typeof(FoodDrink), new System.Type[] { typeof(string), typeof(FoodDrinkTemplate) });
+
+        [PatchPostfix]
         private static void Postfix(FoodDrink __instance)
         {
             if (!SmokePatch.IsPack(__instance) || __instance.HealthEffectsComponent == null)

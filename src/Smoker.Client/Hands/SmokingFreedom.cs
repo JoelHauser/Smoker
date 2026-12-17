@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using EFT;
 using HarmonyLib;
 
@@ -27,10 +29,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(Player.MedsController), nameof(Player.MedsController.CanInteract))]
-    internal static class SmokingInteractPatch
+    internal sealed class SmokingInteractPatch : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player.MedsController), nameof(Player.MedsController.CanInteract));
+
+        [PatchPostfix]
         private static void Postfix(Player.MedsController __instance, ref bool __result)
         {
             // (a folded body: __instance may be any type; see SmokingHands)
@@ -41,10 +44,50 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.CanStandAt))]
-    internal static class SmokingStandPatch
+    /// <summary>Doors, switches and "Take" while the pack is smoked in the hands (2026-12-16, SPT 5: refused on 1.3.5 although the
+    /// raycast finds the door and CanInteract says yes). The interaction itself asks MovementContext.CanInteract (0.16.9: "Busy now,
+    /// can't interact" while the hands are in an interaction or the hand progress is above 0), which 1.3.5's smoking hands trip. Only
+    /// that "busy" answer is cleared, only for your player smoking a pack in the hands; the state and prone rules stay the game's.</summary>
+    internal sealed class SmokingBusyPatch : SmokerPatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredPropertyGetter(typeof(MovementContext), nameof(MovementContext.CanInteract));
+
+        [PatchPostfix]
+        private static void Postfix(MovementContext __instance, ref Diz.LanguageExtensions.Error __result)
+        {
+            if (__result == null || SmokingFreedom.SmokingHands == System.IntPtr.Zero || __instance == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var player = __instance._player;
+                if (player == null || player.HandsController == null || player.HandsController.Pointer != SmokingFreedom.SmokingHands)
+                {
+                    return;
+                }
+
+                // the game's own rules other than "busy" still apply
+                if (player.CurrentState == null || !player.CurrentState.CanInteract || __instance.IsInPronePose && !__instance.CanSit)
+                {
+                    return;
+                }
+
+                __result = null;
+            }
+            catch (System.Exception ex)
+            {
+                SmokerPlugin.Logger.LogWarning("Smoker: the while-smoking interaction check failed, the game's answer kept: " + ex.Message);
+            }
+        }
+    }
+
+    internal sealed class SmokingStandPatch : SmokerPatch
+    {
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(MovementContext), nameof(MovementContext.CanStandAt));
+
+        [PatchPrefix]
         private static void Prefix(MovementContext __instance, out bool __state)
         {
             __state = false;
@@ -56,7 +99,7 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(MovementContext __instance, bool __state)
         {
             if (__state)
@@ -173,12 +216,13 @@ namespace Smoker.Client
     /// animation"). The door state's hand animation (MovementContext.SetInteractInHands) only plays on an idle weapon, so with the smoking
     /// hands nothing played and the weight that takes the left hand to the door's grip (Player.ThirdIkWeight, IkProcess) stayed 0. Here
     /// it is raised when the grip is set and let down after the push: the left hand (free once the light-up is over) reaches the handle.</summary>
-    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SetIKInteraction))]
-    internal static class DoorReachPatch
+    internal sealed class DoorReachPatch : SmokerPatch
     {
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(MovementContext), nameof(MovementContext.SetIKInteraction));
+
         private const float Hold = 0.55f;
 
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(MovementContext __instance, GripPose grip)
         {
             if (grip == null || !SmokingFreedom.Smoking(__instance._player))
@@ -263,10 +307,11 @@ namespace Smoker.Client
     /// (the item moves after 0.6 s), which needs nothing of the hands.</summary>
     // (MedsController doesn't declare SupportPickup: it is AbstractHandsController's, false. Patching it on MedsController threw in
     // PatchAll and left Smoker unpatched: client 36, Joel's packs "reverted back to the beef jerky".)
-    [HarmonyPatch(typeof(Player.AbstractHandsController), nameof(Player.AbstractHandsController.SupportPickup))]
-    internal static class SmokingPickupPatch
+    internal sealed class SmokingPickupPatch : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player.AbstractHandsController), nameof(Player.AbstractHandsController.SupportPickup));
+
+        [PatchPostfix]
         private static void Postfix(Player.AbstractHandsController __instance, ref bool __result)
         {
             // (a folded body: __instance may be any type; see SmokingHands)
@@ -281,10 +326,11 @@ namespace Smoker.Client
     /// 2026-12-06: the door "just opens without any left hand animation"). MovementContext.SetInteractInHands plays it only when the hands'
     /// FirearmsAnimator is idle, which the smoking hands never are; the left arm's push is that body animation. Once the light-up is over
     /// (the left hand holds nothing) it is played here with the game's other conditions kept.</summary>
-    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SetInteractInHands))]
-    internal static class SmokingInteractAnimPatch
+    internal sealed class SmokingInteractAnimPatch : SmokerPatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(MovementContext), nameof(MovementContext.SetInteractInHands));
+
+        [PatchPrefix]
         private static bool Prefix(MovementContext __instance, EInteraction interaction)
         {
             if (__instance._player == null || __instance._player.UsedSimplifiedSkeleton || !SmokingFreedom.Smoking(__instance._player))
@@ -325,9 +371,21 @@ namespace Smoker.Client
     /// effect runs, and the smoke is one), so client 34's hook on Player.Proceed never saw them (Joel 2026-12-06: "cant use food or drink
     /// items on the ground"). Here the cigarette makes way first (LighterRule.WhileSmokingInHands: food puts it out, meds take it to the
     /// lips) and PendingUse applies the item once the game will take it.</summary>
-    [HarmonyPatch]
-    internal static class SmokingApplyItemPatch
+    internal sealed class SmokingApplyItemPatch : SmokerTargetPatch
     {
+        private SmokingApplyItemPatch(System.Reflection.MethodBase target) : base(target)
+        {
+        }
+
+        /// <summary>One patch per ApplyItem found (SPT 5: ModulePatch takes one target each).</summary>
+        internal static void Patch()
+        {
+            foreach (var target in TargetMethods())
+            {
+                new SmokingApplyItemPatch(target).TryEnable();
+            }
+        }
+
         private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods()
         {
             var args = new[] { typeof(EFT.InventoryLogic.Item), typeof(EFT.NetworkPackets.OneAndList<EBodyPart>), typeof(Il2CppSystem.Nullable<float>) };
@@ -341,7 +399,7 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyPrefix]
+        [PatchPrefix]
         private static bool Prefix(object __instance, EFT.InventoryLogic.Item item, ref bool __result)
         {
             if (item == null || SmokePatch.IsPack(item) || !Comfort.Common.Singleton<GameWorld>.Instantiated)

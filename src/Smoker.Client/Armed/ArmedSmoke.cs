@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using Comfort.Common;
@@ -1406,6 +1408,30 @@ namespace Smoker.Client
         /// <summary>A cigarette still in the lips or a hand (not yet thrown away).</summary>
         public bool HasCigarette => _cig != null && !_discarded;
 
+        /// <summary>This cigarette's own, from the hands that lit it (SmokeEvents), for the hands that take it back (SmokeSwitch).</summary>
+        public bool Golden;
+        public uint Seed;
+
+        /// <summary>The lit cigarette's very paper, filter, band and tobacco on the hands' one. (Not the char, ash and coal: the hands'
+        /// own are dressed with their glow.) The pack used for the resume may be another brand's.</summary>
+        public void DressLikeThis(Transform cigarette)
+        {
+            if (_cig == null || cigarette == null)
+            {
+                return;
+            }
+
+            foreach (var part in new[] { "Paper", "Filter", "FilterStain", "Band", "Tobacco" })
+            {
+                var mine = _cig.Find(part)?.GetComponent<Renderer>();
+                var theirs = cigarette.Find(part)?.GetComponent<Renderer>();
+                if (mine != null && theirs != null && mine.sharedMaterial != null)
+                {
+                    theirs.sharedMaterial = mine.sharedMaterial;
+                }
+            }
+        }
+
         /// <summary>Only a burnt-out butt is left in the lips and no hand has it.</summary>
         public bool CanMakeWay => _discardDue && _phase == ArmedPhase.None;
 
@@ -2346,9 +2372,10 @@ namespace Smoker.Client
     /// <summary>When the weapon last played its mod-toggle state (FirearmController.Idling.SetLightsState / SetScopeMode call
     /// FirearmsAnimator.ModToggleTrigger, EFT 0.16.9): an armed gesture is put back in the lips for it, not dropped. The
     /// player's input is never touched.</summary>
-    [HarmonyPatch(typeof(FirearmsAnimator), nameof(FirearmsAnimator.ModToggleTrigger))]
-    internal static class ModToggleWatch
+    internal sealed class ModToggleWatch : SmokerPatch
     {
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(FirearmsAnimator), nameof(FirearmsAnimator.ModToggleTrigger));
+
         /// <summary>Long enough for the toggle's state to play out (and its blends), short enough that a reload right after is a reload.</summary>
         internal const float Window = 1.2f;
 
@@ -2357,7 +2384,7 @@ namespace Smoker.Client
 
         internal static bool Recent(FirearmsAnimator animator) => animator != null && Il2CppHelpers.Same(animator, _last) && Time.time - _at < Window;
 
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(FirearmsAnimator __instance)
         {
             _last = __instance;
@@ -2372,9 +2399,10 @@ namespace Smoker.Client
 
     /// <summary>When the weapon was last inspected (FirearmsAnimator.LookTrigger): an armed gesture is put back in the lips for it, not
     /// dropped (Joel 2026-12-06: inspecting the weapon while the cigarette was being looked at tossed it).</summary>
-    [HarmonyPatch(typeof(FirearmsAnimator), nameof(FirearmsAnimator.LookTrigger))]
-    internal static class LookWatch
+    internal sealed class LookWatch : SmokerPatch
     {
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(FirearmsAnimator), nameof(FirearmsAnimator.LookTrigger));
+
         /// <summary>The look's state starting, and the quarter second the cigarette takes to go back: never a drop in it.</summary>
         internal const float Window = 1.2f;
 
@@ -2383,7 +2411,7 @@ namespace Smoker.Client
 
         internal static bool Recent(FirearmsAnimator animator) => animator != null && Il2CppHelpers.Same(animator, _last) && Time.time - _at < Window;
 
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(FirearmsAnimator __instance)
         {
             _last = __instance;
@@ -2427,10 +2455,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SetInteractInHands))]
-    internal static class HandsWatchInteractPatch
+    internal sealed class HandsWatchInteractPatch : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(MovementContext), nameof(MovementContext.SetInteractInHands));
+
+        [PatchPostfix]
         private static void Postfix(MovementContext __instance, EInteraction interaction)
         {
             if (interaction != EInteraction.None)
@@ -2440,10 +2469,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SetIKInteraction))]
-    internal static class HandsWatchGripPatch
+    internal sealed class HandsWatchGripPatch : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(MovementContext), nameof(MovementContext.SetIKInteraction));
+
+        [PatchPostfix]
         private static void Postfix(MovementContext __instance, GripPose grip)
         {
             if (grip != null && !StanceMod.Owns(grip))
@@ -2455,13 +2485,14 @@ namespace Smoker.Client
 
     /// SPT 5: Player.IkProcess (which sets the IK targets) is inlined into VisualPass on 1.3.5; VisualPass then calls AdjustElbows
     /// and IkApply (the solve). A prefix on AdjustElbows is the moment IkProcess's postfix was: targets set, not yet solved.
-    [HarmonyPatch(typeof(Player), nameof(Player.AdjustElbows))]
-    internal static class ArmedIkPatch
+    internal sealed class ArmedIkPatch : SmokerPatch
     {
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.AdjustElbows));
+
         internal static int Calls;
         private static bool _described;
 
-        [HarmonyPrefix]
+        [PatchPrefix]
         private static void Prefix(Player __instance)
         {
             var s = ArmedSmoke.Current;
@@ -2482,10 +2513,11 @@ namespace Smoker.Client
     /// <summary>SPT 5: the left arm bent to the gesture's target, and the fingers posed, at the end of Player.IkApply: after 1.3.5's arm IK
     /// batch has posed the arm and after the game's own finishing of the hands (2026-12-09: with the solve before IkApply's body the hand came
     /// up but stayed a fist round the weapon grip, the cigarette beside it), before the FP hands are squashed.</summary>
-    [HarmonyPatch(typeof(Player), nameof(Player.IkApply))]
-    internal static class ArmedArmSolve
+    internal sealed class ArmedArmSolve : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.IkApply));
+
+        [PatchPostfix]
         private static void Postfix(Player __instance)
         {
             var s = ArmedSmoke.Current;
@@ -2503,10 +2535,11 @@ namespace Smoker.Client
         }
     }
 
-    [HarmonyPatch(typeof(Player), nameof(Player.VisualPass))]
-    internal static class ArmedFingersPatch
+    internal sealed class ArmedFingersPatch : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.VisualPass));
+
+        [PatchPostfix]
         private static void Postfix(Player __instance)
         {
             var s = ArmedSmoke.Current;

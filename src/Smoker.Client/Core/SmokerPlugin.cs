@@ -53,7 +53,7 @@ namespace Smoker.Client
         internal static SmokerPlugin Instance;
 
         internal static ManualLogSource Logger;
-        internal static ConfigEntry<bool> ShowSmokeInfo;
+        internal static ConfigEntry<bool> Notifications, SmokeThroughMasks;
         internal static ConfigEntry<bool> LookDown;
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<float> SmokeSeconds;
@@ -98,7 +98,14 @@ namespace Smoker.Client
             Instance = this;
             AddComponent<SmokerPluginRunner>();
             OwnSettingsFrom(OldGuid);
-            ShowSmokeInfo = Config.Bind("General", "Smoke info", true, "After each cigarette, show what's left in the pack.");
+            Config.Remove(Config.Bind("General", "Smoke info", true).Definition);     // (2026-12-12: folded into Notifications)
+            // ("Show notifications", not "Notifications": that name was the first version's tracker switch, still removed below)
+            Notifications = Config.Bind("General", "Show notifications", true,
+                "Show Smoker's messages in the game's notifications: weapon up / weapon down, why a cigarette can't be lit (no lighter, " +
+                "mouth covered...) and what's left in the pack after each cigarette. Off: none of them.");
+            SmokeThroughMasks = Config.Bind("General", "Smoke through masks and face shields", false,
+                "On: masks, helmet mandibles and lowered face shields no longer stop you smoking or make the cigarette fall; it is drawn " +
+                "through them. Off: take the mask off or raise the shield first.");
             SmokeSeconds = Config.Bind("General", "Smoke duration (seconds)", DefaultSmokeSeconds,
                 Hidden("How long one cigarette burns once it is lit (taking it from the pack, a golden one's reveal and the " +
                                       "lighting come before it and don't count), armed or not; the PMC fills it with drags and pauses at their " +
@@ -258,11 +265,11 @@ namespace Smoker.Client
 
             EngineCheck.Run();
             EnergyDrainIcon.Register();
-            var harmony = new Harmony(Guid);
-            PatchEach(harmony);
-            HandsSetup.Patch(harmony);
-            LighterRule.Patch(harmony);
-            PackArt.Patch(harmony);
+            SmokerPatch.EnableAll();
+            SmokingApplyItemPatch.Patch();
+            HandsSetup.Patch();
+            LighterRule.Patch();
+            PackArt.Patch();
 
             AddComponent<RaidTracker>();
             Logger.LogInfo($"Smoker {Version} loaded");
@@ -292,31 +299,6 @@ namespace Smoker.Client
             catch (System.Exception ex)
             {
                 Logger.LogWarning($"Smoker: the settings in {oldGuid}.cfg couldn't be carried over, starting from the defaults: {ex.Message}");
-            }
-        }
-
-        /// <summary>PatchAll, one class at a time: Harmony's PatchAll stops at the first patch that fails, and everything after it
-        /// stays unpatched (2026-12-06: one bad target turned every pack back into beef jerky). A failing patch is logged and
-        /// skipped; the rest still go on.</summary>
-        private static void PatchEach(Harmony harmony)
-        {
-            var failed = 0;
-            foreach (var type in AccessTools.GetTypesFromAssembly(typeof(SmokerPlugin).Assembly))
-            {
-                try
-                {
-                    harmony.CreateClassProcessor(type).Patch();
-                }
-                catch (System.Exception ex)
-                {
-                    failed++;
-                    Logger.LogError($"Smoker: patch {type.Name} failed, skipped (the rest go on): {ex.InnerException?.Message ?? ex.Message}");
-                }
-            }
-
-            if (failed > 0)
-            {
-                Logger.LogError($"Smoker: {failed} patch class(es) failed: see above");
             }
         }
 

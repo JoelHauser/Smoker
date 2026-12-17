@@ -36,7 +36,12 @@ namespace Smoker.Client
         private static readonly int TintId = Shader.PropertyToID("_TintColor");
         private static readonly int MainTexSt = Shader.PropertyToID("_MainTex_ST");
         private static readonly Dictionary<Texture, Material> Glows = new Dictionary<Texture, Material>();
+        private static readonly int InvFade = Shader.PropertyToID("_InvFade");
         private static Shader _additive;
+
+        /// <summary>How far the glow is drawn in front of its own surface, toward the eye (m): enough depth for the soft particles' fade
+        /// to leave it whole (InvFade), too little to show it through the fingers or the lips.</summary>
+        private const float TowardEye = 0.0005f;
         private static bool _hooked, _searched, _logged;
         private static CommandBuffer _buffer;
         private static Camera.CameraCallback _preCull;      // the exact delegate added (IL2CPP: combined and removed by hand)
@@ -119,6 +124,18 @@ namespace Smoker.Client
             if (!Glows.TryGetValue(map, out var m) || m == null)
             {
                 m = (new Material(PropKit.Particles) { name = "smoker_tip_glow", shader = _additive, mainTexture = map }).KeepLoaded();
+                // Soft particles fade a mesh lying on its own surface to nothing. The keyword is switched off round these draws, but only
+                // when it reads on at PreCull; the game may switch it later in the frame. With the fade this short the glow, TowardEye in
+                // front of its surface, is whole whatever the keyword says.
+                if (m.HasProperty(InvFade))
+                {
+                    m.SetFloat(InvFade, 1e6f);
+                }
+                else
+                {
+                    SmokerPlugin.Logger.LogInfo("Smoker: the glow's shader has no _InvFade: soft particles can still fade it");
+                }
+
                 Object.DontDestroyOnLoad(m);
                 Glows[map] = m;
             }
@@ -172,6 +189,7 @@ namespace Smoker.Client
             }
 
             _buffer.Clear();
+            var eye = cam.transform.position;
             var soft = Shader.IsKeywordEnabled("SOFTPARTICLES_ON");
             var any = false;
             for (var i = Parts.Count - 1; i >= 0; i--)
@@ -210,7 +228,10 @@ namespace Smoker.Client
                 }
 
                 var c = UMath.Center(mesh.bounds);
-                var m = r.localToWorldMatrix * Matrix4x4.Translate(c) * Matrix4x4.Scale(UMath.Mul(UMath.Vector3One, 1.02f)) * Matrix4x4.Translate(UMath.Neg(c));
+                var world = r.localToWorldMatrix;
+                // in front of its own surface by a set depth: what the soft particles' fade measures (InvFade), and more than the 2% gives
+                var toEye = UMath.Mul(UMath.Normalized(UMath.Sub(eye, UMath.MultiplyPoint3x4(world, c))), TowardEye);
+                var m = Matrix4x4.Translate(toEye) * world * Matrix4x4.Translate(c) * Matrix4x4.Scale(UMath.Mul(UMath.Vector3One, 1.02f)) * Matrix4x4.Translate(UMath.Neg(c));
                 // the additive shader doubles colour and tint; alpha 0.5 keeps the map's alpha (1) whole
                 p.Glow.SetColor(TintId, new Color { r = e.r * 0.5f, g = e.g * 0.5f, b = e.b * 0.5f, a = 0.5f });
                 var st = Block.GetVector(MainTexSt);

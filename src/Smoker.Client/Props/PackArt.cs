@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,7 +24,7 @@ namespace Smoker.Client
 
         public static string ArtFolder => ArtFiles.Folder;
 
-        public static void Patch(Harmony harmony)
+        public static void Patch()
         {
             var create = AccessTools.Method(typeof(ObjectsFactory), nameof(ObjectsFactory.CreateItemAsync));
             if (create == null)
@@ -32,14 +33,36 @@ namespace Smoker.Client
                 return;
             }
 
-            harmony.Patch(create, postfix: new HarmonyMethod(typeof(PackArt), nameof(CreatePostfix)));
+            new CreatePatch(create).TryEnable();
             // SPT 5: HashForItem is inlined into IconsHash.GetAllItemHashes on 1.3.5, so this postfix never runs there: a changed
             // art file keeps its cached icon until the game's icon cache is cleared (open question)
             var hash = AccessTools.Method(typeof(IconsHash), nameof(IconsHash.HashForItem));
             if (hash != null)
             {
-                harmony.Patch(hash, postfix: new HarmonyMethod(typeof(PackArt), nameof(HashPostfix)));
+                new HashPatch(hash).TryEnable();
             }
+        }
+
+        /// <summary>ObjectsFactory.CreateItemAsync (SPT 5: ModulePatch, one class per target).</summary>
+        private sealed class CreatePatch : SmokerTargetPatch
+        {
+            internal CreatePatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [PatchPostfix]
+            private static void Postfix(Item item, Il2CppSystem.Threading.Tasks.Task<GameObject> __result) => CreatePostfix(item, __result);
+        }
+
+        /// <summary>IconsHash.HashForItem.</summary>
+        private sealed class HashPatch : SmokerTargetPatch
+        {
+            internal HashPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [PatchPostfix]
+            private static void Postfix(Item item, ref int __result) => HashPostfix(item, ref __result);
         }
 
         /// <summary>SPT 5: the game's task is an IL2CPP Task&lt;GameObject&gt;, and ObjectsFactory.CreateItem blocks the main thread on

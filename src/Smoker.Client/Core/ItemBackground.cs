@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
 using UnityEngine;
@@ -7,10 +9,11 @@ namespace Smoker.Client
     /// <summary>A pack's own colour behind it in the inventory. The game knows a few colour names only (TaxonomyColor); a variant's
     /// #RRGGBB is laid over the one it gave, with the game's own transparency. Only the variant's own item.</summary>
     // SPT 5: ItemView.UpdateStaticInfo is inlined into GridItemView.UpdateStaticInfo on 1.3.5 (its only caller): patched there
-    [HarmonyPatch(typeof(GridItemView), nameof(GridItemView.UpdateStaticInfo))]
-    internal static class ItemBackground
+    internal sealed class ItemBackground : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(GridItemView), nameof(GridItemView.UpdateStaticInfo));
+
+        [PatchPostfix]
         private static void Postfix(GridItemView __instance)
         {
             var item = __instance.Item;

@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Linq;
 using System.Reflection;
@@ -28,13 +29,16 @@ namespace Smoker.Client
         /// shape instead: a nested class of BrowseCategoriesPanel holding the panel and the typed text (a SearchQuery "query" on 1.3.5,
         /// a string "value" on older builds), whose first bool(HandbookNode) lambda is the name match (4.1's method_1: Allowed,
         /// Localized, IndexOf; the later one is FilteredNodes.ContainsKey).
-        [HarmonyPatch]
-        private static class PredicatePatch
+        internal sealed class PredicatePatch : SmokerPatch
         {
             private static PropertyInfo _text, _panel;
             private static bool _warned;
 
-            private static MethodBase TargetMethod()
+            protected override MethodBase GetTargetMethod() => FindTarget();
+
+            protected override string MissingTarget => "Smoker: the flea search's name match was not found: \"cigs\" finds only packs named so";
+
+            private static MethodBase FindTarget()
             {
                 foreach (var nested in typeof(BrowseCategoriesPanel).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
                 {
@@ -65,22 +69,6 @@ namespace Smoker.Client
                 return null;
             }
 
-            private static bool Prepare(MethodBase original)
-            {
-                if (original != null)
-                {
-                    return true;
-                }
-
-                if (TargetMethod() != null)
-                {
-                    return true;
-                }
-
-                SmokerPlugin.Logger.LogWarning("Smoker: the flea search's name match was not found: \"cigs\" finds only packs named so");
-                return false;
-            }
-
             /// <summary>The typed text: SearchQuery._text on 1.3.5, the string itself before.</summary>
             private static string Typed(object closure)
             {
@@ -93,7 +81,7 @@ namespace Smoker.Client
                 return v?.GetType().GetProperty("_text", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(v) as string;
             }
 
-            [HarmonyPostfix]
+            [PatchPostfix]
             private static void Postfix(object __instance, HandbookNode x, ref bool __result)
             {
                 if (__result || x?.Data?.Item == null)
