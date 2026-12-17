@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using System.Runtime.CompilerServices;
 using EFT.HealthSystem;
@@ -162,10 +164,11 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyPatch(typeof(ActiveHealthController.MedEffect), nameof(ActiveHealthController.MedEffect.Residue))]
-        private static class ResiduePatch
+        internal sealed class ResiduePatch : SmokerPatch
         {
-            [HarmonyPrefix]
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ActiveHealthController.MedEffect), nameof(ActiveHealthController.MedEffect.Residue));
+
+            [PatchPrefix]
             private static void Prefix(ActiveHealthController.MedEffect __instance)
             {
                 if (!WasGiven(__instance))

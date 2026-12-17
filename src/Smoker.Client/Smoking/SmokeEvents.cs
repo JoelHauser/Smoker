@@ -515,19 +515,8 @@ namespace Smoker.Client
             _exhaling = null;
         }
 
-        private readonly GoldReflections _goldReflections = new GoldReflections();
-
         public void BeginSmoke()
         {
-            if (Golden)
-            {
-                _goldReflections.Begin();
-            }
-            else
-            {
-                _goldReflections.End();
-            }
-
             _open = true;
             _useSet = false;
             _suspended = false;
@@ -1678,7 +1667,7 @@ namespace Smoker.Client
         private bool _suspended;            // closed because this object was switched off
 
         /// <summary>The smoke's hold on anything outside its own parts, let go, once: the cigarette being thrown away, the player's
-        /// input, the sounds, the animator's speed, the golden reflections, coroutines. (Nothing here switches an object of the
+        /// input, the sounds, the animator's speed, coroutines. (Nothing here switches an object of the
         /// hands prefab on or off: it also runs while that prefab is being switched off.)</summary>
         /// <param name="pooled">the hands simply went away: the last breath out is left to be heard to its end</param>
         private void Close(bool pooled = false)
@@ -1732,7 +1721,6 @@ namespace Smoker.Client
                 SmokeAudio.Breathless();        // (an armed cigarette goes on being smoked after the hands are gone)
             }
 
-            _goldReflections.End();
             _pendingMeasure = null;
             StopAllCoroutines();
             _measuring = null;
@@ -1762,7 +1750,6 @@ namespace Smoker.Client
         private void OnDestroy()
         {
             Close();
-            _goldReflections.Destroy();
             _smoke?.DestroyNow();
             if (_exhaleFx != null)
             {
@@ -1967,6 +1954,12 @@ namespace Smoker.Client
                     _armedBySwitch && _lipsKnown ? _lipsInHead : (Vector3?)null, _armedBySwitch && _lipsKnown ? _lipsRotInHead : (Quaternion?)null))
             {
                 return false;
+            }
+
+            if (ArmedSmoke.Current != null)
+            {
+                ArmedSmoke.Current.Golden = Golden;
+                ArmedSmoke.Current.Seed = Seed;
             }
 
             _handedOff = true;
@@ -2563,11 +2556,6 @@ namespace Smoker.Client
             {
                 EndSmoke();
                 return;
-            }
-
-            if (Golden)
-            {
-                _goldReflections.Tick(Cigarette);
             }
 
             if (_pendingMeasure != null)

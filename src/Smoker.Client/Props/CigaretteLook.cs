@@ -155,13 +155,13 @@ namespace Smoker.Client
                 root.localRotation = PropLayout.CigaretteRotation;
                 var r = PropLayout.Radius;
                 PaperMaterial = Clone(opaque, "paper", Tex("paper", CigaretteArt.Paper), UMath.ColorWhite, 0.14f);
-                AddPart(root, "Paper", ToMesh(CigaretteArt.Cylinder(r, PropLayout.PaperLength), "paper"), PaperMaterial);
-                AddPart(root, "Filter", ToMesh(CigaretteArt.Cylinder(r, Length("Filter")), "filter"),
+                AddPart(root, "Paper", ToMesh(CigaretteArt.PrintedCylinder(r, PropLayout.PaperLength), "paper"), PaperMaterial);
+                AddPart(root, "Filter", ToMesh(CigaretteArt.PrintedCylinder(r, Length("Filter")), "filter"),
                     Clone(opaque, "filter", Tex("filter", CigaretteArt.Filter), UMath.ColorWhite, 0.18f));
                 AddPart(root, "FilterStain", ToMesh(CigaretteArt.Cylinder(r, Length("FilterStain"), true, false, new[] { 0.75f, 0f, 0.25f, 1f }, 0.75f), "filter_end"),
                     Clone(opaque, "filter_end", Tex("filter_end", CigaretteArt.FilterEnd), UMath.ColorWhite, 0.16f));
                 // the band takes its colour per brand (ToolLook.ApplyBrand); plain paper until then
-                AddPart(root, "Band", ToMesh(CigaretteArt.Cylinder(r + 0.00002f, Length("Band")), "band"), PaperMaterial);
+                AddPart(root, "Band", ToMesh(CigaretteArt.PrintedCylinder(r + 0.00002f, Length("Band")), "band"), PaperMaterial);
                 AddPart(root, "Scorch", ToMesh(CigaretteArt.Cylinder(r + 0.000005f, Length("Scorch")), "scorch"),
                     GameFinish.StandardScorch = Clone(opaque, "scorch", Tex("scorch", CigaretteArt.Scorch), UMath.ColorWhite, 0.06f));
                 AddPart(root, "Ash", ToMesh(CigaretteArt.AshColumn(), "ash"),

@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using AnimationSystem;
 using Comfort.Common;
@@ -16,13 +18,29 @@ namespace Smoker.Client
     /// has no object"). So we make the pack's hands prefab the way the game makes the real one (CreateItemUsablePrefab, as
     /// ItemHandsController does), set it up as CreateWeapon sets up a weapon's, and dress it (HandsSetup.DressPreview, PreviewSmoke).
     /// Undressed before Clear gives it back to the pool the real hands draw from.</summary>
-    [HarmonyPatch(typeof(PlayerModelLoader))]
     internal static class PreviewPatch
     {
+        /// <summary>PlayerModelLoader.CreateWeapon: the menu body's weapon made (SPT 5: ModulePatch, one class per target).</summary>
+        internal sealed class CreateWeaponPatch : SmokerPatch
+        {
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(PlayerModelLoader), nameof(PlayerModelLoader.CreateWeapon));
+
+            [PatchPostfix]
+            private static void Postfix(PlayerModelLoader __instance, Item weapon, int layer, bool animateWeapon) =>
+                AfterCreateWeapon(__instance, weapon, layer, animateWeapon);
+        }
+
+        /// <summary>PlayerModelLoader.Clear: the menu body's weapon given back.</summary>
+        internal sealed class ClearPatch : SmokerPatch
+        {
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(PlayerModelLoader), nameof(PlayerModelLoader.Clear));
+
+            [PatchPrefix]
+            private static void Prefix(PlayerModelLoader __instance) => BeforeClear(__instance);
+        }
+
         private static bool _failed;
 
-        [HarmonyPostfix]
-        [HarmonyPatch(nameof(PlayerModelLoader.CreateWeapon))]
         private static void AfterCreateWeapon(PlayerModelLoader __instance, Item weapon, int layer, bool animateWeapon)
         {
             if (!_failed && weapon != null && !SmokePatch.IsPack(weapon))
@@ -147,8 +165,6 @@ namespace Smoker.Client
             return true;
         }
 
-        [HarmonyPrefix]
-        [HarmonyPatch(nameof(PlayerModelLoader.Clear))]
         private static void BeforeClear(PlayerModelLoader __instance)
         {
             try
@@ -168,12 +184,13 @@ namespace Smoker.Client
 {
     /// <summary>Just before the menu body solves its hand IK: a smoking preview on it puts the markers where the hands go
     /// (PreviewSmoke.PlaceHands; the menu body has no meds states to place them itself).</summary>
-    [HarmonyLib.HarmonyPatch(typeof(MenuPlayerPoser), nameof(MenuPlayerPoser.LateUpdate))]
-    internal static class PreviewHandsPatch
+    internal sealed class PreviewHandsPatch : SmokerPatch
     {
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(MenuPlayerPoser), nameof(MenuPlayerPoser.LateUpdate));
+
         private static bool _failed;
 
-        [HarmonyLib.HarmonyPrefix]
+        [PatchPrefix]
         private static void Prefix(MenuPlayerPoser __instance)
         {
             if (_failed || PreviewSmoke.Active.Count == 0)

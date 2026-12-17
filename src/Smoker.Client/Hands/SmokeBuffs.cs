@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using EFT.HealthSystem;
@@ -19,10 +21,11 @@ namespace Smoker.Client
 
         internal static bool Ours(string buffsName) => buffsName != null && buffsName.StartsWith(BuffsPrefix, StringComparison.Ordinal);
 
-        [HarmonyPatch(typeof(ActiveHealthController.Stimulator), nameof(ActiveHealthController.Stimulator.Added))]
-        private static class AddedPatch
+        internal sealed class AddedPatch : SmokerPatch
         {
-            [HarmonyPostfix]
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ActiveHealthController.Stimulator), nameof(ActiveHealthController.Stimulator.Added));
+
+            [PatchPostfix]
             private static void Postfix(ActiveHealthController.Stimulator __instance)
             {
                 try
@@ -48,10 +51,11 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyPatch(typeof(ActiveHealthController.Stimulator), nameof(ActiveHealthController.Stimulator.UpdateWithSameOne))]
-        private static class SameOnePatch
+        internal sealed class SameOnePatch : SmokerPatch
         {
-            [HarmonyPrefix]
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ActiveHealthController.Stimulator), nameof(ActiveHealthController.Stimulator.UpdateWithSameOne));
+
+            [PatchPrefix]
             private static void Prefix(ActiveHealthController.Stimulator __instance, ref float strength)
             {
                 if (Ours(__instance.Name))
@@ -179,10 +183,11 @@ namespace Smoker.Client
             _wasActive = false;
         }
 
-        [HarmonyPatch(typeof(ActiveHealthController.Existence), nameof(ActiveHealthController.Existence.GetEnergyDamage))]
-        private static class DrainPatch
+        internal sealed class DrainPatch : SmokerPatch
         {
-            [HarmonyPostfix]
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ActiveHealthController.Existence), nameof(ActiveHealthController.Existence.GetEnergyDamage));
+
+            [PatchPostfix]
             private static void Postfix(ActiveHealthController.Existence __instance, ref float __result)
             {
                 if (_health == null || Doses.Count == 0 || !Il2CppHelpers.Same(__instance.HealthController, _health))

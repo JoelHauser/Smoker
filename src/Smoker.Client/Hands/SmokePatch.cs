@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InputSystem;
@@ -10,9 +12,10 @@ namespace Smoker.Client
 {
     /// <summary>A smoke starting: the game is about to apply the pack (DoMedEffect) for your player. It takes exactly one
     /// cigarette, whatever amount the caller asked for, and marks the pack as the one starting for SmokeDurationPatch.</summary>
-    [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.DoMedEffect))]
-    internal static class SmokePatch
+    internal sealed class SmokePatch : SmokerPatch
     {
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ActiveHealthController), nameof(ActiveHealthController.DoMedEffect));
+
         /// <summary>Taken off the one cigarette asked for, so the float sum of the pack's resource never rounds down past a
         /// whole cigarette (a pack of 20 used up after 19).</summary>
         internal const float Margin = 0.001f;
@@ -26,7 +29,7 @@ namespace Smoker.Client
 
         private static bool _seen;
 
-        [HarmonyPrefix]
+        [PatchPrefix]
         private static void Prefix(ActiveHealthController __instance, Item item, ref Il2CppSystem.Nullable<float> amount)
         {
             if (!(item?.TryCast<FoodDrink>() is FoodDrink pack) || !IsPack(pack) || __instance.Player == null || !__instance.Player.IsYourPlayer)
@@ -68,7 +71,7 @@ namespace Smoker.Client
             return (cigarette > Margin * 2f ? cigarette - Margin : cigarette) / perPack;
         }
 
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(object __result)
         {
             if (Starting != null && __result != null)
@@ -77,7 +80,7 @@ namespace Smoker.Client
             }
         }
 
-        [HarmonyFinalizer]
+        [PatchFinalizer]
         private static void Finalizer() => Starting = null;
     }
 
@@ -86,10 +89,11 @@ namespace Smoker.Client
     /// light-up has handed the cigarette over: that use is already ending on its own (SmokerHandoff), and the game's cancel landing
     /// before it ends made it an interrupted one, the cigarette's effects never given. Weapon keys don't come through here: they take
     /// the hands as they always did.</summary>
-    [HarmonyPatch(typeof(Player.MedsController), nameof(Player.MedsController.Remove))]
-    internal static class PutOutPatch
+    internal sealed class PutOutPatch : SmokerPatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player.MedsController), nameof(Player.MedsController.Remove));
+
+        [PatchPrefix]
         private static bool Prefix(Player.MedsController __instance)
         {
             var live = SmokeEvents.Live;
@@ -110,10 +114,11 @@ namespace Smoker.Client
 
     /// <summary>The game's change-scope key also cancels anything held as meds (MedsInputTranslator: ChangeScope -> Remove, EFT 0.16.9):
     /// pressed while smoking, a sight key threw the cigarette away. A smoke is put out by the clicks only; the key does nothing to it.</summary>
-    [HarmonyPatch(typeof(MedsInputTranslator), nameof(MedsInputTranslator.TranslateCommand))]
-    internal static class ScopeKeyPatch
+    internal sealed class ScopeKeyPatch : SmokerPatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(MedsInputTranslator), nameof(MedsInputTranslator.TranslateCommand));
+
+        [PatchPrefix]
         private static bool Prefix(MedsInputTranslator __instance, ECommand command, ref InputNode.ETranslateResult __result)
         {
             var live = SmokeEvents.Live;
@@ -129,20 +134,22 @@ namespace Smoker.Client
 
     /// <summary>The game lowering the hands while they are throwing the cigarette away: held until the toss plays
     /// (SmokeEvents.HoldsActive), at most SmokeEvents' own limit.</summary>
-    [HarmonyPatch(typeof(ObjectInHandsAnimator), nameof(ObjectInHandsAnimator.SetActiveParam))]
-    internal static class HoldActivePatch
+    internal sealed class HoldActivePatch : SmokerPatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ObjectInHandsAnimator), nameof(ObjectInHandsAnimator.SetActiveParam));
+
+        [PatchPrefix]
         private static bool Prefix(ObjectInHandsAnimator __instance, bool active) =>
             active || SmokeEvents.Live == null || !SmokeEvents.Live.HoldsActive(__instance);
     }
 
     /// <summary>"Use" on food opens the game's how-much slider; a pack always smokes one cigarette, so skip the
     /// dialog and light one straight away. Other food and drink keep the slider.</summary>
-    [HarmonyPatch(typeof(ItemUiContext), nameof(ItemUiContext.ShowSplitMenuDialog))]
-    internal static class OneCigarettePatch
+    internal sealed class OneCigarettePatch : SmokerPatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ItemUiContext), nameof(ItemUiContext.ShowSplitMenuDialog));
+
+        [PatchPrefix]
         private static bool Prefix(IHealthController healthController, FoodDrink foodDrink)
         {
             if (healthController == null || foodDrink == null || !SmokePatch.IsPack(foodDrink))
@@ -169,9 +176,10 @@ namespace Smoker.Client
     /// SPT 5: HealthEffectsComponent.UseTime is inlined into its callers on 1.3.5 (DoMedEffect, UseTimeString, UseTimeFor), but
     /// its body is an interface call on the item's template, which stays a real call: the postfix sits there. The template has no
     /// item: the pack is told by the template id, and the smoke being started is SmokePatch.Starting when it is of this template.
-    [HarmonyPatch(typeof(FoodDrinkTemplate), "EFT.InventoryLogic.IHealthEffectsComponentTemplate.get_UseTime")]
-    internal static class SmokeDurationPatch
+    internal sealed class SmokeDurationPatch : SmokerPatch
     {
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(FoodDrinkTemplate), "EFT.InventoryLogic.IHealthEffectsComponentTemplate.get_UseTime");
+
         /// <summary>One cigarette's length as the postfix makes UseTime on 4.1: the F12 duration times the brand's burn rate, or the
         /// game's own (the server's smokeSeconds) when the duration is 0. SPT 5: reading UseTime doesn't go through the postfix on
         /// 1.3.5 (2026-12-09: a weapon-up smoke burned the server's 7.4 s, rounded to 8 s, instead of 300 s), so the places that read
@@ -230,7 +238,7 @@ namespace Smoker.Client
 
             return t;
         }
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(FoodDrinkTemplate __instance, ref float __result)
         {
             var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;

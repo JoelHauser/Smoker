@@ -1,6 +1,6 @@
 # Gear and the mouth
 
-You can smoke in a balaclava or a shemagh, but not through a mask, a half-mask or a lowered face shield. The rules, first match wins (`src/Smoker.Client/Start/MouthRules.cs`):
+You can smoke in a balaclava or a shemagh, but not through a mask, a half-mask or a lowered face shield, unless **Smoke through masks and face shields** is on in the F12 menu (off by default; on, none of the rules below apply). The rules, first match wins (`src/Smoker.Client/Start/MouthRules.cs`):
 
 1. **Your own lists** (`BepInEx/config/com.mybutthasarash.smoker.cfg`, `[Compatibility]`; not shown in the F12 menu): item ids that
    leave the mouth free, and item ids that cover it.

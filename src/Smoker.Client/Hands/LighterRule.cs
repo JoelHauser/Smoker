@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,11 +23,8 @@ namespace Smoker.Client
         private static readonly Type[] ProceedArgs = { typeof(FoodDrink), typeof(float), typeof(Callback<IMedsController>), typeof(int), typeof(bool) };
         private static readonly Type[] MedsArgs = { typeof(Meds), typeof(OneAndList<EBodyPart>), typeof(Callback<IMedsController>), typeof(int), typeof(bool) };
         private static readonly HashSet<MethodBase> Patched = new HashSet<MethodBase>();
-        private static Harmony _harmony;
-
-        public static void Patch(Harmony harmony)
+        public static void Patch()
         {
-            _harmony = harmony;
             AppDomain.CurrentDomain.AssemblyLoad += (_, e) => PatchAssembly(e.LoadedAssembly, true);
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
@@ -45,7 +43,7 @@ namespace Smoker.Client
                     var meds = type.GetMethod("Proceed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly, null, MedsArgs, null);
                     if (meds != null && !meds.IsAbstract && Patched.Add(meds))
                     {
-                        _harmony.Patch(meds, prefix: new HarmonyMethod(typeof(LighterRule), nameof(MedsPrefix)));
+                        new MedsProceedPatch(meds).Enable();
                     }
 
                     var method = type.GetMethod("Proceed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly, null, ProceedArgs, null);
@@ -54,7 +52,7 @@ namespace Smoker.Client
                         continue;
                     }
 
-                    _harmony.Patch(method, prefix: new HarmonyMethod(typeof(LighterRule), nameof(Prefix)));
+                    new FoodProceedPatch(method).Enable();
                     if (late)
                     {
                         SmokerPlugin.Logger.LogInfo($"Smoker: lighter rule on {type.Name} ({assembly.GetName().Name}, loaded later)");
@@ -65,6 +63,29 @@ namespace Smoker.Client
             {
                 SmokerPlugin.Logger.LogWarning($"Smoker: could not check {assembly.GetName().Name} for players: {ex.Message}");
             }
+        }
+
+        /// <summary>Player.Proceed(FoodDrink, ...) in one player class (SPT 5: ModulePatch, one instance per class).</summary>
+        private sealed class FoodProceedPatch : SmokerTargetPatch
+        {
+            internal FoodProceedPatch(MethodBase target) : base(target)
+            {
+            }
+
+            [PatchPrefix]
+            private static bool Prefix(Player __instance, FoodDrink foodDrink, Callback<IMedsController> callback) =>
+                LighterRule.Prefix(__instance, foodDrink, callback);
+        }
+
+        /// <summary>Player.Proceed(Meds, ...) in one player class.</summary>
+        private sealed class MedsProceedPatch : SmokerTargetPatch
+        {
+            internal MedsProceedPatch(MethodBase target) : base(target)
+            {
+            }
+
+            [PatchPrefix]
+            private static bool Prefix(Player __instance, Meds __0, Callback<IMedsController> callback) => MedsPrefix(__instance, __0, callback);
         }
 
         private static IEnumerable<Type> Types(Assembly assembly)
@@ -234,8 +255,11 @@ namespace Smoker.Client
 
         private static void Refuse(Callback<IMedsController> callback, string reason, string message, bool alert)
         {
-            NotificationManager.DisplayMessageNotification(message, ENotificationDurationType.Default,
-                alert ? ENotificationIconType.Alert : ENotificationIconType.Default);
+            if (SmokerPlugin.Notifications.Value)
+            {
+                NotificationManager.DisplayMessageNotification(message, ENotificationDurationType.Default,
+                    alert ? ENotificationIconType.Alert : ENotificationIconType.Default);
+            }
             callback?.Invoke(new Result<IMedsController>(null, reason));
         }
     }

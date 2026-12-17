@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
@@ -51,10 +53,11 @@ namespace Smoker.Client
         internal static float Kept(float now, float start, bool interrupted, bool inPack) =>
             interrupted && inPack ? Math.Max(now, start) : now;
 
-        [HarmonyPatch(typeof(ActiveHealthController.MedEffect), nameof(ActiveHealthController.MedEffect.Residue))]
-        private static class ResiduePatch
+        internal sealed class ResiduePatch : SmokerPatch
         {
-            [HarmonyPrefix]
+            protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ActiveHealthController.MedEffect), nameof(ActiveHealthController.MedEffect.Residue));
+
+            [PatchPrefix]
             private static void Prefix(ActiveHealthController.MedEffect __instance)
             {
                 if (_pack == null || !Il2CppHelpers.Same(__instance.MedItem, _pack))

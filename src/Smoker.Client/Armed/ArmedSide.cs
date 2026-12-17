@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using EFT;
 using HarmonyLib;
 using UnityEngine;
@@ -126,10 +128,11 @@ namespace Smoker.Client
 
     /// SPT 5: Player.IkProcess is inlined into VisualPass on 1.3.5. In 4.1's VisualPass the call right before IkProcess is the
     /// owner's PlayerBones.RotateHead, with nothing between them: its postfix is the same moment (before the IK targets are read).
-    [HarmonyPatch(typeof(PlayerBones), nameof(PlayerBones.RotateHead))]
-    internal static class ArmedSidePatch
+    internal sealed class ArmedSidePatch : SmokerPatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(PlayerBones), nameof(PlayerBones.RotateHead));
+
+        [PatchPostfix]
         private static void Postfix(PlayerBones __instance)
         {
             var live = SmokeEvents.Live;

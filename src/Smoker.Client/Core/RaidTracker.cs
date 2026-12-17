@@ -241,7 +241,7 @@ namespace Smoker.Client
         private void Smoked(Item pack)
         {
             EnergyDrain.Smoked(pack, _health, Time.time);
-            if (SmokerPlugin.ShowSmokeInfo.Value && pack?.TryCast<FoodDrink>() is FoodDrink food)
+            if (SmokerPlugin.Notifications.Value && pack?.TryCast<FoodDrink>() is FoodDrink food)
             {
                 NotificationManager.DisplayMessageNotification($"{UMath.FloorToInt(food.FoodDrinkComponent.HpPercent)} left in the pack",
                     ENotificationDurationType.Default, ENotificationIconType.Default);
