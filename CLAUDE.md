@@ -40,6 +40,12 @@ e. memguard.ps1 stops these checks, never the build, at under 5 GB RAM free, 12 
    .work/build6: edit them. The stop itself has never fired. frame_check is the hungry one: ~1.2 GB a job.
 Measured 2026-12-02 on the work laptop: chk_full 67 min alone, 100 min beside an author.py check; author.py --check with the SurvL ~45 min, 56 beside it.
 
+## 1.0.7 RELEASED (2026-12-18, v1.0.7 Latest): the ember no longer blinks on and off. Joel saw the blink on 4.1 too; 5.0's fix (spt-5.0
+80c6359) ported: TipGlow sets the glow's _InvFade 1e6 and draws it 0.5 mm toward the eye, so soft particles can't fade it (the game may turn
+SOFTPARTICLES_ON on after PreCull). Zip dist/Smoker-1.0.7.zip (67 files), client 89c97d07.., server 9684c42.. (SHA256). Tests 319/319.
+Installs (4.1.X + FIKA) hold 327e5c64 = same code, logs 1.0.6 (backup _backups/smoker-client-before-emberblink-2026-12-18); unrun.
+Forge page not updated (Joel's job).
+
 ## 1.0.6 RELEASED (2026-12-14, v1.0.6 Latest, 7fdba24): mirrored cigarette print fixed (CigaretteArt.PrintedCylinder), F12 "Show
 notifications" + "Smoke through masks and face shields". Zip dist/Smoker-1.0.6.zip (67 files), client b7b9cf54, server 4f7cba2e. Tests 319/319,
 patchcheck ok 29 bad 0 against both installs. NOT installed: both 4.1 installs hold d1df1634 (same code, logs 1.0.5), unrun. 5.0 port
