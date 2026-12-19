@@ -14,6 +14,21 @@ called Renderer.HasPropertyBlock (missing) and stopped on its first frame: no em
 Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
+### LEAVING OFF HERE (2026-12-19): STILL 2.0.0, CLIENT 28919AC5 INSTALLED IN H:\SPT5.X, COMMITTED LOCALLY, NOT PUSHED
+Two 5.0-only fixes, both confirmed by Joel's raid log (a temporary per-frame HandoffTrace found them; removed again):
+- **Right hand glitching as the weapon comes up** (weapon-up light-up, and a switch to weapon up mid-smoke). Animator.speed is one number
+  for the layer and in a blend carries the ratio of the state being entered: the state being left ran at the wrong ratio (light-up's
+  0.76 s snack clip under the lower's 1.33 = ~19x; its last ~7 s of lighter stowing flashed past in the 0.3 s blend). VirtualOverride.Tick:
+  in a blend the state being left keeps its own clock (Advance from LastCur at curRate), as an override controller plays it.
+- **"The cig gets shorter faster"**: a weapon-down resume of an armed cigarette kept the server's 7.4 s use (IntendedSeconds returned -1
+  for SmokeSwitch.IsResume): flicked as "almost finished" ~15 s later, or burnt 0.03 -> 0.45 in one drag when Pending was already cleared
+  and a new cigarette's 315 s came too late. Now IntendedSeconds gives Pending.Seconds + ResumeRaiseSeconds (4.1's postfix),
+  EnsureUseLength uses this smoke's own Resume record, and the burn budgets on Resume.Seconds until the use is set. Log: 289.2 s left ->
+  use set to 290.7 s, burn 0.01 -> 0.02 across it.
+- Joel's config had the hidden "Inspect now key = Mouse2" (4.1: empty): cleared. Gesture/inspection rates are the same code as 4.1.
+Checks: icallcheck missing set unchanged (8), jitcheck --refs 1034 / 0 invalid. Backup of the previous install: _backups/smoker5-before-clean-2026-12-19.
+Still to see in game: the clean build (same code minus the trace).
+
 ### LEAVING OFF HERE (2026-12-16): STILL 2.0.0, CLIENT DF7FDD3B INSTALLED IN H:\SPT5.X, COMMITTED LOCALLY, NOT PUSHED
 Holds everything up to 4.1's 1.0.6. Fixes asked for on 5.0 stay here: Joel, "those changes were specifically for 5.0" (4.1 is untouched; a patch of
 two that had been made there is _backups/smoker41-undone-golden-changes-2026-12-16.patch).

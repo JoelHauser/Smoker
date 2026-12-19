@@ -312,6 +312,15 @@ namespace Smoker.Client
             var nextRate = inTransition ? e.BaseSpeed * Math.Abs(next.speed * next.speedMultiplier) : 0f;
             // where this frame's evaluation will put each state: last frame's time plus this frame's advance
             var curTime = curOurs != null ? ClipTime(curOurs, cur.normalizedTime, dt * curRate) : 0f;
+            if (inTransition && curOurs != null && e.WasInTransition && cur.fullPathHash == e.CurHash && !float.IsNaN(e.LastCur) &&
+                string.Equals(e.CurSnack, curSnack?.name, StringComparison.Ordinal))
+            {
+                // (Joel 2026-12-19, weapon-up light-up: "the right hand kinda glitches out". Animator.speed is one number for the whole
+                // layer and, in a blend, carries the ratio of the state being entered: the state being left then ran at the wrong ratio,
+                // the light-up's 0.76 s snack clip under the lower's 1.33 = ~19x, and its last ~7 s of lighter stowing flashed past in
+                // the 0.3 s blend. The state being left keeps its own clock here, at our pace, as an override controller plays it.)
+                curTime = Advance(curOurs, e.LastCur, dt * curRate);
+            }
             var nextTime = nextOurs != null ? ClipTime(nextOurs, next.normalizedTime, dt * nextRate) : 0f;
 
             var wCur = curOurs != null ? (inTransition ? 1f - blend : 1f) : 0f;
@@ -499,6 +508,25 @@ namespace Smoker.Client
 
         /// <summary>The clip time a state's normalized time stands for, plus this frame's advance (looping clips wrap, others hold
         /// their last frame, as a state does).</summary>
+        /// <summary>Our clip's time `advance` seconds on from `from`: looped or held at its end.</summary>
+        private static float Advance(AnimationClip clip, float from, float advance)
+        {
+            var length = clip.length;
+            if (length <= 0f)
+            {
+                return 0f;
+            }
+
+            var t = from + advance;
+            if (clip.isLooping)
+            {
+                t %= length;
+                return t < 0f ? t + length : t;
+            }
+
+            return Math.Max(0f, Math.Min(t, length));
+        }
+
         private static float ClipTime(AnimationClip clip, float normalized, float advance)
         {
             var length = clip.length;
