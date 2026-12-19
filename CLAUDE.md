@@ -14,7 +14,12 @@ called Renderer.HasPropertyBlock (missing) and stopped on its first frame: no em
 Install rule (Joel,
 2026-12-09): install verified builds yourself whenever EFT AND SPT.Server are closed (hard gate in the same command).
 
-### LEAVING OFF HERE (2026-12-19): STILL 2.0.0, CLIENT 28919AC5 INSTALLED IN H:\SPT5.X, COMMITTED LOCALLY, NOT PUSHED
+### 2.0.0 RELEASED 2026-12-19 (Joel): tag v2.0.0 on 70974aa (spt-5.0, pushed), GitHub release "Smoker 2.0.0 (SPT 5.0)", NOT marked Latest
+(1.0.7 stays Latest for 4.1 players). Asset dist/Smoker-2.0.0-SPT5.0.zip (67 files, no docs): client 28919AC5, server 5189BD38 (same source
+as f87ef771, rebuilt against the 12-18 server drop), bundle 8A72FD76. Installed in H:\SPT5.X = release (server backup
+_backups/smoker5-server-before-2.0.0-2026-12-19). Next 5.0 changes: 2.0.1 etc. on spt-5.0; 4.1 stays 1.0.x.
+
+### 2026-12-19: the two fixes that went into 2.0.0
 Two 5.0-only fixes, both confirmed by Joel's raid log (a temporary per-frame HandoffTrace found them; removed again):
 - **Right hand glitching as the weapon comes up** (weapon-up light-up, and a switch to weapon up mid-smoke). Animator.speed is one number
   for the layer and in a blend carries the ratio of the state being entered: the state being left ran at the wrong ratio (light-up's
