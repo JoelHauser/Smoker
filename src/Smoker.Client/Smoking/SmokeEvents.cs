@@ -2024,7 +2024,8 @@ namespace Smoker.Client
             }
 
             _useSet = true;
-            var want = SmokeDurationPatch.IntendedSeconds(Controller.Item?.TryCast<FoodDrink>());
+            // (a resume: its own record, SmokeSwitch.Pending can be cleared by now, and a new cigarette's length was set instead)
+            var want = Resume != null ? Resume.Seconds + ResumeRaiseSeconds : SmokeDurationPatch.IntendedSeconds(Controller.Item?.TryCast<FoodDrink>());
             if (want <= 0f)
             {
                 return;
@@ -2127,6 +2128,11 @@ namespace Smoker.Client
                 // the use is cut short at the handoff, the cigarette isn't: budgeted over the use, it left the light-up 41%
                 // burnt (2026-11-28 raid)
                 toRelease = UMath.Max(8f, ArmedSeconds());
+            }
+            else if (Resume != null && !_useSet)
+            {
+                // a resume before its use length is set (EnsureUseLength): the game's 7.4 s would burn it to the butt in seconds
+                toRelease = UMath.Max(toRelease, Resume.Seconds);
             }
 
             _burn.Update(dt, lit, drawing, left > 0f ? UMath.Max(toRelease, 0.2f) : 0f, _cigaretteVelocity, _puffPhase == PuffPhase.Drawing);

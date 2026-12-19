@@ -202,7 +202,14 @@ namespace Smoker.Client
         public static float IntendedSeconds(FoodDrink food)
         {
             var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
-            if (food == null || seconds <= 0f || SmokeSwitch.IsResume(food))
+            // the armed cigarette smoked on with the weapon down: what was left of it, plus the hands coming up for it, as 4.1's
+            // postfix (Joel 2026-12-19: "the cig gets shorter faster": a resume kept the server's 7.4 s, burned out in ~15 s)
+            if (food != null && SmokeSwitch.IsResume(food))
+            {
+                return SmokeSwitch.Pending.Seconds + SmokeEvents.ResumeRaiseSeconds;
+            }
+
+            if (food == null || seconds <= 0f)
             {
                 return -1f;
             }
