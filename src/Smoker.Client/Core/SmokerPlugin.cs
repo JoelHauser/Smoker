@@ -57,6 +57,13 @@ namespace Smoker.Client
         internal static ConfigEntry<bool> LookDown;
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<float> SmokeSeconds;
+        internal static ConfigEntry<float> CigarMinutes;
+        internal const float DefaultCigarMinutes = 10f;           // (Joel 2026-12-26: "longer smoke times on the cigars than the cigs")
+
+        /// <summary>Seconds a smoke lasts from the light, as set in F12 (0: the pack's own use time, cigarettes only).</summary>
+        internal static float SecondsFor(bool cigar) =>
+            cigar ? (CigarMinutes != null ? CigarMinutes.Value : DefaultCigarMinutes) * 60f : SmokeSeconds != null ? SmokeSeconds.Value : 0f;
+
         internal const float DefaultSmokeSeconds = 300f;           // (Joel 2026-12-04: five minutes, counted from the light)
         internal static ConfigEntry<LightVariant> ForceLight;
         internal static ConfigEntry<PackStartChoice> ForcePackStart;
@@ -112,6 +119,9 @@ namespace Smoker.Client
                                       "lighting come before it and don't count), armed or not; the PMC fills it with drags and pauses at their " +
                                       "own pace and the cigarette burns down over it. Takes effect on the next cigarette. 0 uses the pack's own " +
                                       "use time (server config smokeSeconds).", new AcceptableValueRange<float>(0f, 900f)));
+            CigarMinutes = Config.Bind("General", "Cigar smoke time (minutes)", DefaultCigarMinutes,
+                new ConfigDescription("How long a cigar burns once it's lit. A cigarette lasts about 5. Takes effect on the next cigar.",
+                    new AcceptableValueRange<float>(1f, 30f)));
             // (2026-12-04, Joel: five minutes by default. A config still at the old default, 30, is moved to it once; any other value is
             // the player's and kept. "Config version" records that it was done.)
             var version = Config.Bind("Internal", "Config version", 0, new ConfigDescription("Smoker's settings migrations (don't change).", null,

@@ -46,12 +46,15 @@ namespace Smoker.Client
         [ThreadStatic] private static float[] _tipLine, _tipEnd;
         private const int MostTipRings = 19;                          // the ash's: 15 along it and 4 over its end
 
-        private static float[] Line(float burnt, int seed)
+        // a cigar burns evener for its size, and its ash starts as a flat grey face
+        private const float CigarLine = 0.45f;
+
+        private static float[] Line(float burnt, int seed, bool cigar)
         {
             var line = _tipLine ?? (_tipLine = new float[TipSides]);
             for (var j = 0; j < TipSides; j++)
             {
-                line[j] = Front(j / (float)TipSides, burnt, seed);
+                line[j] = Front(j / (float)TipSides, burnt, seed) * (cigar ? CigarLine : 1f);
             }
 
             return line;
@@ -139,31 +142,34 @@ namespace Smoker.Client
         private static V3 Rising(V3 p, float k, float sink, float under = 0.95f) =>
             new V3(p.X * Lerp(under, 1f, k), p.Y * Lerp(under, 1f, k), Lerp(-0.35f, p.Z - sink, k));
 
+        /// <summary>How far back a cigar's burn line lies while its leaf hasn't burnt back yet: on the foot itself, nearly level.</summary>
+        private static float Flat(float line, CigarLight l) => (FrontMm + 0.7f * line) * (1f - l.Out);
+
         /// <summary>The charred paper: from 1.1 mm back over the unburnt paper to a little under the coal, drawn in toward the burn
         /// line as the paper shrinks.</summary>
-        public static Mesh BurnChar(float burnt, int seed, Mesh into = null, bool faces = true, CigarLight? light = null)
+        public static Mesh BurnChar(float burnt, int seed, Mesh into = null, bool faces = true, CigarLight? light = null, bool cigar = false)
         {
             const int rings = 8;
-            var line = Line(burnt, seed);
+            var line = Line(burnt, seed, cigar);
             return TipMesh(rings, (a, j, i) =>
             {
                 var t = i / (float)rings;
                 var curl = Step(0.55f, 1f, t);
                 var r = TipR + 0.012f + 0.05f * Step(0.35f, 0.7f, t) - 0.16f * curl + (Fbm(a, t, 18, 3f, 2, seed + 21) - 0.5f) * 0.14f * curl;
                 var p = Around(a, r, Lerp(-1.1f, FrontMm + line[j] + 0.25f, t));
-                return light is CigarLight l ? Rising(p, l.Coal(a), FrontMm * (1f - l.Out) * t) : p;
+                return light is CigarLight l ? Rising(p, l.Char(a), Flat(line[j], l) * t) : p;
             }, (u, i) => (u, i / (float)rings), into, faces);
         }
 
         /// <summary>The coal: a thin uneven ring of it on the burn line, broken by crust, narrower where the line lags.</summary>
-        public static Mesh BurnCoal(float burnt, int seed, Mesh into = null, bool faces = true, CigarLight? light = null)
+        public static Mesh BurnCoal(float burnt, int seed, Mesh into = null, bool faces = true, CigarLight? light = null, bool cigar = false)
         {
             const int rings = 5;
-            var line = Line(burnt, seed);
+            var line = Line(burnt, seed, cigar);
             return TipMesh(rings, (a, j, i) =>
             {
                 var t = i / (float)rings * 2f - 1f;                       // -1 paper side .. 1 ash side
-                var wide = 0.42f + 0.45f * Fbm(a, burnt, 5, 8f, 2, seed + 31);
+                var wide = (0.42f + 0.45f * Fbm(a, burnt, 5, 8f, 2, seed + 31)) * (cigar ? 0.65f : 1f);
                 var rise = (1f - t * t) * (0.05f + 0.14f * Fbm(a, burnt, 13, 10f, 2, seed + 32));
                 var p = Around(a, TipR - 0.06f + rise, FrontMm + line[j] + t * wide);
                 if (!(light is CigarLight l))
@@ -175,8 +181,8 @@ namespace Smoker.Client
                 var k = l.Coal(a);
                 var over = k * (1f - l.Ash(a));
                 var inward = Lerp(1f, 0.22f, over * (t + 1f) * 0.5f);
-                p = Rising(p, k, FrontMm * (1f - l.Out));
-                var face = 0.22f + 0.35f * Fbm(a, t, 9, 5f, 2, seed + 33);
+                p = Rising(p, k, Flat(line[j], l));
+                var face = 0.06f + 0.16f * Fbm(a, t, 9, 5f, 2, seed + 33);
                 return new V3(p.X * inward, p.Y * inward, Lerp(p.Z, Math.Max(p.Z, face), over * Step(-1f, -0.2f, t)));
             }, (u, i) => (u, i / (float)rings), into, faces, light is CigarLight lit ? (a, i) => lit.Coal(a) : (Func<float, int, float>)null);
         }
@@ -184,7 +190,7 @@ namespace Smoker.Client
         /// <summary>The ash, `length` mm past the burn line's middle, bent by `bend` mm at its end toward the angle `bendAt` (a share
         /// of a turn): a column of layers with a ragged foot on the burn line and a broken, leaning end.</summary>
         public static Mesh BurnAsh(float burnt, float length, float bend, float bendAt, int seed, int shape, Mesh into = null, bool faces = true,
-            CigarLight? light = null)
+            CigarLight? light = null, bool cigar = false)
         {
             const int column = 15, cap = 4;
             var s = seed + shape * 53;
@@ -202,7 +208,10 @@ namespace Smoker.Client
             // (a stub of ash is too short to lean or break unevenly: it would fold over itself)
             var grown = Step(0.6f, 3f, length);
             float End(float a) => length + (lean * (float)Math.Cos((a - leanAt) * 2.0 * Math.PI) + (Fbm(a, 0.4f, 8, 2f, 3, s + 5) - 0.5f) * 0.5f) * (0.15f + 0.85f * grown);
-            var line = Line(burnt, seed);
+            var line = Line(burnt, seed, cigar);
+            // (the end's middle: a cigarette's is a little dome from the start, a cigar's face only domes as its ash gets longer)
+            var middle = Math.Max(length, cigar ? 0.4f : 1.2f);
+            var dome = cigar ? 0.10f + 0.25f * grown : 0.35f;
             var ends = _tipEnd ?? (_tipEnd = new float[TipSides]);
             for (var j = 0; j < TipSides; j++)
             {
@@ -226,7 +235,7 @@ namespace Smoker.Client
                 var f = 1f - (i - column) / (float)cap;
                 var r = AshRadius(a, end, length, s) * f;
                 var rough = (Fbm(a, f, 9, 4f, 2, s + 6) - 0.5f) * 0.55f * f * (0.2f + 0.8f * grown);
-                var zc = Lerp(Math.Max(length, 1.2f), end, f) + 0.35f * (float)Math.Sqrt(Math.Max(0f, 1f - f * f)) + rough;
+                var zc = Lerp(middle, end, f) + dome * (float)Math.Sqrt(Math.Max(0f, 1f - f * f)) + rough;
                 return Lit(Bent(Around(a, r, FrontMm + zc), zc), a, f);
             }, (u, i) =>
             {

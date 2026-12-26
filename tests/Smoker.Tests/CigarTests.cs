@@ -415,14 +415,16 @@ namespace Smoker.Tests
         }
 
         /// <summary>A cigar's foot catches bit by bit: nothing shows before, one side first, never a jump, and in the end what a cigarette's is.</summary>
+        private const float Fresh = 0.45f;      // the ash of the light, in the burning end's mm
+
         [Fact]
         public void TheFootCatchesGradually()
         {
             const int seed = 611;
-            CigaretteArt.Mesh[] At(float share)
+            CigaretteArt.Mesh[] At(float share, float settled = 0f)
             {
-                var l = share < 1f ? new CigarLight(share, 0.75f, seed) : (CigarLight?)null;
-                return new[] { CigaretteArt.BurnChar(0f, seed, null, true, l), CigaretteArt.BurnCoal(0f, seed, null, true, l), CigaretteArt.BurnAsh(0f, 1f, 0f, 0.6f, seed, 1, null, true, l) };
+                var l = settled < 1f ? new CigarLight(share, 0.75f, seed, settled) : (CigarLight?)null;
+                return new[] { CigaretteArt.BurnChar(0f, seed, null, true, l, true), CigaretteArt.BurnCoal(0f, seed, null, true, l, true), CigaretteArt.BurnAsh(0f, Fresh, 0f, 0.6f, seed, 1, null, true, l, true) };
             }
 
             foreach (var m in At(0f))
@@ -455,6 +457,137 @@ namespace Smoker.Tests
             }
 
             Assert.InRange(full, 5f, 11f);
+
+            // then the ash, over a minute: no step in it either
+            for (var settled = 0f; settled < 1.02f; settled += 0.01f)
+            {
+                var now = At(1f, settled);
+                for (var k = 0; k < 3; k++)
+                {
+                    var most = Enumerable.Range(0, now[k].Count).Max(i => (now[k].At(i) - last[k].At(i)).Length);
+                    Assert.True(most < 0.0002f, $"mesh {k} jumps {most * 1000f:0.00} mm as the ash settles ({settled:0.00})");
+                }
+
+                last = now;
+            }
         }
+
+        /// <summary>Joel 2026-12-26: "the initial ash still appears to grow when lighting, each puff creates it to grow even further". While it is
+        /// lit there is no ash and the leaf stays where it is; what covers the foot after comes with time, not with a puff.</summary>
+        [Fact]
+        public void NoAshWhileACigarIsLit()
+        {
+            for (var share = 0f; share <= 1.001f; share += 0.05f)
+            {
+                var l = new CigarLight(share, 0.75f, 611);
+                Assert.Equal(0f, l.Out);
+                Assert.Equal(0f, l.Middle);
+                var ash = CigaretteArt.BurnAsh(0f, Fresh, 0f, 0.6f, 611, 1, null, true, l, true);
+                Assert.All(Enumerable.Range(0, ash.Count), i => Assert.True(ash.At(i).Z < 0f, $"ash shows at share {share:0.00}"));
+            }
+
+            Assert.InRange(CigarLight.SettleTime(600f), 45f, 75f);
+            Assert.InRange(CigarLight.SettleTime(60f), 5f, 10f);
+        }
+
+        /// <summary>The box's lid moves through its keys in one go; the pack's, without the mark, stops at each as it always did.</summary>
+        [Fact]
+        public void ALidThatFlowsNeverStopsOnItsWay()
+        {
+            const string keys = "=1:0,1.2:10,1.4:40,1.6:75,1.8:100,2:105,3:105,3.2:60,3.4:0";
+            var flows = ToolTimeline.Parse("PackLid.rx~" + keys);
+            var stops = ToolTimeline.Parse("PackLid.rx" + keys);
+            float Speed(ToolTimeline t, float at) => (t.At("PackLid.rx", at + 0.001f) - t.At("PackLid.rx", at - 0.001f)) / 0.002f;
+            Assert.True(flows.Has("PackLid.rx"));
+            foreach (var (t, v) in new[] { (1f, 0f), (1.4f, 40f), (1.8f, 100f), (2.5f, 105f), (3.4f, 0f), (9f, 0f) })
+            {
+                Assert.Equal(v, flows.At("PackLid.rx", t), 2);
+            }
+
+            foreach (var t in new[] { 1.2f, 1.4f, 1.6f, 1.8f })
+            {
+                Assert.True(Speed(flows, t) > 30f, $"it stops at {t}");
+                Assert.InRange(Speed(stops, t), -3f, 3f);
+            }
+
+            for (var t = 1f; t < 2f; t += 0.01f)
+            {
+                Assert.True(flows.At("PackLid.rx", t + 0.01f) >= flows.At("PackLid.rx", t) - 1e-3f, "it goes back");
+            }
+        }
+
+        /// <summary>Joel 2026-12-26: "the 'ash' grows as the pmc is lighting it". What burns takes the leaf's place: the cigar's end stays where it
+        /// was within a millimetre and a half, whatever part of it is alight, and never opens a gap behind the leaf.</summary>
+        [Fact]
+        public void ACigarGetsNoLongerWhileItIsLit()
+        {
+            foreach (var p in new[] { SmokableProfile.Robusto, SmokableProfile.Panetela })
+            {
+                var k = p.TipScale;
+                for (var seed = 101; seed < 900; seed += 133)
+                {
+                    for (var share = 0.02f; share <= 2.001f; share += 0.02f)        // (past 1: the ash settling)
+                    {
+                        var l = share < 1.999f ? new CigarLight(Math.Min(1f, share), 0.75f, seed, Math.Max(0f, share - 1f)) : (CigarLight?)null;
+                        var ash = Fresh / (PropLayout.AshLength * 1000f);
+                        var leafEnd = -CigaretteBurn.LightTakes(k, ash, l?.Out ?? 1f, 0f) * 1000f;        // from the unlit foot, mm
+                        var most = 0f;
+                        foreach (var m in new[] { CigaretteArt.BurnChar(0f, seed, null, true, l, true), CigaretteArt.BurnCoal(0f, seed, null, true, l, true),
+                                                  CigaretteArt.BurnAsh(0f, Fresh, 0f, 0.6f, seed, 1, null, true, l, true) })
+                        {
+                            most = Math.Max(most, Enumerable.Range(0, m.Count).Max(i => leafEnd + m.At(i).Z * k * 1000f));
+                        }
+
+                        Assert.True(most < 1.9f, $"{p.Id} seed {seed} share {share:0.00}: {most:0.0} mm past the foot");
+                        if (share >= 0.98f)
+                        {
+                            Assert.InRange(most, 0f, 1.9f);
+                        }
+                    }
+                }
+
+                Assert.Equal(0f, CigaretteBurn.LightTakes(k, 0.35f, 1f, 1f));       // (the butt is as long as before)
+            }
+        }
+
+        /// <summary>Weapon up, the lips just under the view at any FOV, and most of the cigar in it: longer than it is wide by over three times.</summary>
+        [Theory]
+        [InlineData(1f, 50f)]
+        [InlineData(0.79f, 65f)]
+        [InlineData(0.65f, 75f)]
+        public void WeaponUpACigarLooksItsLength(float squash, float fov)
+        {
+            // (the light-up leaves it at 0, 0.223, 0.975)
+            var turned = ArmedSmoke.CigarExtraAngle * Math.PI / 180.0;
+            var dir = new UnityEngine.Vector3(-0.975f * (float)Math.Sin(turned), 0.223f, 0.975f * (float)Math.Cos(turned)).normalized;
+            var tan = (float)Math.Tan(fov * Math.PI / 360.0);
+            foreach (var p in new[] { SmokableProfile.Robusto, SmokableProfile.Panetela })
+            {
+                var lips = ArmedSmoke.CigarLips(dir, p.Radius, squash);
+                float Top(float z)      // of its outline at z, from the view's bottom edge (share of half the height)
+                {
+                    var c = lips + dir * (z - p.LipDepth);
+                    var side = UnityEngine.Vector3.Cross(dir, c).normalized * p.Radius;
+                    c += side.y < 0f ? side * -1f : side;
+                    return c.y / (c.z * tan) + 1f;
+                }
+
+                Assert.True(Top(p.LipDepth) < 0f, "its cut end shows");
+                Assert.True(Top(p.BandZ) > 0.05f, "its band doesn't");
+                Assert.InRange(lips.z, 0.12f, 0.14f);
+
+                // Joel 2026-12-26: "the angle we had it previously was better": 59 deg off level on the screen
+                var foot = lips + dir * (p.Length - p.LipDepth);
+                var slant = Math.Atan2(foot.y / foot.z - lips.y / lips.z, -(foot.x / foot.z - lips.x / lips.z)) * 180.0 / Math.PI;
+                if (fov > 60f && fov < 70f)
+                {
+                    Assert.InRange(slant, 55.0, 63.0);
+                }
+            }
+        }
+
+        [Fact]
+        public void ACigarLastsLongerThanACigarette() =>
+            Assert.True(SmokerPlugin.DefaultCigarMinutes * 60f >= 2f * SmokerPlugin.DefaultSmokeSeconds);
     }
 }

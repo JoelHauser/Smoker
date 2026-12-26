@@ -25,7 +25,7 @@ namespace Smoker.Client
     /// goes through ClipOf, StateLength, CrossFade and CrossFadeInFixedTime.</summary>
     internal static class VirtualOverride
     {
-        private static readonly ClipRole[] Roles = { ClipRole.LightUp, ClipRole.Smoking, ClipRole.Discard, ClipRole.Lowered, ClipRole.Empty };
+        private static readonly ClipRole[] Roles = { ClipRole.LightUp, ClipRole.Smoking, ClipRole.Discard, ClipRole.Lowered, ClipRole.Released, ClipRole.Empty };
 
         // the hands layer's states and the snack clip each plays (learned as they play; this is the start before that)
         private static readonly Dictionary<int, string> StateSuffix = new Dictionary<int, string>

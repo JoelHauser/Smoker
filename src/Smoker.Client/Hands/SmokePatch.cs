@@ -186,7 +186,7 @@ namespace Smoker.Client
         /// it for a length (the armed burn, the inspect window's USE TIME, the running use) ask this instead.</summary>
         public static float BaseSeconds(string templateId, float gameSeconds)
         {
-            var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
+            var seconds = SmokerPlugin.SecondsFor(CigarSmoke.Wanted(templateId) != null);
             if (seconds <= 0f)
             {
                 return gameSeconds;
@@ -201,7 +201,7 @@ namespace Smoker.Client
         /// sets the running use to this instead (EnsureUseLength): the same length 4.1 gets from the patch.</summary>
         public static float IntendedSeconds(FoodDrink food)
         {
-            var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
+            var seconds = SmokerPlugin.SecondsFor(CigarSmoke.Wanted(food) != null);
             // the armed cigarette smoked on with the weapon down: what was left of it, plus the hands coming up for it, as 4.1's
             // postfix (Joel 2026-12-19: "the cig gets shorter faster": a resume kept the server's 7.4 s, burned out in ~15 s)
             if (food != null && SmokeSwitch.IsResume(food))
@@ -254,12 +254,13 @@ namespace Smoker.Client
         [PatchPostfix]
         private static void Postfix(FoodDrinkTemplate __instance, ref float __result)
         {
-            var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
             var templateId = __instance._id.ToString();
             if (!Backend.PackIds.Contains(templateId))
             {
                 return;
             }
+
+            var seconds = SmokerPlugin.SecondsFor(CigarSmoke.Wanted(templateId) != null);
 
             var n = __instance.MaxResource;
             if (n <= 0f)

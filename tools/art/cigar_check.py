@@ -15,7 +15,7 @@ import numpy as np  # noqa: E402
 import cigar_sheet as cs  # noqa: E402
 
 LIMIT = 3.0             # mm
-CLIPS = ("start", "smoke", "drop", "lower")
+CLIPS = ("start", "smoke", "drop", "lower", "release")
 
 
 def init(spt, cigars, work, box, clip):
@@ -50,7 +50,7 @@ def frame(f):
         for s in "LR":
             m = side == s
             worst(f"{s} hand in cigar", d[m], lab[m])
-    if "start" in W["name"] and f / 30 < 4.44:
+    if "start" in W["name"] and f / 30 < 5.24:
         palm = next(p for p in W["rest"] if p.endswith("Base HumanLPalm"))
         T, R, _ = pose.world(f, palm)
         pos, rot = choreo.attach(None, T, R, np.array(W["grip"][:3]), np.array(W["grip"][3:]))

@@ -427,7 +427,7 @@ namespace Smoker.Client
 
         /// <summary>Our clip for each of the snack controller's roles (ClipRoles says which state gets which), for VirtualOverride:
         /// SPT 5 can't make an AnimatorOverrideController, so these play over the snack's own clips.</summary>
-        public static Dictionary<ClipRole, AnimationClip> RolesFor(string light, string discard, string smoke, string lowered)
+        public static Dictionary<ClipRole, AnimationClip> RolesFor(string light, string discard, string smoke, string lowered, string released = null)
         {
             var names = new Dictionary<ClipRole, string>
             {
@@ -435,6 +435,7 @@ namespace Smoker.Client
                 [ClipRole.Smoking] = smoke,
                 [ClipRole.Discard] = discard,
                 [ClipRole.Lowered] = Has(lowered) ? lowered : Has(Lower) ? Lower : Abort,
+                [ClipRole.Released] = Has(released) ? released : Has(lowered) ? lowered : Has(Lower) ? Lower : Abort,
                 [ClipRole.Empty] = Abort,
             };
             var result = new Dictionary<ClipRole, AnimationClip>();

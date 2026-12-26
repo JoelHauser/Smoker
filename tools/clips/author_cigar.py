@@ -51,7 +51,7 @@ def worker(args):
                                                build.base_row(rig, chans["smoker_start"]), handset.load(args.spt, handset.FIT + [handset.DEFAULT])), args.work)
     plan = st.clips()
     print(f"lid choice {st.lid_choice}; toast {st.toast_choice}")
-    for what in ("box", "lid", "grab", "pinch", "pose", "light", "smoke", "roll", "toss", "golden"):
+    for what in ("box", "lid", "shut", "grab", "pinch", "pose", "light", "smoke", "roll", "toss", "golden"):
         print(f"{what}: {getattr(st, what + '_report', None)}")
     out, ref = {}, None
     first = next(n for n in plan if "smoke" in n[len("smoker_"):])
@@ -79,7 +79,7 @@ def worker(args):
         out = {n: c for n, c in out.items() if n.startswith("smoker_cigar_start" + cigar.SUFFIX[args.box])}
     with open(os.path.join(args.work, args.box + ".pkl"), "wb") as fh:
         pickle.dump({"clips": out, "table": st.table, "box": args.box, "cigar": st.cigar, "grip": np.concatenate(cigar.BOXES[args.box][0]).tolist(),
-                     "slots": st.slots, "lids": {n: tl.channels[("PackLid", "rx")] for n, tl in st.timelines.items() if ("PackLid", "rx") in tl.channels}}, fh)
+                     "slots": st.slots, "lids": {n: [(t, tl.at("PackLid", "rx", t)) for t in np.arange(0.0, tl.channels[("PackLid", "rx")][-1][0] + 0.02, 1 / 120)] for n, tl in st.timelines.items() if ("PackLid", "rx") in tl.channels}}, fh)
 
 
 def join(rest, parent, chans, out, st):
