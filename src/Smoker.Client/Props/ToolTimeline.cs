@@ -11,6 +11,7 @@ namespace Smoker.Client
     {
         private static readonly Dictionary<string, ToolTimeline> Cache = new Dictionary<string, ToolTimeline>();
         private readonly Dictionary<string, (float T, float V)[]> _channels = new Dictionary<string, (float, float)[]>();
+        private readonly HashSet<string> _flows = new HashSet<string>();       // moves through its keys ("Part.channel~")
 
         /// <summary>The pack startup (tools/clips/pack.py): the pack in the left IK marker's frame.</summary>
         public bool HasPackGrip { get; private set; }
@@ -92,6 +93,12 @@ namespace Smoker.Client
                 }
 
                 keys.Sort((a, b) => a.Item1.CompareTo(b.Item1));
+                if (name.EndsWith("~", System.StringComparison.Ordinal))
+                {
+                    name = name.Substring(0, name.Length - 1);
+                    tl._flows.Add(name);
+                }
+
                 tl._channels[name] = keys.ToArray();
             }
 
@@ -101,7 +108,7 @@ namespace Smoker.Client
         public bool Has(string channel) => _channels.ContainsKey(channel);
 
         /// <summary>A channel ("Lid.ry", "Cap.tz", "Pack.vis"...) at clip time t: vis/lit step, the rest smoothstep
-        /// between keys, held outside them.</summary>
+        /// between keys (one that flows: one move through them all), held outside them.</summary>
         public float At(string channel, float t, float fallback = 0f)
         {
             if (!_channels.TryGetValue(channel, out var keys) || keys.Length == 0)
@@ -134,11 +141,26 @@ namespace Smoker.Client
                 if (t <= keys[i + 1].T)
                 {
                     var u = Mathf.Clamp01((t - keys[i].T) / Mathf.Max(keys[i + 1].T - keys[i].T, 1e-6f));
-                    return Mathf.Lerp(keys[i].V, keys[i + 1].V, u * u * (3f - 2f * u));
+                    var v = Mathf.Lerp(keys[i].V, keys[i + 1].V, u * u * (3f - 2f * u));
+                    return !_flows.Contains(channel) ? v
+                        : v + (keys[i + 1].T - keys[i].T) * ((u * u * u - 2f * u * u + u) * Slope(keys, i) + (u * u * u - u * u) * Slope(keys, i + 1));
                 }
             }
 
             return keys[keys.Length - 1].V;
+        }
+
+        /// <summary>The speed at key i of a channel that flows (timeline.py's slope): none where it stops or turns round.</summary>
+        private static float Slope((float T, float V)[] keys, int i)
+        {
+            if (i == 0 || i == keys.Length - 1)
+            {
+                return 0f;
+            }
+
+            var a = (keys[i].V - keys[i - 1].V) / Mathf.Max(keys[i].T - keys[i - 1].T, 1e-6f);
+            var b = (keys[i + 1].V - keys[i].V) / Mathf.Max(keys[i + 1].T - keys[i].T, 1e-6f);
+            return a * b <= 0f ? 0f : 2f * a * b / (a + b);
         }
     }
 }

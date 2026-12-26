@@ -14,8 +14,8 @@ namespace Smoker.Client
         private static AssetBundle _bundle;
         private static bool _failed;
         private static readonly Dictionary<string, AnimationClip> Clips = new Dictionary<string, AnimationClip>();
-        private static readonly Dictionary<(RuntimeAnimatorController, string, string, string), AnimatorOverrideController> Overrides =
-            new Dictionary<(RuntimeAnimatorController, string, string, string), AnimatorOverrideController>();
+        private static readonly Dictionary<(RuntimeAnimatorController, string, string, string, string), AnimatorOverrideController> Overrides =
+            new Dictionary<(RuntimeAnimatorController, string, string, string, string), AnimatorOverrideController>();
 
         // one smoking library per grip (GripChoice V, Pinch, Cupped); three light-ups for the disposable (LightVariant
         // Shield, TwoStrike, Open); three discards (DiscardVariant Flick, Roll, Side). The first of each set is always built.
@@ -427,9 +427,9 @@ namespace Smoker.Client
 
         /// <summary>The snack's controller playing ours (ClipRoles says which state gets which), one copy per combination,
         /// kept while the game keeps the controller.</summary>
-        public static AnimatorOverrideController OverrideFor(RuntimeAnimatorController original, string light, string discard, string smoke, string lowered)
+        public static AnimatorOverrideController OverrideFor(RuntimeAnimatorController original, string light, string discard, string smoke, string lowered, string released = null)
         {
-            var key = (original, light, discard, smoke);
+            var key = (original, light, discard, smoke, released);
             if (Overrides.TryGetValue(key, out var cached))
             {
                 return cached;
@@ -441,6 +441,7 @@ namespace Smoker.Client
                 [ClipRole.Smoking] = smoke,
                 [ClipRole.Discard] = discard,
                 [ClipRole.Lowered] = Has(lowered) ? lowered : Has(Lower) ? Lower : Abort,
+                [ClipRole.Released] = Has(released) ? released : Has(lowered) ? lowered : Has(Lower) ? Lower : Abort,
                 [ClipRole.Empty] = Abort,
             };
             var result = new AnimatorOverrideController(original) { name = $"{original.name}_{light}_{discard}_{smoke}" };

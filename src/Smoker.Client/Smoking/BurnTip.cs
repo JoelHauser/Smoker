@@ -12,7 +12,7 @@ namespace Smoker.Client
         private Mesh _char, _coal, _ash;
         private float _burnt = -1f, _length = -1f, _bend, _next;
         private Vector3 _down;
-        private float _share = 1f;                  // of a cigar's foot alight (CigarLight)
+        private float _share = 1f, _settled = 1f;   // of a cigar's foot alight, and covered with ash (CigarLight)
         private const float EveryLighting = 0.05f;  // ... which moves faster than it burns
         private int _seed = int.MinValue, _shape = -1;
         private bool _stale = true;
@@ -26,23 +26,25 @@ namespace Smoker.Client
         public void Stale() => _stale = true;
 
         /// <summary>length, bend in metres; down: the ground's direction in the cigarette's frame (across it).</summary>
-        public void Set(float burnt, float length, float bend, Vector3 down, int seed, int shape, CigarLight? light = null)
+        public void Set(float burnt, float length, float bend, Vector3 down, int seed, int shape, CigarLight? light = null, bool cigar = false)
         {
             var now = Time.time;
             var share = light?.Share ?? 1f;
-            var fresh = _stale || seed != _seed || shape != _shape || _char == null || _coal == null || _ash == null || share < _share || share >= 1f && _share < 1f;
+            var settled = light?.Settled ?? 1f;
+            var fresh = _stale || seed != _seed || shape != _shape || _char == null || _coal == null || _ash == null || share < _share || share >= 1f && _share < 1f ||
+                        settled < _settled || settled >= 1f && _settled < 1f;
             if (!fresh && (now < _next || (Mathf.Abs(burnt - _burnt) < 5e-4f && Mathf.Abs(length - _length) < 2e-5f && Mathf.Abs(bend - _bend) < 3e-5f &&
-                                           (down - _down).sqrMagnitude < 4e-4f && Mathf.Abs(share - _share) < 1e-4f)))
+                                           (down - _down).sqrMagnitude < 4e-4f && Mathf.Abs(share - _share) < 1e-4f && settled - _settled < 2e-3f)))
             {
                 return;
             }
 
             (_burnt, _length, _bend, _down, _seed, _shape, _stale, _next) = (burnt, length, bend, down, seed, shape, false, now + (share < 1f ? EveryLighting : Every));
-            _share = share;
+            (_share, _settled) = (share, settled);
             var at = Mathf.Atan2(down.y, down.x) / (2f * Mathf.PI);
-            Fill(ref _char, CigaretteArt.BurnChar(burnt, seed, Scratch, _char == null, light), "Scorch");
-            Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed, Scratch, _coal == null, light), "Ember");
-            Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape, Scratch, _ash == null, light), "Ash");
+            Fill(ref _char, CigaretteArt.BurnChar(burnt, seed, Scratch, _char == null, light, cigar), "Scorch");
+            Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed, Scratch, _coal == null, light, cigar), "Ember");
+            Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape, Scratch, _ash == null, light, cigar), "Ash");
         }
 
         private static readonly CigaretteArt.Mesh Scratch = new CigaretteArt.Mesh();      // (the main thread's alone)

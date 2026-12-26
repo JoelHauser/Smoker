@@ -91,7 +91,7 @@ def frame(t):
         tri = np.array([t_ for j in range(len(rows) - 1) for i in range(n) for k in [(i + 1) % n]
                         for t_ in ((j * n + i, j * n + k, j * n + n + i), (j * n + k, j * n + n + k, j * n + n + i))])
         out.append(dict(v=(v * pv.SQUASH - eye) @ axes, t=tri, color=np.tile((1.0, 0.8, 0.15), (len(tri), 1))))
-    gone = 4.44
+    gone = 5.40
     if "start" in W["name"] and t < gone:
         m = next(p for p in W["rest"] if p.endswith("weapon_L_IK_marker"))
         palm = next(p for p in W["rest"] if p.endswith("Base HumanLPalm"))

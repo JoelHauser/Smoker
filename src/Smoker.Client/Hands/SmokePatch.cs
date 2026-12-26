@@ -164,11 +164,12 @@ namespace Smoker.Client
         [HarmonyPostfix]
         private static void Postfix(HealthEffectsComponent __instance, ref float __result)
         {
-            var seconds = SmokerPlugin.SmokeSeconds != null ? SmokerPlugin.SmokeSeconds.Value : 0f;
             if (!(__instance.Item is FoodDrink food) || !SmokePatch.IsPack(food))
             {
                 return;
             }
+
+            var seconds = SmokerPlugin.SecondsFor(CigarSmoke.Wanted(food) != null);
 
             var n = food.FoodDrinkComponent != null ? food.FoodDrinkComponent.MaxResource : 0f;
             if (n <= 0f)

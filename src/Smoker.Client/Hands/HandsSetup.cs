@@ -349,6 +349,8 @@ namespace Smoker.Client
                 (light, _, discard, lower) = CigarSmoke.Clips(cigarBox, cigarBox.Shown(ClipLibrary.LeftOf(controller.Item)), golden);
             }
 
+            // (weapon up, the hand leaves the cigar in the lips: its own way out, SmokeEvents.TakeOverArmed)
+            var released = cigarBox != null && events.Armed ? CigarSmoke.Released(cigarBox) : null;
             ClipLibrary.Chosen = light;
             if (SmokerPlugin.DebugLog.Value)
             {
@@ -356,7 +358,7 @@ namespace Smoker.Client
             }
 
             StartTimer.What($"{light}+{discard}");
-            var over = ClipLibrary.OverrideFor(original, light, discard, events.SmokeClipName, lower);
+            var over = ClipLibrary.OverrideFor(original, light, discard, events.SmokeClipName, lower, released);
             StartTimer.Mark("override");
             Play(prefab, animator, over, player);
             StartTimer.Mark("play");

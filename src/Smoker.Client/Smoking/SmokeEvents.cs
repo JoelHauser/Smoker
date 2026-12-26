@@ -897,7 +897,7 @@ namespace Smoker.Client
             }
             else if (_fastLower && _ending)
             {
-                tempo = FastLowerTempo;         // weapon up mid-smoke: the hands get out of the way quickly (SmokeEvents.Switch)
+                tempo = _lowerTempo;         // weapon up mid-smoke: the hands get out of the way quickly (SmokeEvents.Switch)
             }
 
             var want = SmokerPlugin.Pace.Value * tempo / stateSpeed;
@@ -1472,6 +1472,12 @@ namespace Smoker.Client
         }
 
         private const float FastLowerTempo = 1.8f, FastLowerBlend = 0.22f;
+
+        // A cigar's light-up is the same (Joel 2026-12-26: "the right hand clips through the cigar as it's moving into position, it also kinda
+        // freezes"): under the usual blend that clip played on, its hand hanging there and coming back for the cigar. Off it, the hand goes out to the
+        // side and down in one move (cigar.py's released, ClipRole.Released), gone before the lips have the cigar where it stays.
+        private const float CigarLowerTempo = 1.4f, CigarLowerBlend = 0.25f;
+        private float _lowerTempo = FastLowerTempo;
         private bool _fastLower;
 
         private void Cancel(int abortState, string why, float? blend = null)
@@ -2053,7 +2059,7 @@ namespace Smoker.Client
                 return;
             }
 
-            TakeOverArmed(med, ArmedSeconds(), AbortLightState, "armed smoking: the cigarette stays in the lips, the weapon comes back");
+            TakeOverArmed(med, ArmedSeconds(), Kind.IsCigar ? AbortState : AbortLightState, "armed smoking: the cigarette stays in the lips, the weapon comes back");
         }
 
         /// <summary>Weapon down: the cigarette's effects now, at the light-up's handoff, as the weapon up gives them (LightEffects).
@@ -2104,9 +2110,10 @@ namespace Smoker.Client
 
             // (the game waits another 0.6 s of its own after the use ends: MedsController.Drop; it runs while the hands go down)
             // A switch to weapon up mid-smoke lowers faster (Joel 2026-12-06: "the animation hung around for a little then switches").
-            _fastLower = _armedBySwitch;
-            var blend = _fastLower ? FastLowerBlend : MidSegmentBlend;
-            var pace = Mathf.Max(_speed, 0.1f) * (_fastLower ? FastLowerTempo : 1f);
+            _fastLower = _armedBySwitch || Kind.IsCigar;
+            _lowerTempo = _armedBySwitch ? FastLowerTempo : CigarLowerTempo;
+            var blend = _armedBySwitch ? FastLowerBlend : _fastLower ? CigarLowerBlend : MidSegmentBlend;
+            var pace = Mathf.Max(_speed, 0.1f) * (_fastLower ? _lowerTempo : 1f);
             var lower = Mathf.Max(0.15f, LowerClip / pace + blend + 0.15f - 0.6f);
             EndUseIn(med, lower);
             Cancel(abortState, why, _fastLower ? blend : (float?)null);

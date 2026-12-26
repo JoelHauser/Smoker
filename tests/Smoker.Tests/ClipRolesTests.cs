@@ -11,7 +11,7 @@ namespace Smoker.Tests
         [InlineData("item_food_snacker_beef_use_1", "Smoking")]
         [InlineData("item_food_snacker_beef_use_2", "Discard")]
         [InlineData("item_food_snacker_beef_abort_1", "Lowered")]
-        [InlineData("item_food_snacker_beef_abort_2", "Lowered")]
+        [InlineData("item_food_snacker_beef_abort_2", "Released")]
         [InlineData("item_food_snacker_beef_abort_3", "Empty")]
         [InlineData("item_food_snacker_beef_start_3rd", "None")]
         [InlineData("item_food_snacker_beef_idle", "None")]

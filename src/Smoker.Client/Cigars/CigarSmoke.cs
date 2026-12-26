@@ -10,7 +10,7 @@ namespace Smoker.Client
     /// clips, the burn, the coal and the smoke move it as they do a cigarette, at its own sizes (Smokable).</summary>
     internal static class CigarSmoke
     {
-        private const string Start = "smoker_cigar_start", Smoke = "smoker_cigar_smoke", Drop = "smoker_cigar_drop", Lower = "smoker_cigar_lower";
+        private const string Start = "smoker_cigar_start", Smoke = "smoker_cigar_smoke", Drop = "smoker_cigar_drop", Lower = "smoker_cigar_lower", Release = "smoker_cigar_release";
         private static readonly Dictionary<string, GameObject> Templates = new Dictionary<string, GameObject>();
         private static readonly Dictionary<string, (Mesh Head, Mesh Cut, Mesh Body, Mesh Foot)> Meshes = new Dictionary<string, (Mesh, Mesh, Mesh, Mesh)>();
 
@@ -36,6 +36,9 @@ namespace Smoker.Client
         /// <summary>left: the cigars in the box, the one taken counted (the bottom layer has a light-up of its own).</summary>
         public static (string Light, string Smoke, string Drop, string Lower) Clips(CigarBoxDesign box, int left = int.MaxValue, bool golden = false) =>
             (LightClip(box, left, golden), Smoke + Suffix(box), Drop + Suffix(box), Lower + Suffix(box));
+
+        /// <summary>The hand leaving the cigar in the lips, weapon up.</summary>
+        public static string Released(CigarBoxDesign box) => Release + Suffix(box);
 
         private const string Low = "_low", Gold = "_gold";
 

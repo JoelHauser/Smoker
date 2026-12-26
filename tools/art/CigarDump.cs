@@ -32,11 +32,13 @@ internal static class CigarDump
         }
 
         // the foot of the robusto catching (CigarLight), for looking at: burnt end parts with their glow as the texture's u
-        foreach (var share in new[] { 0.06f, 0.14f, 0.24f, 0.36f, 0.5f, 0.65f, 0.8f, 0.92f, 1f })
+        // (up to 100: lit; from there: the ash settling over it)
+        foreach (var step in new[] { 0.06f, 0.14f, 0.24f, 0.36f, 0.5f, 0.65f, 0.8f, 0.92f, 1f, 1.2f, 1.4f, 1.6f, 1.8f, 2f })
         {
-            var light = share < 1f ? new CigarLight(share, 0.75f, 611) : (CigarLight?)null;
-            foreach (var (name, m) in new[] { ("char", CigaretteArt.BurnChar(0f, 611, null, true, light)), ("coal", CigaretteArt.BurnCoal(0f, 611, null, true, light)),
-                                              ("ash", CigaretteArt.BurnAsh(0f, 0.45f, 0f, 0f, 611, 1, null, true, light)) })
+            var share = step;
+            var light = share < 2f ? new CigarLight(Math.Min(1f, share), 0.75f, 611, Math.Max(0f, share - 1f)) : (CigarLight?)null;
+            foreach (var (name, m) in new[] { ("char", CigaretteArt.BurnChar(0f, 611, null, true, light, true)), ("coal", CigaretteArt.BurnCoal(0f, 611, null, true, light, true)),
+                                              ("ash", CigaretteArt.BurnAsh(0f, 0.45f, 0f, 0f, 611, 1, null, true, light, true)) })
             {
                 for (var i = 0; i < m.Count; i++)
                 {

@@ -302,16 +302,31 @@ namespace Smoker.Client
             {
                 var pivot = s._homePos + s._homeRot * new Vector3(0f, 0f, s._kind.LipDepth);
                 s._homeRot = Quaternion.AngleAxis(-extra, Vector3.up) * s._homeRot;
+                if (s._kind.IsCigar)
+                {
+                    s._cigarOut = CigarLips(s._homeRot * Vector3.forward, s._kind.Radius, s.SquashK) - pivot;
+                    s._fitRot = Quaternion.AngleAxis(-CigarFitAngle, Vector3.up) * Quaternion.AngleAxis(extra, Vector3.up) * s._homeRot;
+                    s._fitPos = pivot - s._fitRot * new Vector3(0f, 0f, s._kind.LipDepth);
+                    s._fitted = true;
+                    pivot += s._cigarOut;
+                }
+
                 s._homePos = pivot - s._homeRot * new Vector3(0f, 0f, s._kind.LipDepth);
             }
+
+            if (!s._fitted)
+            {
+                (s._fitPos, s._fitRot) = (s._homePos, s._homeRot);
+            }
+
             // (freelooking as it was taken over: from where it was drawn to its place in the head, 0.35 s; otherwise the two are the same)
             s._lipsFromPos = drawn ? drawnAt : s._lipsPos;
             s._lipsFromRot = drawn ? drawnRot : s._lipsRot;
             s._lipsEase = drawn && s._freelookAtTakeover > 0.5f ? 0f : 1f;
             if (drawn && (extra > 0.1f || toSide))
             {
-                s._lipsEaseSeconds = 0.9f;
-                s._lipsEase = -0.3f;            // (about 0.27 s still: the fingers are off it first)
+                s._lipsEaseSeconds = s._kind.IsCigar ? 1.1f : 0.9f;
+                s._lipsEase = s._kind.IsCigar ? -0.2f : -0.3f;      // (0.2-0.3 s still: the fingers are off it first)
             }
             // (a V cigarette gone armed mid-smoke: armed smoking has no V grip, the left hand takes it in the pinch, as HandsSetup does)
             s._grip = Mathf.Clamp(toSide && grip == 0 ? 1 : grip, 0, SessionGrip.Count - 1);
@@ -1131,11 +1146,12 @@ namespace Smoker.Client
 
         /// <summary>The palm for the IK (world, unsquashed): holding the cigarette where it lies in the lips, moved by `offset` and
         /// turned about the palm by `turn` (camera axes, as drawn).</summary>
-        private (Vector3, Quaternion) PalmAt(Vector3 offset, Quaternion turn)
+        /// `fitted` 1: measured from where the grips were fitted (ArmedGrip.LookAt, OutAt), not from where a cigar's lips are now.
+        private (Vector3, Quaternion) PalmAt(Vector3 offset, Quaternion turn, float fitted = 0f)
         {
             var q = _head.rotation;
-            var dir = _homeRot * Vector3.forward;
-            ArmedGrip.PalmFor(_fit, q * (_homePos + dir * _kind.GripZ), q * dir, q, SquashAxis, SquashK, out var pos, out var rot);
+            var dir = Quaternion.Slerp(_homeRot, _fitRot, fitted) * Vector3.forward;
+            ArmedGrip.PalmFor(_fit, q * (Vector3.Lerp(_homePos, _fitPos, fitted) + dir * _kind.GripZ), q * dir, q, SquashAxis, SquashK, out var pos, out var rot);
             return (_head.position + pos + ArmedGrip.Unsquash(q * (offset - _error), SquashAxis, SquashK), q * turn * Quaternion.Inverse(q) * rot);
         }
 
@@ -1168,7 +1184,7 @@ namespace Smoker.Client
             var w = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / Mathf.Max(0.5f, _lookSeconds)));      // 0 at both ends: the way in and out
             var sway = _lookSide * w * w * Mathf.Sin(2f * Mathf.PI * t / Mathf.Max(0.5f, _lookSeconds));
             return PalmAt(ArmedGrip.LookAt[_fit] + new Vector3(0f, 0.004f, 0.003f) * (w * w),
-                Quaternion.Euler(2.5f * w * w, 13f * sway, 5f * sway) * ArmedGrip.LookTurn[_fit]);
+                Quaternion.Euler(2.5f * w * w, 13f * sway, 5f * sway) * ArmedGrip.LookTurn[_fit], 1f);
         }
 
         /// <summary>Held out between a drag and the way back: the hand breathes, it isn't nailed to the view.</summary>
@@ -1176,7 +1192,7 @@ namespace Smoker.Client
         {
             var ease = Ease(Mathf.Clamp01(t / 0.5f));
             var life = new Vector3(0.0012f * Mathf.Sin(1.7f * t), 0.0020f * Mathf.Sin(2.3f * t + 0.6f), 0.0010f * Mathf.Sin(1.3f * t)) * ease;
-            return PalmAt(ArmedGrip.OutAt[_fit] + life, Quaternion.Euler(0.9f * ease * Mathf.Sin(1.9f * t), 0.7f * ease * Mathf.Sin(1.5f * t), 0f) * ArmedGrip.OutTurn[_fit]);
+            return PalmAt(ArmedGrip.OutAt[_fit] + life, Quaternion.Euler(0.9f * ease * Mathf.Sin(1.9f * t), 0.7f * ease * Mathf.Sin(1.5f * t), 0f) * ArmedGrip.OutTurn[_fit], 1f);
         }
 
         private const float AshSeconds = 1.05f, AshFirstTap = 0.32f, AshSecondTap = 0.62f;
@@ -1202,7 +1218,7 @@ namespace Smoker.Client
         /// <summary>Where a discard is made: out in front, where the hand holds the cigarette after a drag (its wrist is at ease there,
         /// ArmedGrip.OutAt). With the weapon raised in front of the face it stays near the lips.</summary>
         private (Vector3, Quaternion) TossPose(Vector3 offset, Quaternion turn) =>
-            PalmAt(ArmedGrip.OutAt[_fit] * _tossReach + offset, turn * Quaternion.Slerp(Quaternion.identity, ArmedGrip.OutTurn[_fit], _tossReach));
+            PalmAt(ArmedGrip.OutAt[_fit] * _tossReach + offset, turn * Quaternion.Slerp(Quaternion.identity, ArmedGrip.OutTurn[_fit], _tossReach), _tossReach);
 
         private float _tossReach = 1f;
 
@@ -1990,9 +2006,44 @@ namespace Smoker.Client
         /// (Joel 2026-12-07: 25, fixed; was the F12 "Weapon-up cigarette angle", default 12).</summary>
         internal const float ExtraAngle = 25f;
 
-        /// <summary>A cigar is five times the size of one so near the eye: further to the side, clear of the sights and seen along most of its length (its
-        /// left-hand holds are fitted at this angle, ArmedGrip).</summary>
-        internal const float CigarExtraAngle = 48f;
+        /// <summary>A cigar is five times the size of one so near the eye: further to the side, clear of the sights and seen along most of its length.
+        /// (Joel 2026-12-26: "the angle we had it previously was better". It slants on the screen as it did at 48 deg in its old place, 7 cm from
+        /// the eye, 59 deg off level; 48 at CigarLips' distance lay flatter, 49.)</summary>
+        internal const float CigarExtraAngle = 38f;
+
+        /// <summary>... and the angle its left-hand grips were fitted at (ArmedGrip).</summary>
+        private const float CigarFitAngle = 48f;
+
+        // How far a cigar's lips are moved from where the light-up left it (zero for a cigarette), and its pose there at the grips' own angle:
+        // the places out in view (the look, a drag's exhale, a toss) are measured from that and stay where they were.
+        private Vector3 _cigarOut, _fitPos;
+        private bool _fitted;
+        private Quaternion _fitRot = Quaternion.identity;
+
+        /// <summary>Where a cigar lies in the lips, weapon up (camera axes, m; the point LipDepth from its end). Joel 2026-12-26: "as it shifts over
+        /// in place it looks stubby and wide". 7 cm from the eye it was drawn 23 % of the view's height wide and half of it was below the view;
+        /// 13 cm out it is 14 % and shows its band. The lips just under the view's bottom edge, whatever the FOV: its cut end never shows.
+        /// `squash`: the hands' at that FOV (Player.RibcageScaleCurrent: 1 at 50, 0.79 at 65, 0.65 at 75).</summary>
+        internal static Vector3 CigarLips(Vector3 dir, float radius, float squash)
+        {
+            var fov = Mathf.Clamp(50f + (1f - squash) / 0.014f, 45f, 90f);
+            var tan = Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+            var at = new Vector3(-0.025f, -0.08f, 0.13f);
+            for (var i = 0; i < 8; i++)
+            {
+                // (its upper outline there, seen from the eye, on the edge)
+                var side = Vector3.Cross(dir, at).normalized * radius;
+                if (side.y < 0f)
+                {
+                    side = -side;
+                }
+
+                at.y = -tan * (at.z + side.z) - side.y;
+            }
+
+            at.y -= 0.003f;
+            return at;
+        }
 
         internal static float ExtraFor(SmokableProfile kind) => kind.IsCigar ? CigarExtraAngle : ExtraAngle;
 
@@ -2005,14 +2056,16 @@ namespace Smoker.Client
             {
                 var pivot = pos + rot * new Vector3(0f, 0f, _kind.LipDepth);
                 rot = Quaternion.AngleAxis(extra, Vector3.up) * rot;
+                pivot -= _cigarOut;
+                _cigarOut = Vector3.zero;
                 pos = pivot - rot * new Vector3(0f, 0f, _kind.LipDepth);
             }
 
             ArmedSide.FromSide(ref pos, ref rot);
             _lipsFromPos = _lipsPos;
             _lipsFromRot = _lipsRot;
-            _homePos = pos;
-            _homeRot = rot;
+            _homePos = _fitPos = pos;
+            _homeRot = _fitRot = rot;
             _lipsEase = 0f;
             _lipsEaseSeconds = 0.7f;
         }

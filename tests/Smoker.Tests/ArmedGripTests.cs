@@ -119,10 +119,10 @@ namespace Smoker.Tests
         [Fact]
         public void TheUseOutlastsACigarsLightUp()
         {
-            // (13.70 s: cigar.py T_HANDOFF; the use must still be running then at any pace)
+            // (14.58 s: cigar.py T_HANDOFF; the use must still be running then at any pace)
             foreach (var pace in new[] { 0.6f, 0.9f, 1.2f })
             {
-                Assert.True(ArmedSmoke.PlannedUseSeconds(pace, 13.70f) > 13.70f / pace + 1f);
+                Assert.True(ArmedSmoke.PlannedUseSeconds(pace, 14.58f) > 14.58f / pace + 1f);
                 Assert.Equal(ArmedSmoke.PlannedUseSeconds(pace), ArmedSmoke.PlannedUseSeconds(pace, -1f));
             }
         }

@@ -44,10 +44,10 @@ namespace Smoker.Client
         private int _burnSeed;
 
         // a cigar's foot catches bit by bit (CigarLight); a cigarette's is alight at once
-        private float _share = 1f, _caughtAt, _leafShown = -1f;
+        private float _share = 1f, _settled = 1f, _caughtAt, _leafShown = -1f;
         private bool _drawnOn;
 
-        private CigarLight? Light => _share < 1f ? new CigarLight(_share, _caughtAt, _burnSeed) : (CigarLight?)null;
+        private CigarLight? Light => _settled < 1f ? new CigarLight(_share, _caughtAt, _burnSeed, _settled) : (CigarLight?)null;
 
         /// <summary>The tip (the end of the ash, or the paper end before the light) in the cigarette's frame: where
         /// smoke starts. Off the axis when the ash droops.</summary>
@@ -156,6 +156,7 @@ namespace Smoker.Client
             b._burnSeed = _burnSeed;
             b._shape = _shape;
             b._share = _share;
+            b._settled = _settled;
             b._caughtAt = _caughtAt;
             b._drawnOn = _drawnOn;
             b._leafShown = -1f;             // (its own foot to tint)
@@ -194,7 +195,7 @@ namespace Smoker.Client
             _ashFrom = 0f;
             _ashStub = -1f;
             _everLit = false;
-            _share = _p.IsCigar ? 0f : 1f;
+            _share = _settled = _p.IsCigar ? 0f : 1f;
             _drawnOn = false;
             _leafShown = -1f;
 
@@ -328,8 +329,12 @@ namespace Smoker.Client
                 _drawnOn |= drawing;
                 _share = CigarLight.Next(_share, dt, drawing, _drawnOn);
             }
+            else if (lit)
+            {
+                _settled = Mathf.Min(1f, _settled + dt / CigarLight.SettleTime(_litTime + secondsLeft));
+            }
 
-            if (lit && secondsLeft > 0f && dt > 0f)
+            if (lit && secondsLeft > 0f && dt > 0f && _share >= 1f)     // (a cigar keeps its length until all of its foot is alight)
             {
                 _litTime += dt;
                 Burnt = BurnPace.Next(Burnt, _p.MaxBurn, dt, drawing, _litTime, secondsLeft);
@@ -422,14 +427,23 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>The leaf the light takes back from a cigar's foot, m: as much as its coal and first ash stand past the leaf's end, so the
+        /// cigar is no longer lit than it was unlit. Given back over the smoke: the butt is the length it always was.</summary>
+        private float TakenByLight() => !_p.IsCigar || !_everLit ? 0f
+            : LightTakes(_k, _ashFresh, Light?.Out ?? 1f, Burnt / _p.MaxBurn);
+
+        internal static float LightTakes(float scale, float ashFresh, float share, float smoked) =>
+            scale * (FrontZ + AshLength * ashFresh) * share * (1f - Mathf.Clamp01(smoked));
+
         private void Apply()
         {
-            var paper = _p.BurnLength * (1f - Burnt);
+            var paper = _p.BurnLength * (1f - Burnt) - TakenByLight();
+            var left = paper / _p.BurnLength;
             var end = _p.BurnStart + paper;
             if (_paper != null)
             {
                 _paper.localPosition = new Vector3(0f, 0f, _p.BurnStart + paper * 0.5f);
-                _paper.localScale = new Vector3(_paperScale.x, _paperScale.y, _paperScale.z * (1f - Burnt));
+                _paper.localScale = new Vector3(_paperScale.x, _paperScale.y, _paperScale.z * left);
             }
 
             if (_tobacco != null)
@@ -451,7 +465,7 @@ namespace Smoker.Client
                     _tip = BurnTip.On(_cigarette);
                 }
 
-                _tip.Set(Burnt, ash, bend, _down, _burnSeed, _shape, Light);
+                _tip.Set(Burnt, ash, bend, _down, _burnSeed, _shape, Light, _p.IsCigar);
             }
 
             if (_p.IsCigar)
@@ -502,9 +516,9 @@ namespace Smoker.Client
             if (_paperRenderer != null)
             {
                 _paperRenderer.GetPropertyBlock(_block);
-                _block.SetVector(MainTexSt, new Vector4(1f, (1f - Burnt) * _p.BurnVLength, _turn, _p.BurnV));
+                _block.SetVector(MainTexSt, new Vector4(1f, left * _p.BurnVLength, _turn, _p.BurnV));
                 // the golden paper's engraving is in its normal map: the game's shader may tile that on its own
-                _block.SetVector(BumpMapSt, new Vector4(1f, (1f - Burnt) * _p.BurnVLength, _turn, _p.BurnV));
+                _block.SetVector(BumpMapSt, new Vector4(1f, left * _p.BurnVLength, _turn, _p.BurnV));
                 _paperRenderer.SetPropertyBlock(_block);
             }
 

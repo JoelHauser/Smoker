@@ -66,38 +66,40 @@ SHARES = {"port": "gavan"}           # a second box of the same cigars: light-up
 
 # --- the light-up's times (clip s) ---------------------------------------------------------------------------------------
 T_BOX = 0.90                         # the box is up
-T_LID, T_LIFT, T_LETGO, T_OPEN = 1.05, 1.16, 1.70, 1.98
+T_LID, T_LIFT, T_OPEN = 1.05, 1.16, 2.08         # the lid goes up in one move; the thumb lets go of it at LID_HELD
 T_OVER, T_ROUND, T_GRAB, T_PULL, T_OUT = 2.26, 2.47, 2.66, 2.70, 3.50     # open over it, down round it, shut on it; the pull begins under the press
-T_SHUT0, T_SHUT, T_STOWED = 3.64, 4.04, 4.54
-T_LOOK = 4.10                        # held up and looked at
-T_BITE, T_CUT = 4.86, 5.08           # the cap bitten off (no cutter in a raid)
-T_TEETH, T_HELD, T_BITTEN = 5.20, 6.02, 6.26     # left in the teeth while the hand goes from the box's hold to the smoking one; taken out
-T_TAKEN = 6.12                       # the lips let go of it (heard; then the cap is spat out)
-T_TOAST = 6.99                       # the foot over the flame's place
-T_STRIKE = 7.14
-T_FLAME = 7.18
-T_EMBER = 8.09                       # the rim of the foot catches over the flame (it spreads from there: CigarLight)
-T_GLOW = 9.39                        # ... and glows most of the way round
-T_LIFTS, T_LIPS = 9.59, 10.24
-PUFFS = ((10.39, 10.84), (11.29, 11.79), (12.24, 12.99))
-T_FLAME_OUT = 13.06
-T_LET = 13.12                        # left in the teeth again: the fingers open, the hand goes off to the side
-T_SAG = 13.30, 13.70                 # ... where it sinks to how it hangs in the lips
-T_HANDOFF = 13.70                    # smoked with the weapon up: ArmedSmoke has it from here (author_cigar.py)
-T_TAKE = 14.26                       # taken again
-T_BLOW0, T_BLOW, T_BLOWN = 14.95, 15.10, 15.95
-T_REST = 16.95
+T_REACH, T_SHUT0, T_SHUT, T_STOWED = 3.84, 4.12, 4.62, 5.34     # over the lid, its ring finger on the back of it, pushed shut (shut_hands)
+T_LOOK = 5.10                        # held up and looked at
+T_BITE, T_CUT = 5.86, 6.08           # the cap bitten off (no cutter in a raid)
+T_TEETH, T_HELD, T_BITTEN = 6.20, 7.02, 7.26     # left in the teeth while the hand goes from the box's hold to the smoking one; taken out
+T_TAKEN = 7.12                       # the lips let go of it (heard; then the cap is spat out)
+T_TOAST = 7.99                       # the foot over the flame's place
+T_STRIKE = 8.14
+T_FLAME = 8.18
+T_EMBER = 9.09                       # the rim of the foot catches over the flame (it spreads from there: CigarLight)
+T_GLOW = 10.39                        # ... and glows most of the way round
+T_LIFTS, T_LIPS = 10.59, 11.24
+PUFFS = ((11.39, 11.84), (12.29, 12.79), (13.24, 13.99))
+T_FLAME_OUT = 14.06
+T_LET = 14.12                        # left in the teeth again: the fingers open, the hand goes off to the side
+T_SAG = 14.28, 14.58                 # ... where it sinks to how it hangs in the lips
+T_HANDOFF = 14.58                    # smoked with the weapon up: ArmedSmoke has it from here (author_cigar.py)
+T_TAKE = 15.26                       # taken again
+T_BLOW0, T_BLOW, T_BLOWN = 15.95, 16.10, 16.95
+T_REST = 17.95
 # the golden one (1 in 100): a moment of its own before its cap is bitten off, GOLD longer in all
-GOLD_R, GOLD_L, GOLD = 4.26, 4.74, 5.60          # the right hand holds it up from here; the left has put the box away by here (clip s)
-LENGTH = 17.20
-LID_HELD = 58.0                      # deg the fingers carry the lid to; it falls open by itself from there
+GOLD_R, GOLD_L, GOLD = 5.26, 5.74, 5.60          # the right hand holds it up from here; the left has put the box away by here (clip s)
+LENGTH = 18.20
+LID_HELD = 58.0                      # deg the thumb carries the lid to; it goes on over by itself, in the same move
 LID_OPEN = 105.0
+STEP = 1 / 30.0
 TAP_DIP = 9.0                        # deg the foot dips under each tap
 GRAB_HIGH = 0.008                    # the fingers take it this far above its middle (the neighbours are in the way lower down)
 LOW_CURLS = {4: (55, 65, 40), 5: (55, 65, 40)}                 # in the bottom layer of a box: the last two fingers, off its edge,
 GRAB_LOW, EDGE = 0.0022, 0.012       # ... the pinch this much higher still, and what is over the side this far above it
 TIP_UP = 24.0                        # deg its foot is raised before it is drawn out: one end first, as a hand does it
 OFF_TRAY = {"gavan": 0.0015, "dozor": 0.0035, "port": 0.0015}     # the fingertips this much higher in the top layer, off the tray under them (m)
+OUT_FROM, OUT_BY = (0.060, -0.030, 0.0), (0.115, -0.150, -0.02)      # weapon up: how the hand leaves, from beside the cigar (m)
 OVER_FROM = 0.55                     # from this share of the way out it curves over to where it is held up
 TURN_IN = 0.2                        # this share of the wrist's turn to hold it up is made on the way out of the box
 PRESS = 0.0035                       # the box gives this much under the closing fingers, and comes up after the cigar
@@ -132,6 +134,21 @@ class Curve:
             if t <= t1:
                 return v0 + (v1 - v0) * ease((t - t0) / max(t1 - t0, 1e-6))
         return k[-1][1]
+
+
+def lid_open(t):
+    """The lid (deg) at t as it opens: one move, the thumb's push and what is left of it after."""
+    return LID_OPEN * ease((t - T_LIFT) / (T_OPEN - T_LIFT))
+
+
+def lid_shut(t):
+    """... and as it is pushed shut: home with a little speed left, onto the box."""
+    return LID_OPEN * (1.0 - sc.hermite((t - T_SHUT0) / (T_SHUT - T_SHUT0), 0.0, 0.35))
+
+
+T_LETGO = next(t for t in np.arange(T_LIFT, T_OPEN, 0.005) if lid_open(t) >= LID_HELD)
+PUSHED = 0.006                           # the box and both hands give this much (m) as the lid is pushed shut
+SHUT_BOX = (-0.012, -0.030, -0.020)      # the box comes down and nearer to meet the hand that shuts it (camera frame, m)
 
 
 class Cigar(style_tools.Tools):
@@ -395,7 +412,7 @@ class Cigar(style_tools.Tools):
                         best = (c, h, (pitch, yaw, at))
         l_box, self.box_report = best[1], (round(float(best[0]), 1), best[2], [float(x) for x in self.wrist("L", best[1])])
         l_in = with_(l_box, move=(-0.10, -0.38, -0.05))
-        l_tip = with_(turned(l_box, flex=8.0, dev=0.0, twist=6.0), move=(-0.065, -0.055, -0.01))
+        l_shut = with_(l_box, move=SHUT_BOX)
         l_gone = with_(l_box, move=(-0.13, -0.40, -0.05))
 
         def in_box(pose, p):
@@ -406,9 +423,11 @@ class Cigar(style_tools.Tools):
 
         # the right hand on the lid's front edge: the thumb's end pushes it up, the fingers over it; the hand keeps its own
         # comfortable turn while the edge swings over the thumb (pinched and turned with the lid the wrist went past 100 deg)
-        lids = self.lid_hands(box, hinge, l, w)
+        lids, lid_hand = self.lid_hands(box, hinge, l, w)
         if w > 0.16:                            # (a wide lid is under the ring finger too: that one a little straighter)
-            lids = [(d, with_(h, curls={**h.curls, 4: tuple(np.asarray(h.curls[4], float) - (5, 3, 2))})) for d, h in lids]
+            straighter = {4: tuple(np.asarray(lids[0][1].curls[4], float) - (5, 3, 2))}
+            lids, on_lid = [(d, with_(h, curls=straighter)) for d, h in lids], lid_hand
+            lid_hand = lambda deg: with_(on_lid(deg), curls=straighter)
         self.lid_report = [(d, [float(x) for x in self.wrist("R", h)]) for d, h in lids]
         r_lid = lids[0][1]
         n_ = nrm(rig.dir_to_cam(rigfk.qrot(box[1], np.array([0.15, 0.25, -1.0]))))
@@ -470,6 +489,16 @@ class Cigar(style_tools.Tools):
             h = self.hand_from_palm("R", p, q, r_onto.curls, r_onto.spreads, r_onto.thumb_y, r_onto.hint)
             return h
         r_out = with_(drawn_out(1.0), curls=curls, spreads=dict(spreads), thumb_y=ty)
+        # the lid pushed shut with the cigar still in the fingers: over its edge, the ring finger down behind it, and home with it
+        box_shut = self.box_pose(l_shut)
+        on_shut = self.shut_hands(box_shut, hinge, l, w)
+        lid_up, lid_back = (rig.dir_to_cam(rigfk.qrot(box[1], rot_x(np.array(v), LID_OPEN))) for v in ((0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))
+        r_reach = with_(on_shut(LID_OPEN), move=tuple(0.040 * lid_up + 0.012 * lid_back))
+        r_behind = with_(on_shut(LID_OPEN), move=tuple(0.010 * lid_up + 0.010 * lid_back))
+        r_home = on_shut(0.0)
+        opening = self.round_to(curls, r_home.curls)
+        r_reach = with_(r_reach, curls={d: sc.lerp_curls(opening, r_home.curls, 0.75)[d] for d in (4, 5)})
+        r_leave = with_(r_home, move=tuple(0.030 * up_cam + np.array([0.02, 0.0, 0.0])))
         self.straight = True
 
         # to the lips, the cap bitten off
@@ -481,13 +510,13 @@ class Cigar(style_tools.Tools):
                       ((-0.02, -0.025, 0.29), (-0.95, 0.05, -0.05)), ((0.03, -0.01, 0.28), (-0.90, -0.10, 0.35)), ((0.0, -0.02, 0.29), (-0.93, 0.05, 0.30)),
                       ((0.03, -0.01, 0.30), (-0.95, 0.10, 0.10))):
             c, h = self.hold_at(*self.cigar_at(at, d), ref=r_mouth, wref=0.3, hints=self.HINTS)
-            looks.append((c + 0.5 * sc._angle(r_out, h), h, d))
+            looks.append((c + 0.5 * sc._angle(r_home, h), h, d))
         c_look, r_look, _ = min(looks, key=lambda k: k[0])
 
         def turning(h, u):
-            """h with the wrist already on its way to how it holds the cigar up (left to the last moment it whipped round)."""
+            """h with the wrist already on its way to how it takes the lid (left to the last moment it whipped round)."""
             v = min(max((u - 0.6) / 0.4, 0.0), 1.0)
-            k = sc.slerp_hand(h, r_look, TURN_IN * v * v)
+            k = sc.slerp_hand(h, r_reach, TURN_IN * v * v)
             return with_(k, pos=h.pos, curls=h.curls, spreads=h.spreads, thumb_y=h.thumb_y)
         r_out = with_(turning(r_out, 1.0), pos=drawn_out(OVER_FROM + 0.6 * (1 - OVER_FROM)).pos)
 
@@ -497,7 +526,7 @@ class Cigar(style_tools.Tools):
                 return h
             T = (T_OUT - T_PULL) * (1 - OVER_FROM)
             a, m0 = drawn_out(OVER_FROM).pos, (drawn_out(OVER_FROM + 0.01).pos - drawn_out(OVER_FROM - 0.01).pos) / 0.02 * (1 - OVER_FROM)
-            m1, x = (r_look.pos - r_out.pos) / (T_LOOK - T_OUT) * T, (u - OVER_FROM) / (1 - OVER_FROM)
+            m1, x = (r_reach.pos - r_out.pos) / (T_REACH - T_OUT) * T, (u - OVER_FROM) / (1 - OVER_FROM)
             return with_(h, pos=(2 * x ** 3 - 3 * x ** 2 + 1) * a + (x ** 3 - 2 * x ** 2 + x) * m0 + (3 * x ** 2 - 2 * x ** 3) * r_out.pos + (x ** 3 - x ** 2) * m1)
         # left in the teeth: the ends open off it, the hand backs off it and comes round it in the smoking hold (let_go)
         lie = self.lie_of(r_mouth, held_roll, LIP_DIR_DRAW)
@@ -507,6 +536,7 @@ class Cigar(style_tools.Tools):
         s_grip = self.hold()[0]
         sop, soq = np.asarray(s_grip[0], float), np.asarray(s_grip[1], float)
         s_open, s_back, s_aside = self.off_lips(r_take, *self.in_lips(LIP_DIR_DRAW, lie))
+        self.beside = s_aside
         r_open, r_aside, self.let_go_report = self.let_go(r_mouth, s_aside, *self.in_lips(LIP_DIR_DRAW, lie))
         roll_lit = near_deg(self.roll_for(r_take, self.in_lips(LIP_DIR_DRAW, lie)[1]), 0.0)
         r_pull = with_(turned(r_take, twist=9.0, flex=4.0), move=(0.012, -0.006, 0.026))
@@ -595,7 +625,21 @@ class Cigar(style_tools.Tools):
 
         def press(t):
             """The box and the hand on it give a little as the fingers shut, and are never dead still (camera frame, m)."""
-            return -up_cam * PRESS * ease((t - T_ROUND - 0.06) / (T_GRAB + 0.03 - T_ROUND - 0.06)) * (1.0 - ease((t - T_GRAB - 0.03) / 0.20)) + life(t + 2.1, LENGTH + 0.9, 0.0014) * plateau(t, T_OPEN - 0.1, T_PULL + 0.5, 0.35)
+            return -up_cam * PRESS * ease((t - T_ROUND - 0.06) / (T_GRAB + 0.03 - T_ROUND - 0.06)) * (1.0 - ease((t - T_GRAB - 0.03) / 0.20)) + life(t + 2.1, LENGTH + 0.9, 0.0014) * plateau(t, T_OPEN - 0.1, T_PULL + 0.5, 0.35) + pushed(t)
+
+        def pushed(t):
+            """... and under the lid as it is pushed shut: both hands down with it, and up again."""
+            return (-up_cam * PUSHED * ease((t - T_SHUT0 + 0.04) / (T_SHUT - T_SHUT0)) * (1.0 - ease((t - T_SHUT - 0.02) / 0.36))
+                    + life(t + 0.4, LENGTH + 0.9, 0.0014) * plateau(t, T_REACH - 0.1, T_LOOK - 0.02, 0.30))
+
+        def last_round(h, t):
+            """The ring and little finger out round the cigar to the lid, and back into the hold after it: one easy swing each way."""
+            for a, b, c0, c1 in ((T_OUT, T_SHUT0 - 0.07, curls, r_home.curls), (T_SHUT + 0.05, T_LOOK, r_home.curls, curls)):
+                if a < t < b:
+                    u = (t - a) / (b - a)
+                    w, e = math.sin(math.pi * u) ** 2, ease(u)
+                    return with_(h, curls={**h.curls, **{d: tuple(x + (y - x) * e + (m - (x + y) / 2) * w for x, y, m in zip(c0[d], c1[d], opening[d])) for d in (4, 5)}})
+            return h
 
         def freed(t):
             """... and the box after it, relieved of the pull."""
@@ -606,10 +650,11 @@ class Cigar(style_tools.Tools):
             return with_(h, curls=f.curls, spreads=f.spreads, thumb_y=f.thumb_y)
         mid = lambda a, b, u, **kw: with_(sc.slerp_hand(a, b, u), pos=a.pos + (b.pos - a.pos) * u, **kw)
         keys = [key(0.0, self.entry_r), key(0.62, mid(self.entry_r, r_before, 0.60, move=(0.055, -0.015, -0.01)), "pass"), key(0.84, with_(r_before, move=(0.045, -0.006, -0.02)), "pass"), key(T_LID - 0.05, r_before), key(T_LIFT - 0.03, r_lid)]
-        lid_t = [T_LIFT + (T_LETGO - T_LIFT) * u for u in (0.0, 0.32, 0.55, 0.78, 1.0)]
-        keys += [key(lid_t[0], lids[0][1])] + [key(t, h, "pass") for t, (_, h) in zip(lid_t[1:-1], lids[1:-1])] + [key(T_LETGO, lids[-1][1], "pass")]
-        keys += [key(T_LETGO + 0.22, r_off, "pass"), key(T_OVER, r_over), *onto, key(T_GRAB, r_onto), key(T_PULL, r_onto), *closing, key(T_OUT, r_out, "pass"),
-                 key(T_LOOK, r_look), key(T_LOOK + 0.16, with_(r_look, move=(0.0, 0.002, 0.0))),
+        keys += [key(T_LIFT, r_lid)] + [key(float(t), lid_hand(lid_open(t)), "pass") for t in np.arange(T_LIFT + STEP, T_LETGO + 1e-6, STEP)]
+        keys += [key(T_LETGO + 0.22, r_off, "pass"), key(T_OVER, r_over), *onto, key(T_GRAB, r_onto), key(T_PULL, r_onto), *closing, key(T_OUT, r_out, "pass"), key((T_OUT + T_REACH) / 2, with_(mid(r_out, r_reach, 0.5), curls={d: opening[d] for d in (4, 5)}), "pass"),
+                 key(T_REACH, r_reach, "pass"), key(T_SHUT0 - 0.09, r_behind, "pass"), key(T_SHUT0, on_shut(LID_OPEN)),
+                 *[key(float(t), on_shut(lid_shut(t)), "pass") for t in np.arange(T_SHUT0 + STEP, T_SHUT - 0.5 * STEP, STEP)], key(T_SHUT, r_home), key(T_SHUT + 0.05, r_home),
+                 key(T_SHUT + 0.20, r_leave, "pass"), key((T_SHUT + 0.20 + T_LOOK) / 2, with_(mid(r_leave, r_look, 0.5), curls={d: opening[d] for d in (4, 5)}), "pass"), key(T_LOOK, r_look), key(T_LOOK + 0.16, with_(r_look, move=(0.0, 0.002, 0.0))),
                  key(T_BITE - 0.10, self.near_lips(r_mouth, 0.02), "pass"), key(T_BITE, r_mouth), key(T_CUT, r_bite), key(T_TEETH, r_mouth),
                  key(T_TEETH + 0.14, r_open), key(T_TEETH + 0.31, fingers_to(r_aside, s_aside, 0.25), "pass"), key(T_HELD - 0.34, fingers_to(s_aside, r_aside, 0.15), "pass"), key(T_HELD - 0.23, s_back, "pass"), key(T_HELD - 0.10, s_open), key(T_HELD, r_take),
                  key(T_HELD + 0.04, r_take), key(T_BITTEN, r_pull, "pass"),
@@ -638,7 +683,7 @@ class Cigar(style_tools.Tools):
         l_stow.thumb_y = th["off"].thumb_y
         stowed = T_FLAME_OUT + 0.95
         lkeys = [key(0.0, l_in), key(T_BOX, l_box), key(T_LIFT, with_(l_box, move=(0.0, 0.002, 0.0))), key(T_LETGO, with_(l_box, move=(0.0, -0.003, 0.0))),
-                 key(T_OPEN, l_box), key(T_OUT - 0.06, l_box), key(T_SHUT, l_tip), key(T_STOWED + 0.12, l_gone),
+                 key(T_OPEN, l_box), key(T_OUT - 0.06, l_box), key(T_SHUT0 - 0.04, l_shut), key(T_SHUT + 0.12, l_shut), key(T_STOWED + 0.12, l_gone),
                  key(T_TOAST - 1.09, swap), key(T_TOAST - 0.45, l_low, "pass"), key(T_STRIKE - 0.18, T(th["ready"]))]
         lkeys += [key(T_STRIKE + dt, T(h), *k) for dt, h, *k in th["roll"](True)]
         lkeys += [key(T_GLOW, T(th["light"])), key(T_LIFTS + 0.05, T(th["light"])), key(T_LIPS + 0.05, L(th["light"])), key(PUFFS[0][0] + 0.2, L(th["lift"])),
@@ -650,9 +695,8 @@ class Cigar(style_tools.Tools):
         tl = tlm.Timeline()
         tl.pgrip = BOXES[self.box][0]
         tl.keys("Pack", "vis", [(0.0, 1.0), (T_STOWED + 0.14, 0.0)])
-        lid = [(0.0, 0.0), (T_LIFT, 0.0)] + [(t, d) for t, (d, _) in zip(lid_t[1:], lids[1:])] + [(T_OPEN, LID_OPEN + 3.0), (T_OPEN + 0.12, LID_OPEN - 2.0), (T_OPEN + 0.24, LID_OPEN),
-                                                                                              (T_SHUT0, LID_OPEN), (T_SHUT, 0.0)]
-        tl.keys("PackLid", "rx", lid)
+        tl.keys("PackLid", "rx", [(T_LIFT + (T_OPEN - T_LIFT) * u, lid_open(T_LIFT + (T_OPEN - T_LIFT) * u)) for u in np.linspace(0, 1, 13)]
+                + [(T_SHUT0 + (T_SHUT - T_SHUT0) * u, lid_shut(T_SHUT0 + (T_SHUT - T_SHUT0) * u)) for u in np.linspace(0, 1, 9)], flows=True)
         tl.keys("Cig", "out", [(0.0, 0.0), (T_PULL, 1.0)])
         self.timelines = getattr(self, "timelines", {})
         name = "smoker_cigar_start" + SUFFIX[self.box] + ("_low" if low else "")
@@ -661,7 +705,7 @@ class Cigar(style_tools.Tools):
 
         def frame(t):
             quiet = plateau(t, T_STRIKE + 0.1, T_FLAME_OUT)
-            hands = {"R": with_(self.roll_hand(right.at(t), twist.at(t), by), move=circle(t) + life(t + 0.7, LENGTH + 1.4, 0.0012) * quiet + press(t)),
+            hands = {"R": with_(self.roll_hand(last_round(right.at(t), t), twist.at(t), by), move=circle(t) + life(t + 0.7, LENGTH + 1.4, 0.0012) * quiet + press(t)),
                      "L": with_(left.at(t), move=press(t) + freed(t) + life(t, LENGTH, 0.0012) * plateau(t, T_STRIKE, T_FLAME_OUT))}
             if t < T_PULL - 1e-6:
                 # (in the box hand's frame: "pose" is for a cigar alone in the lips, build.py's SmokerLips)
@@ -716,7 +760,7 @@ class Cigar(style_tools.Tools):
         gt = tlm.Timeline()
         gt.pgrip = tl.pgrip
         for (part, what), ks in tl.channels.items():
-            gt.keys(part, what, [(later(t), v) for t, v in ks])
+            gt.keys(part, what, [(later(t), v) for t, v in ks], (part, what) in tl.flows)
         self.timelines[name + "_gold"] = gt
         self.slots[name + "_gold"] = self.slots[name]
         return LENGTH + GOLD, shown, [(0.0, "SmokerTimeline", gt.spec())] + [(later(e[0]), *e[1:]) for e in events if e[1] != "SmokerTimeline"], None, None
@@ -911,13 +955,13 @@ class Cigar(style_tools.Tools):
         degs = (0.0, 14.0, 28.0, 43.0, LID_HELD)
         inv = choreo.qinv(box[1])
 
-        def edge(deg, x):                       # the thumb's bone stops ~8 mm inside its skin
+        def edge(deg, x):                       # (where thumb_tip goes: it is 8 mm past the thumb's real end, BALL)
             out = nrm(np.array([0.0, -math.sin(math.radians(35.0)), -math.cos(math.radians(35.0))]))
-            return box[0] + rigfk.qrot(box[1], hinge + rot_x(np.array([x, 0.001, -l]) + out * 0.0085, deg))
+            return box[0] + rigfk.qrot(box[1], hinge + rot_x(np.array([x, 0.001, -l]) + out * 0.0002, deg))
 
         def inside(h, deg):
             """How deep (m) the hand's bones (9 mm of flesh round them) come into the box or its lid."""
-            pts = np.array([rigfk.qrot(inv, rig.to_root(p) - box[0]) for p in self.hand_points_cam("R", h, 1.0)])
+            pts = np.array([rigfk.qrot(inv, rig.to_root(p) - box[0]) for k, p in enumerate(self.hand_points_cam("R", h, 1.0)) if k != 5])      # (5: that end)
             H = hinge[1]
             body = np.minimum.reduce([w / 2 - np.abs(pts[:, 0]), l / 2 - np.abs(pts[:, 2]), H - pts[:, 1], pts[:, 1]]) + 0.009
             q = np.array([rot_x(p - hinge, -deg) for p in pts])
@@ -946,7 +990,108 @@ class Cigar(style_tools.Tools):
                             if len(hs) == len(degs):
                                 best = (c, sorted(hs, key=lambda k: k[0]), (yaw, pitch, roll, x))
         self.lid_choice = (round(best[0], 1), best[2], [round(inside(h, d) * 1000, 1) for d, h in best[1]])
+        x, h0 = best[2][3], best[1][0][1]
+        tip = self.thumb_tip("R", h0) - h0.pos
+        return best[1], lambda deg: with_(h0, pos=rig.to_cam(edge(deg, x)) - tip)
+
+    # the ring finger's and the little finger's curls as they reach over the lid, the cigar still held by the others
+    REACHING = [((a, b, 0.65 * b), (a + 5, b + 4, 0.65 * b + 2)) for a in (-5, 10, 25, 40, 55) for b in (12, 30, 48)]
+
+    def last_two(self, curls):
+        """How far (m) the ring and little finger with these curls are inside the cigar the others hold (below 0: clear of it)."""
+        grip, _, spreads, ty = self.hold()
+        h = Hand(np.zeros(3), np.array([0.0, 0.0, 1.0]), np.array([0.0, -1.0, 0.0]), (0, -1, 0), curls, dict(spreads), ty)
+        pp, pr = self.palm(h)
+        axis = rigfk.qrot(pr, rigfk.qrot(np.asarray(grip[1], float), np.array([0.0, 0.0, 1.0])))
+        q = np.array([self.rig.to_root(p) for p in self.hand_points_cam("R", h, 0.25)])[-28:] - pp - rigfk.qrot(pr, np.asarray(grip[0], float))
+        z = np.clip(q @ axis, -self.P["GripZ"], self.P["Length"] - self.P["GripZ"])
+        return float((self.P["Radius"] + 0.0095 - np.linalg.norm(q - np.outer(z, axis), axis=1)).max())
+
+    def round_to(self, a, b):
+        """The curls halfway from a to b that take the ring and little finger round the cigar, not through it."""
+        way = lambda c, d: max(self.last_two(sc.lerp_curls(c, d, u)) for u in np.linspace(0.0, 1.0, 7))
+        best = None
+        for k in itertools.product((-20, -5, 10, 25, 50, 75), (0, 30, 60, 75, 90)):
+            mid = {**b, 4: (k[0], k[1], 0.6 * k[1]), 5: (k[0] + 4, k[1] + 4, 0.6 * k[1])}
+            c = 2000 * max(0.0, max(way(a, mid), way(mid, b)) + 0.011) + 0.02 * sum(abs(2 * m - x - y) for m, x, y in zip(mid[4], a[4], b[4]))
+            if best is None or c < best[0]:
+                best = (c, mid)
         return best[1]
+
+    def shut_hands(self, box, hinge, l, w):
+        """deg -> the right hand, the cigar in it, with its ring finger's end on the outside of the lid near its front edge: the hand keeps its turn
+        and only travels with the lid as it pushes it shut. The easiest arm that keeps hand and cigar out of the box and its lid."""
+        rig, (grip, curls0, spreads, ty) = self.rig, self.hold()
+        thick, off = self.B["size"][1] - hinge[1], 0.0098
+        degs = (LID_OPEN, 80.0, 55.0, 28.0, 0.0)
+        Rb, turn = preview.q2m(box[1]), {d: np.array([rot_x(e, d) for e in np.eye(3)]).T for d in degs}
+        ways = []
+        for yaw in range(-120, 61, 20):
+            for pitch in range(-80, 61, 20):
+                rolled = lambda v: rodrigues(rodrigues(np.array(v, float), (1, 0, 0), -pitch), (0, 1, 0), yaw)
+                f = rolled((0, 0, 1))
+                ways += [preview.q2m(choreo.palm_rotation(rig, f, rodrigues(rolled((0, -1, 0)), f, roll))) for roll in range(0, 360, 20)]
+        ways = np.einsum("ji,njk->nik", Rb, np.array(ways))                      # palm's frame -> box's
+
+        def deep(v, deg, m):
+            """How deep (m) points come into the box or its lid, m of flesh round them."""
+            q = (v - hinge) @ turn[deg]
+            body = np.minimum.reduce([w / 2 - np.abs(v[..., 0]), l / 2 - np.abs(v[..., 2]), hinge[1] - v[..., 1], v[..., 1]])
+            lid = np.minimum.reduce([w / 2 - np.abs(q[..., 0]), q[..., 2] + l, -q[..., 2], q[..., 1], thick - q[..., 1]])
+            return np.maximum(np.maximum(body, lid) + m, 0.0)
+        picks = []
+        clear = sorted((max(0.0, self.last_two({**curls0, 4: c4, 5: c5}) - 0.0005), k) for k, (c4, c5) in enumerate(self.REACHING))
+        for inside, k in clear[:5]:
+            c4, c5 = self.REACHING[k]
+            curls = {**curls0, 4: c4, 5: c5}
+            h0 = Hand(np.zeros(3), np.array([0.0, 0.0, 1.0]), np.array([0.0, -1.0, 0.0]), (0, -1, 0), curls, dict(spreads), ty)
+            pp, pr = self.palm(h0)
+            pts = np.array([rigfk.qrot(choreo.qinv(pr), rig.to_root(q) - pp) for q in self.hand_points_cam("R", h0)])
+            i = 1 + 8 * 3 + 5
+            ball = pts[i] + (pts[i + 2] - pts[i]) * 0.7
+            along = np.linspace(0, self.P["Length"], 14) - self.P["GripZ"]
+            cig = np.asarray(grip[0]) + along[:, None] * rigfk.qrot(np.asarray(grip[1], float), np.array([0.0, 0.0, 1.0]))
+            for x in (0.25 * w, 0.38 * w, 0.46 * w):
+                for z in (0.92, 0.75):
+                    c = np.full(len(ways), 20000.0 * inside)
+                    for deg in degs:
+                        at = hinge + turn[deg] @ np.array([x, thick + off, -l * z])
+                        hand, cigar = (np.einsum("nij,mj->nmi", ways, p - ball) + at for p in (pts, cig))
+                        c += 300 * (np.maximum(deep(hand, deg, 0.0090) - 0.0005, 0).sum(1) + deep(cigar, deg, self.P["Radius"] + 0.004).sum(1) + np.maximum(-hand[..., 1], 0).sum(1))
+                    picks += [(c[n], n, k, x, z, curls, ball) for n in np.argsort(c)[:60]]
+
+        def hand(p, deg, hint):
+            _, n, _, x, z, curls, ball = p
+            r = Rb @ ways[n]
+            at = hinge + rot_x(np.array([x, thick + off, -l * z]), deg)
+            return self.hand_from_palm("R", box[0] + Rb @ at - r @ ball, choreo.q_from_m(r), curls, spreads, ty, hint)
+
+        middle = nrm(rig.to_cam(box[0] + Rb @ (hinge + np.array([0.0, 0.0, -l / 2]))))
+
+        def in_view(h):
+            """What it hides: the hand and wrist in front of the box, the cigar pointed at the eye (then neither it nor the lid is seen)."""
+            c = 0.0
+            for q in (h.pos, h.pos + (self.hand_points_cam("R", h, 1.0)[7] - h.pos) * 0.5):
+                c += 1.5 * max(0.0, 17.0 - math.degrees(math.acos(float(np.clip(nrm(q) @ middle, -1.0, 1.0)))))
+            pp, pr = self.palm(h)
+            axis = rig.dir_to_cam(rigfk.qrot(pr, rigfk.qrot(np.asarray(grip[1], float), np.array([0.0, 0.0, 1.0]))))
+            return c + 60.0 * max(0.0, abs(float(nrm(axis) @ nrm(h.pos))) - 0.80)
+        best = None
+        for p in sorted(picks, key=lambda p: p[0])[:1500]:
+            for hint in ((0.75, -0.65, 0.05), (0.55, -0.82, 0.15), (0.9, -0.3, -0.3), (0.3, -0.9, 0.3)):
+                c = 3.0 * p[0]
+                for deg in degs:
+                    if best is not None and c >= best[0]:
+                        break
+                    h = hand(p, deg, hint)
+                    fl, dv, tw = self.wrist("R", h)
+                    c += 0.3 * self.cost("R", h) + 2 * max(0.0, abs(fl) - 38) + 3 * max(0.0, abs(dv) - 18) + max(0.0, abs(tw) - 60) + max(0.0, abs(self.elbow_out(h)) - 35)
+                    c += in_view(h) if deg > 20.0 else 0.0
+                if best is None or c < best[0]:
+                    best = (c, p, hint)
+        c, p, hint = best
+        self.shut_report = (round(float(c), 1), "inside", round(float(p[0]), 1), "curls", p[2], "at", round(p[3], 3), p[4], [[float(x) for x in self.wrist("R", hand(p, d, hint))] for d in degs])
+        return lambda deg: hand(p, deg, hint)
 
     # --- both hands at the flame ------------------------------------------------------------------------------------------
     def holds_at(self, pos, rot, extra, step=15):
@@ -1248,14 +1393,18 @@ class Cigar(style_tools.Tools):
             least = min(least, (round(float(d[i]) * 1000, 1), i, k))
         return least
 
-    def lowered(self):
-        """The way out of a smoke cut short: down, the cigar kept in the hand."""
+    def lowered(self, released=False):
+        """The way out of a smoke cut short: down, the cigar kept in the hand. released: weapon up, of the hand that has just left it in the lips:
+        already on its way out to the side as it starts, then down. (Straight down it went through the cigar; Joel: "the right hand clips through".)"""
         self.using("pinch")
         op, oq = self.hold()[0]
         g = (op, rigfk.qmul(np.asarray(oq, float), about_z(getattr(self, "end_roll", 0.0))))
         low = with_(self.entry_r, curls=dict(self.relax.curls), thumb_y=self.relax.thumb_y)
         low.spreads = dict(self.relax.spreads)
         right, left = Track([key(0.0, self.relax), key(0.5, low, "in"), key(0.6, low)]), Track([key(0.0, self.rest_l), key(0.5, self.entry_l, "in"), key(0.6, self.entry_l)])
+        if released:
+            off, out = (with_(sc.slerp_hand(self.beside, low, u), pos=self.beside.pos + np.array(by), curls=dict(self.relax.curls)) for u, by in ((0.15, OUT_FROM), (0.5, OUT_BY)))
+            right = Track([key(0.0, off, "away"), key(0.24, out, "pass"), key(0.5, low, "in"), key(0.6, low)], flow=True)
 
         def frame(t):
             return ({"R": right.at(t), "L": left.at(t)}, {"cigarette": ("hand", "R", g)}, {"cigarette": True, "lighter": False, "flame": False, "ember": True}, 0.0)
@@ -1287,4 +1436,5 @@ class Cigar(style_tools.Tools):
             return out
         out["smoker_cigar_drop" + s] = ("smoker_flick", self.toss())
         out["smoker_cigar_lower" + s] = ("smoker_abort", self.lowered())
+        out["smoker_cigar_release" + s] = ("smoker_abort", self.lowered(True))
         return out
