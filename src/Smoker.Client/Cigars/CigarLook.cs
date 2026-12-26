@@ -49,34 +49,42 @@ namespace Smoker.Client
             return own != null ? own : ArtFiles.FlatNormal();
         }
 
-        private static Material _gold, _goldFrom;
+        private static Material _gold, _goldTrim, _goldFrom;
         private static bool _goldGame;
 
-        /// <summary>The rare golden cigar's wrapper: gold leaf laid over the tobacco one, its veins showing through, in the Gold Zibbo's metal
-        /// (as the golden cigarette; Standard metal until a raid has that loaded).</summary>
-        public static Material Gold(SmokableProfile p)
+        /// <summary>The rare golden cigar's own wrapper and trim (tools/art/cigar_gold.py), the same for every kind and variant: a chased vine
+        /// between the turns of a polished ribbon, an enamelled band, gold round the cut ends. In the Gold Zibbo's metal, as the golden
+        /// cigarette is; Standard metal until a raid has that loaded.</summary>
+        public static (Material Wrapper, Material Trim) Gold()
         {
             var zibbo = ToolLook.GoldDonor;
-            if (_gold == null || zibbo != null && zibbo != _goldFrom || zibbo == null && _goldGame)
+            if (_gold == null || _goldTrim == null || zibbo != null && zibbo != _goldFrom || zibbo == null && _goldGame)
             {
-                if (_gold != null)
+                foreach (var old in new[] { _gold, _goldTrim })
                 {
-                    UnityEngine.Object.Destroy(_gold);
+                    if (old != null)
+                    {
+                        UnityEngine.Object.Destroy(old);
+                    }
                 }
 
-                var leaf = Colour("leaf_gold");
-                _gold = zibbo != null
-                    ? ToolLook.GoldOf(zibbo, GoldName, leaf, Normal("leaf"))
-                    : CigaretteLook.Clone(PropKit.Opaque, GoldName, leaf, new Color { r = 2.1f, g = 2.05f, b = 3.2f, a = 1f }, 0.72f, 0.9f);
+                _gold = GoldSheet(zibbo, GoldName, GoldLeaf, 0.9f);
+                _goldTrim = GoldSheet(zibbo, GoldName + "_trim", GoldTrim, 0.6f);       // (enamel and tobacco are on it too)
                 _goldFrom = zibbo;
                 _goldGame = zibbo != null;
                 SmokerPlugin.Logger.LogInfo($"Smoker: golden cigar finish: {(_goldGame ? "the Gold Zibbo's" : "Standard metal (the Gold Zibbo's model isn't loaded)")}");
             }
 
-            return _gold;
+            return (_gold, _goldTrim);
         }
 
-        private const string GoldName = "cigar_gold";
+        private const string GoldName = "cigar_gold", GoldLeaf = "leaf_gold", GoldTrim = "trim_gold";
+
+        // (Standard takes its gold from the colour, which is painted dark for the Zibbo's shader)
+        private static Material GoldSheet(Material zibbo, string name, string sheet, float metal) =>
+            zibbo != null
+                ? ToolLook.GoldOf(zibbo, name, Colour(sheet), Normal(sheet))
+                : CigaretteLook.Clone(PropKit.Opaque, name, Colour(sheet), new Color { r = 1.9f, g = 1.85f, b = 2.9f, a = 1f }, 0.72f, metal);
 
         /// <summary>Whether this cigar (or a copy of it) wears it.</summary>
         public static bool IsGold(Transform cigar)
@@ -108,15 +116,19 @@ namespace Smoker.Client
         /// <summary>The sheets a smoke from this box needs, unpacked on another thread (Prepared).</summary>
         public static void UnpackAhead(CigarBoxDesign box, bool gold)
         {
-            foreach (var sheet in new[] { "leaf", "trim_" + box.Cigar.Id, "box_" + box.Id })
+            Ahead("leaf", "trim_" + box.Cigar.Id, "box_" + box.Id);
+            if (gold)
+            {
+                Ahead(GoldLeaf, GoldTrim);
+            }
+        }
+
+        private static void Ahead(params string[] sheets)
+        {
+            foreach (var sheet in sheets)
             {
                 Ahead(Colours, sheet, sheet);
                 Ahead(Normals, sheet, sheet + "_n");
-            }
-
-            if (gold)
-            {
-                Ahead(Colours, "leaf_gold", "leaf_gold");
             }
         }
 
@@ -153,7 +165,8 @@ namespace Smoker.Client
             using var zip = new GZipStream(stream, CompressionMode.Decompress);
             var head = new byte[16];
             Fill(zip, head, file);
-            if (head[0] != 'S' || head[1] != 'C' || head[2] != 'D' || head[3] != '1')
+            var columns = head[3] == '2';
+            if (head[0] != 'S' || head[1] != 'C' || head[2] != 'D' || head[3] != '1' && !columns)
             {
                 throw new InvalidDataException(file + " isn't a baked sheet");
             }
@@ -167,7 +180,35 @@ namespace Smoker.Client
 
             s.Blocks = new byte[size];
             Fill(zip, s.Blocks, file);
+            if (columns)
+            {
+                s.Blocks = InRows(s);
+            }
+
             return s;
+        }
+
+        /// <summary>A sheet packed a column of blocks at a time (cigar_bake.py: its pattern repeats along the cigar), as the card wants it.</summary>
+        private static byte[] InRows(Sheet2D s)
+        {
+            const int block = 16;
+            var rows = new byte[s.Blocks.Length];
+            var at = 0;
+            for (var i = 0; i < s.Levels; i++)
+            {
+                int wide = (Math.Max(1, s.Width >> i) + 3) / 4, high = (Math.Max(1, s.Height >> i) + 3) / 4;
+                for (var x = 0; x < wide; x++)
+                {
+                    for (var y = 0; y < high; y++)
+                    {
+                        Buffer.BlockCopy(s.Blocks, at + (x * high + y) * block, rows, at + (y * wide + x) * block, block);
+                    }
+                }
+
+                at += wide * high * block;
+            }
+
+            return rows;
         }
 
         private static void Fill(Stream from, byte[] into, string file)

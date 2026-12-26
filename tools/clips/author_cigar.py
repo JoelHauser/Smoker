@@ -60,8 +60,11 @@ def worker(args):
         values, reports, events = build.build_clip(rig, st, chans[base], decoded[base][1], clip, ref)
         if ref is None:
             ref = {p: values[0, ix].copy() for p, a, ix in chans[base] if a == 2}
-        # (build.py puts the handoff 0.1 s after the flame, when the fingers are only just opening: here once the hand is off it)
-        events = sorted([(cigar.T_HANDOFF + (cigar.GOLD if name.endswith("_gold") else 0.0), *e[1:]) if e[1] == "SmokerHandoff" else e for e in events], key=lambda e: e[0])
+        # (build.py puts the handoff 0.1 s after the flame, when the fingers are only just opening: here first once they are open, for the weapon
+        # up only (1), then once the lips have it where they hold it)
+        late = cigar.GOLD if name.endswith("_gold") else 0.0
+        off = [(at + late, "SmokerHandoff", "", up) for at, up in ((cigar.T_HANDOFF_UP, 1), (cigar.T_HANDOFF, 0))] if any(e[1] == "SmokerHandoff" for e in events) else []
+        events = sorted([e for e in events if e[1] != "SmokerHandoff"] + off, key=lambda e: e[0])
         out[name] = (base, values, events)
         between = build.between_keys(rig, chans[base], values)
         print(f"{name}: {len(values)} frames; motion {build.check(rig, chans[base], values)}")

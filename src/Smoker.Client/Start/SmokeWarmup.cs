@@ -236,13 +236,15 @@ namespace Smoker.Client
                         return Draw(cigar);
                     });
                     yield return null;
-                    Step($"{box.Id} box model", () => holder != null && CigarSmoke.Box(holder.transform, box, box.Capacity, art) != null);
+                    Step($"{box.Id} box model", () => holder != null && CigarSmoke.Box(holder.transform, box, box.Capacity, art, 0) != null);
                     yield return null;
                 }
 
                 if (golden && Ready.Add(gold))
                 {
-                    Step("golden cigar", () => Draw(CigarLook.Gold(box.Cigar)));
+                    Step("golden cigar's wrapper", () => Draw(CigarLook.Gold().Wrapper));
+                    yield return null;
+                    Step("golden cigar's trim", () => Draw(CigarLook.Gold().Trim));
                     yield return null;
                 }
             }
@@ -320,7 +322,7 @@ namespace Smoker.Client
             {
                 draw.SetRenderTarget(picture);
                 draw.ClearRenderTarget(true, true, UMath.ColorClear);
-                draw.DrawMesh(speck, Matrix4x4.identity, m, 0, 0);
+                draw.DrawMesh(speck, UMath.Matrix4x4Identity, m, 0, 0);
                 Graphics.ExecuteCommandBuffer(draw);
             }
             finally

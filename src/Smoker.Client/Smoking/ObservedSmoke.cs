@@ -29,6 +29,10 @@ namespace Smoker.Client
         private const float LastDragExhaleAt = 0.98f;
 
         public Transform Cigarette;
+        public SmokableProfile Kind = SmokableProfile.Cigarette;
+
+        /// <summary>How the thing and the tool lie in the right and left palm (the IK markers' frames).</summary>
+        public (Vector3 Position, Quaternion Rotation) Hold, ToolHold;
         public GameObject Ember;
         public ParticleSystem Exhale;
         public Player Owner;
@@ -100,6 +104,59 @@ namespace Smoker.Client
             ShowTool(false, false);
             enabled = false;
         }
+
+        private void OnEnable() => Application.onBeforeRender += InTheFingers;
+
+        private void OnDisable() => Application.onBeforeRender -= InTheFingers;
+
+        /// <summary>The thing and the tool on the palms as they are drawn: the props hang from the IK's markers, and where the body's own animation
+        /// has a hand instead (its weight is the game's), they floated beside it. Near the mouth the thing's end meets the lips.</summary>
+        private void InTheFingers()
+        {
+            try
+            {
+                var bones = _claim.Taken && Owner != null ? Owner.PlayerBones : null;
+                if (bones == null || Cigarette == null)
+                {
+                    return;
+                }
+
+                if (bones.RightPalm != null && Cigarette.gameObject.activeInHierarchy)
+                {
+                    var palm = bones.RightPalm;
+                    var rot = palm.rotation * Hold.Rotation;
+                    var dir = rot * UMath.Vector3Forward;
+                    var grip = UMath.Add(UMath.Add(palm.position, palm.rotation * Hold.Position), UMath.Mul(dir, Kind.GripZ));
+                    var slide = 0f;
+                    if (BodyStage.Mouth(Owner, out var lips, out _))
+                    {
+                        BodyStage.ToLips(grip, dir, lips, Kind.GripZ - Kind.LipDepth, out var turn, out slide);
+                        rot = turn * rot;
+                        dir = turn * dir;
+                    }
+
+                    Cigarette.SetPositionAndRotation(UMath.Add(grip, UMath.Mul(dir, (slide - Kind.GripZ))), rot);
+                }
+
+                if (bones.LeftPalm != null && ToolProp != null && ToolProp.gameObject.activeInHierarchy)
+                {
+                    var palm = bones.LeftPalm;
+                    ToolProp.SetPositionAndRotation(UMath.Add(palm.position, palm.rotation * ToolHold.Position), palm.rotation * ToolHold.Rotation);
+                    Upright(ToolProp, _toolFlame, null);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Application.onBeforeRender -= InTheFingers;
+                if (!_fingersFailed)
+                {
+                    _fingersFailed = true;
+                    SmokerPlugin.Logger.LogWarning($"Smoker: another player's cigarette stays on the hand's marker: {ex}");
+                }
+            }
+        }
+
+        private static bool _fingersFailed;
 
         private void LateUpdate()
         {
@@ -232,7 +289,11 @@ namespace Smoker.Client
 
             var look = Owner.MovementContext != null ? Owner.LookDirection : UMath.Vector3Zero;
             look = UMath.SqrMagnitude(look) < 0.01f ? head.forward : UMath.Normalized(look);
-            var mouth = UMath.Add(UMath.Add(head.position, UMath.Mul(look, MouthForward)), UMath.Mul(UMath.Vector3Down, MouthDown));
+            if (!BodyStage.Mouth(Owner, out var mouth, out _))
+            {
+                mouth = UMath.Add(UMath.Add(head.position, UMath.Mul(look, MouthForward)), UMath.Mul(UMath.Vector3Down, MouthDown));
+            }
+
             Exhale.transform.SetPositionAndRotation(mouth, Quaternion.LookRotation(UMath.Add(look, UMath.Mul(UMath.Vector3Down, BreathDip)), UMath.Vector3Up));
         }
 

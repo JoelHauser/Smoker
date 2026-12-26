@@ -29,6 +29,8 @@ namespace Smoker.Client
         {
             var failed = 0;
             Enable(new ArmedSidePatch(), ref failed);
+            Enable(new BodyCarryPatch(), ref failed);
+            Enable(new BodyElbowsPatch(), ref failed);
             Enable(new ModToggleWatch(), ref failed);
             Enable(new LookWatch(), ref failed);
             Enable(new HandsWatchInteractPatch(), ref failed);

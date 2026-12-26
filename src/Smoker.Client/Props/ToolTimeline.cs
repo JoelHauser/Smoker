@@ -107,6 +107,23 @@ namespace Smoker.Client
 
         public bool Has(string channel) => _channels.ContainsKey(channel);
 
+        /// <summary>When a step channel ("Cig.out") first goes on (clip s); never: MaxValue.</summary>
+        public float When(string channel)
+        {
+            if (_channels.TryGetValue(channel, out var keys))
+            {
+                foreach (var (t, v) in keys)
+                {
+                    if (v > 0.5f)
+                    {
+                        return t;
+                    }
+                }
+            }
+
+            return float.MaxValue;
+        }
+
         /// <summary>A channel ("Lid.ry", "Cap.tz", "Pack.vis"...) at clip time t: vis/lit step, the rest smoothstep
         /// between keys (one that flows: one move through them all), held outside them.</summary>
         public float At(string channel, float t, float fallback = 0f)

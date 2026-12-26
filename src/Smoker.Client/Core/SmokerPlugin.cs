@@ -322,6 +322,7 @@ namespace Smoker.Client
             EnergyDrainIcon.Unload();
             KeepHidden.Unhook();
             TipGlow.Unhook();
+            BodyStage.Unload();
         }
     }
 
