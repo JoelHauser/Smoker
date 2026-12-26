@@ -1,0 +1,95 @@
+{
+  "id": "red_dot_cigar",
+  "itemId": "6b2f28f52f6e0447bd7e0f83",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Red Dot Cigar",
+  "shortName": "Red Dot Cigar",
+  "description": "Handcrafted in the Dominican Republic at General Cigar Dominicana, the Cohiba Red Dot is a medium-bodied cigar built around an authentic African Cameroon wrapper, an Indonesian Jember binder, and aged Dominican Piloto Cubano long fillers.",
+  "look": {
+    "cigarette": "Wilston",
+    "cigar": "robusto_wide",
+    "cigarLeafTexture": "red_dot_cigar.cigar_leaf.png",
+    "cigarTrimTexture": "red_dot_cigar.cigar_band.png",
+    "cigarTrimNormal": "red_dot_cigar.cigar_band_n.png",
+    "cigarBoxTexture": "red_dot_cigar.cigar_box.png",
+    "cigarBoxNormal": "red_dot_cigar.cigar_box_n.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 4.5,
+    "painReliefSeconds": 270,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Health"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "MagDrills"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.5,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.25,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "width": 2,
+    "handbookPrice": 15968,
+    "fleaPrice": 24554,
+    "backgroundColor": "green"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "cfafadba762141d787829ad229aa2028",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-26T22:04:27Z",
+    "mode": "release",
+    "rarity": "Uncommon",
+    "files": [
+      "red_dot_cigar.cigar_band.png",
+      "red_dot_cigar.cigar_band_n.png",
+      "red_dot_cigar.cigar_box.png",
+      "red_dot_cigar.cigar_box_n.png",
+      "red_dot_cigar.cigar_leaf.png"
+    ]
+  }
+}

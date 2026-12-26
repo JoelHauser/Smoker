@@ -13,23 +13,25 @@
 
   Art (docs/page/images): thin letterboxed strips like Mercy's, single or stacked, all from Joel's own shots
   (H:/CIGS/smoker) and raid recordings, built by tools/page/make_page_images.py; two strips move (beam.webp,
-  sign.webp). logo2.png is the SMOKER wordmark (tools/page/make_logo.py). thumbnail.png: square, for the Forge.
+  sign.webp). cigars.gif: tools/page/cigar_gif.py. logo2.png is the SMOKER wordmark (tools/page/make_logo.py). thumbnail.png: square, for the Forge.
   Images are served from the repository, so they show once pushed to main.
 
   Short-description field:
-    "Smoke the cigarettes in your stash. Out of the pack, lit with whatever lighter you carry, smoked down to the filter, even with your gun up. No two cigarettes play out the same."
+    "Smoke the cigarettes in your stash, and now cigars. Out of the pack or the box, lit with whatever lighter you carry, even with your gun up. No two cigarettes play out the same."
 
   Confirm before posting:
-    - Version on the Forge: 1.0.3 (GitHub release v1.0.3 has the zip).
+    - Version on the Forge: 2.1.0, one post with both zips. Update notes: UPDATE-2.1.0.md.
+    - The cigar boxes are in both zips, and the images are on main.
     - Licence, and the Forge's "custom AI disclosure" field.
 -->
 
 ![SMOKER](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/logo2.png)
 
-> **What this mod does:** it lets you smoke the cigarettes in your stash.
+> **What this mod does:** it lets you smoke the cigarettes in your stash, and cigars.
 >
 > - **Use a pack and your character smokes one, start to finish.** Out of the pack, lit, smoked down to the filter, and thrown away.
 > - **Keep your gun up.** The cigarette stays in your lips while you move and fight, and your free hand takes a drag when it can.
+> - **Open a box of cigars.** Take one out, toast it over the flame and smoke it for ten minutes.
 > - **No two cigarettes play out the same.** Three grips, four lighters, fifteen different draws and idles, three ways to get rid of it.
 >
 > It's a small thing. The lighter clicks, the flame lights up your hands for a second, and the smoke drifts off. That's the mod.
@@ -70,6 +72,19 @@ Now you can. Smoker turned into the biggest thing I've made for SPT: every hand 
 - **Its own sounds.** The tap of the pack, the lid snapping open, every lighter's click, flick and catch, each draw and exhale, the empty pack crushed in your fist. All of it is heard by anyone close by, and bots never hear it.
 - **Mouth covered?** Raise your face shield or take off your mask first. Balaclavas and shemaghs are fine. Or turn on **Smoke through masks and face shields** in F12.
 
+## Cigars
+
+![Three cigar boxes opened in one motion, then a cigar is taken out, lit and smoked](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/cigars.gif)
+
+For when a cigarette is over too soon. Cigar boxes are items like the packs: use one and your character opens the lid, takes a cigar out, shuts the box and toasts the end over the flame before drawing on it.
+
+- **Five new cigar boxes.** Two shapes, a narrow one of 10 and a wide one of 20, each with its own art and bands. You can see how many are left when the lid goes up.
+- **Finding them.** In containers, lying around, on bots for some of them, and on the flea market. The rarer the box, the more it's worth and the stronger the skill boosts you get, for ten minutes.
+- **A long, slow smoke.** A cigar burns for ten minutes. Set it anywhere from 1 to 30 in F12.
+- **Everything a cigarette does.** All four lighters, weapon up or down, its own sounds, and one in a hundred is golden.
+
+![Lighting a cigar by a control panel, beside two red trucks, and in a dark corridor](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/cigar_light.jpg)
+
 ## Smoke with your weapon up
 
 ![A cigarette in the lips with the rifle up in a ruined lobby, held in the hand beside the rifle at a window, and over an ashtray on a counter](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/armed2.jpg)
@@ -90,6 +105,8 @@ Rather put the gun away while you smoke? Switch **Default smoking mode** to Weap
 
 ## Anywhere you like
 
+![A cigar held up over its closed box, a snowman watching](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/cigar.jpg)
+
 ![Five more light-ups: a Zibbo in a tunnel, a Zibbo by a factory lamp, a disposable lighter in a forest, on cracked concrete, and over a fallen PMC](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/anywhere.jpg)
 
 ![Smoke drifting past boxes toward a NO SMOKING sign](https://raw.githubusercontent.com/JoelHauser/Smoker/main/docs/page/images/sign.webp)
@@ -102,20 +119,20 @@ Rather put the gun away while you smoke? Switch **Default smoking mode** to Weap
 
 ### Install
 
-**Requires:** SPT 4.1.x
+**Requires:** SPT 4.1.x or SPT 5.0. Each has its own zip, so take the one that matches yours.
 
 Unzip into your SPT folder. There are two parts, and both are needed:
 
 - `BepInEx\plugins\Smoker\` is the client. Every player needs it.
 - `SPT_Runtime\user\mods\Smoker\` is the server part. Only the server needs it.
 
-**Updating:** replace the whole `BepInEx\plugins\Smoker\` folder. The plugin and the `smoker.bundle` beside it belong together: an old bundle with a new plugin shows no cigarette or lighter.
+**Updating:** replace the whole `BepInEx\plugins\Smoker\` folder. The plugin and the `.bundle` files beside it belong together: an old bundle with a new plugin shows no cigarette, cigar or lighter.
 
 ### Controls
 
 | Key | What it does |
 |---|---|
-| Use a pack | From your inventory or a quick slot, like any other item: lights a cigarette in your default smoking mode |
+| Use a pack | From your inventory or a quick slot, like any other item: lights a cigarette (or a cigar, from its box) in your default smoking mode |
 | Left click | While you smoke with the weapon lowered, throws the cigarette away early |
 | **Smoke with weapon ready** | Lights up straight from your pockets, rig or backpack, and smokes with your weapon up. Unbound until you set it |
 | **Smoke with weapon lowered** | The same, with the weapon away for the whole cigarette. Unbound until you set it |
@@ -128,7 +145,7 @@ The keys are in F12 under **General**. The two smoke keys take the pack you used
 
 In the F12 menu, under **Smoker**:
 
-- **General:** which lighter you use (Auto picks the first one you carry), how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette.
+- **General:** which lighter you use (Auto picks the first one you carry), how loud smoking is, how long a cigar burns, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette.
 
 Everything else is kept out of the menu. It is still in `BepInEx\config\com.mybutthasarash.smoker.cfg` if you want to change it.
 

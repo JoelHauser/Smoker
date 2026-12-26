@@ -1,6 +1,6 @@
 ![SMOKER](docs/page/images/logo2.png)
 
-Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works with Fika.
+Smoke the cigarettes in your stash, and cigars. A mod for SPT 4.1.x and SPT 5.0 that works with Fika.
 
 - **Use a pack and your character smokes one, start to finish.** Out of the pack, lit, smoked down to the filter, and thrown away.
 - **Keep your gun up.** The cigarette stays in your lips while you move and fight, and your free hand takes a drag when it can.
@@ -21,6 +21,17 @@ Smoke the cigarettes in your stash. A mod for SPT 4.1 (EFT 0.16.9) that works wi
 - **Its own sounds.** The pack, the lid, every lighter's click, flick and catch, each draw and exhale, the empty pack crushed in your fist. Heard by anyone close by; bots never hear them.
 - **Mouth covered?** Raise your face shield or take off your mask first. Balaclavas and shemaghs are fine. Or turn on **Smoke through masks and face shields** in F12. Modded gear: [docs/mouth-gear.md](docs/mouth-gear.md).
 
+## Cigars
+
+![Three cigar boxes opened in one motion, then a cigar is taken out, lit and smoked](docs/page/images/cigars.gif)
+
+For when a cigarette is over too soon. Cigar boxes are items like the packs: use one and your character opens the lid, takes a cigar out, shuts the box and toasts the end over the flame before drawing on it.
+
+- **Five new cigar boxes.** Two shapes, a narrow one of 10 and a wide one of 20, each with its own art and bands. You can see how many are left when the lid goes up.
+- **Finding them.** In containers, lying around, on bots for some of them, and on the flea market. The rarer the box, the more it's worth and the stronger the skill boosts you get, for ten minutes.
+- **A long, slow smoke.** A cigar burns for ten minutes. Set it anywhere from 1 to 30 in F12.
+- **Everything a cigarette does.** All four lighters, weapon up or down, its own sounds, and one in a hundred is golden.
+
 ## Smoke with your weapon up
 
 Light up, and the cigarette goes in your lips while your weapon comes back up. You draw on it every few seconds with both hands on the gun, and now and then your left hand comes off to take a drag or look at the ember. Aim, fire, lean or move off and it goes straight back into your lips. When it's burnt down, your left hand throws it away at the first safe moment.
@@ -29,14 +40,14 @@ Rather put the gun away while you smoke? Set **Default smoking mode** to WeaponL
 
 ## Install
 
-**Requires:** SPT 4.1.x
+**Requires:** SPT 4.1.x or SPT 5.0. Each has its own zip, so take the one that matches yours.
 
 Unzip into your SPT folder. Both parts are needed:
 
 - `BepInEx/plugins/Smoker/`: the client. Every player needs it.
 - `SPT_Runtime/user/mods/Smoker/`: the server part.
 
-**Updating:** replace the whole `BepInEx/plugins/Smoker/` folder. The plugin and `smoker.bundle` beside it belong together.
+**Updating:** replace the whole `BepInEx/plugins/Smoker/` folder. The plugin and the `.bundle` files beside it belong together.
 
 **Uninstall:** delete both folders, and `BepInEx/config/com.mybutthasarash.smoker.cfg` for the settings.
 
@@ -44,7 +55,7 @@ Unzip into your SPT folder. Both parts are needed:
 
 | Key | What it does |
 |---|---|
-| Use a pack | From your inventory or a quick slot: lights a cigarette in your default smoking mode |
+| Use a pack | From your inventory or a quick slot: lights a cigarette (or a cigar, from its box) in your default smoking mode |
 | Left click | While you smoke with the weapon lowered, throws the cigarette away early |
 | **Smoke with weapon ready** | Lights up straight from your pockets, rig or backpack, weapon up. Unbound until you set it |
 | **Smoke with weapon lowered** | The same, with the weapon away for the whole cigarette. Unbound until you set it |
@@ -53,7 +64,7 @@ Unzip into your SPT folder. Both parts are needed:
 
 ## Settings
 
-In F12, under **Smoker**: which lighter you use (Auto picks the first one you carry), how loud smoking is, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette. Everything else is kept out of the menu; it is still in `BepInEx/config/com.mybutthasarash.smoker.cfg`.
+In F12, under **Smoker**: which lighter you use (Auto picks the first one you carry), how loud smoking is, how long a cigar burns, your default smoking mode, the keys above, and whether to see what's left in the pack after each cigarette. Everything else is kept out of the menu; it is still in `BepInEx/config/com.mybutthasarash.smoker.cfg`.
 
 On the server, `SPT_Runtime/user/mods/Smoker/config.json` holds the effects, the smoke length and whether a lighter is required (it isn't by default). SPT creates it on first start and keeps your values when the mod updates. Restart SPT after changing it.
 
@@ -66,7 +77,7 @@ Found something odd? Reports with your `BepInEx/LogOutput.log` are welcome.
 
 ## Building from source
 
-You need the .NET SDK and an SPT 4.1 install. Build without copying anything into it:
+This branch builds the SPT 4.1.x version; the SPT 5.0 one is on the `spt-5.0` branch. You need the .NET SDK and an SPT 4.1 install. Build without copying anything into it:
 
 ```
 dotnet build Smoker.sln -c Release -p:SptRoot=<SPT folder> -p:DeployToSpt=false

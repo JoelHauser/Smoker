@@ -50,6 +50,13 @@ IMAGES = {
                      (("shot", "11-34-36"), 640, 1404, 0),    # disposable in the Woods
                      (("shot", "10-44-59"), 760, 1404, 0),    # Zibbo on the street, Streets
                      (("shot", "11-33-27"), 700, 1404, 0)],   # disposable over a fallen PMC
+    # cigars (2026-12-26), from the FIKA install: --screenshots "H:/SPT4.1.X FIKA/Screenshots" --only cigar.jpg cigar_light.jpg cigar_boxes.jpg
+    "cigar.jpg": [(("shot", "2026-12-26 01-29-30"), 560, 1404, 0)],        # a cigar held up over its shut box, a snowman behind
+    "cigar_light.jpg": [(("shot", "2026-12-25 17-07-05"), 600, 1320, 0),   # toasted by a control panel
+                        (("shot", "2026-12-26 08-37-12"), 560, 1404, 0),   # toasted by the red trucks
+                        (("shot", "2026-12-26 01-33-14"), 640, 1404, 0)],  # catching in a dark corridor
+    "cigar_boxes.jpg": [(("shot", "2026-12-26 13-26-20"), 540, 1404, 0),   # the wide box, snowy woods (no shots of the grab: before 15:00 they show the old hand)
+                        (("shot", "2026-12-26 13-26-30"), 540, 1404, 0)],  # the narrow one
     "idea.jpg": [(("shot", "11-35-09"), 860, 1404, 0)],       # hands lit at the foot of a dark stairwell
 }
 # moving strips: name -> (video, start, end, band top, band bottom, x0)

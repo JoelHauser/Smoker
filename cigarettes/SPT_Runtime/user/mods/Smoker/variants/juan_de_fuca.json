@@ -1,0 +1,115 @@
+{
+  "id": "juan_de_fuca",
+  "itemId": "6b2ffc52da1d4af10b4711bd",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Juan De Fuca Cigars",
+  "shortName": "Juan De Fuca",
+  "description": "Medium-to-full in body, the Juan de Fuca delivers a rich, balanced profile driven by the natural sweetness and warmth of its Cameroon leaf.",
+  "look": {
+    "cigarette": "Wilston",
+    "cigar": "robusto_wide",
+    "cigarTrimTexture": "juan_de_fuca.cigar_band.png",
+    "cigarTrimNormal": "juan_de_fuca.cigar_band_n.png",
+    "cigarBoxTexture": "juan_de_fuca.cigar_box.png",
+    "cigarBoxNormal": "juan_de_fuca.cigar_box_n.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 6,
+    "painReliefSeconds": 360,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "MagDrills"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Health"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Strength"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      },
+      {
+        "type": "skill",
+        "value": 4,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Endurance"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.2,
+    "containers": true,
+    "looseLoot": true,
+    "looseLootRarity": 0.15,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.1,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "width": 2,
+    "handbookPrice": 31936,
+    "fleaPrice": 49108,
+    "backgroundColor": "violet"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "521b33b969b6406689f9457b9fdf4f09",
+    "creatorVersion": "1.0.0",
+    "build": 3,
+    "builtUtc": "2026-12-26T22:04:18Z",
+    "mode": "release",
+    "rarity": "Rare",
+    "files": [
+      "juan_de_fuca.cigar_band.png",
+      "juan_de_fuca.cigar_band_n.png",
+      "juan_de_fuca.cigar_box.png",
+      "juan_de_fuca.cigar_box_n.png"
+    ]
+  }
+}

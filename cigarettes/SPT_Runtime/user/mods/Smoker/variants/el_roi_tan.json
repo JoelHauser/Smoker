@@ -1,0 +1,98 @@
+{
+  "id": "el_roi_tan",
+  "itemId": "6b2f5cd36630bf03ce692d6c",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "El Roi Tan Cigars",
+  "shortName": "El Roi Tan",
+  "description": "El Roi-Tan (often simply Roi-Tan) was a classic, machine-made American cigar brand known for mildness, everyday pricing, and punchy mid-century marketing",
+  "look": {
+    "cigarette": "Wilston",
+    "cigar": "robusto_wide",
+    "cigarTrimTexture": "el_roi_tan.cigar_band.png",
+    "cigarTrimNormal": "el_roi_tan.cigar_band_n.png",
+    "cigarBoxTexture": "el_roi_tan.cigar_box.png",
+    "cigarBoxNormal": "el_roi_tan.cigar_box_n.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Charisma"
+      },
+      {
+        "type": "skill",
+        "value": 3,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Strength"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 2,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 1,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 1,
+    "containers": true,
+    "looseLoot": true,
+    "bots": {
+      "enabled": true,
+      "rarity": 0.5,
+      "slots": [
+        "Pockets",
+        "Backpack",
+        "TacticalVest"
+      ]
+    }
+  },
+  "item": {
+    "width": 2,
+    "handbookPrice": 7984,
+    "fleaPrice": 12277,
+    "backgroundColor": "blue"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "aad99bf2c882462d99c72def20767e97",
+    "creatorVersion": "1.0.0",
+    "build": 2,
+    "builtUtc": "2026-12-26T22:04:13Z",
+    "mode": "release",
+    "rarity": "Common",
+    "files": [
+      "el_roi_tan.cigar_band.png",
+      "el_roi_tan.cigar_band_n.png",
+      "el_roi_tan.cigar_box.png",
+      "el_roi_tan.cigar_box_n.png"
+    ]
+  }
+}

@@ -77,6 +77,8 @@
     <Copy SourceFiles="$(OutDir)$(AssemblyName).dll" DestinationFolder="$(SptPluginsDir)\Smoker" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\unity\Build\smoker.bundle" DestinationFolder="$(SptPluginsDir)\Smoker"
           SkipUnchangedFiles="true" Condition="Exists('$(MSBuildThisFileDirectory)..\..\unity\Build\smoker.bundle')" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\unity\Build\smoker_cigars.bundle" DestinationFolder="$(SptPluginsDir)\Smoker"
+          SkipUnchangedFiles="true" Condition="Exists('$(MSBuildThisFileDirectory)..\..\unity\Build\smoker_cigars.bundle')" />
     <Message Importance="high" Text="Smoker client plugin deployed to $(SptPluginsDir)\Smoker" />
   </Target>
 

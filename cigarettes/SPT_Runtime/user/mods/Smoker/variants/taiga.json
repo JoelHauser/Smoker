@@ -1,0 +1,128 @@
+{
+  "id": "taiga",
+  "itemId": "6b2f37e655286b75acfe1ed7",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Taiga cigars",
+  "shortName": "Taiga",
+  "description": "Ten robustos in a dark pine box, printed in copper and forest green by Norvinsk Timber \u0026 Leaf.  The leaf is dark, oily and slow to burn, with a taste of cedar, black tea and campfire smoke. Loggers kept a box by the stove for the day the road opened again.",
+  "look": {
+    "cigarette": "Wilston",
+    "cigar": "robusto",
+    "cigarLeafTexture": "taiga.cigar_leaf.png",
+    "cigarTrimTexture": "taiga.cigar_band.png",
+    "cigarTrimNormal": "taiga.cigar_band_n.png",
+    "cigarBoxTexture": "taiga.cigar_box.png",
+    "cigarBoxNormal": "taiga.cigar_box_n.png"
+  },
+  "gameplay": {
+    "cigarettes": 10,
+    "energyPerCigarette": 9,
+    "painReliefSeconds": 540,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Charisma"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Endurance"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "StressResistance"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Strength"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "MagDrills"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      },
+      {
+        "type": "skill",
+        "value": 10,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Vitality"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.05,
+    "containers": true,
+    "looseLoot": true
+  },
+  "item": {
+    "height": 2,
+    "handbookPrice": 63872,
+    "fleaPrice": 98216,
+    "backgroundColor": "yellow"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "59d222102c254ab295ac14829fecd402",
+    "creatorVersion": "1.0.0",
+    "build": 2,
+    "builtUtc": "2026-12-26T22:04:31Z",
+    "mode": "release",
+    "rarity": "Very rare",
+    "files": [
+      "taiga.cigar_band.png",
+      "taiga.cigar_band_n.png",
+      "taiga.cigar_box.png",
+      "taiga.cigar_box_n.png",
+      "taiga.cigar_leaf.png"
+    ]
+  }
+}
