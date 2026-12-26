@@ -8,6 +8,7 @@ An item is a dict:
   uv     (N,2) optional, with tex: (H,W,3) float RGB image (sampled with wrap, nearest)
   color  (3,) or (M,3) colour when there is no texture (multiplies the texture when there is one)
   n      (N,3) optional vertex normals (smooth shading); face normals otherwise
+  blend  True: laid over what is behind it, before the additive layers: `tex` RGBA, `alpha` as below
   add    True: additive layer; `alpha` (N,) per-vertex weights (0..1) for soft edges
   spec   specular strength (0..1)
   emit   1.0 = unlit (flames, embers)
@@ -50,11 +51,11 @@ def render(items, eye, axes, size=(640, 480), fov=40.0, bg=(70, 74, 66), light=(
     cbuf[:] = np.asarray(bg, float) / 255
     adds = []
     for it in items:
-        if it.get("add"):
+        if it.get("add") or it.get("blend"):
             adds.append(it)
             continue
         _draw(it, eye, axes, W, H, th, asp, zbuf, cbuf, L, ambient, light_points, additive=False)
-    for it in adds:
+    for it in sorted(adds, key=lambda i: not i.get("blend")):
         _draw(it, eye, axes, W, H, th, asp, zbuf, cbuf, L, ambient, light_points, additive=True)
     img = Image.fromarray((np.clip(cbuf, 0, 1) * 255).astype(np.uint8))
     if label:
@@ -119,7 +120,7 @@ def _draw(it, eye, axes, W, H, th, asp, zbuf, cbuf, L, ambient, light_points, ad
             vv = p0 * uv[a, 1] + p1 * uv[b, 1] + p2 * uv[c, 1]
             ix = np.clip(((u % 1.0) * th_w).astype(int), 0, th_w - 1)
             iy = np.clip(((1.0 - (vv % 1.0)) * th_h).astype(int), 0, th_h - 1)
-            alb = tex[iy, ix]
+            alb = tex[iy, ix, :3]
             if per_tri_color:
                 alb = alb * color[i]
             elif color.shape == (3,):
@@ -132,6 +133,10 @@ def _draw(it, eye, axes, W, H, th, asp, zbuf, cbuf, L, ambient, light_points, ad
             else:
                 al = np.ones_like(p0)
             target = cbuf[miny:maxy, minx:maxx]
+            if it.get("blend"):
+                k = np.clip(tex[iy, ix, 3] * al, 0, 1)[win, None]
+                target[win] = target[win] * (1 - k) + alb[win] * k
+                continue
             target[win] += alb[win] * al[win, None]
             continue
         if vn is not None:

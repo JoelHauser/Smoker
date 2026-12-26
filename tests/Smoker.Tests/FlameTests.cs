@@ -58,6 +58,21 @@ namespace Smoker.Tests
             Assert.True(maxAlpha[2] > 0.15f, $"{kind}: the core's strongest alpha is {maxAlpha[2]:0.000}");
         }
 
+        /// <summary>The SurvL's flame stands on its port: the cone is there from the nozzle and the bright core starts just over it (2026-12-26: both
+        /// began a third to half way up, and the flame seemed to burn beside the port).</summary>
+        [Fact]
+        public void TheTorchStandsOnItsPort()
+        {
+            var style = FlameStyle.For(FlameKind.Jet);
+            Assert.True(style.Rooted);
+            var (v, c, _, _) = Run(FlameKind.Jet, default, 0f);
+            var perLayer = FlameFx.Verts / FlameFx.Layers;
+            var cone = perLayer * 3;
+            Assert.True(((v[cone] + v[cone + 1]) * 0.5f).magnitude < 1e-4f, $"the cone starts at {v[cone]}");
+            Assert.True(c[cone].a > 0.5f, $"the cone's alpha at the nozzle is {c[cone].a:0.00}");
+            Assert.True(v[perLayer * 2].y < 0.0025f, $"the core starts {v[perLayer * 2].y * 1000f:0.0} mm up");
+        }
+
         // the tip as the light-ups hold it (installed bundle, every variant: 1.6-2.5 cm over the root, within 2.5 mm of its axis,
         // the cigarette pitched up ~26 deg and pointing away from the eye)
         private static FlameTip TipAt(float height, float off = 0.0019f) => new FlameTip

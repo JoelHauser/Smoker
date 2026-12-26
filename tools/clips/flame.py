@@ -16,7 +16,7 @@ STYLES = {
                    Flicker=0.14, FlickerRate=3.2, Jitter=0.03, Lick=0.22, Root=(0.30, 0.38, 0.95, 0.45), Body=(1, 0.58, 0.16, 0.62),
                    Tip=(0.85, 0.30, 0.06, 0.30), Core=(1, 0.84, 0.52, 0.58), BlueTo=0.10, FlareTime=0.22, FlareSize=0.3,
                    Settle=0.3, OutTime=0.16, Light=1.05, LightColor=(1, 0.62, 0.30), LightRange=0.55, Stretch=1.06),
-    "Jet": dict(Height=0.026, Width=0.0048, CoreHeight=0.42, CoreWidth=0.55, CoreLift=0.04, Sway=0.0004, SwayRate=9,
+    "Jet": dict(Rooted=True, Height=0.026, Width=0.0048, CoreHeight=0.50, CoreWidth=0.55, CoreLift=0.04, Sway=0.0004, SwayRate=9,
                 Flicker=0.05, FlickerRate=24, Jitter=0.05, Lick=0.05, Root=(0.35, 0.55, 1, 0.70), Body=(0.30, 0.45, 1, 0.42),
                 Tip=(0.95, 0.50, 0.25, 0.16), Core=(0.75, 0.88, 1, 0.85), BlueTo=0.75, FlareTime=0.05, FlareSize=0.35,
                    Settle=0.08, OutTime=0.06, Light=0.45, LightColor=(0.72, 0.78, 1), LightRange=0.35, Stretch=1.1),
@@ -98,6 +98,7 @@ def shape(kind, t, since, axis, lean, to_cam, seed=37.0, scale=1.0, dying=0.0, b
     if ct is not None:
         h *= ct["stretch"]
     flare = min(max((grow - 1) / max(st["FlareSize"], 0.01), 0), 1)
+    rooted = st.get("Rooted", False)        # (its cone, layer 3, is laid over what is behind it, not added: items())
     cup = max(0.25, min(0.95, st["BlueTo"] * 1.4))
     steady = 1 - 0.6 * ct["a"] * ct["draw"] if ct is not None else 1.0       # a draw pulls the flame straight
     ripple = min(0.45, st["Flicker"] * 1.6)
@@ -123,20 +124,24 @@ def shape(kind, t, since, axis, lean, to_cam, seed=37.0, scale=1.0, dying=0.0, b
                     col = list(lerp4(st["Root"], st["Body"], smoothstep(0, 1, s / cup)))
                 else:
                     col = list(lerp4(st["Body"], st["Tip"], smoothstep(0, 1, (s - cup) / (1 - cup))))
-                col[3] *= (1 - smoothstep(0.72, 1, s)) * smoothstep(cup * 0.2, cup * 0.9, s) * wave
+                col[3] *= (1 - smoothstep(0.72, 1, s)) * (smoothstep(0, 0.25, s) if rooted else smoothstep(cup * 0.2, cup * 0.9, s)) * wave
                 c = up * (lift + lh * s * lick) + side * sway
             elif layer == 2:        # core
-                lh, lift = h * st["CoreHeight"], h * max(st["CoreLift"], cup * 0.55)
+                lh, lift = h * st["CoreHeight"], h * (st["CoreLift"] if rooted else max(st["CoreLift"], cup * 0.55))
                 half = w * st["CoreWidth"] * 0.5 * taper
                 col = list(lerp4(st["Core"], st["Body"], 0.25))
-                col[3] *= 0.7 * (1 - smoothstep(0.5, 1, s)) * smoothstep(0, 0.2, s) * wave
+                col[3] *= 0.7 * (1 - smoothstep(0.5, 1, s)) * smoothstep(0, 0.12 if rooted else 0.2, s) * wave
                 c = up * (lift + lh * s) + side * sway
             else:                   # blue cup
                 # a bowl round the body's root: narrow at the nozzle, opening up, fading into the body
                 lh, lift = h * cup, 0.0
                 half = w * 0.5 * (0.25 + 0.85 * math.sin(min(1.0, s / 0.7) * math.pi * 0.5))
                 col = list(st["Root"])
-                col[3] *= 0.6 * smoothstep(0.02, 0.12, st["BlueTo"]) * (1 - smoothstep(0.35, 1, s)) * smoothstep(0, 0.1, s)
+                if rooted:              # the torch's cone: whole from the nozzle, as wide as its port
+                    half = w * 0.5 * (0.4 + 0.6 * math.sin(min(1.0, s / 0.25) * math.pi * 0.5)) * (1 - 0.55 * s)
+                    col[3] *= 1.25 * (1 - smoothstep(0.2, 0.85, s))
+                else:
+                    col[3] *= 0.6 * smoothstep(0.02, 0.12, st["BlueTo"]) * (1 - smoothstep(0.35, 1, s)) * smoothstep(0, 0.1, s)
                 c = up * (lift + lh * s) + side * sway * 0.3
             if ct is not None:
                 c, half, col = bend(ct, layer, s, c, half, col, side)
@@ -237,6 +242,16 @@ def texture():
     return _TEX
 
 
+def root_texture():
+    """CigaretteArt.FlameRoot: white, its opacity in the alpha."""
+    v, u = np.mgrid[0:32, 0:32]
+    x = ((u + 0.5) / 16 - 1) * 1.08
+    a = np.clip(1 - x * x, 0, 1)
+    v = np.clip((1 - (v + 0.5) / 32 - 0.7) / 0.3, 0, 1)
+    a = a * a * (3 - 2 * a) * (1 - v * v * (3 - 2 * v))
+    return np.dstack([np.ones((32, 32, 3)), a])
+
+
 def items(kind, base, up, eye, t, since, lean=(0, 0, 0), target=None, pull=0.0):
     """Raster items (additive) for a flame rooted at `base`, facing `eye`, and its light (pos, colour, range)."""
     to_cam = np.asarray(eye, float) - np.asarray(base, float)
@@ -260,7 +275,8 @@ def items(kind, base, up, eye, t, since, lean=(0, 0, 0), target=None, pull=0.0):
     rgb = C[:, :3]
     for layer in range(LAYERS):
         sel = tris[(tris < (layer + 1) * ROWS * 2).all(1) & (tris >= layer * ROWS * 2).all(1)]
-        out.append({"v": V + base, "t": sel, "uv": uv, "tex": texture(), "add": True, "alpha": C[:, 3],
+        out.append({"v": V + base, "t": sel, "uv": uv, "tex": root_texture() if layer == 3 and st.get("Rooted") else texture(),
+                    "blend" if layer == 3 and st.get("Rooted") else "add": True, "alpha": C[:, 3],
                     "color": per_tri(rgb, sel), "emit": 1.0})
     light = (np.asarray(base) + np.asarray(up) / np.linalg.norm(up) * st["Height"] * 0.35,
              tuple(0.5 * st["Light"] * energy * c for c in st["LightColor"]), st["LightRange"] * 0.25)

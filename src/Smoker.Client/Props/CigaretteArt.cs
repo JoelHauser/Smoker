@@ -396,6 +396,14 @@ namespace Smoker.Client
             return new[] { a, a, a, a };
         });
 
+        /// <summary>A torch flame's root cone, laid over what is behind it (white, so its edges don't darken): soft across, whole from the nozzle.</summary>
+        public static Image FlameRoot() => Make(32, 32, (u, v) =>
+        {
+            var x = (u * 2f - 1f) * 1.08f;
+            var across = Clamp01(1f - x * x);
+            return new[] { 1f, 1f, 1f, across * across * (3f - 2f * across) * (1f - Step(0.7f, 1f, v)) };
+        });
+
         public static Image Spark() => Make(16, 16, (u, v) =>
         {
             var x = u * 2f - 1f;

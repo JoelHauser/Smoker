@@ -1,7 +1,7 @@
 """The cigars' and boxes' painted sheets (src/Smoker.Client/Cigars/Art) as the graphics card takes them: src/Smoker.Client/Cigars/Baked,
 embedded in the DLL in their place. In the game the pictures were decoded, filled in and compressed in the frame the first cigar came out.
 
-    python tools/art/cigar_bake.py [--check] [--only gold]        (after cigar_art.py or cigar_gold.py; --check only compares what is there)
+    python tools/art/cigar_bake.py [--check] [--only gold]        (after cigar_art.py, cigar_gold.py or lighter_art.py; --check only compares what is there)
 
 Each NAME.dxt.gz is gzip of: b"SCD1", width, height, levels (int32), then BC3 (DXT5) blocks, every level, bottom row first (Unity's order).
 A "_gold" sheet is b"SCD2": each level's blocks a column at a time. Its pattern repeats along the cigar, and only so does a repeat come round soon
@@ -31,7 +31,7 @@ def colour(sheet):
     px, gloss = read(sheet + "_color.jpg"), read(sheet + "_gloss.png")[..., 0]
     h, w = px.shape[:2]
     gh, gw = gloss.shape
-    a = gloss[np.arange(h) * gh // h][:, np.arange(w) * gw // w] * (1.0 if sheet.startswith("box") or sheet.endswith("_gold") else SHEEN)
+    a = gloss[np.arange(h) * gh // h][:, np.arange(w) * gw // w] * (1.0 if sheet.startswith(("box", "lighter")) or sheet.endswith("_gold") else SHEEN)
     return np.dstack([px, np.floor(a)])
 
 

@@ -39,24 +39,46 @@ namespace Smoker.Client
 
         private static string Suffix(CigarBoxDesign box) => box.Cigar == CigarBoxDesign.Dozor.Cigar ? "_dozor" : "";
 
-        /// <summary>left: the cigars in the box, the one taken counted (the bottom layer has a light-up of its own).</summary>
-        public static (string Light, string Smoke, string Drop, string Lower) Clips(CigarBoxDesign box, int left = int.MaxValue, bool golden = false) =>
-            (LightClip(box, left, golden), Smoke + Suffix(box), Drop + Suffix(box), Lower + Suffix(box));
+        /// <summary>left: the cigars in the box, the one taken counted (the bottom layer has a light-up of its own). tool: what lights it
+        /// (the same light-up but for the left hand and its lighter).</summary>
+        public static (string Light, string Smoke, string Drop, string Lower) Clips(CigarBoxDesign box, int left = int.MaxValue, bool golden = false, Tool tool = Tool.Disposable) =>
+            (LightClip(box, left, golden, tool, ClipLibrary.Has), Smoke + Suffix(box), Drop + Suffix(box), Lower + Suffix(box));
 
         /// <summary>The hand leaving the cigar in the lips, weapon up.</summary>
         public static string Released(CigarBoxDesign box) => Release + Suffix(box);
 
         private const string Low = "_low", Gold = "_gold";
 
-        private static string LightClip(CigarBoxDesign box, int left, bool golden)
+        /// <summary>What a tool's light-ups add to the disposable's names (tools/clips/cigar_tools.py TOOLS), before "_gold".</summary>
+        internal static string ToolSuffix(Tool tool) => tool switch
+        {
+            Tool.Zibbo => "_zibbo",
+            Tool.GoldZibbo => "_zibbo",
+            Tool.SurvL => "_surv",
+            _ => "",
+        };
+
+        /// <summary>Whether the bundle can light this box's cigars with that tool (an older one knows the disposable only).</summary>
+        public static bool LightsWith(CigarBoxDesign box, int left, Tool tool) => LightsWith(box, left, tool, ClipLibrary.Has);
+
+        internal static bool LightsWith(CigarBoxDesign box, int left, Tool tool, Func<string, bool> has) =>
+            tool == Tool.Disposable || LightClip(box, left, false, tool, has) != LightClip(box, left, false, Tool.Disposable, has);
+
+        /// <summary>The light-up of all that is true of this smoke the bundle has a clip for.</summary>
+        internal static string LightClip(CigarBoxDesign box, int left, bool golden, Tool tool, Func<string, bool> has)
         {
             var clip = Start + (box == CigarBoxDesign.Port ? "_port" : Suffix(box));
-            if (box.Layers > 1 && box.TakenAt(left) < box.Columns && ClipLibrary.Has(clip + Low))
+            if (box.Layers > 1 && box.TakenAt(left) < box.Columns && has(clip + Low))
             {
                 clip += Low;
             }
 
-            return golden && ClipLibrary.Has(clip + Gold) ? clip + Gold : clip;
+            if (has(clip + ToolSuffix(tool)))
+            {
+                clip += ToolSuffix(tool);
+            }
+
+            return golden && has(clip + Gold) ? clip + Gold : clip;
         }
 
         /// <summary>The held cigar to copy (inactive, one per kind), built from the cigarette's for its coal, ash and char.</summary>

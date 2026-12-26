@@ -18,8 +18,8 @@ LIMIT = 3.0             # mm
 CLIPS = ("start", "smoke", "drop", "lower", "release")
 
 
-def init(spt, cigars, work, box, clip):
-    cs.load(spt, cigars, work, box, clip, (8, 8), 50, None)
+def init(spt, cigars, work, box, clip, tools=None):
+    cs.load(spt, cigars, work, box, clip, (8, 8), 50, None, tools)
     h = cs.W["hands"]
     lab = np.array(h.bone_names)[h.bones[np.arange(len(h.verts)), h.weights.argmax(1)]]
     cs.W["label"] = np.array([n[10:] if n.startswith("Base Human") else n for n in lab])
@@ -50,6 +50,19 @@ def frame(f):
         for s in "LR":
             m = side == s
             worst(f"{s} hand in cigar", d[m], lab[m])
+    if W["tool"] and W["values"][f, W["idx"][(build.FLAG_PATHS["lighter"], "active")][0]] > 0.5:
+        lit = W["values"][f, W["idx"][(build.FLAG_PATHS["flame"], "active")][0]] > 0.5
+        parts = cs.tool_parts(pose, f)
+        for pv_, pt, _ in parts:
+            for s in "LR":
+                m = np.nonzero(side == s)[0]
+                m = m[contact.near(v[m], pv_.min(0), pv_.max(0), 0.0)]
+                m = m[contact.winding(v[m], pv_, pt) > 0.5] if len(m) else m
+                if len(m):
+                    worst(f"{s} hand in lighter{' (lit)' if lit else ''}", contact.point_tri_distance(v[m], *(pv_[pt[:, k]] for k in range(3))), lab[m])
+        if W["values"][f, W["idx"][(build.FLAG_PATHS["cigarette"], "active")][0]] > 0.5:
+            q = pv.cig_unlocal(R, (np.concatenate([p[0] for p in parts]) - T) @ pv.q2m(R))
+            worst("lighter in cigar", np.minimum.reduce([c["radius"] - np.hypot(q[:, 0], q[:, 1]), q[:, 2], c["length"] - q[:, 2]]), ["-"] * len(q))
     if "start" in W["name"] and f / 30 < 5.24:
         palm = next(p for p in W["rest"] if p.endswith("Base HumanLPalm"))
         T, R, _ = pose.world(f, palm)
@@ -88,15 +101,20 @@ def main():
     ap.add_argument("--every", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--box", default="gavan,dozor,port")
+    ap.add_argument("--tools", help="tools/art/gameart.py's folder: checks the light-ups with the Zibbo and the SurvL too")
+    ap.add_argument("--only", help="these clips only (start_zibbo,start_low_surv_gold...)")
     args = ap.parse_args()
     import pickle
     for box in args.box.split(","):
         with open(os.path.join(args.work, box + ".pkl"), "rb") as fh:
             D = pickle.load(fh)["clips"]
         own = {"gavan": "start", "dozor": "start_dozor", "port": "start_port"}[box]
-        for clip in (("start",) if box == "port" else CLIPS) + tuple("start" + x for x in ("_gold", "_low", "_low_gold") if any(k.endswith(own + x) for k in D)):
+        for clip in (("start",) if box == "port" else CLIPS) + tuple("start" + x for x in ("_gold", "_low", "_low_gold") if any(k.endswith(own + x) for k in D)) \
+                + (tuple(f"start{low}_{t}{g}" for low in ("", "_low") for t in ("zibbo", "surv") for g in ("", "_gold") if any(k.endswith(f"{own}{low}_{t}{g}") for k in D)) if args.tools else ()):
+            if args.only and clip not in args.only.split(","):
+                continue
             n = len(D[cs.clip_name(D, clip)][1])
-            with ProcessPoolExecutor(args.jobs, initializer=init, initargs=(args.spt, args.cigars, args.work, box, clip)) as ex:
+            with ProcessPoolExecutor(args.jobs, initializer=init, initargs=(args.spt, args.cigars, args.work, box, clip, args.tools)) as ex:
                 rows = [r for rs in ex.map(frame, range(0, n, args.every), chunksize=16) for r in rs]
             for what in sorted({r[0] for r in rows}):
                 mine = [r for r in rows if r[0] == what]

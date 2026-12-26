@@ -91,6 +91,10 @@ internal static class Program
         Obj("filter_end", CigaretteArt.Cylinder(0.0039f, 0.004f, cap0: true, capUv: new[] { 0.75f, 0f, 0.25f, 1f }, u1: 0.75f));
         Obj("lighter", CigaretteArt.LighterBody());
         Obj("wheel", CigaretteArt.LighterWheel());
+        Obj("disposable", LighterArt.Case());
+        Obj("disposable_wheel", LighterArt.Wheel());
+        File.WriteAllText(Path.Combine(dir, "lighter.json"), "{" + string.Join(", ", System.Linq.Enumerable.Select(LighterArt.Areas,
+            a => FormattableString.Invariant($"\"{a.Name}\": [{a.Area.X}, {a.Area.Y}, {a.Area.W}, {a.Area.H}]"))) + "}");
         Obj("flame", CigaretteArt.FlameCard(0.012f, 0.03f));
 
         // brands (tipping, filter end) and the ignition tools' textures and parts

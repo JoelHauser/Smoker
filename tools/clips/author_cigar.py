@@ -1,9 +1,10 @@
 """The cigars' clips (cigar.py) into a bundle of their own, unity/Build/smoker_cigars.bundle: the cigarettes' is not touched.
 
-    python tools/clips/author_cigar.py --spt H:/SPT4.1.X --art ART --cigars .work/cigars --work .work/clips [--check]
+    python tools/clips/author_cigar.py --spt H:/SPT4.1.X --art ART --tools TOOLS --cigars .work/cigars --work .work/clips [--check]
 
 Each box's clips are built in a process of their own (cigar.py sets the cigar's length for the whole process) and saved to
 WORK/<box>.pkl (cigar_sheet.py draws from there); then they are written as one bundle. --check stops before the bundle.
+--tools: a folder tools/art/gameart.py wrote (tools.json, game_*.obj): the light-ups with the Zibbo and the SurvL too (cigar_tools.py).
 """
 import argparse
 import hashlib
@@ -20,6 +21,7 @@ import author  # noqa: E402
 import build  # noqa: E402
 import bundle_clean  # noqa: E402
 import choreo  # noqa: E402
+import cigar_tools  # noqa: E402
 import cliplib  # noqa: E402
 import rigfk  # noqa: E402
 
@@ -49,10 +51,13 @@ def worker(args):
     st = cigar.Cigar.ready(rig, args.art, args.cigars, args.box, rigfk.Pose(rest, parent, chans["smoker_start"], decoded["smoker_start"][1]),
                            lambda: grasp.Probe(lab.Scene(args.spt, author.BASE, rig, chans["smoker_start"]), rig, chans["smoker_start"],
                                                build.base_row(rig, chans["smoker_start"]), handset.load(args.spt, handset.FIT + [handset.DEFAULT])), args.work)
+    st.kits = cigar_tools.load(args.work, args.tools)
     plan = st.clips()
     print(f"lid choice {st.lid_choice}; toast {st.toast_choice}")
     for what in ("box", "lid", "shut", "grab", "pinch", "pose", "light", "smoke", "roll", "toss", "golden"):
         print(f"{what}: {getattr(st, what + '_report', None)}")
+    for name, report in getattr(st, "lights_report", {}).items():
+        print(f"with another lighter, {name}: {report}")
     out, ref = {}, None
     first = next(n for n in plan if "smoke" in n[len("smoker_"):])
     for name in [first] + [n for n in plan if n != first]:
@@ -99,10 +104,10 @@ def join(rest, parent, chans, out, st):
         return (max(np.linalg.norm(a[p][0] - b[p][0]) * 100 for p in watch),
                 max(np.degrees(2 * np.arccos(min(1.0, abs(float(np.dot(a[p][1], b[p][1])))))) for p in watch))
     # (a second box of the same cigars has light-ups only)
-    names = {k: next((n for n in out if k in n and not n.endswith(("_low", "_gold"))), None) for k in ("start", "cigar_smoke", "drop", "lower")}
+    names = {k: next((n for n in out if k in n and not n.endswith(("_low", "_gold") + cigar_tools.TOOLS)), None) for k in ("start", "cigar_smoke", "drop", "lower")}
     rest0 = snap(names["cigar_smoke"], 0)
     pairs = [("start -> smoke", snap(names["start"], -1), rest0)] + [(f"smoke -> {k}", rest0, snap(names[k], 0)) for k in ("drop", "lower") if names[k]]
-    pairs += [(n[len("smoker_cigar_"):] + " -> smoke", snap(n, -1), rest0) for n in out if n.endswith(("_low", "_gold"))]
+    pairs += [(n[len("smoker_cigar_"):] + " -> smoke", snap(n, -1), rest0) for n in out if n.endswith(("_low", "_gold") + cigar_tools.TOOLS)]
     for n, k, a, b in st.table:
         if n != "pad":
             pairs += [(f"{n} start", snap(names["cigar_smoke"], round(a * 30)), rest0), (f"{n} end", snap(names["cigar_smoke"], round(b * 30) - 1), rest0)]
@@ -176,6 +181,7 @@ def main():
     ap = argparse.ArgumentParser()
     for a in ("--spt", "--art", "--cigars", "--work"):
         ap.add_argument(a, required=True)
+    ap.add_argument("--tools")
     ap.add_argument("--box")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--write-only", action="store_true")
@@ -185,6 +191,11 @@ def main():
         return worker(args)
     boxes = ("gavan", "dozor", "port")
     if not args.write_only:
+        if args.tools:                      # (the lighters' own part of it, once: the boxes share it)
+            missing = [t for t in cigar_tools.TOOLS if not os.path.exists(cigar_tools.path_of(args.work, args.tools, t))]
+            made = [subprocess.Popen([sys.executable, cigar_tools.__file__, "--spt", args.spt, "--tools", args.tools, "--work", args.work, "--tool", t]) for t in missing]
+            if any([m.wait() for m in made]):
+                sys.exit("a lighter's kit failed")
         jobs = []
         for b in boxes:
             log = open(os.path.join(args.work, b + ".log"), "w")

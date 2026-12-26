@@ -111,7 +111,7 @@ namespace Smoker.Client
 
             var n = UMath.Div(d, len);
             len = UMath.Min(len, (upper + fore) * 0.999f);
-            var a = (upper * upper - fore * fore + len * len) / (2f * len);
+            var a = UMath.Clamp((upper * upper - fore * fore + len * len) / (2f * len), -upper, upper);     // (nearer than the bones fold: straight past it)
             var h = UMath.Sqrt(UMath.Max(0f, upper * upper - a * a));
             var g = UMath.Sub(goal, shoulder);
             var side = UMath.Sub(g, UMath.Mul(n, UMath.Dot(g, n)));

@@ -837,7 +837,9 @@ namespace Smoker.Client
             }
 
             _gesture = _lastGesture = gesture;
-            _lookElbow = 0f;
+            _away = 0f;
+            _eased = UMath.QuaternionIdentity;
+            _foldLimit = ArmedGrip.OutFold;
             _isDiscard = gesture == ArmedGesture.Discard;
             _withExhaleTrip = gesture == ArmedGesture.DragOut;
             if (_isDiscard)
@@ -1412,7 +1414,7 @@ namespace Smoker.Client
                 var middle = _cig.rotation * new Vector3 { x = 0f, y = 0f, z = ThrownCigarette.Middle(tip, _kind.Length) };
                 // (_arm runs from the palm to the filter end: the launch is the middle's)
                 var arm = UMath.Add(_arm, Quaternion.Inverse(_head.rotation) * middle);
-                velocity = UMath.Add(UMath.Add(_headVelocity, UMath.Cross(UMath.Mul(_headTurn, Mathf.Deg2Rad), UMath.Sub(UMath.Add(_cig.position, middle), _head.position))), _head.rotation * toss.LaunchVelocity(arm, _fit));
+                velocity = UMath.Add(UMath.Add(_headVelocity, UMath.Cross(UMath.Mul(_headTurn, Mathf.Deg2Rad), UMath.Sub(UMath.Add(_cig.position, middle), _head.position))), _head.rotation * toss.LaunchVelocity(arm, _fit, _eased));
                 spin = UMath.Add(_head.rotation * toss.LaunchSpin, _headTurn);
             }
 
@@ -1835,8 +1837,7 @@ namespace Smoker.Client
                 return;
             }
 
-            var look = LookElbowWeight();
-            SteerElbow(solver);
+            var away = Away();
 
             // off the weapon along the back of the hand, round it, then to the mouth; back the same way, to its grip as it is now
             // SPT 5: the game's left-hand IK follows its target transform (the weapon's grip marker), re-read at every solve, so a
@@ -1855,9 +1856,11 @@ namespace Smoker.Client
                                            $"now at {(solver.bone3?.transform != null ? Cm(back * UMath.Sub(solver.bone3.transform.position, _head.position)) : "?")}");
             }
 
-            solver.SetIKPosition(UMath.Add(UMath.Lerp(basePos, pos, _w), ArmedGrip.Detour(_fit, _w, _head.rotation, live * UMath.Vector3Up)));
+            var wrist = UMath.Add(UMath.Lerp(basePos, pos, _w), ArmedGrip.Detour(_fit, _w, _head.rotation, live * UMath.Vector3Up));
             var turned = ArmedGrip.Turned(_fit, live, rot, _head.rotation, ArmedGrip.Turn(_w));
-            solver.SetIKRotation(look > 0f ? EaseWrist(solver, solver.IKPosition, turned, look) : turned);
+            SteerArm(solver, basePos, away, ref wrist, ref turned);
+            solver.SetIKPosition(wrist);
+            solver.SetIKRotation(turned);
             if (theirs != null && _handOurs != null)
             {
                 _handOurs.SetPositionAndRotation(solver.IKPosition, solver.IKRotation);
@@ -1876,43 +1879,38 @@ namespace Smoker.Client
             _steeredFrame = Time.frameCount;
         }
 
-        // the elbow: the game bends the arm toward the weapon's own marker (IKSolverLimb.bendGoal); while the hand is off the weapon a
-        // marker of ours stands in for it, on the way from there to ArmedGrip.Elbow. The weapon's is put back with the hand, or as
-        // soon as the game has set another.
+        // the arm behind the hand (ArmedGrip.Arm.cs): the game bends it toward the weapon's own marker (IKSolverLimb.bendGoal) from a shoulder
+        // ahead of the eye; while the hand is off the weapon a marker of ours stands in for the marker and the shoulder is moved back. Both are the
+        // game's again with the hand, or as soon as the game has set another.
         private IKSolverLimb _elbowOf;
         private Transform _elbowTheirs, _elbowOurs;
+        private Transform _root;
+        private Vector3 _rootWas, _rootWrote;
+        private Vector3 _rootBy, _hang;                         // for SolveLeftArm, this frame's
+        private float _swing;
 
-        private float _lookElbow;
+        private float _away;                                    // 0 at the lips, 1 held out in front
+        private Quaternion _eased = UMath.QuaternionIdentity;        // what Straighten turned the hand by (camera axes): a toss's push turns with it
 
-        /// <summary>How far the look's own elbow (ArmedGrip.LookElbow) has the arm: in as the hand goes out for a look, held there, out
-        /// again on the way back; eased, so an interruption never snaps the elbow.</summary>
-        private float LookElbowWeight()
+        private float _foldLimit = ArmedGrip.OutFold;           // eased: a gesture can turn into a discard on its way
+
+        /// <summary>How far the hand is out in front: in as it leaves the lips, out again on the way back; eased, so an interruption never snaps the arm.</summary>
+        private float Away()
         {
-            var target = 0f;
-            if (_gesture == ArmedGesture.Inspect && !_isDiscard)
-            {
-                target = _phase == ArmedPhase.Out ? HumanEase.Leave(U) : _phase == ArmedPhase.Away ? 1f : _phase == ArmedPhase.In ? 1f - Ease(U) : 0f;
-            }
-
-            _lookElbow = UMath.MoveTowards(_lookElbow, target, Time.deltaTime * 5f);
-            return _lookElbow;
+            var target = _phase == ArmedPhase.Out ? HumanEase.Leave(U) : _phase == ArmedPhase.Away || _phase == ArmedPhase.Toss ? 1f
+                : _phase == ArmedPhase.In ? 1f - Ease(U) : 0f;
+            _away = UMath.MoveTowards(_away, target, Time.deltaTime * 5f);
+            return _away;
         }
 
-        private void SteerElbow(IKSolverLimb solver)
+        private void SteerArm(IKSolverLimb solver, Vector3 grip, float away, ref Vector3 wrist, ref Quaternion palm)
         {
-            var want = ArmedGrip.Elbow[_fit];
-            var weight = _w;
-            if (UMath.Eq(want, UMath.Vector3Zero) && UMath.Neq(ArmedGrip.LookElbow[_fit], UMath.Vector3Zero))
-            {
-                var k = _lookElbow;             // (LookElbowWeight, this frame)
-                if (k > 0f)
-                {
-                    want = ArmedGrip.LookElbow[_fit];
-                    weight = _w * k;
-                }
-            }
-
-            if (UMath.Eq(want, UMath.Vector3Zero) || solver.bendModifier != IKSolverLimb.BendModifier.Goal || solver.bone1 == null || solver.bone1.transform == null)
+            var b1 = solver.bone1?.transform;
+            var b2 = solver.bone2?.transform;
+            var b3 = solver.bone3?.transform;
+            FindDigits();
+            var mid = _digits[2, 0];
+            if (solver.bendModifier != IKSolverLimb.BendModifier.Goal || b1 == null || b2 == null || b3 == null || mid == null || _palm == null)
             {
                 GiveBackElbow();
                 return;
@@ -1941,7 +1939,48 @@ namespace Smoker.Client
                 return;                 // (their weapon is gone: ours stays where it was until the game sets the next)
             }
 
-            _elbowOurs.position = UMath.Lerp(_elbowTheirs.position, UMath.Add(solver.bone1.transform.position, _head.rotation * want), weight);
+            var q = _head.rotation;
+            var hang = q * ArmedGrip.Hang;
+            PutBackRoot();
+            var upper = UMath.Magnitude(UMath.Sub(b2.position, b1.position));
+            var fore = UMath.Magnitude(UMath.Sub(b3.position, b2.position));
+            var own = ArmedGrip.SwingOf(b1.position, grip, _elbowTheirs.position, hang);
+            var share = ArmedGrip.ArmShare(_w);
+            // SPT 5: the batch poses the arm once more before SolveLeftArm: the shoulder is moved there, here only reckoned with
+            _rootBy = _third ? UMath.Vector3Zero : UMath.Mul(q * ArmedGrip.Root, share);
+            var shoulder = UMath.Add(b1.position, _rootBy);
+            var swing = ArmedGrip.Swing(_fit, own, _w, away);
+            var before = palm;
+            _foldLimit = UMath.MoveTowards(_foldLimit, _isDiscard ? ArmedGrip.TossFold : _gesture == ArmedGesture.Inspect ? ArmedGrip.LookFold : ArmedGrip.OutFold,
+                Time.deltaTime * 90f);
+            ArmedGrip.Straighten(shoulder, upper, fore, hang, swing, UMath.Normalized(Quaternion.Inverse(_palm.rotation) * UMath.Sub(mid.position, _palm.position)),
+                ArmedGrip.GripPoint(_fit), _foldLimit, away * share,
+                ref wrist, ref palm);
+            _eased = Quaternion.Inverse(q) * (palm * Quaternion.Inverse(before)) * q;
+            _elbowOurs.position = ArmedGrip.GoalFor(shoulder, wrist, hang, swing);
+            _hang = hang;
+            _swing = swing;
+            _forearmBone = b2;
+        }
+
+        /// <summary>The upper arm's bone, moved for this frame's IK. The game puts it back with the weapon's shoulder every frame; a frame it doesn't,
+        /// ours is taken off first (never added up).</summary>
+        private void MoveRoot(Transform bone, Vector3 by)
+        {
+            _root = bone;
+            _rootWas = bone.localPosition;
+            bone.position = UMath.Add(bone.position, by);
+            _rootWrote = bone.localPosition;
+        }
+
+        private void PutBackRoot()
+        {
+            if (_root != null && UMath.Eq(_root.localPosition, _rootWrote))
+            {
+                _root.localPosition = _rootWas;
+            }
+
+            _root = null;
         }
 
         // the steered left-hand target, for SolveLeftArm (written in the AdjustElbows prefix, read in the IkApply prefix, both on the main thread)
@@ -1976,7 +2015,7 @@ namespace Smoker.Client
         /// inside the solve, so a target written anywhere before it is lost; the batch then writes the bones and calls IkApply, still
         /// unsquashed (the FP hands are pulled toward the camera only after: the IK trace of 2026-12-09, palm z 38 -> 29 cm). So the arm is
         /// solved again here, with FinalIK's own two-bone solve (what the 4.1 limb solver ran) and its bend normal from the elbow goal
-        /// (ours during a gesture, SteerElbow), and the palm turned to the steered rotation.</summary>
+        /// (ours during a gesture, SteerArm), and the palm turned to the steered rotation.</summary>
         internal void SolveLeftArm()
         {
             var solver = _steerLimb;
@@ -1993,10 +2032,16 @@ namespace Smoker.Client
                 return;
             }
 
+            var ours = _elbowOurs != null && _elbowTheirs != null && Il2CppHelpers.Same(_elbowOf, solver);
+            PutBackRoot();
+            if (ours && !_third)
+            {
+                MoveRoot(b1, _rootBy);
+            }
+
             var shoulder = b1.position;
             var target = SteerPos;
-            var goal = _elbowOurs != null && Il2CppHelpers.Same(_elbowOf, solver) ? _elbowOurs.position
-                : solver.bendGoal != null ? solver.bendGoal.position : b2.position;
+            var goal = ours ? ArmedGrip.GoalFor(shoulder, target, _hang, _swing) : solver.bendGoal != null ? solver.bendGoal.position : b2.position;
             var bend = UMath.Cross(UMath.Sub(goal, shoulder), UMath.Sub(target, shoulder));
             if (UMath.SqrMagnitude(bend) < 1e-10f)
             {
@@ -2081,68 +2126,43 @@ namespace Smoker.Client
 
             _elbowOf = null;
             _elbowTheirs = null;
+            PutBackRoot();
         }
 
-        // --- the look's wrist (Joel 2026-12-04, screenshot: "the wrist still bends roughly 90 degrees", the back of the glove filling the
-        // view, fingers hanging toward the camera). The look's palm was fitted in the lab with the arm's root where it is with the weapon
-        // held normally; a stance or another weapon carries the shoulder elsewhere (the arms hang from the weapon's root), and the IK then
-        // reaches the same palm from another side: the wrist takes up the difference. So the arm is solved here as the limb IK will solve
-        // it (shoulder, the two bone lengths, the bend goal), and where the hand would bend more than WristLimit off the forearm, the palm
-        // is swung toward the forearm about the wrist: the forearm's own twist presents the cigarette, the hand stays where it was put.
-        private const float WristLimit = 30f;
-        private float _wristAsked, _wristWorst;
+        // --- debug: the arm as drawn, worst over a gesture
+        private float _wristWorst, _elbowHighest = -9f;
+        private string _wristWhere;
         private Transform _forearmBone;
 
-        private Quaternion EaseWrist(IKSolverLimb solver, Vector3 target, Quaternion rot, float k)
-        {
-            var b1 = solver.bone1?.transform;
-            var b2 = solver.bone2?.transform;
-            var b3 = solver.bone3?.transform;
-            FindDigits();
-            var mid = _digits[2, 0];
-            if (b1 == null || b2 == null || b3 == null || mid == null || _palm == null)
-            {
-                return rot;
-            }
-
-            _forearmBone = b2;
-            var elbow = ArmedGrip.ElbowFor(b1.position, target, UMath.Magnitude((UMath.Sub(b2.position, b1.position))), UMath.Magnitude((UMath.Sub(b3.position, b2.position))),
-                solver.bendGoal != null ? solver.bendGoal.position : b2.position);
-            var forearm = UMath.Normalized((UMath.Sub(target, elbow)));
-            var hand = rot * UMath.Normalized((Quaternion.Inverse(_palm.rotation) * (UMath.Sub(mid.position, _palm.position))));
-            var bend = Vector3.Angle(forearm, hand);
-            _wristAsked = UMath.Max(_wristAsked, bend * (k >= 0.99f ? 1f : 0f));
-            if (bend <= WristLimit)
-            {
-                return rot;
-            }
-
-            var want = Vector3.RotateTowards(forearm, hand, WristLimit * Mathf.Deg2Rad, 0f);
-            return Quaternion.Slerp(rot, ArmedGrip.FromTo(hand, want) * rot, k);
-        }
-
-        /// <summary>After the IK (VisualPass): how far the drawn hand is bent off the drawn forearm, worst over the look.</summary>
+        /// <summary>After the IK (VisualPass): how far the drawn hand is bent off the drawn forearm, and how high in the view the elbow stands.</summary>
         private void MeasureWrist()
         {
-            if (!SmokerPlugin.DebugLog.Value || _gesture != ArmedGesture.Inspect || _isDiscard || _phase != ArmedPhase.Away ||
-                _forearmBone == null || _palm == null || _digits[2, 0] == null)
+            if (!SmokerPlugin.DebugLog.Value || _w < 0.6f || _forearmBone == null || _palm == null || _digits[2, 0] == null || _head == null)
             {
                 return;
             }
 
             var bend = Vector3.Angle(UMath.Sub(_palm.position, _forearmBone.position), UMath.Sub(_digits[2, 0].position, _palm.position));
-            _wristWorst = UMath.Max(_wristWorst, bend);
+            if (bend > _wristWorst)
+            {
+                _wristWorst = bend;
+                _wristWhere = _phase.ToString();
+            }
+
+            var elbow = Quaternion.Inverse(_head.rotation) * UMath.Sub(_forearmBone.position, _head.position);
+            _elbowHighest = UMath.Max(_elbowHighest, elbow.y);
         }
 
         private void ReportWrist()
         {
-            if (SmokerPlugin.DebugLog.Value && _gesture == ArmedGesture.Inspect && !_isDiscard && _wristWorst > 0f)
+            if (SmokerPlugin.DebugLog.Value && _wristWorst > 0f)
             {
-                Note($"inspection wrist: worst {_wristWorst:0} deg off the forearm as drawn (the look's pose asked for up to {_wristAsked:0} deg; " +
-                     $"limit {WristLimit:0}, the hand swung toward the forearm past it); grip {_fit}, {StanceMod.Describe()}");
+                Note($"arm in the {_gesture}: the hand at most {_wristWorst:0} deg off the forearm as drawn ({_wristWhere}), the elbow at most {_elbowHighest * 100f:0} cm " +
+                     $"from the eye's height; hold {_fit}, {StanceMod.Describe()}");
             }
 
-            _wristWorst = _wristAsked = 0f;
+            _wristWorst = 0f;
+            _elbowHighest = -9f;
         }
 
         private void FindDigits()

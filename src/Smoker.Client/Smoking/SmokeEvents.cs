@@ -193,6 +193,7 @@ namespace Smoker.Client
             var lid = Box.State.Lid;
             var shown = BoxShown;
             var moved = false;
+            _whole = 1f;
             if (lighting && tl != null && tl.HasPackGrip && _packAway < 0f)
             {
                 _cigOut = tl.At("Cig.out", t) > 0.5f;
@@ -205,6 +206,7 @@ namespace Smoker.Client
                 shown = tl.At("Pack.vis", t) > 0.5f;
                 lid = tl.At("PackLid.rx", t);
                 _sincePull = t - tl.When("Cig.out");
+                _whole = TrueLength.Whole(_sincePull);
                 moved = Box.Since(_sincePull);          // (its neighbours give as it is taken: CigarGive)
             }
             else if (shown)
@@ -234,6 +236,7 @@ namespace Smoker.Client
         private bool _packBack;             // cancelled before the cigarette left the pack: it went back in, nothing is thrown
         private bool _cigOut;               // the cigarette has left the pack (the timeline's Cig.out)
         private float _sincePull;           // a cigar: since it was pulled from its box (s; negative before)
+        private float _whole = 1f;          // a cigar's share of its true length: in its box it is drawn as the others there (TrueLength.InBox)
         private float _packAway = -1f;      // since when the pack is being put away outside the light-up's own timeline
         private bool _packTossed;           // the last cigarette's empty pack has left the hand (thrown or dropped): once per smoke
         private float _settle;              // the one to be taken: 1 resting as it lies in the pack (PackFill.Taken), 0 the clip's (Cig.settle)
@@ -1940,7 +1943,7 @@ namespace Smoker.Client
             // game's FOV squash of the hands is undone on the cigarette (TrueLength), from the template's scale every
             // frame, so nothing builds up from drag to drag.
             _lips = UMath.MoveTowards(_lips, _lipsTarget, Time.deltaTime / TrueLength.Blend);
-            TrueLength.Apply(Cigarette, _squashed != null ? _squashed : transform, _cigaretteScale, _lips, Kind.GripZ, Kind.Length);
+            TrueLength.Apply(Cigarette, _squashed != null ? _squashed : transform, _cigaretteScale, _lips, Kind.GripZ, Kind.Length, _whole);
             if (SmokerPlugin.DebugLog.Value)
             {
                 var cm = TrueLength.DrawnCm(Cigarette, Kind.Length);

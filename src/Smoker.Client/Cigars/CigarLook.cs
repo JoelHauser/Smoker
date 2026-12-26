@@ -113,6 +113,13 @@ namespace Smoker.Client
 
         private static Texture2D Normal(string sheet) => Cached(Normals, sheet, () => Baked(sheet + "_n", true));
 
+        /// <summary>The disposable lighter's sheet, packed and read as the cigars' are (tools/art/lighter_art.py paints it).</summary>
+        public static (Texture2D Colour, Texture2D Normal) LighterMaps() => (Colour(LighterSheet), Normal(LighterSheet));
+
+        private const string LighterSheet = "lighter";
+
+        public static void UnpackLighterAhead() => Ahead(LighterSheet);
+
         /// <summary>The sheets a smoke from this box needs, unpacked on another thread (Prepared).</summary>
         public static void UnpackAhead(CigarBoxDesign box, bool gold)
         {

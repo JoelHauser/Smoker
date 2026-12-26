@@ -111,5 +111,32 @@ namespace Smoker.Tests
             Assert.InRange(across - lips, 0.18f, 0.22f);
             Assert.Equal(1f, Math.Round(lips * TrueLength.Factors(Euler(-14f, 10f, 0f), 0.79f).z, 4));
         }
+
+        [Fact]
+        public void ACigarInItsBoxIsAsLongAsTheOnesBesideItAndGetsItsLengthAsItIsLifted()
+        {
+            // lying in the box, along the view: its true length is a sixth more than its neighbours are drawn
+            var q = Euler(-14f, 4f, 0f);
+            var k = TrueLength.Factors(q, 0.79f);
+            Assert.True(k.z > 1.1f);
+            var at = TrueLength.Offset(k.z, k.z, 0f);
+            var (lying, mouth) = TrueLength.InBox(k, at, at, TrueLength.Whole(-1f));
+            Assert.Equal(1f, lying.x, 5);
+            Assert.Equal(1f, lying.y, 5);
+            Assert.Equal(1f, lying.z, 5);
+            Assert.Equal(at, mouth, 5);                 // its mouth end where the clip has it, all the way
+            var last = 1f;
+            for (var t = 0f; t <= 0.8f; t += 1f / 60f)
+            {
+                var (now, end) = TrueLength.InBox(k, at, at, TrueLength.Whole(t));
+                Assert.InRange(now.z - last, -1e-5f, 0.015f);       // (under 2 mm of its foot a frame, less than it is moving by then)
+                Assert.Equal(at, end, 5);
+                last = now.z;
+            }
+
+            var (held, offset) = TrueLength.InBox(k, at, at, TrueLength.Whole(0.8f));       // held up (T_OUT): whole
+            Assert.Equal(k.z, held.z, 5);
+            Assert.Equal(at, offset, 5);
+        }
     }
 }

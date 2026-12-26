@@ -26,20 +26,6 @@ namespace Smoker.Client
         /// own grips (.work/pass12/via2.py).</summary>
         private static readonly Quaternion[] Via = { new Quaternion(0f, 0f, 0f, 0f), new Quaternion(0f, 0f, 0f, 0f), new Quaternion(0.44775f, -0.67445f, -0.08667f, -0.58063f), new Quaternion(0f, 0f, 0f, 0f), new Quaternion(0f, 0f, 0f, 0f) };
 
-        /// <summary>Where the elbow goes while the hand is at the cigarette, from the shoulder (head frame); zero: the weapon's own place.
-        /// The V lies on its side since 2026-12-03 (Joel: its two fingers stood up in the view): the palm turned 32 deg about the
-        /// cigarette, the way there with it; with this elbow the wrist stays under 60 deg all the way. Past 35 deg the elbow flips over
-        /// on the way and the sleeve swings across the view.</summary>
-        public static readonly Vector3[] Elbow = { new Vector3 { x = -0.20f, y = -0.50f, z = -0.40f }, UMath.Vector3Zero, UMath.Vector3Zero, UMath.Vector3Zero, UMath.Vector3Zero };
-
-        /// <summary>The pinch's and the cupped grip's elbow while the hand is out for a look (Elbow is zero for them: the weapon's own goal,
-        /// at the handguard). With that goal the arm lifts the hand to the face with the elbow forward, and the wrist folds to present the
-        /// cigarette (Joel 2026-12-04: "bent almost 90 degrees"; cupped: flex 42 / deviation 36 toward the handguard, 66 out to the side).
-        /// This is the bend direction the look poses were fitted with (.work/pass10/inspect_fit3.py, hint (-0.4, -0.9, 0.2)): down and a
-        /// little out, the forearm doing the turning; the wrist at the fitted look is pinch 6 / 13 / 46 (twist), cupped -2 / 18 / 9
-        /// (.work/pass15/elbow15_1.log, _2.log). Blended in on the way out and back (ArmedSmoke.SteerElbow).</summary>
-        public static readonly Vector3[] LookElbow = { UMath.Vector3Zero, new Vector3 { x = -0.20f, y = -0.45f, z = 0.10f }, new Vector3 { x = -0.20f, y = -0.45f, z = 0.10f }, new Vector3 { x = -0.20000f, y = -0.45000f, z = 0.10000f }, new Vector3 { x = -0.20000f, y = -0.45000f, z = 0.10000f } };
-
         /// <summary>How far toward Open the fingers are by the time the hand stands off (0: they stay just off the cigarette).</summary>
         public static readonly float[] Relaxed = { 0f, 0.5f, 0.5f, 0.5f, 0.5f };
 

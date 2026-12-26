@@ -207,7 +207,11 @@ namespace Smoker.Client
         internal static Material GoldDonor =>
             GameMaterials.TryGetValue(Tool.GoldZibbo, out var m) && m != null && m.Length > 0 && m[0] != null && m[0].HasProperty("_BumpMap") ? m[0] : null;
 
-        /// <summary>The Zibbo's gold on Smoker's own maps (the colour's alpha is its gloss).</summary>
+        /// <summary>The ordinary Zibbo's material while this raid has it loaded, or null: steel, neutral in colour.</summary>
+        internal static Material SteelDonor =>
+            GameMaterials.TryGetValue(Tool.Zibbo, out var m) && m != null && m.Length > 0 && m[0] != null && m[0].HasProperty("_BumpMap") ? m[0] : null;
+
+        /// <summary>A Zibbo's metal on Smoker's own maps (the colour's alpha is its gloss).</summary>
         internal static Material GoldOf(Material zibbo, string name, Texture2D main, Texture2D bump)
         {
             // the Zibbo's shader and every setting (_SpecColor, _ReflectColor, _Cube, _SpecVals...), Smoker's maps

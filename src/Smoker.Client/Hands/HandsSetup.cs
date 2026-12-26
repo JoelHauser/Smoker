@@ -315,12 +315,15 @@ namespace Smoker.Client
             }
 
             var (tool, why) = Ignition.Choose(player, true);
-            if (cigarBox != null)
+            var cigarsLeft = cigarBox != null ? cigarBox.Shown(ClipLibrary.LeftOf(controller.Item)) : 0;
+            if (cigarBox != null && !CigarSmoke.LightsWith(cigarBox, cigarsLeft, tool))
             {
-                (tool, why) = (Tool.Disposable, "cigars: the disposable only, so far");
+                SmokerPlugin.Logger.LogWarning($"Smoker: the bundle can't light a {cigarBox.Id} cigar with the {tool}, lighting with the disposable lighter");
+                (tool, why) = (Tool.Disposable, $"no cigar light-up with the {tool}");
             }
 
-            var toolClip = Ignition.LightClip(tool);
+            // (a cigar's own light-ups are picked further down, by this tool)
+            var toolClip = cigarBox != null ? null : Ignition.LightClip(tool);
             if (toolClip != null && !ClipLibrary.Has(toolClip))
             {
                 SmokerPlugin.Logger.LogWarning($"Smoker: {toolClip} isn't in the bundle, lighting with the disposable lighter");
@@ -414,7 +417,7 @@ namespace Smoker.Client
             var lower = SessionGrip.Clip(ClipLibrary.Lower, grip);
             if (cigarBox != null)
             {
-                (light, _, discard, lower) = CigarSmoke.Clips(cigarBox, cigarBox.Shown(ClipLibrary.LeftOf(controller.Item)), golden);
+                (light, _, discard, lower) = CigarSmoke.Clips(cigarBox, cigarsLeft, golden, tool);
             }
 
             // (weapon up, the hand leaves the cigar in the lips: its own way out, SmokeEvents.TakeOverArmed)
@@ -470,8 +473,8 @@ namespace Smoker.Client
             cigarette.localPosition = hold;
             cigarette.localRotation = HoldRotation;
 
-            // the tool they carry (the same derivation as their own client's) in the left hand for the light-up (cigars: the disposable, as theirs)
-            var tool = kind.IsCigar ? Tool.Disposable : Ignition.Choose(player, false).Item1;
+            // the tool they carry (the same derivation as their own client's) in the left hand for the light-up
+            var tool = Ignition.Choose(player, false).Item1;
             Transform toolProp = null;
             ToolLook.Rig rig = null;
             var left = Hierarchy.Find(root, LeftMarker);

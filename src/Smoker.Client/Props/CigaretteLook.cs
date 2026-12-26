@@ -18,7 +18,7 @@ namespace Smoker.Client
         /// <summary>The ash's and the coal's own Standard materials (emission maps), for GameFinish and TipGlow.</summary>
         public static Material AshMaterial { get; private set; }
         public static Material EmberMaterial { get; private set; }
-        private static Material _smoke, _flame, _spark;
+        private static Material _smoke, _flame, _flameRoot, _spark;
         private static readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>();
 
         internal static Texture2D Tex(string name, Func<CigaretteArt.Image> make, bool wrapV = false, bool linear = false)
@@ -79,8 +79,15 @@ namespace Smoker.Client
             Ahead("flame", CigaretteArt.Flame);
             Ahead("spark", CigaretteArt.Spark);
             Ahead("plastic", CigaretteArt.Plastic);
-            Ahead("hood", CigaretteArt.Hood);
-            Ahead("wheel", CigaretteArt.Wheel);
+            if (!_gasFailed)
+            {
+                CigarLook.UnpackLighterAhead();
+                if (_gasCase == null || _gasWheel == null)
+                {
+                    Prepared.Add("mesh_lighter", LighterArt.Case);
+                    Prepared.Add("mesh_lighter_wheel", LighterArt.Wheel);
+                }
+            }
         }
 
         /// <summary>The same for one brand's cigarettes and every wear of them (ToolLook.ApplyBrand, GameFinish).</summary>
@@ -261,11 +268,88 @@ namespace Smoker.Client
         private static Material[] _lighterMaterials;
         private static Material _wheelMaterial;
 
-        /// <summary>The held lighter's model: plastic body, chrome hood with vents and nozzle, the wheel fork, the gas
+        private static Mesh _gasCase, _gasWheel;
+        private static Material _gas, _gasFrom;
+        private static bool _gasFailed, _gasGame;
+
+        /// <summary>The disposable lighter (LighterArt on its painted sheet). False if it can't be built: the plain one then.</summary>
+        private static bool DressGasLighter(Transform model, Material opaque)
+        {
+            if (_gasFailed)
+            {
+                return false;
+            }
+
+            try
+            {
+                if (_gasCase == null || _gasWheel == null)
+                {
+                    var body = ToMesh(Prepared.Take("mesh_lighter", LighterArt.Case), "gas_lighter");
+                    _gasWheel = ToMesh(Prepared.Take("mesh_lighter_wheel", LighterArt.Wheel), "gas_lighter_wheel");
+                    _gasCase = body;
+                }
+
+                var material = GasMaterial(opaque);
+                Fit(model, _gasCase, material);
+                var wheel = Hierarchy.MeshChild(model, "Wheel");
+                wheel.localPosition = new Vector3 { x = CigaretteArt.WheelCentre[0], y = CigaretteArt.WheelCentre[1], z = CigaretteArt.WheelCentre[2] };
+                Fit(wheel, _gasWheel, material);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _gasFailed = true;
+                SmokerPlugin.Logger.LogWarning($"Smoker: could not build the disposable lighter, using the plain one: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void Fit(Transform part, Mesh mesh, Material material)
+        {
+            part.GetComponent<MeshFilter>().sharedMesh = mesh;
+            part.GetComponent<MeshRenderer>().sharedMaterials = new[] { material };
+        }
+
+        /// <summary>The lighter's sheet in the Zibbo's material (the game's shader, its steel and its reflections; the plastic has little gloss in the
+        /// sheet's alpha), in the matchbox's until that is loaded, or in Standard with neither.</summary>
+        private static Material GasMaterial(Material opaque)
+        {
+            var (colour, normal) = CigarLook.LighterMaps();
+            var steel = ToolLook.SteelDonor;
+            if (steel == null)
+            {
+                var game = GameFinish.Sheet("gas_lighter", () => colour, () => normal, UMath.ColorWhite);
+                if (game != null)
+                {
+                    return game;
+                }
+            }
+
+            // (a new raid's Zibbo: the last one's shader went with its bundles)
+            if (_gas == null || steel != _gasFrom || steel == null && _gasGame)
+            {
+                if (_gas != null)
+                {
+                    UnityEngine.Object.Destroy(_gas);
+                }
+
+                _gas = steel != null ? ToolLook.GoldOf(steel, "gas_lighter", colour, normal) : Clone(opaque, "gas_lighter", colour, UMath.ColorWhite, 0.45f, 0.1f);
+                (_gasFrom, _gasGame) = (steel, steel != null);
+            }
+
+            return _gas;
+        }
+
+        /// <summary>The held lighter's model. The plain one, when the detailed one can't be built: plastic body, chrome hood with vents and nozzle, the wheel fork, the gas
         /// lever, and a knurled wheel ("Wheel", turned by FlameFx on each strike). In the Crickent model's frame and
         /// scale (the caller scales "Model" by the hand scale). False if it couldn't be built.</summary>
         public static bool DressLighter(Transform model, Material opaque)
         {
+            if (DressGasLighter(model, opaque))
+            {
+                return true;
+            }
+
             try
             {
                 if (_lighterBody == null || _lighterWheel == null || _lighterMaterials == null || _wheelMaterial == null)
@@ -360,12 +444,47 @@ namespace Smoker.Client
                     _flame.SetColor("_TintColor", new Color { r = 0.5f, g = 0.5f, b = 0.5f, a = 0.5f });
                 }
 
+                Whole(_flame);
                 _flame.renderQueue = 3100;
                 UnityEngine.Object.DontDestroyOnLoad(_flame);
                 SmokerPlugin.Logger.LogInfo($"Smoker: flame drawn with {_flame.shader.name}");
             }
 
             return _flame;
+        }
+
+        /// <summary>A torch flame's root cone (FlameFx, FlameStyle.Rooted): the particles' own alpha blending, just under the rest of the flame.</summary>
+        public static Material FlameRootMaterial(Material template)
+        {
+            if (_flameRoot == null && template != null)
+            {
+                _flameRoot = (new Material(template) { name = "smoker_flame_root", mainTexture = Tex("flame_root", CigaretteArt.FlameRoot) }).KeepLoaded();
+                if (_flameRoot.HasProperty("_TintColor"))
+                {
+                    _flameRoot.SetColor("_TintColor", new Color { r = 0.5f, g = 0.5f, b = 0.5f, a = 0.5f });
+                }
+
+                Whole(_flameRoot);
+                _flameRoot.renderQueue = 3099;
+                UnityEngine.Object.DontDestroyOnLoad(_flameRoot);
+            }
+
+            return _flameRoot;
+        }
+
+        /// <summary>Soft particles fade whatever is drawn within a metre in front of something solid: a flame a centimetre off its lighter, a hand
+        /// or the cigarette all but went out there, and showed whole only against a far wall (2026-12-26: the SurvL's seemed to burn at the far
+        /// edge of its head, the part over the head gone). With the fade this short it is whole everywhere, as TipGlow's.</summary>
+        private static void Whole(Material m)
+        {
+            if (m.HasProperty("_InvFade"))
+            {
+                m.SetFloat("_InvFade", 1e6f);
+            }
+            else
+            {
+                SmokerPlugin.Logger.LogInfo($"Smoker: {m.shader.name} has no _InvFade: soft particles can still fade {m.name}");
+            }
         }
 
         public static Material SparkMaterial(Material template)
