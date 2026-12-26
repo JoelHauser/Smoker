@@ -34,9 +34,9 @@ namespace Smoker.Client
             }
 
             new CreatePatch(create).TryEnable();
-            // SPT 5: HashForItem is inlined into IconsHash.GetAllItemHashes on 1.3.5, so this postfix never runs there: a changed
-            // art file keeps its cached icon until the game's icon cache is cleared (open question)
-            var hash = AccessTools.Method(typeof(IconsHash), nameof(IconsHash.HashForItem));
+            // SPT 5: HashForItem (4.1's target) is inlined into IconsHash.GetAllItemHashes, so a patch on it never runs and a changed
+            // pack kept its old icon. GetItemHash, what the icons are filed under, has callers of its own: patched there instead.
+            var hash = AccessTools.Method(typeof(IconsHash), nameof(IconsHash.GetItemHash));
             if (hash != null)
             {
                 new HashPatch(hash).TryEnable();
@@ -54,7 +54,7 @@ namespace Smoker.Client
             private static void Postfix(Item item, Il2CppSystem.Threading.Tasks.Task<GameObject> __result) => CreatePostfix(item, __result);
         }
 
-        /// <summary>IconsHash.HashForItem.</summary>
+        /// <summary>IconsHash.GetItemHash.</summary>
         private sealed class HashPatch : SmokerTargetPatch
         {
             internal HashPatch(System.Reflection.MethodBase target) : base(target)
@@ -131,11 +131,12 @@ namespace Smoker.Client
         }
 
         /// <summary>Bumped when Smoker draws the same art files differently (2: the faces layout's front moved to the icon's
-        /// side), so the game's icon cache makes new icons.</summary>
-        private const int ArtRevision = 2;
+        /// side; 3: the item's size is in the key), so the game's icon cache makes new icons.</summary>
+        private const int ArtRevision = 3;
 
-        /// <summary>The icon cache is keyed by the item's template, and saved to disk: the art file's size and date go into the
-        /// key, so a changed PNG draws a new icon instead of the cached one.</summary>
+        /// <summary>The icon cache is keyed by the item's template, and saved to disk: the art file's size and date and the item's
+        /// width and height go into the key, so a changed PNG or a resized box draws a new icon instead of the cached one (a box
+        /// made smaller kept its old, bigger icon over its cells, 2026-12-26).</summary>
         private static void HashPostfix(Item item, ref int __result)
         {
             var v = item != null ? Backend.VariantOf(item.TemplateId.ToString()) : null;
@@ -144,13 +145,13 @@ namespace Smoker.Client
                 return;
             }
 
-            __result ^= Stamp(v);
+            __result ^= Stamp(v, item.Width, item.Height);
         }
 
         private static readonly Dictionary<string, (int At, int Stamp)> Stamps = new Dictionary<string, (int, int)>();
 
         /// <summary>The art's part of the icon key. The files are looked at on disk at most every 5 s per variant.</summary>
-        private static int Stamp(VariantInfo v)
+        private static int Stamp(VariantInfo v, int width, int height)
         {
             var now = Environment.TickCount;
             lock (Stamps)
@@ -161,7 +162,7 @@ namespace Smoker.Client
                 }
             }
 
-            var stamp = ((v.PackTint ?? "") + "|" + (v.PackLayout ?? "") + "|" + (v.PackGloss?.ToString("0.###") ?? "") + (string.IsNullOrEmpty(v.Cigar) ? "" : "|" + v.Cigar)).GetHashCode();
+            var stamp = StableHash.Of((v.PackTint ?? "") + "|" + (v.PackLayout ?? "") + "|" + (v.PackGloss?.ToString("0.###") ?? "") + (string.IsNullOrEmpty(v.Cigar) ? "" : "|" + v.Cigar) + "|" + width + "x" + height);
             var files = new[] { v.PackTexture, v.PackNormal, v.CigarBoxTexture, v.CigarBoxNormal };
             foreach (var file in files)
             {

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Comfort.Common;
 using EFT.Animations;
+using EFT.Settings;
 using UnityEngine;
 
 namespace Smoker.Client
@@ -14,7 +16,49 @@ namespace Smoker.Client
         private static bool _logged;
         private Quaternion _written;
 
+        // the game's Head Bobbing setting, read again every second. SPT 5: ProceduralWeaponAnimation.FarAimPlane (4.1's way to it, called by
+        // nothing in this game build) throws, and it took the rest of the frame's work with it: no burning, char, coal, ash or smoke, only the
+        // cigar's bare template (Joel's picture, 2026-12-26). The setting itself is read instead.
+        private static float _share;
+        private static float _readAgain;
+        private static bool _known, _failed;
+
+        private static bool Share(out float share)
+        {
+            if (Time.unscaledTime >= _readAgain)
+            {
+                _readAgain = Time.unscaledTime + 1f;
+                var game = Singleton<SettingsManager>.Instance?.Game?.Settings;
+                if (game != null)
+                {
+                    (_share, _known) = (UMath.Clamp01(game.HeadBobbing.Value), true);
+                }
+            }
+
+            share = _share;
+            return _known;
+        }
+
+        /// <summary>A failure here costs the look down only, never what the caller does after it.</summary>
         public void Apply(Transform head, ProceduralWeaponAnimation view)
+        {
+            if (_failed)
+            {
+                return;
+            }
+
+            try
+            {
+                Follow(head, view);
+            }
+            catch (System.Exception ex)
+            {
+                _failed = true;
+                SmokerPlugin.Logger.LogWarning($"Smoker: the view doesn't follow the smoking animations: {ex.Message}");
+            }
+        }
+
+        private void Follow(Transform head, ProceduralWeaponAnimation view)
         {
             var container = view != null ? view.HandsContainer : null;
             if (!SmokerPlugin.LookDown.Value || head == null || container == null || container.CameraAnimatedFP == null ||
@@ -30,7 +74,11 @@ namespace Smoker.Client
                 return;
             }
 
-            var share = UMath.Clamp01(view.FarAimPlane);
+            if (!Share(out var share))
+            {
+                return;
+            }
+
             var authored = container.CameraAnimatedFP.localRotation * container.CameraAnimatedTP.localRotation;
             var shown = Quaternion.Lerp(Rest, authored, share);
             _written = authored * Quaternion.Inverse(shown) * current;

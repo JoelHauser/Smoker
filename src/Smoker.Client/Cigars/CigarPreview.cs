@@ -44,11 +44,9 @@ namespace Smoker.Client
 
         public static void Bind(ConfigFile config)
         {
-            // Listed while the models are being judged, in this order. BEFORE A RELEASE: SmokerPlugin.Hidden(text, range) again.
-            // (hidden entries lose their section's heading in BetterBepInEx: Joel couldn't find them, 2026-12-25)
-            var order = 100;
+            // Hidden for players since 2.1.0 (Joel, 2026-12-26). To list them while judging a new model: an Order instead of Browsable = false.
             ConfigEntry<T> B<T>(string name, T value, string text, AcceptableValueBase range = null) =>
-                config.Bind(Section, name, value, new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = order-- }));
+                config.Bind(Section, name, value, SmokerPlugin.Hidden(text, range));
             AcceptableValueRange<float> R(float a, float b) => new AcceptableValueRange<float>(a, b);
 
             _smoke = B("Smoke a cigar", CigarSmoked.Off, "Testing: the next cigarette you smoke is a cigar instead, taken from this box and lit, smoked and dropped as one. " +

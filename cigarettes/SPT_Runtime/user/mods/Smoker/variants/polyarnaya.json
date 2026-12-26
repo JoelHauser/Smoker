@@ -1,0 +1,114 @@
+{
+  "id": "polyarnaya",
+  "itemId": "6b2f37e673e85c03eff7d94d",
+  "cloneFrom": "573476f124597737e04bf328",
+  "name": "Polyarnaya cigars",
+  "shortName": "Polyarnaya",
+  "description": "Twenty robustos in a wide box of midnight-blue lacquer and silver, packed for the crews of the Northern Sea Route. Under the lid an icebreaker works its way through the pack ice beneath the northern lights. Smooth and even, with cocoa, pepper and a little sea salt.",
+  "look": {
+    "cigarette": "Wilston",
+    "cigar": "robusto_wide",
+    "cigarLeafTexture": "polyarnaya.cigar_leaf.png",
+    "cigarTrimTexture": "polyarnaya.cigar_band.png",
+    "cigarTrimNormal": "polyarnaya.cigar_band_n.png",
+    "cigarBoxTexture": "polyarnaya.cigar_box.png",
+    "cigarBoxNormal": "polyarnaya.cigar_box_n.png"
+  },
+  "gameplay": {
+    "cigarettes": 20,
+    "energyPerCigarette": 9,
+    "painReliefSeconds": 540,
+    "effects": [
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Attention"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Charisma"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Endurance"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Intellect"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Metabolism"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "StressResistance"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Memory"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Strength"
+      },
+      {
+        "type": "skill",
+        "value": 6,
+        "delay": 1,
+        "duration": 600,
+        "skill": "Perception"
+      }
+    ]
+  },
+  "loot": {
+    "rarity": 0.05,
+    "containers": true,
+    "looseLoot": true
+  },
+  "item": {
+    "width": 2,
+    "handbookPrice": 63872,
+    "fleaPrice": 98216,
+    "backgroundColor": "yellow"
+  },
+  "creator": {
+    "schema": 1,
+    "projectId": "32a3aa4cb9084e95b628184de07d26e5",
+    "creatorVersion": "1.0.0",
+    "build": 2,
+    "builtUtc": "2026-12-26T22:04:22Z",
+    "mode": "release",
+    "rarity": "Very rare",
+    "files": [
+      "polyarnaya.cigar_band.png",
+      "polyarnaya.cigar_band_n.png",
+      "polyarnaya.cigar_box.png",
+      "polyarnaya.cigar_box_n.png",
+      "polyarnaya.cigar_leaf.png"
+    ]
+  }
+}

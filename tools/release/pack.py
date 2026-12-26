@@ -5,7 +5,7 @@
 Build first: dotnet build Smoker.sln -c Release -p:SptRoot=<SPT> -p:DeployToSpt=false
 
 Only runtime files go in, and the zip is checked before it is written:
-  BepInEx/plugins/Smoker/Smoker.Client.dll, smoker.bundle, art/<variant>.*.png
+  BepInEx/plugins/Smoker/Smoker.Client.dll, smoker.bundle, smoker_cigars.bundle, art/<variant>.*.png
   SPT_Runtime/user/mods/Smoker/Smoker.Server.dll, variants/<variant>.json
 An export folder may hold only those two kinds of variant files; anything else in it (project files, tools, tests,
 sources) stops the pack. A variant built for testing (its test offer on, or not exported 'for release') stops it
@@ -26,10 +26,12 @@ ART = CLIENT + "/art"
 BUILT = {
     CLIENT + "/Smoker.Client.dll": REPO / "src/Smoker.Client/bin/Release/Smoker.Client.dll",
     CLIENT + "/smoker.bundle": REPO / "unity/Build/smoker.bundle",
+    CLIENT + "/smoker_cigars.bundle": REPO / "unity/Build/smoker_cigars.bundle",
     SERVER + "/Smoker.Server.dll": REPO / "src/Smoker.Server/bin/Release/net10.0/Smoker.Server.dll",
 }
 TOOLPARTS = b"Smoker.toolparts.bin"
-ART_FIELDS = ("packTexture", "packNormal", "paperTexture", "filterTexture", "filterEndTexture", "tobaccoTexture")
+ART_FIELDS = ("packTexture", "packNormal", "paperTexture", "filterTexture", "filterEndTexture", "tobaccoTexture",
+              "cigarLeafTexture", "cigarTrimTexture", "cigarTrimNormal", "cigarBoxTexture", "cigarBoxNormal")
 
 
 def fail(msg):
