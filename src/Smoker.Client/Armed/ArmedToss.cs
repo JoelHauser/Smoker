@@ -81,6 +81,9 @@ namespace Smoker.Client
         /// out there, and the fingers' push.</summary>
         public Vector3 LaunchVelocity(Vector3 arm, int grip) => PalmVelocity + Vector3.Cross(TurnRate * Mathf.Deg2Rad, arm) + _push[grip];
 
+        /// <summary>The same with the hand turned by `eased` from the pose the push was fitted in (ArmedGrip.Straighten): the fingers push their own way.</summary>
+        public Vector3 LaunchVelocity(Vector3 arm, int grip, Quaternion eased) => LaunchVelocity(arm, grip) + (eased * _push[grip] - _push[grip]);
+
         public Vector3 LaunchSpin => TurnRate + _spin;
 
         /// <summary>After the release the hand runs on from its speed and stops within `through` metres.</summary>

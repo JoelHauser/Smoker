@@ -56,8 +56,9 @@ namespace Smoker.Client
         }
 
         /// <summary>Puts the cigarette at its carrier with its true length (every frame, after the animation). `root`:
-        /// the squashed hands prefab (the animator's object); `baseScale`: the template's local scale.</summary>
-        public static void Apply(Transform cigarette, Transform root, Vector3 baseScale, float lips, float gripZ = GripZ, float tipZ = TipZ)
+        /// the squashed hands prefab (the animator's object); `baseScale`: the template's local scale. `whole`: 1 its true length; 0 squashed
+        /// as the box and the cigars beside it are, its mouth end where the clip has it (InBox).</summary>
+        public static void Apply(Transform cigarette, Transform root, Vector3 baseScale, float lips, float gripZ = GripZ, float tipZ = TipZ, float whole = 1f)
         {
             var parent = cigarette.parent;
             var lossy = root != null ? root.lossyScale : Vector3.one;
@@ -74,9 +75,21 @@ namespace Smoker.Client
             var k = Factors(inRoot, squash);
             var authoredKz = Factor(inRoot * Vector3.forward, AuthoredSquash);
             cigarette.localRotation = Quaternion.identity;
-            cigarette.localScale = Vector3.Scale(baseScale, k);
-            cigarette.localPosition = new Vector3(0f, 0f, baseScale.z * Offset(k.z, authoredKz, lips, gripZ, tipZ));
+            var (scale, offset) = InBox(k, Offset(k.z, authoredKz, lips, gripZ, tipZ), Offset(authoredKz, authoredKz, 0f, gripZ, tipZ), whole);
+            cigarette.localScale = Vector3.Scale(baseScale, scale);
+            cigarette.localPosition = new Vector3(0f, 0f, baseScale.z * offset);
         }
+
+        /// <summary>A cigar on its way out of its box: at its true length it was a sixth longer than the ones beside it and stuck out through the back
+        /// wall. So it lies as long as they are drawn, its mouth end where the clip put it, and gets its length as it is lifted. Pure, for tests.</summary>
+        public static (Vector3 Scale, float Offset) InBox(Vector3 k, float offset, float authoredOffset, float whole)
+        {
+            whole = Mathf.Clamp01(whole);
+            return (new Vector3(Mathf.Lerp(1f, k.x, whole), Mathf.Lerp(1f, k.y, whole), Mathf.Lerp(1f, k.z, whole)), Mathf.Lerp(authoredOffset, offset, whole));
+        }
+
+        /// <summary>How much of its true length a cigar has this long after it was pulled from its box (s; negative before): none until its foot is over the rim.</summary>
+        public static float Whole(float sincePull) => Mathf.SmoothStep(0f, 1f, (sincePull - 0.32f) / 0.44f);
 
         /// <summary>The held cigarette's own size: its template's scale (CigaretteBurn.Reset). Copies that leave the hands are
         /// made this size. Measuring it doesn't work where they are made: the game squashes the hands only between the arm IK

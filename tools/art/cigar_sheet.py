@@ -20,7 +20,12 @@ import raster  # noqa: E402
 W = {}
 
 
-def load(spt, cigars, work, box, clip, size, fov, view):
+def tool_of(name):
+    """The lighter a light-up is played with, None: the disposable (cigar_tools.py)."""
+    return next((t for t in ("zibbo", "surv") if f"_{t}" in name), None)
+
+
+def load(spt, cigars, work, box, clip, size, fov, view, tools=None):
     import author_cigar
     rest, parent, chans, _, rig = author_cigar.rig_of(spt)
     with open(os.path.join(work, box + ".pkl"), "rb") as fh:
@@ -30,6 +35,17 @@ def load(spt, cigars, work, box, clip, size, fov, view):
     W.update(D, slot=D["slots"].get(name), lid=D["lids"].get(name), rig=rig, rest=rest, parent=parent, chans=chans[base], values=values, events=events, name=name, set=ch.Set(cigars),
              hands=pv.load_hands(spt, "hands_bear_tactical_long"), parts=[p for p in pv.load_props(spt) if p[0] != "cigarette"],
              idx={(p, a): ix for p, a, ix in chans[base]}, size=size, fov=fov, view=view)
+    W["tool"] = tool_of(name)
+    if W["tool"]:
+        import json
+        import gameview
+        import timeline
+        if not tools:
+            sys.exit(f"{name}: --tools FOLDER (tools/art/gameart.py's) draws its lighter")
+        with open(os.path.join(tools, "tools.json")) as fh:
+            W["gt"] = gameview.GameTools(tools, json.load(fh))
+        W["tl"] = timeline.parse(next(e[2] for e in events if e[1] == "SmokerTimeline"))
+        W["parts"] = [p for p in W["parts"] if p[0] != "lighter"]
     pv.CIG_ANCHOR = W["set"].J["cigars"][D["cigar"]].get("grip", ch.grip(D["cigar"]))
 
 
@@ -42,6 +58,15 @@ def clip_name(clips, clip):
 def others(b, slot):
     """The slots filled round the one taken (CigarBoxDesign.KeepOrder), as full as that clip's box can be."""
     return [i for i in range(len(b["slots"])) if i != slot and i // b["columns"] <= slot // b["columns"]]
+
+
+def tool_parts(pose, f):
+    """[(vertices in the root's frame, triangles, colour)] of the Zibbo or SurvL at frame f, its lid and wheel as the clip's timeline has them."""
+    import choreo
+    T, R, _ = pose.world(f, choreo.LIGHTER_CARRIER)
+    state = {f"{p}.{c}": W["tl"].at(p, c, f / 30) for p, c in W["tl"].channels if p in ("Lid", "Wheel", "Cap", "Lever")}
+    tint = ((0.72, 0.72, 0.75), (0.45, 0.42, 0.40), (0.62, 0.64, 0.70), (0.80, 0.62, 0.30))
+    return [(it["v"] @ pv.q2m(R).T + T, it["t"], tint[i % 4]) for i, it in enumerate(W["gt"].posed(W["tool"], state))]
 
 
 def lid_at(keys, t):
@@ -80,12 +105,16 @@ def frame(t):
         for p in parts:
             p["v"] = pv.cig_local(R, p["v"])
         put(parts, pv.q2m(R), T)
+    if W["tool"] and on["lighter"]:
+        out += [dict(v=(v * pv.SQUASH - eye) @ axes, t=tri, color=np.tile(col, (len(tri), 1))) for v, tri, col in tool_parts(pose, f)]
     if on["flame"]:                         # the gas flame's size (FlameFx.cs), its foot at the nozzle
         T, R, _ = pose.world(f, choreo.LIGHTER_CARRIER)
-        root, up = T + rigfk.qrot(R, style_classic.NOZZLE), W["rig"].dir_to_root(np.array([0.0, 1.0, 0.0]))
+        tall = {"zibbo": 0.034, "surv": 0.026}.get(W["tool"], 0.024)
+        nozzle = W["gt"].G["ZibboWick" if W["tool"] == "zibbo" else "SurvJet"] if W["tool"] else style_classic.NOZZLE
+        root, up = T + rigfk.qrot(R, np.asarray(nozzle, float)), W["rig"].dir_to_root(np.array([0.0, 1.0, 0.0]))
         a = np.cross(up, W["rig"].dir_to_root(np.array([0.0, 0.0, 1.0])))
         b, n = np.cross(up, a), 10
-        rows = [(0.0, 0.0018), (0.006, 0.0042), (0.012, 0.0036), (0.024, 0.0002)]
+        rows = [(0.0, 0.0018), (0.25 * tall, 0.0042), (0.5 * tall, 0.0036), (tall, 0.0002)]
         ring = [np.cos(2 * np.pi * i / n) * a + np.sin(2 * np.pi * i / n) * b for i in range(n)]
         v = np.array([root + up * h + r * q for h, r in rows for q in ring])
         tri = np.array([t_ for j in range(len(rows) - 1) for i in range(n) for k in [(i + 1) % n]
@@ -122,12 +151,13 @@ def main():
     ap.add_argument("--fov", type=float, default=pv.FOV)
     ap.add_argument("--view", help="another eye: ex,ey,ez,tx,ty,tz in the camera's space")
     ap.add_argument("--gif")
+    ap.add_argument("--tools", help="tools/art/gameart.py's folder: the Zibbo's and the SurvL's models")
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
     ts = [float(x) for x in args.at.split(",")] if args.at else list(np.arange(args.a, args.b + 1e-6, args.step))
     size = tuple(int(x) for x in args.size.split("x"))
     view = [float(x) for x in args.view.split(",")] if args.view else None
-    with ProcessPoolExecutor(min(args.jobs, len(ts)), initializer=load, initargs=(args.spt, args.cigars, args.work, args.box, args.clip, size, args.fov, view)) as ex:
+    with ProcessPoolExecutor(min(args.jobs, len(ts)), initializer=load, initargs=(args.spt, args.cigars, args.work, args.box, args.clip, size, args.fov, view, args.tools)) as ex:
         ims = list(ex.map(frame, ts))
     raster.sheet(ims, args.cols).save(args.out)
     if args.gif:

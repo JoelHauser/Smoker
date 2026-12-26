@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Smoker.Client;
 using UnityEngine;
 using Xunit;
@@ -83,7 +85,7 @@ namespace Smoker.Tests
         {
             Assert.Equal(Holds, ArmedGrip.Fingers.GetLength(0));
             Assert.Equal(Holds, ArmedGrip.Off.GetLength(0));
-            foreach (var a in new[] { ArmedGrip.Approach, ArmedGrip.Elbow, ArmedGrip.LookElbow, ArmedGrip.LookAt, ArmedGrip.OutAt })
+            foreach (var a in new[] { ArmedGrip.Approach, ArmedGrip.LookAt, ArmedGrip.OutAt })
             {
                 Assert.Equal(Holds, a.Length);
             }
@@ -114,6 +116,43 @@ namespace Smoker.Tests
             Assert.Null(CigarSmoke.BoxOf(SmokableProfile.Cigarette));
             Assert.Same(CigarBoxDesign.Gavan, CigarSmoke.BoxOf(SmokableProfile.Robusto));
             Assert.Same(CigarBoxDesign.Dozor, CigarSmoke.BoxOf(SmokableProfile.Panetela));
+        }
+
+        private static readonly string[] CigarLights = { "", "_low", "_dozor", "_port", "_port_low" };
+
+        /// <summary>Every box and layer is lit with whichever lighter is carried, golden or not, by the clip author_cigar.py names so.</summary>
+        [Fact]
+        public void ACigarIsLitWithTheLighterCarried()
+        {
+            var bundle = new HashSet<string>(CigarLights.SelectMany(b => new[] { "", "_zibbo", "_surv" }.SelectMany(t => new[] { "", "_gold" }.Select(g => "smoker_cigar_start" + b + t + g))));
+            foreach (var (box, left, name) in new[]
+                     {
+                         (CigarBoxDesign.Gavan, 10, ""), (CigarBoxDesign.Gavan, 1, "_low"), (CigarBoxDesign.Dozor, 5, "_dozor"),
+                         (CigarBoxDesign.Dozor, 1, "_dozor"), (CigarBoxDesign.Port, 20, "_port"), (CigarBoxDesign.Port, 3, "_port_low"),
+                     })
+            {
+                foreach (var (tool, with) in new[] { (Tool.Disposable, ""), (Tool.Zibbo, "_zibbo"), (Tool.GoldZibbo, "_zibbo"), (Tool.SurvL, "_surv") })
+                {
+                    Assert.Equal("smoker_cigar_start" + name + with, CigarSmoke.LightClip(box, left, false, tool, bundle.Contains));
+                    Assert.Equal("smoker_cigar_start" + name + with + "_gold", CigarSmoke.LightClip(box, left, true, tool, bundle.Contains));
+                    Assert.True(CigarSmoke.LightsWith(box, left, tool, bundle.Contains));
+                }
+            }
+        }
+
+        /// <summary>A bundle from before these light-ups, or one missing a clip: the disposable's, which every bundle has.</summary>
+        [Fact]
+        public void ALightUpTheBundleLacksIsTheDisposables()
+        {
+            var old = new HashSet<string>(CigarLights.SelectMany(b => new[] { "smoker_cigar_start" + b, "smoker_cigar_start" + b + "_gold" }));
+            foreach (var tool in new[] { Tool.Zibbo, Tool.GoldZibbo, Tool.SurvL })
+            {
+                Assert.Equal("smoker_cigar_start_low", CigarSmoke.LightClip(CigarBoxDesign.Gavan, 1, false, tool, old.Contains));
+                Assert.Equal("smoker_cigar_start_dozor_gold", CigarSmoke.LightClip(CigarBoxDesign.Dozor, 5, true, tool, old.Contains));
+                Assert.False(CigarSmoke.LightsWith(CigarBoxDesign.Port, 20, tool, old.Contains));
+            }
+
+            Assert.True(CigarSmoke.LightsWith(CigarBoxDesign.Port, 20, Tool.Disposable, old.Contains));
         }
 
         [Fact]

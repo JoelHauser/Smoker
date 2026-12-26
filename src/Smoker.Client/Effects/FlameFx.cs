@@ -22,6 +22,7 @@ namespace Smoker.Client
         public float Light;                  // relative light strength
         public Color LightColor;
         public float LightRange;
+        public bool Rooted;                  // a torch: a solid blue cone stands on the nozzle, the bright core in it (flame.py's Rooted)
         public float Stretch;                // how much taller a draw may pull it onto a tip (flame.py's Stretch)
 
         public static FlameStyle For(FlameKind kind)
@@ -41,7 +42,7 @@ namespace Smoker.Client
                 case FlameKind.Jet:
                     return new FlameStyle
                     {
-                        Height = 0.026f, Width = 0.0048f, CoreHeight = 0.42f, CoreWidth = 0.55f, CoreLift = 0.04f,
+                        Rooted = true, Height = 0.026f, Width = 0.0048f, CoreHeight = 0.50f, CoreWidth = 0.55f, CoreLift = 0.04f,
                         Sway = 0.0004f, SwayRate = 9f, Flicker = 0.05f, FlickerRate = 24f, Jitter = 0.05f, Lick = 0.05f,
                         Root = new Color(0.35f, 0.55f, 1f, 0.70f), Body = new Color(0.30f, 0.45f, 1f, 0.42f),
                         Tip = new Color(0.95f, 0.50f, 0.25f, 0.16f), Core = new Color(0.75f, 0.88f, 1f, 0.85f), BlueTo = 0.75f,
@@ -299,6 +300,18 @@ namespace Smoker.Client
             {
                 _kind = value;
                 _style = FlameStyle.For(value);
+                DressRibbon();
+            }
+        }
+
+        /// <summary>The ribbon's two materials: the flame's, and the root cone's (RibbonTriangles' second part). A torch's cone is laid over what
+        /// is behind it, not added to it: over a lit metal head added blue is white on white, and the flame seemed to start at the head's far edge.</summary>
+        private void DressRibbon()
+        {
+            var flame = CigaretteLook.FlameMaterial(null);
+            if (_ribbon != null && flame != null)
+            {
+                _ribbon.sharedMaterials = new[] { flame, _style.Rooted ? CigaretteLook.FlameRootMaterial(null) ?? flame : flame };
             }
         }
 
@@ -355,6 +368,7 @@ namespace Smoker.Client
             }
 
             var flameMat = CigaretteLook.FlameMaterial(particleTemplate);
+            CigaretteLook.FlameRootMaterial(particleTemplate);
             Mesh mesh = null;
             Renderer ribbonRenderer = null;
             if (flameMat != null)
@@ -376,11 +390,13 @@ namespace Smoker.Client
                     m.vertices = new Vector3[Verts];
                     m.colors = new Color[Verts];
                     m.uv = RibbonUv();
-                    m.triangles = RibbonTriangles();
+                    m.subMeshCount = 2;
+                    m.SetTriangles(RibbonTriangles(0, Layers - 1), 0, false);
+                    m.SetTriangles(RibbonTriangles(Layers - 1, Layers), 1, false);
                     ribbon.gameObject.AddComponent<MeshFilter>().sharedMesh = m;
                     ribbon.gameObject.AddComponent<OwnedMeshes>().Meshes.Add(m);      // it goes with the lighter
                     var mr = ribbon.gameObject.AddComponent<MeshRenderer>();
-                    mr.sharedMaterial = flameMat;
+                    mr.sharedMaterials = new[] { flameMat, flameMat };        // (DressRibbon: by the flame's kind)
                     mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     mr.receiveShadows = false;
                     mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
@@ -461,11 +477,11 @@ namespace Smoker.Client
             return uv;
         }
 
-        private static int[] RibbonTriangles()
+        private static int[] RibbonTriangles(int from, int to)
         {
-            var t = new int[Layers * (Rows - 1) * 6];
+            var t = new int[(to - from) * (Rows - 1) * 6];
             var k = 0;
-            for (var layer = 0; layer < Layers; layer++)
+            for (var layer = from; layer < to; layer++)
             {
                 var b = layer * Rows * 2;
                 for (var i = 0; i < Rows - 1; i++)
@@ -733,22 +749,32 @@ namespace Smoker.Client
                     {
                         half = w * 0.5f * taper * lick;
                         col = s < cup ? Color.Lerp(st.Root, st.Body, Edge(0f, 1f, s / cup)) : Color.Lerp(st.Body, st.Tip, Edge(0f, 1f, (s - cup) / (1f - cup)));
-                        col.a *= (1f - Edge(0.72f, 1f, s)) * Edge(cup * 0.2f, cup * 0.9f, s) * wave;
+                        col.a *= (1f - Edge(0.72f, 1f, s)) * (st.Rooted ? Edge(0f, 0.25f, s) : Edge(cup * 0.2f, cup * 0.9f, s)) * wave;
                         c = up * (h * 0.06f + h * s * lick) + side * sway;
                     }
                     else if (layer == 2)
                     {
                         half = w * st.CoreWidth * 0.5f * taper;
                         col = Color.Lerp(st.Core, st.Body, 0.25f);
-                        col.a *= 0.7f * (1f - Edge(0.5f, 1f, s)) * Edge(0f, 0.2f, s) * wave;
-                        c = up * (h * Mathf.Max(st.CoreLift, cup * 0.55f) + h * st.CoreHeight * s) + side * sway;
+                        col.a *= 0.7f * (1f - Edge(0.5f, 1f, s)) * Edge(0f, st.Rooted ? 0.12f : 0.2f, s) * wave;
+                        c = up * (h * (st.Rooted ? st.CoreLift : Mathf.Max(st.CoreLift, cup * 0.55f)) + h * st.CoreHeight * s) + side * sway;
                     }
                     else
                     {
                         // a bowl round the body's root: narrow at the nozzle, opening up, fading into the body
                         half = w * 0.5f * (0.25f + 0.85f * Mathf.Sin(Mathf.Min(1f, s / 0.7f) * Mathf.PI * 0.5f));
                         col = st.Root;
-                        col.a *= 0.6f * Edge(0.02f, 0.12f, st.BlueTo) * (1f - Edge(0.35f, 1f, s)) * Edge(0f, 0.1f, s);
+                        if (st.Rooted)
+                        {
+                            // the torch's cone: whole from the nozzle, as wide as its port
+                            half = w * 0.5f * (0.4f + 0.6f * Mathf.Sin(Mathf.Min(1f, s / 0.25f) * Mathf.PI * 0.5f)) * (1f - 0.55f * s);
+                            col.a *= 1.25f * (1f - Edge(0.2f, 0.85f, s));
+                        }
+                        else
+                        {
+                            col.a *= 0.6f * Edge(0.02f, 0.12f, st.BlueTo) * (1f - Edge(0.35f, 1f, s)) * Edge(0f, 0.1f, s);
+                        }
+
                         c = up * (h * cup * s) + side * (sway * 0.3f);
                     }
 

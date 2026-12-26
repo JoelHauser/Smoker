@@ -111,7 +111,7 @@ namespace Smoker.Client
 
             var n = d / len;
             len = Mathf.Min(len, (upper + fore) * 0.999f);
-            var a = (upper * upper - fore * fore + len * len) / (2f * len);
+            var a = Mathf.Clamp((upper * upper - fore * fore + len * len) / (2f * len), -upper, upper);     // (nearer than the bones fold: straight past it)
             var h = Mathf.Sqrt(Mathf.Max(0f, upper * upper - a * a));
             var g = goal - shoulder;
             var side = g - n * Vector3.Dot(g, n);

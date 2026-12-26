@@ -11,6 +11,7 @@
     <Compile Include="..\..\src\Smoker.Client\Props\CigaretteArt.cs" Link="CigaretteArt.cs" />
     <Compile Include="..\..\src\Smoker.Client\Props\CigaretteArt.Gold.cs" Link="CigaretteArt.Gold.cs" />
     <Compile Include="..\..\src\Smoker.Client\Props\CigaretteArt.Wear.cs" Link="CigaretteArt.Wear.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Props\LighterArt.cs" Link="LighterArt.cs" />
     <Compile Include="..\..\src\Smoker.Client\Props\ToolArt.cs" Link="ToolArt.cs" />
     <Compile Include="..\..\src\Smoker.Client\Effects\SmokeSim.cs" Link="SmokeSim.cs" />
     <Compile Include="..\..\src\Smoker.Client\Props\PackLayout.cs" Link="PackLayout.cs" />

@@ -65,7 +65,8 @@ namespace Smoker.Client
             foreach (var (what, make) in new (string, Func<Material>)[]
                      {
                          ("smoke", () => CigaretteLook.SmokeMaterial(PropKit.Particles)), ("exhale", () => CigaretteLook.PuffMaterial(PropKit.Particles)),
-                         ("flame", () => CigaretteLook.FlameMaterial(PropKit.Particles)), ("sparks", () => CigaretteLook.SparkMaterial(PropKit.Particles)),
+                         ("flame", () => CigaretteLook.FlameMaterial(PropKit.Particles)), ("flame root", () => CigaretteLook.FlameRootMaterial(PropKit.Particles)),
+                         ("sparks", () => CigaretteLook.SparkMaterial(PropKit.Particles)),
                      })
             {
                 Step(what, () => Draw(make()));
@@ -175,7 +176,7 @@ namespace Smoker.Client
             var box = CigarSmoke.Wanted(pack);
             var golden = Ignition.IsGolden(pack, true);
             var brand = Ignition.BrandOf(pack, true);
-            var (tool, _) = box != null ? (Tool.Disposable, null) : Ignition.Choose(player, true);
+            var (tool, _) = Ignition.Choose(player, true);
             var next = HandsSetup.WearOf(HandsSetup.SeedOf(pack));
             var look = box != null ? $"{template}|{box.Id}" : $"{template}|{brand}";
             var lighter = "lighter|" + tool;
