@@ -173,6 +173,7 @@ namespace Smoker.Client
                 _taken = CigarModel.Build(_root, "Taken", _builtOf.Cigar, false, false);
                 _taken.gameObject.SetActive(false);
                 (_lid, _out, _slot, _count) = (0f, 0f, -1, _left.Value);
+                _box.Lay(_count, Lying);
             }
             else
             {
@@ -202,13 +203,15 @@ namespace Smoker.Client
             }
         }
 
+        private const int Lying = 5;            // how its cigars have come to lie (CigarRest)
+
         private void TickBox(float dt)
         {
             var state = _box.State;
             if (_count != _left.Value && _slot < 0)
             {
                 _count = _left.Value;
-                state.Fill(_count);
+                _box.Lay(_count, Lying);
             }
 
             // the lid stays up while a cigar is out
@@ -216,7 +219,7 @@ namespace Smoker.Client
             state.SetLid(Mathf.SmoothStep(0f, _slot >= 0 || _takeOut.Value ? Mathf.Max(_angle.Value, _builtOf.LidClear) : _angle.Value, _lid));
             if (_takeOut.Value && _slot < 0 && _lid >= 1f)
             {
-                var next = state.Next();
+                var next = _builtOf.TakenAt(state.Count);
                 if (state.Take(next))
                 {
                     (_slot, _out) = (next, 0f);
@@ -232,6 +235,8 @@ namespace Smoker.Client
                 }
             }
 
+            // (out as the clips draw it: 0.8 s)
+            _box.Since(_slot >= 0 ? _out * CigarGive.Still : float.MinValue);
             _box.Show(_spread.Value * 0.001f, _raise.Value * 0.001f);
             var taken = _slot >= 0;
             if (_taken.gameObject.activeSelf != taken)

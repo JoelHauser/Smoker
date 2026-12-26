@@ -1,9 +1,11 @@
 """The cigars' and boxes' painted sheets (src/Smoker.Client/Cigars/Art) as the graphics card takes them: src/Smoker.Client/Cigars/Baked,
 embedded in the DLL in their place. In the game the pictures were decoded, filled in and compressed in the frame the first cigar came out.
 
-    python tools/art/cigar_bake.py [--check]        (after cigar_art.py; --check only compares what is there)
+    python tools/art/cigar_bake.py [--check] [--only gold]        (after cigar_art.py or cigar_gold.py; --check only compares what is there)
 
 Each NAME.dxt.gz is gzip of: b"SCD1", width, height, levels (int32), then BC3 (DXT5) blocks, every level, bottom row first (Unity's order).
+A "_gold" sheet is b"SCD2": each level's blocks a column at a time. Its pattern repeats along the cigar, and only so does a repeat come round soon
+enough for gzip to find it (a fifth of the size); CigarLook.Unpack puts them back in rows.
 """
 import argparse
 import gzip
@@ -29,7 +31,7 @@ def colour(sheet):
     px, gloss = read(sheet + "_color.jpg"), read(sheet + "_gloss.png")[..., 0]
     h, w = px.shape[:2]
     gh, gw = gloss.shape
-    a = gloss[np.arange(h) * gh // h][:, np.arange(w) * gw // w] * (1.0 if sheet.startswith("box") else SHEEN)
+    a = gloss[np.arange(h) * gh // h][:, np.arange(w) * gw // w] * (1.0 if sheet.startswith("box") or sheet.endswith("_gold") else SHEEN)
     return np.dstack([px, np.floor(a)])
 
 
@@ -37,13 +39,6 @@ def normal(sheet):
     """As the game's shaders unpack it: r 1, g and b Y, a X."""
     n = read(sheet + "_normal.jpg")
     return np.dstack([np.full(n.shape[:2], 255, np.float32), n[..., 1], n[..., 1], n[..., 0]])
-
-
-def gold_leaf():
-    """The leaf's light and dark as gold leaf's, its gloss in the alpha (the levels of CigaretteArt.GoldFilter)."""
-    s = read("leaf_color.jpg").sum(2)
-    k = np.clip(0.55 + 0.6 * s / s.mean(), 0.6, 1.5)
-    return np.round(np.clip(np.dstack([0.42 * k, 0.31 * k, 0.055 * k, 0.20 + 0.08 * k]), 0, 1) * 255)
 
 
 def levels(img):
@@ -122,6 +117,12 @@ def bc3(img):
     return np.stack([alpha_block(b[..., 3]), colour_block(b[..., :3])], 1).astype("<u8").tobytes()
 
 
+def turned(data, w, h):
+    """A level's blocks from rows to columns, or with w and h swapped back again."""
+    a, b = (h + 3) // 4, (w + 3) // 4
+    return np.frombuffer(data, "V16").reshape(a, b).T.tobytes()
+
+
 def decode(data, w, h):
     import texture2ddecoder
     return np.frombuffer(texture2ddecoder.decode_bc3(data, w, h), np.uint8).reshape(h, w, 4)[..., [2, 1, 0, 3]].astype(np.float32)
@@ -133,17 +134,19 @@ def psnr(a, b):
 
 def job(args):
     name, make, sheet, check = args
-    want = {"colour": colour, "normal": normal, "gold": lambda _: gold_leaf()}[make](sheet)
+    want = {"colour": colour, "normal": normal}[make](sheet)
     h, w = want.shape[:2]
     path = os.path.join(BAKED, name + ".dxt.gz")
     if not check:
         mips = levels(want)
-        data = b"".join(bc3(m) for m in mips)
+        columns = "_gold" in name
+        data = b"".join(turned(bc3(m), m.shape[1], m.shape[0]) if columns else bc3(m) for m in mips)
         with open(path, "wb") as f:
-            f.write(gzip.compress(b"SCD1" + struct.pack("<3i", w, h, len(mips)) + data, 9, mtime=0))
+            f.write(gzip.compress((b"SCD2" if columns else b"SCD1") + struct.pack("<3i", w, h, len(mips)) + data, 9, mtime=0))
     raw = gzip.decompress(open(path, "rb").read())
     size = struct.unpack("<3i", raw[4:16])
-    got = decode(raw[16:16 + w * h], w, h)
+    first = raw[16:16 + w * h]
+    got = decode(turned(first, h, w) if raw[:4] == b"SCD2" else first, w, h)
     import etcpak
     fast = decode(etcpak.compress_bc3(np.clip(want, 0, 255).astype(np.uint8).tobytes(), w, h), w, h)
     return (f"{name:22} {size} file {os.path.getsize(path) / 1e6:5.2f} MB, in memory {len(raw) / 1e6:5.2f} MB; colour {psnr(got[..., :3], want[..., :3]):.1f} dB "
@@ -153,10 +156,11 @@ def job(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--only", help="sheets whose name has this in it")
     a = ap.parse_args()
     os.makedirs(BAKED, exist_ok=True)
-    sheets = sorted(f[:-len("_color.jpg")] for f in os.listdir(ART) if f.endswith("_color.jpg"))
-    jobs = [(s, "colour", s, a.check) for s in sheets] + [(s + "_n", "normal", s, a.check) for s in sheets] + [("leaf_gold", "gold", "leaf", a.check)]
+    sheets = sorted(f[:-len("_color.jpg")] for f in os.listdir(ART) if f.endswith("_color.jpg") and (a.only or "") in f)
+    jobs = [(s, "colour", s, a.check) for s in sheets] + [(s + "_n", "normal", s, a.check) for s in sheets]
     with ProcessPoolExecutor(3) as pool:
         for line in pool.map(job, jobs):
             print(line, flush=True)

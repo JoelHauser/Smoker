@@ -22,6 +22,11 @@ namespace Smoker.Client
                 return Quaternion.identity;
             }
 
+            if (BodyStage.Third(player))
+            {
+                return camera.rotation;         // (the body's own head: no hands to compare with)
+            }
+
             var pwa = player != null ? player.ProceduralWeaponAnimation : null;
             if (pwa == null || pwa.HandsContainer == null || pwa.HandsContainer.CameraRotation == null)
             {

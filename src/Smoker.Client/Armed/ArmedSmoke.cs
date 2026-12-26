@@ -288,7 +288,9 @@ namespace Smoker.Client
                 s._homeRot = lipsRot.Value;
             }
 
-            if (toSide && drawn)
+            // (seen from outside the light-up stays in the middle of the mouth too)
+            var outside = BodyStage.Third(player);
+            if ((toSide || outside) && drawn)
             {
                 // (weapon up asked for mid-smoke, SmokeSwitch: that light-up, or the drag the hand was in, left it in the middle of the
                 // mouth; the lips take it to the corner the armed light-up would have left it at)
@@ -302,31 +304,17 @@ namespace Smoker.Client
             {
                 var pivot = s._homePos + s._homeRot * new Vector3(0f, 0f, s._kind.LipDepth);
                 s._homeRot = Quaternion.AngleAxis(-extra, Vector3.up) * s._homeRot;
-                if (s._kind.IsCigar)
-                {
-                    s._cigarOut = CigarLips(s._homeRot * Vector3.forward, s._kind.Radius, s.SquashK) - pivot;
-                    s._fitRot = Quaternion.AngleAxis(-CigarFitAngle, Vector3.up) * Quaternion.AngleAxis(extra, Vector3.up) * s._homeRot;
-                    s._fitPos = pivot - s._fitRot * new Vector3(0f, 0f, s._kind.LipDepth);
-                    s._fitted = true;
-                    pivot += s._cigarOut;
-                }
-
                 s._homePos = pivot - s._homeRot * new Vector3(0f, 0f, s._kind.LipDepth);
-            }
-
-            if (!s._fitted)
-            {
-                (s._fitPos, s._fitRot) = (s._homePos, s._homeRot);
             }
 
             // (freelooking as it was taken over: from where it was drawn to its place in the head, 0.35 s; otherwise the two are the same)
             s._lipsFromPos = drawn ? drawnAt : s._lipsPos;
             s._lipsFromRot = drawn ? drawnRot : s._lipsRot;
             s._lipsEase = drawn && s._freelookAtTakeover > 0.5f ? 0f : 1f;
-            if (drawn && (extra > 0.1f || toSide))
+            if (drawn && (extra > 0.1f || toSide || outside))
             {
-                s._lipsEaseSeconds = s._kind.IsCigar ? 1.1f : 0.9f;
-                s._lipsEase = s._kind.IsCigar ? -0.2f : -0.3f;      // (0.2-0.3 s still: the fingers are off it first)
+                s._lipsEaseSeconds = 0.9f;
+                s._lipsEase = -0.3f;            // (about 0.27 s still: the fingers are off it first)
             }
             // (a V cigarette gone armed mid-smoke: armed smoking has no V grip, the left hand takes it in the pinch, as HandsSetup does)
             s._grip = Mathf.Clamp(toSide && grip == 0 ? 1 : grip, 0, SessionGrip.Count - 1);
@@ -481,6 +469,11 @@ namespace Smoker.Client
         /// every frame; the lips pose is kept in its frame (it also moves to the sight when aiming: the cheek weld).</summary>
         private void ResolveHead()
         {
+            if (OnBody())
+            {
+                return;
+            }
+
             var pwa = _player != null ? _player.ProceduralWeaponAnimation : null;
             var cam = pwa != null && pwa.HandsContainer != null ? pwa.HandsContainer.CameraTransform : null;
             var main = Camera.main != null ? Camera.main.transform : null;
@@ -517,6 +510,70 @@ namespace Smoker.Client
             {
                 _head = cam;
             }
+        }
+
+        // --- seen from outside (BodyStage) ---
+        private Transform _face;                               // the frame everything here hangs from then: the first-person one, moved so that
+                                                               // the lips' place is the corner of the body's mouth
+        private bool _third, _viewChanged;
+        private Vector3 _faceFrom;                             // how it lay when the place in the lips last changed (eased with it)
+        private float _faceFromYaw;
+
+        /// <summary>The breath's and the draws' frame: the camera, or the body's own mouth.</summary>
+        private Transform BreathFrom => _third ? BodyStage.Eyes(_player) ?? _head : _head;
+
+        private bool OnBody()
+        {
+            try
+            {
+                return FollowBody();
+            }
+            catch (Exception ex)
+            {
+                BodyStage.Fail("the armed smoke on the body", ex);
+                return false;
+            }
+        }
+
+        private bool FollowBody()
+        {
+            var third = BodyStage.Third(_player);
+            if (third != _third)
+            {
+                // (another place at once: no speeds across it, no strand of smoke from the one to the other)
+                _third = third;
+                _viewChanged = true;
+                _headKnown = false;
+                _error = Vector3.zero;
+                _smoke?.Break();
+            }
+
+            var eyes = third ? BodyStage.Eyes(_player) : null;
+            if (eyes == null)
+            {
+                return false;
+            }
+
+            BodyStage.Corner(_homePos, _homeRot, _kind.LipDepth, out var shift, out var yaw);
+            if (_lipsEase < 1f)
+            {
+                var e = Ease(Mathf.Clamp01(_lipsEase));
+                shift = Vector3.Lerp(_faceFrom, shift, e);
+                yaw = Mathf.Lerp(_faceFromYaw, yaw, e);
+            }
+            else
+            {
+                (_faceFrom, _faceFromYaw) = (shift, yaw);
+            }
+
+            if (_face == null)
+            {
+                _face = new GameObject("SmokerArmedFace").transform;
+            }
+
+            _face.SetPositionAndRotation(eyes.position + eyes.rotation * shift, eyes.rotation * Quaternion.AngleAxis(yaw, Vector3.up));
+            _head = _face;
+            return true;
         }
 
         private Transform _standIn;
@@ -1146,12 +1203,11 @@ namespace Smoker.Client
 
         /// <summary>The palm for the IK (world, unsquashed): holding the cigarette where it lies in the lips, moved by `offset` and
         /// turned about the palm by `turn` (camera axes, as drawn).</summary>
-        /// `fitted` 1: measured from where the grips were fitted (ArmedGrip.LookAt, OutAt), not from where a cigar's lips are now.
-        private (Vector3, Quaternion) PalmAt(Vector3 offset, Quaternion turn, float fitted = 0f)
+        private (Vector3, Quaternion) PalmAt(Vector3 offset, Quaternion turn)
         {
             var q = _head.rotation;
-            var dir = Quaternion.Slerp(_homeRot, _fitRot, fitted) * Vector3.forward;
-            ArmedGrip.PalmFor(_fit, q * (Vector3.Lerp(_homePos, _fitPos, fitted) + dir * _kind.GripZ), q * dir, q, SquashAxis, SquashK, out var pos, out var rot);
+            var dir = _homeRot * Vector3.forward;
+            ArmedGrip.PalmFor(_fit, q * (_homePos + dir * _kind.GripZ), q * dir, q, SquashAxis, SquashK, out var pos, out var rot);
             return (_head.position + pos + ArmedGrip.Unsquash(q * (offset - _error), SquashAxis, SquashK), q * turn * Quaternion.Inverse(q) * rot);
         }
 
@@ -1184,7 +1240,7 @@ namespace Smoker.Client
             var w = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / Mathf.Max(0.5f, _lookSeconds)));      // 0 at both ends: the way in and out
             var sway = _lookSide * w * w * Mathf.Sin(2f * Mathf.PI * t / Mathf.Max(0.5f, _lookSeconds));
             return PalmAt(ArmedGrip.LookAt[_fit] + new Vector3(0f, 0.004f, 0.003f) * (w * w),
-                Quaternion.Euler(2.5f * w * w, 13f * sway, 5f * sway) * ArmedGrip.LookTurn[_fit], 1f);
+                Quaternion.Euler(2.5f * w * w, 13f * sway, 5f * sway) * ArmedGrip.LookTurn[_fit]);
         }
 
         /// <summary>Held out between a drag and the way back: the hand breathes, it isn't nailed to the view.</summary>
@@ -1192,7 +1248,7 @@ namespace Smoker.Client
         {
             var ease = Ease(Mathf.Clamp01(t / 0.5f));
             var life = new Vector3(0.0012f * Mathf.Sin(1.7f * t), 0.0020f * Mathf.Sin(2.3f * t + 0.6f), 0.0010f * Mathf.Sin(1.3f * t)) * ease;
-            return PalmAt(ArmedGrip.OutAt[_fit] + life, Quaternion.Euler(0.9f * ease * Mathf.Sin(1.9f * t), 0.7f * ease * Mathf.Sin(1.5f * t), 0f) * ArmedGrip.OutTurn[_fit], 1f);
+            return PalmAt(ArmedGrip.OutAt[_fit] + life, Quaternion.Euler(0.9f * ease * Mathf.Sin(1.9f * t), 0.7f * ease * Mathf.Sin(1.5f * t), 0f) * ArmedGrip.OutTurn[_fit]);
         }
 
         private const float AshSeconds = 1.05f, AshFirstTap = 0.32f, AshSecondTap = 0.62f;
@@ -1218,7 +1274,7 @@ namespace Smoker.Client
         /// <summary>Where a discard is made: out in front, where the hand holds the cigarette after a drag (its wrist is at ease there,
         /// ArmedGrip.OutAt). With the weapon raised in front of the face it stays near the lips.</summary>
         private (Vector3, Quaternion) TossPose(Vector3 offset, Quaternion turn) =>
-            PalmAt(ArmedGrip.OutAt[_fit] * _tossReach + offset, turn * Quaternion.Slerp(Quaternion.identity, ArmedGrip.OutTurn[_fit], _tossReach), _tossReach);
+            PalmAt(ArmedGrip.OutAt[_fit] * _tossReach + offset, turn * Quaternion.Slerp(Quaternion.identity, ArmedGrip.OutTurn[_fit], _tossReach));
 
         private float _tossReach = 1f;
 
@@ -1551,6 +1607,11 @@ namespace Smoker.Client
             _drawnPos = at;
             _drawnRot = turned;
             _cig.SetPositionAndRotation(_head.position + camera * at, camera * turned);
+            if (_viewChanged)
+            {
+                _viewChanged = false;
+                _lastCigPos = _cig.position;
+            }
 
             var dt = Time.deltaTime;
             if (dt > 1e-4f)
@@ -1603,10 +1664,10 @@ namespace Smoker.Client
             }
 
             _wasDrawing = drawing;
-            SmokeAudio.Drawing(drawing && lit, _head, Mouth, 0.9f);
+            SmokeAudio.Drawing(drawing && lit, BreathFrom, Mouth, 0.9f);
             if (breath > 0f)
             {
-                _exhale?.Breathe(_head, Mouth, breath);
+                _exhale?.Breathe(BreathFrom, Mouth, breath);
             }
 
             _burn?.Update(Mathf.Min(dt, 0.1f), lit, drawing && lit, Mathf.Max(0f, _endsAt - now), _cigVelocity);
@@ -1633,6 +1694,11 @@ namespace Smoker.Client
         /// frame; blend it toward the gesture's pose.</summary>
         internal void SteerLeftHand(Player player)
         {
+            if (_third)
+            {
+                ResolveHead();          // (the body has moved its head since)
+            }
+
             if (_phase == ArmedPhase.None || _head == null)
             {
                 GiveBackElbow();
@@ -2006,44 +2072,10 @@ namespace Smoker.Client
         /// (Joel 2026-12-07: 25, fixed; was the F12 "Weapon-up cigarette angle", default 12).</summary>
         internal const float ExtraAngle = 25f;
 
-        /// <summary>A cigar is five times the size of one so near the eye: further to the side, clear of the sights and seen along most of its length.
-        /// (Joel 2026-12-26: "the angle we had it previously was better". It slants on the screen as it did at 48 deg in its old place, 7 cm from
-        /// the eye, 59 deg off level; 48 at CigarLips' distance lay flatter, 49.)</summary>
-        internal const float CigarExtraAngle = 38f;
-
-        /// <summary>... and the angle its left-hand grips were fitted at (ArmedGrip).</summary>
-        private const float CigarFitAngle = 48f;
-
-        // How far a cigar's lips are moved from where the light-up left it (zero for a cigarette), and its pose there at the grips' own angle:
-        // the places out in view (the look, a drag's exhale, a toss) are measured from that and stay where they were.
-        private Vector3 _cigarOut, _fitPos;
-        private bool _fitted;
-        private Quaternion _fitRot = Quaternion.identity;
-
-        /// <summary>Where a cigar lies in the lips, weapon up (camera axes, m; the point LipDepth from its end). Joel 2026-12-26: "as it shifts over
-        /// in place it looks stubby and wide". 7 cm from the eye it was drawn 23 % of the view's height wide and half of it was below the view;
-        /// 13 cm out it is 14 % and shows its band. The lips just under the view's bottom edge, whatever the FOV: its cut end never shows.
-        /// `squash`: the hands' at that FOV (Player.RibcageScaleCurrent: 1 at 50, 0.79 at 65, 0.65 at 75).</summary>
-        internal static Vector3 CigarLips(Vector3 dir, float radius, float squash)
-        {
-            var fov = Mathf.Clamp(50f + (1f - squash) / 0.014f, 45f, 90f);
-            var tan = Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
-            var at = new Vector3(-0.025f, -0.08f, 0.13f);
-            for (var i = 0; i < 8; i++)
-            {
-                // (its upper outline there, seen from the eye, on the edge)
-                var side = Vector3.Cross(dir, at).normalized * radius;
-                if (side.y < 0f)
-                {
-                    side = -side;
-                }
-
-                at.y = -tan * (at.z + side.z) - side.y;
-            }
-
-            at.y -= 0.003f;
-            return at;
-        }
+        /// <summary>A cigar is five times the size of one so near the eye: further to the side, clear of the sights and seen along most of its length (its
+        /// left-hand holds are fitted at this angle, ArmedGrip). It lies where the light-up leaves it, 7 cm from the eye, as a cigarette does: 13 cm
+        /// out at 38 deg was tried (2026-12-26) and Joel wanted this one back.</summary>
+        internal const float CigarExtraAngle = 48f;
 
         internal static float ExtraFor(SmokableProfile kind) => kind.IsCigar ? CigarExtraAngle : ExtraAngle;
 
@@ -2056,16 +2088,14 @@ namespace Smoker.Client
             {
                 var pivot = pos + rot * new Vector3(0f, 0f, _kind.LipDepth);
                 rot = Quaternion.AngleAxis(extra, Vector3.up) * rot;
-                pivot -= _cigarOut;
-                _cigarOut = Vector3.zero;
                 pos = pivot - rot * new Vector3(0f, 0f, _kind.LipDepth);
             }
 
             ArmedSide.FromSide(ref pos, ref rot);
             _lipsFromPos = _lipsPos;
             _lipsFromRot = _lipsRot;
-            _homePos = _fitPos = pos;
-            _homeRot = _fitRot = rot;
+            _homePos = pos;
+            _homeRot = rot;
             _lipsEase = 0f;
             _lipsEaseSeconds = 0.7f;
         }
@@ -2111,6 +2141,12 @@ namespace Smoker.Client
             {
                 Destroy(_standIn.gameObject);
                 _standIn = null;
+            }
+
+            if (_face != null)
+            {
+                Destroy(_face.gameObject);
+                _face = null;
             }
 
             GiveBackElbow();

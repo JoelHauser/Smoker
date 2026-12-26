@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -72,6 +73,8 @@ namespace Smoker.Client
         private readonly Transform _body, _panel;
         private readonly Transform[] _cigars;
         private readonly VariantInfo _variant;
+        private CigarGive _give;
+        private float _since = float.MinValue;
 
         public CigarBoxModel(Transform parent, CigarBoxDesign design, int count, VariantInfo variant = null)
         {
@@ -124,6 +127,30 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>`left` in it as a smoke starts, the one it takes counted, lying as this box's cigars do by now (CigarRest). The seed is the box's own, the
+        /// same for all of its smokes.</summary>
+        public void Lay(int left, int seed)
+        {
+            left = Math.Max(0, Math.Min(Design.Capacity, left));
+            State.FillAround(left);
+            _give = new CigarGive(Design, left, seed);
+            Since(float.MinValue);
+        }
+
+        /// <summary>The cigars as they lie this long after the pull (s; negative before it). False when nothing has moved: no need to Show.</summary>
+        public bool Since(float pull)
+        {
+            var at = Mathf.Clamp(pull, CigarGive.Shutting, CigarGive.Still);
+            if (_give == null || at == _since)
+            {
+                return false;
+            }
+
+            _since = at;
+            _give.At(at);
+            return true;
+        }
+
         /// <summary>Drawn as State says. Shut, what is inside isn't drawn at all. `spread` and `raise` (m) move the cigars apart and up,
         /// for trying out their places.</summary>
         public void Show(float spread = 0f, float raise = 0f)
@@ -137,10 +164,12 @@ namespace Smoker.Client
                     _cigars[i].gameObject.SetActive(shown);
                 }
 
-                var at = V(Design.Slot(i));
+                var lie = _give != null ? _give.Lies[i] : CigarRest.InSlot(Design, i);
+                var at = V(lie.Mouth);
+                var along = V(lie.Axis(Design.Cigar.Length));
                 at.x += (i % Design.Columns - (Design.Columns - 1) * 0.5f) * spread;
                 at.y += raise * (i / Design.Columns + 1);
-                _cigars[i].SetLocalPositionAndRotation(at, Quaternion.AngleAxis(CigarBoxDesign.Roll(i), Vector3.forward));
+                _cigars[i].SetLocalPositionAndRotation(at, Quaternion.LookRotation(along, Vector3.up) * Quaternion.AngleAxis(lie.Roll, Vector3.forward));
             }
         }
     }

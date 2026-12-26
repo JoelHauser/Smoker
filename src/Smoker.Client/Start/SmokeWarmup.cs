@@ -236,13 +236,15 @@ namespace Smoker.Client
                         return Draw(cigar);
                     });
                     yield return null;
-                    Step($"{box.Id} box model", () => holder != null && CigarSmoke.Box(holder.transform, box, box.Capacity, art) != null);
+                    Step($"{box.Id} box model", () => holder != null && CigarSmoke.Box(holder.transform, box, box.Capacity, art, 0) != null);
                     yield return null;
                 }
 
                 if (golden && Ready.Add(gold))
                 {
-                    Step("golden cigar", () => Draw(CigarLook.Gold(box.Cigar)));
+                    Step("golden cigar's wrapper", () => Draw(CigarLook.Gold().Wrapper));
+                    yield return null;
+                    Step("golden cigar's trim", () => Draw(CigarLook.Gold().Trim));
                     yield return null;
                 }
             }

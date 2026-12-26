@@ -18,6 +18,9 @@ namespace Smoker.Client
         public static CigarBoxDesign Wanted(Item pack) =>
             CigarPreview.Smokes ?? CigarBoxDesign.For(VariantOf(pack)?.Cigar);
 
+        /// <summary>The same for another player's pack: what it is, whatever you chose to test with.</summary>
+        public static CigarBoxDesign Theirs(Item pack) => CigarBoxDesign.For(VariantOf(pack)?.Cigar);
+
         private static VariantInfo VariantOf(Item pack) => pack != null ? Backend.VariantOf(pack.TemplateId.ToString()) : null;
 
         /// <summary>The variant whose art this pack's cigars wear, or null: Smoker's own (the art is painted for one kind of cigar).</summary>
@@ -131,9 +134,10 @@ namespace Smoker.Client
             GameFinish.Apply(cigar, 0);
             if (golden)
             {
-                var gold = CigarLook.Gold(p);
-                cigar.Find("Head").GetComponent<Renderer>().sharedMaterials = new[] { gold, trim };      // (its band and its cut ends stay a cigar's)
-                cigar.Find("Paper").GetComponent<Renderer>().sharedMaterial = gold;
+                var (wrapper, ends) = CigarLook.Gold();
+                cigar.Find("Head").GetComponent<Renderer>().sharedMaterials = new[] { wrapper, ends };
+                cigar.Find("Paper").GetComponent<Renderer>().sharedMaterial = wrapper;
+                cigar.Find("Tobacco").GetComponent<Renderer>().sharedMaterial = ends;
             }
         }
 
@@ -148,8 +152,13 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>How this box's cigars have come to lie (CigarRest): the same for each of its smokes. A pack can stand for more cigars than a box
+        /// holds: the next box is another one.</summary>
+        public static int SeedOf(Item pack, CigarBoxDesign box, int packLeft) =>
+            pack != null ? (int)CigaretteArt.WearSeed($"{pack.Id}:box{(Math.Max(1, packLeft) - 1) / box.Capacity}") : 0;
+
         /// <summary>The box in the left hand with `left` in it, the cigar about to be taken (counted) being the hands' own.</summary>
-        public static CigarBoxModel Box(Transform hand, CigarBoxDesign design, int left, VariantInfo variant)
+        public static CigarBoxModel Box(Transform hand, CigarBoxDesign design, int left, VariantInfo variant, int seed)
         {
             var old = hand.Find(CigarBoxModel.Name);
             if (old != null)
@@ -159,7 +168,7 @@ namespace Smoker.Client
             }
 
             var box = new CigarBoxModel(hand, design, design.Capacity, variant);
-            box.State.FillAround(left);
+            box.Lay(left, seed);
             box.State.Empty(design.TakenAt(left));
             box.Show();
             box.Root.gameObject.SetActive(false);

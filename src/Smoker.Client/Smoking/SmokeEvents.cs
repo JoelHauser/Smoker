@@ -187,6 +187,7 @@ namespace Smoker.Client
         {
             var lid = Box.State.Lid;
             var shown = BoxShown;
+            var moved = false;
             if (lighting && tl != null && tl.HasPackGrip && _packAway < 0f)
             {
                 _cigOut = tl.At("Cig.out", t) > 0.5f;
@@ -198,11 +199,18 @@ namespace Smoker.Client
                 Box.Root.SetLocalPositionAndRotation(tl.PackGripPosition, tl.PackGripRotation);
                 shown = tl.At("Pack.vis", t) > 0.5f;
                 lid = tl.At("PackLid.rx", t);
+                _sincePull = t - tl.When("Cig.out");
+                moved = Box.Since(_sincePull);          // (its neighbours give as it is taken: CigarGive)
             }
             else if (shown)
             {
                 _packAway = _packAway < 0f ? Time.time : _packAway;
                 lid = Mathf.MoveTowards(lid, 0f, 360f * Time.deltaTime);
+                if (_sincePull > 0f)
+                {
+                    moved = Box.Since(_sincePull += Time.deltaTime);
+                }
+
                 shown = Time.time - _packAway < 2.5f && !(lid <= 0f && Head != null && Vector3.Angle(Head.forward, Box.Root.position - Head.position) > 55f);
             }
 
@@ -211,7 +219,7 @@ namespace Smoker.Client
                 Box.Root.gameObject.SetActive(shown);
             }
 
-            if (shown && !Mathf.Approximately(lid, Box.State.Lid))
+            if (shown && (moved || !Mathf.Approximately(lid, Box.State.Lid)))
             {
                 Box.State.SetLid(lid);
                 Box.Show();
@@ -220,6 +228,7 @@ namespace Smoker.Client
 
         private bool _packBack;             // cancelled before the cigarette left the pack: it went back in, nothing is thrown
         private bool _cigOut;               // the cigarette has left the pack (the timeline's Cig.out)
+        private float _sincePull;           // a cigar: since it was pulled from its box (s; negative before)
         private float _packAway = -1f;      // since when the pack is being put away outside the light-up's own timeline
         private bool _packTossed;           // the last cigarette's empty pack has left the hand (thrown or dropped): once per smoke
         private float _settle;              // the one to be taken: 1 resting as it lies in the pack (PackFill.Taken), 0 the clip's (Cig.settle)
@@ -450,7 +459,7 @@ namespace Smoker.Client
             Pack?.PutBack(true);
             if (Box != null)
             {
-                Box.State.Fill(Box.Design.Capacity);        // (back in its place)
+                Box.State.FillAround(Box.State.Count + 1);          // (back in its place)
                 Box.Show();
             }
 
@@ -668,6 +677,7 @@ namespace Smoker.Client
             _unseen = 0;
             _seenParts = null;
             _packAway = -1f;
+            _sincePull = 0f;
             Pack?.PutBack(false);
             _pull = _blow = false;
             // until the smoking clip measures it (it kept its initial 1.4: the first armed smoke's hands were cut off 0.24 s early)
@@ -1841,6 +1851,8 @@ namespace Smoker.Client
 
             FinishFlight();
             _side.Undo();
+            _third = false;
+            _body.Reset();
             if (!_handedOff)
             {
                 CigaretteShading.Restore();
@@ -1906,7 +1918,8 @@ namespace Smoker.Client
                 return;
             }
 
-            if (Cigarette != null)
+            SeenFrom();
+            if (Cigarette != null && !_third)
             {
                 _look.Apply(Head, View);
             }
@@ -1975,8 +1988,74 @@ namespace Smoker.Client
         private readonly ArmedSide _side = new ArmedSide();
         private Vector3 MouthNow => _side.MouthNow;
 
+        // --- seen from outside (BodyStage): Head is then where the camera would be on the body's own head, and the prefab is moved to it ---
+        private readonly BodyCarry _body = new BodyCarry();
+        private bool _third;
+
+        private void SeenFrom()
+        {
+            var third = BodyStage.Third(Owner);
+            if (!third && !_third)
+            {
+                return;
+            }
+
+            if (third != _third)
+            {
+                // (another place at once: no speeds across it, no strand of smoke drawn from the one to the other)
+                _third = third;
+                _smoke?.Break();
+                _trackAt[0] = _trackAt[1] = _trackAt[2] = -1f;
+                if (third)
+                {
+                    _side.Undo();
+                }
+                else
+                {
+                    _body.Leave(Owner);
+                }
+            }
+
+            var camera = View != null && View.HandsContainer != null ? View.HandsContainer.CameraTransform : null;
+            Head = (third ? BodyStage.Eyes(Owner) : null) ?? camera;
+        }
+
+        internal void CarryToBody()
+        {
+            if (!_open || _suspended)
+            {
+                return;
+            }
+
+            try
+            {
+                SeenFrom();
+                if (_third)
+                {
+                    _body.Apply(Owner, Controller, transform, Cigarette, _lips, Kind);
+                }
+            }
+            catch (Exception ex)
+            {
+                BodyStage.Fail("the hands on the body", ex);
+            }
+        }
+
+        internal void BendToBody()
+        {
+            if (_third)
+            {
+                _body.Bend(Owner);
+            }
+        }
+
         internal void MoveToSide()
         {
+            if (_third || BodyStage.Third(Owner))
+            {
+                return;             // (CarryToBody)
+            }
+
             if (!_open || _suspended || _animator == null || Head == null || !SideArmed && _side.Weight <= 0f)
             {
                 return;
@@ -2031,9 +2110,15 @@ namespace Smoker.Client
 
         /// <summary>Clip event in every light-up, 0.1 s after the flame goes out while the cigarette is alone in the lips
         /// (build.py). Ordinary smokes ignore it. Armed: the cigarette goes to ArmedSmoke, the hands lower and the use
-        /// ends naturally right after, so the game applies the cigarette once and draws the weapon back.</summary>
-        public void SmokerHandoff()
+        /// ends naturally right after, so the game applies the cigarette once and draws the weapon back. A cigar's comes twice: first for the weapon
+        /// up only (upOnly 1), the fingers just open, so the hand goes straight on away.</summary>
+        public void SmokerHandoff(int upOnly)
         {
+            if (upOnly != 0 && !Armed)
+            {
+                return;
+            }
+
             _handoffPassed = true;
             RememberLips();
             if (!Armed)

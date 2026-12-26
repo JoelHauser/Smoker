@@ -221,7 +221,8 @@ namespace Smoker.Client
             {
                 if (cigarBox != null && resume == null)
                 {
-                    box = CigarSmoke.Box(Hierarchy.Find(root, LeftMarker), cigarBox, cigarBox.Shown(ClipLibrary.LeftOf(controller.Item)), cigarArt);
+                    var inPack = ClipLibrary.LeftOf(controller.Item);
+                    box = CigarSmoke.Box(Hierarchy.Find(root, LeftMarker), cigarBox, cigarBox.Shown(inPack), cigarArt, CigarSmoke.SeedOf(controller.Item, cigarBox, inPack));
                     var hands = HandsLayer(instance);
                     if (hands >= 0)
                     {
@@ -380,18 +381,26 @@ namespace Smoker.Client
                 SmokerPlugin.Log.LogInfo($"Smoker: showing {player.Profile?.Nickname ?? "another player"}'s smoke ({controller.GetType().Name})");
             }
 
-            // the same cigarette as in first person, in the brand of their pack
+            // the same cigarette (or cigar) as in first person, in the brand of their pack
             var opaque = PropKit.Opaque;
             var wear = WearOf(SeedOf(controller.Item));
-            var cigarette = Attach(instance, hand, PropKit.Cigarette, ObservedCigarette, false);
-            cigarette.localPosition = HoldPosition;
-            cigarette.localRotation = HoldRotation;
-            ToolLook.ApplyBrand(cigarette, Ignition.BrandOf(controller.Item, false),
-                controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, opaque, wear);
-            ToolLook.ApplyGolden(cigarette, Ignition.IsGolden(controller.Item, false), opaque, wear);
+            var cigarette = TheirCigar(controller.Item, instance, hand);
+            if (cigarette == null)
+            {
+                cigarette = Attach(instance, hand, PropKit.Cigarette, ObservedCigarette, false);
+                ToolLook.ApplyBrand(cigarette, Ignition.BrandOf(controller.Item, false),
+                    controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, opaque, wear);
+                ToolLook.ApplyGolden(cigarette, Ignition.IsGolden(controller.Item, false), opaque, wear);
+            }
 
-            // the tool they carry (the same derivation as their own client's) in the left hand for the light-up; for
-            var (tool, _) = Ignition.Choose(player, false);
+            // (a cigar is held further along, at the same place in the fingers)
+            var kind = Smokable.Of(cigarette);
+            var hold = HoldPosition + HoldRotation * new Vector3(0f, 0f, SmokableProfile.Cigarette.GripZ - kind.GripZ);
+            cigarette.localPosition = hold;
+            cigarette.localRotation = HoldRotation;
+
+            // the tool they carry (the same derivation as their own client's) in the left hand for the light-up (cigars: the disposable, as theirs)
+            var tool = kind.IsCigar ? Tool.Disposable : Ignition.Choose(player, false).Item1;
             Transform toolProp = null;
             ToolLook.Rig rig = null;
             var left = Hierarchy.Find(root, LeftMarker);
@@ -412,6 +421,9 @@ namespace Smoker.Client
             var ember = cigarette.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Ember");
             var smoke = instance.GetComponent<ObservedSmoke>() ?? instance.AddComponent<ObservedSmoke>();
             smoke.Cigarette = cigarette;
+            smoke.Kind = kind;
+            smoke.Hold = (hold, HoldRotation);
+            smoke.ToolHold = (LeftHoldPosition, LeftHoldRotation);
             smoke.Ember = ember != null ? ember.gameObject : null;
             smoke.Exhale = exhale.GetComponent<ParticleSystem>();
             smoke.Owner = player;
@@ -423,6 +435,38 @@ namespace Smoker.Client
             smoke.ParticleTemplate = PropKit.Particles;
             smoke.BeginSmoke();
         }
+
+        /// <summary>The cigar in another player's hand when their pack is a box of them, its cap bitten off already; null: a cigarette (or the
+        /// cigar couldn't be made).</summary>
+        private static Transform TheirCigar(Item pack, GameObject instance, Transform hand)
+        {
+            var box = CigarSmoke.Theirs(pack);
+            if (box == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                var cigar = Attach(instance, hand, CigarSmoke.Template(box.Cigar), ObservedCigarette, false);
+                CigarSmoke.Dress(cigar, box.Cigar, Ignition.IsGolden(pack, false), CigarSmoke.ArtOf(pack, box.Cigar));
+                CigarSmoke.Cut(cigar, true);
+                return cigar;
+            }
+            catch (Exception ex)
+            {
+                Hierarchy.Remove(hand, name => name == ObservedCigarette);
+                if (!_cigarFailed)
+                {
+                    _cigarFailed = true;
+                    SmokerPlugin.Log.LogWarning($"Smoker: other players' cigars couldn't be made, they get a cigarette: {ex}");
+                }
+
+                return null;
+            }
+        }
+
+        private static bool _cigarFailed;
 
         /// <summary>The Overall tab's character (PlayerModelLoader.CreateWeapon) holding the pack being smoked: its own copy of the hands
         /// prefab, on the menu body's ribcage, dressed as other players' smoke is (ThirdPerson: the cigarette in the right hand, the

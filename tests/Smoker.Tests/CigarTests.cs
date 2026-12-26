@@ -357,6 +357,47 @@ namespace Smoker.Tests
             }
         }
 
+        /// <summary>The golden cigar's sheets are packed a column of blocks at a time and handed over in rows: its pattern then comes round again
+        /// every 384 rows of the picture between its two collars, on every level that halves evenly.</summary>
+        [Theory]
+        [InlineData("leaf_gold")]
+        [InlineData("leaf_gold_n")]
+        public void TheGoldenWrapperIsPutBackInRows(string file)
+        {
+            var s = CigarLook.Unpack(file);
+            Assert.Equal((1024, 2048, 12), (s.Width, s.Height, s.Levels));
+            var at = 0;
+            for (var level = 0; level < 3; level++)
+            {
+                int wide = (s.Width >> level) / 4 * 16, high = (s.Height >> level) / 4, turn = (384 >> level) / 4;
+                byte[] Row(int y) => s.Blocks.Skip(at + y * wide).Take(wide).ToArray();
+                Assert.NotEqual(Row(high / 2), Row(high / 2 + turn / 2));
+                for (var y = high / 8; y < high / 2; y += 7)
+                {
+                    Assert.Equal(Row(y), Row(y + turn));
+                }
+
+                at += wide * high;
+            }
+        }
+
+        /// <summary>One golden trim for every kind: whole, and small enough that a smoke waiting for it isn't held up.</summary>
+        [Fact]
+        public void TheGoldenTrimIsThere()
+        {
+            foreach (var file in new[] { "trim_gold", "trim_gold_n" })
+            {
+                var s = CigarLook.Unpack(file);
+                Assert.Equal((1024, 512, 11), (s.Width, s.Height, s.Levels));
+                Assert.Contains(s.Blocks, b => b != 0);
+            }
+
+            // (its band is drawn once, for shapes that are the same at their own sizes)
+            var shapes = CigarBoxDesign.All.Select(d => d.Cigar).Distinct().ToList();
+            Assert.All(shapes, p => Assert.InRange(p.MedallionHalf / p.Radius, 0.91f, 0.94f));
+            Assert.All(shapes, p => Assert.InRange(p.BandHalf / p.MedallionHalf, 0.55f, 0.58f));
+        }
+
         /// <summary>Work done ahead is handed over once, and whatever wasn't (or failed) is made when it is asked for.</summary>
         [Fact]
         public void PreparedWorkIsUsedOnceAndNeverMissed()
@@ -547,42 +588,6 @@ namespace Smoker.Tests
                 }
 
                 Assert.Equal(0f, CigaretteBurn.LightTakes(k, 0.35f, 1f, 1f));       // (the butt is as long as before)
-            }
-        }
-
-        /// <summary>Weapon up, the lips just under the view at any FOV, and most of the cigar in it: longer than it is wide by over three times.</summary>
-        [Theory]
-        [InlineData(1f, 50f)]
-        [InlineData(0.79f, 65f)]
-        [InlineData(0.65f, 75f)]
-        public void WeaponUpACigarLooksItsLength(float squash, float fov)
-        {
-            // (the light-up leaves it at 0, 0.223, 0.975)
-            var turned = ArmedSmoke.CigarExtraAngle * Math.PI / 180.0;
-            var dir = new UnityEngine.Vector3(-0.975f * (float)Math.Sin(turned), 0.223f, 0.975f * (float)Math.Cos(turned)).normalized;
-            var tan = (float)Math.Tan(fov * Math.PI / 360.0);
-            foreach (var p in new[] { SmokableProfile.Robusto, SmokableProfile.Panetela })
-            {
-                var lips = ArmedSmoke.CigarLips(dir, p.Radius, squash);
-                float Top(float z)      // of its outline at z, from the view's bottom edge (share of half the height)
-                {
-                    var c = lips + dir * (z - p.LipDepth);
-                    var side = UnityEngine.Vector3.Cross(dir, c).normalized * p.Radius;
-                    c += side.y < 0f ? side * -1f : side;
-                    return c.y / (c.z * tan) + 1f;
-                }
-
-                Assert.True(Top(p.LipDepth) < 0f, "its cut end shows");
-                Assert.True(Top(p.BandZ) > 0.05f, "its band doesn't");
-                Assert.InRange(lips.z, 0.12f, 0.14f);
-
-                // Joel 2026-12-26: "the angle we had it previously was better": 59 deg off level on the screen
-                var foot = lips + dir * (p.Length - p.LipDepth);
-                var slant = Math.Atan2(foot.y / foot.z - lips.y / lips.z, -(foot.x / foot.z - lips.x / lips.z)) * 180.0 / Math.PI;
-                if (fov > 60f && fov < 70f)
-                {
-                    Assert.InRange(slant, 55.0, 63.0);
-                }
             }
         }
 
