@@ -49,24 +49,31 @@ namespace Smoker.Client
             return u * u * (3f - 2f * u);
         }
 
-        public const float ReachSeconds = 0.82f, OnWay = 0.56f;
+        public const float ReachSeconds = 0.82f, HomeSeconds = 0.66f, ComesIn = 0.48f;
 
         /// <summary>The reach at u (0..1): w, the share of the way from the weapon's grip; off, how far the hand still stands off
-        /// the cigarette; hold, how far the fingers have closed on it; fingers, how far they have left the weapon's pose. To
+        /// the cigarette; hold, how far the fingers have closed on it; fingers, how far they have left the weapon's pose. Toward
         /// where it stands off first, then onto the cigarette open, then closed: never through it.</summary>
         public static void ReachAt(float u, out float w, out float off, out float hold, out float fingers)
         {
-            // (2026-12-03: 0.95 s to 0.82, all of it off the way through the open; the 0.36 s from standing off it to closed stay)
-            w = Ease(0f, OnWay, u);
-            off = 1f - Ease(OnWay - 0.02f, 0.84f, u);
+            // (2026-12-25: it comes in off the way while still on it. One after the other the hand all but stopped 6 cm off; as clear of the
+            // cigarette on three gloves in every grip, .work/motion/reach_cig.py)
+            w = Ease(0f, 0.74f, u);
+            off = 1f - Ease(ComesIn, 0.90f, u);
             hold = Ease(0.80f, 1f, u);
             fingers = Ease(0f, 0.22f, u);
         }
 
-        /// <summary>The way back: the same the other way round (opened on it, off it, then to the weapon's grip as it is now).</summary>
+        /// <summary>The way back. As the reach the other way round, one step after the other, the hand was still for 0.15 s and stopped again
+        /// 6 cm off (Joel 2026-12-25, of a cigar: "the hand kinda lingers"): the fingers open as it backs off, and it is on its way before it
+        /// has done either. As clear of what the lips hold on three gloves, in every grip (.work/armed/home.py, .work/motion/home_cig.py).</summary>
         public static void HomeAt(float u, out float w, out float off, out float hold, out float fingers)
         {
-            ReachAt(1f - Mathf.Clamp01(u), out w, out off, out hold, out fingers);
+            u = Mathf.Clamp01(u);
+            hold = 1f - Ease(0f, 0.24f, u);
+            off = Ease(0.03f, 0.45f, u);
+            w = 1f - Ease(0.20f, 1f, u);
+            fingers = 1f - Ease(0.78f, 1f, u);
         }
 
         /// <summary>The wrist turns once the hand is off the weapon.</summary>

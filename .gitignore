@@ -13,14 +13,13 @@
 !/unity/
 !/cigarettes/
 
-# unity/: only the two bundles (the clip pipeline's base and the shipped build)
+# unity/: only the bundles the shipped ones are made from (unity/Build is made by tools/clips/flow.py and is over the 100 MB limit of GitHub)
 /unity/*
-!/unity/Build/
-/unity/Build/*
-!/unity/Build/smoker.bundle
 !/unity/Source/
 /unity/Source/*
 !/unity/Source/smoker.base.bundle
+!/unity/Source/smoker.authored.bundle
+!/unity/Source/smoker_cigars.authored.bundle
 
 # cut from the local game install, never committed: the tools' geometry (tools/art/gameart.py) and the game's pack art
 # (tools/art/packtemplates.py --spt)

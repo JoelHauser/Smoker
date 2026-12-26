@@ -83,7 +83,7 @@ namespace Smoker.Tests
         [Fact]
         public void TheHandStandsOffTheCigaretteOnTheWayAndOpensOnItFirst()
         {
-            foreach (var u in new[] { 0f, 0.2f, 0.4f, ArmedGrip.OnWay - 0.02f })
+            foreach (var u in new[] { 0f, 0.2f, 0.4f, ArmedGrip.ComesIn })
             {
                 ArmedGrip.ReachAt(u, out _, out var off, out var hold, out _);
                 Assert.Equal(1f, off, 3);
@@ -94,10 +94,38 @@ namespace Smoker.Tests
             Assert.Equal((1f, 0f, 1f), (w, at, closed));
             for (var u = 0f; u <= 1f; u += 0.02f)
             {
-                // it closes only on the cigarette, and leaves only once open
+                // it closes only on the cigarette (it opens as it backs off), and is well off it before it is far on its way home
+                ArmedGrip.ReachAt(u, out _, out var ro, out var rh, out _);
+                Assert.False(rh > 0.1f && ro > 0.06f);
                 ArmedGrip.HomeAt(u, out var hw, out var ho, out var hh, out _);
-                Assert.False(hh > 0.4f && ho > 0.06f);
-                Assert.False(ho < 0.99f && hw < 0.99f);
+                Assert.False(hh > 0.4f && ho > 0.25f);
+                Assert.False(ho < 0.45f && hw < 0.97f);
+            }
+        }
+
+        [Fact]
+        public void TheHandNeverStopsOnItsWayToTheLipsOrBack()
+        {
+            // the way (about 0.45 m) and the standing off (0.06 m) together, as the hand's least speed between setting off and arriving
+            float Slowest(System.Func<float, (float, float)> at, float seconds, float from, float to)
+            {
+                var least = 99f;
+                for (var u = from; u < to; u += 0.02f)
+                {
+                    var (w0, o0) = at(u);
+                    var (w1, o1) = at(u + 0.02f);
+                    least = System.Math.Min(least, (System.Math.Abs(w1 - w0) * 0.45f + System.Math.Abs(o1 - o0) * 0.06f) / (0.02f * seconds));
+                }
+
+                return least;
+            }
+
+            Assert.True(Slowest(u => { ArmedGrip.ReachAt(u, out var w, out var o, out _, out _); return (w, o); }, ArmedGrip.ReachSeconds, 0.1f, 0.74f) > 0.12f);
+            Assert.True(Slowest(u => { ArmedGrip.HomeAt(u, out var w, out var o, out _, out _); return (w, o); }, ArmedGrip.HomeSeconds, 0.1f, 0.9f) > 0.12f);
+            foreach (var u in new[] { 0f, 1f })
+            {
+                ArmedGrip.HomeAt(u, out var w, out var o, out var h, out var f);
+                Assert.Equal((1f - u, u, 1f - u, 1f - u), (w, o, h, f));
             }
         }
 

@@ -137,6 +137,7 @@ namespace Smoker.Client
             _health.EffectResidualEvent += OnEffectEnded;
             _live = this;
             EnergyDrain.Clear();
+            StartTimer.NewRaid();
             GameModels.PreloadLighter();
             GameModels.PreloadTools();
             GameModels.PreloadPacks();

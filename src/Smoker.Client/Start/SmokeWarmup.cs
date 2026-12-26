@@ -6,40 +6,81 @@ using System.Linq;
 using EFT;
 using EFT.InventoryLogic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace Smoker.Client
 {
     /// <summary>What the first cigarette of a raid used to build in the frame it was lit (Joel 2026-12-06: "upon first time smoking in
-    /// raid there is a large lagspike": 304 ms of setup, then a 762 ms frame): made as the raid starts instead, a little each frame.
-    /// The bundle read off the main thread, the sounds, the smoke and puff materials, and for each pack you carry its cigarette in every
-    /// wear (each one's textures once a session, ~20 ms apiece, used to land on whichever cigarette rolled that wear first) and the pack
-    /// with its art. Everything made is kept in the caches the hands use; the throwaway models are destroyed.</summary>
+    /// raid there is a large lagspike": 304 ms of setup, then a 762 ms frame; 2026-12-25: "a big frame spike" again, with cigars): made as
+    /// the raid starts instead. What needs nothing of Unity's is done on another thread (Prepared), the rest a little each frame: the bundles,
+    /// the code (Compiled), the sounds, the smoke, flame and glow, the lighter, and for each pack you carry its cigarette in every wear with
+    /// the pack, or its cigar and box. Then, as long as the raid lasts, a look every few seconds for what is new (a pack picked up, a
+    /// golden one next, F12). Everything made is kept in the caches the hands use; the throwaway models are destroyed.</summary>
     internal static class SmokeWarmup
     {
         private const float DonorWait = 30f;        // the matchbox material (GameModels.PreloadTools) is loaded in the background
+        private const float Look = 3f;              // s between looks for something new
+
+        private static readonly HashSet<string> Ready = new HashSet<string>();
+        private static readonly HashSet<Material> Drawn = new HashSet<Material>();
+        private static double _worst;
+        private static string _worstStep;
+        private static int _steps;
+        private static bool _packsUnread;
 
         public static IEnumerator Run(Player player)
         {
             var watch = Stopwatch.StartNew();
-            var worst = 0.0;
-            string worstStep = null;
-            var steps = 0;
+            (_worst, _worstStep, _steps, _packsUnread) = (0.0, null, 0, false);
+            Ready.Clear();
+            Drawn.Clear();
 
-            yield return ClipLibrary.LoadAsync();
-            if (!Step("the bundle's clips and props", ClipLibrary.Load, ref worst, ref worstStep, ref steps))
+            var packs = Packs(player);
+            CigaretteLook.DrawAhead();
+            SmokeAudio.DecodeAhead();
+            foreach (var pack in packs)
+            {
+                Ahead(pack);
+            }
+
+            Prepared.Start();
+            for (var load = ClipLibrary.LoadAsync(); load.MoveNext();)
+            {
+                yield return load.Current;
+            }
+
+            if (!Step("the bundle's clips and props", ClipLibrary.Load))
             {
                 yield break;
             }
 
             yield return null;
-            Step("sounds and smoke materials", () =>
+            Step("the sounds' voices", () =>
             {
                 SmokeAudio.Warm();
-                CigaretteLook.SmokeMaterial(PropKit.Particles);
-                CigaretteLook.PuffMaterial(PropKit.Particles);
                 return true;
-            }, ref worst, ref worstStep, ref steps);
+            });
+            yield return null;
+            foreach (var (what, make) in new (string, Func<Material>)[]
+                     {
+                         ("smoke", () => CigaretteLook.SmokeMaterial(PropKit.Particles)), ("exhale", () => CigaretteLook.PuffMaterial(PropKit.Particles)),
+                         ("flame", () => CigaretteLook.FlameMaterial(PropKit.Particles)), ("sparks", () => CigaretteLook.SparkMaterial(PropKit.Particles)),
+                     })
+            {
+                Step(what, () => Draw(make()));
+                yield return null;
+            }
+
+            Step("the sun", () =>
+            {
+                SmokeLight.FindSun();
+                return true;
+            });
+            for (var code = Compiled.Run(); code.MoveNext();)
+            {
+                yield return code.Current;
+            }
 
             var waited = 0f;
             while (!GameFinish.HasDonor && waited < DonorWait)
@@ -48,79 +89,251 @@ namespace Smoker.Client
                 yield return null;
             }
 
-            if (player == null)
+            foreach (var pack in packs)
+            {
+                for (var work = Make(player, pack, true); work.MoveNext();)
+                {
+                    yield return work.Current;
+                }
+            }
+
+            while (Prepared.Busy)
+            {
+                yield return null;
+            }
+
+            Prepared.Clear();
+            SmokerPlugin.Log.LogInfo($"Smoker: warm-up done in {watch.Elapsed.TotalSeconds:0.0} s over {_steps} steps (longest {_worst:0.0} ms on one frame: {_worstStep ?? "-"}): " +
+                                     $"{packs.Select(p => p.TemplateId.ToString()).Distinct().Count()} pack kind(s){(Compiled.Result.Length > 0 ? "; " + Compiled.Result : "")}" +
+                                     $"{(GameFinish.HasDonor ? "" : "; the matchbox material never came: the game shader is made on the first cigarette")}");
+
+            // the rest of the raid: the next smoke from each pack, whenever none is going on
+            var wait = new WaitForSeconds(Look);
+            while (player != null)
+            {
+                yield return wait;
+                if (player == null || SmokeEvents.Live != null || ArmedSmoke.Current != null)
+                {
+                    continue;
+                }
+
+                SmokeAudio.Check();
+                foreach (var pack in Packs(player))
+                {
+                    for (var work = Make(player, pack, false); work.MoveNext();)
+                    {
+                        yield return work.Current;
+                    }
+                }
+            }
+        }
+
+        private static List<Item> Packs(Player player)
+        {
+            try
+            {
+                return player.Inventory.GetPlayerItems(EPlayerItems.Equipment).Where(SmokePatch.IsPack).ToList();
+            }
+            catch (Exception ex)
+            {
+                if (!_packsUnread)
+                {
+                    _packsUnread = true;
+                    SmokerPlugin.Log.LogWarning($"Smoker: warm-up: couldn't read your packs ({ex.Message}); the first cigarette makes its own look");
+                }
+
+                return new List<Item>();
+            }
+        }
+
+        private static VariantInfo VariantOf(Item pack) =>
+            SmokerPlugin.ForceBrand.Value == BrandChoice.Auto ? Backend.VariantOf(pack.TemplateId.ToString()) : null;
+
+        /// <summary>What the next smoke from this pack needs, asked for from the other thread.</summary>
+        private static void Ahead(Item pack)
+        {
+            var box = CigarSmoke.Wanted(pack);
+            var golden = Ignition.IsGolden(pack, true);
+            if (box != null)
+            {
+                CigarLook.UnpackAhead(box, golden);
+                return;
+            }
+
+            CigaretteLook.DrawAhead(Ignition.BrandOf(pack, true));
+            if (golden)
+            {
+                CigaretteLook.DrawGoldAhead();
+            }
+        }
+
+        /// <summary>The next smoke from this pack, a step a frame, whatever of it isn't ready yet. everyWear: all its cigarettes' (as the
+        /// raid starts), else the next one's.</summary>
+        private static IEnumerator Make(Player player, Item pack, bool everyWear)
+        {
+            var template = pack.TemplateId.ToString();
+            var box = CigarSmoke.Wanted(pack);
+            var golden = Ignition.IsGolden(pack, true);
+            var brand = Ignition.BrandOf(pack, true);
+            var (tool, _) = box != null ? (Tool.Disposable, null) : Ignition.Choose(player, true);
+            var next = HandsSetup.WearOf(HandsSetup.SeedOf(pack));
+            var look = box != null ? $"{template}|{box.Id}" : $"{template}|{brand}";
+            var lighter = "lighter|" + tool;
+            var gold = box != null ? "gold cigar" : "gold";
+            var wears = Enumerable.Range(0, CigaretteArt.WearVariants).Where(w => box == null && (everyWear || w == next) && !Ready.Contains($"{look}|{w}")).ToList();
+            if (wears.Count == 0 && Ready.Contains(look) && Ready.Contains(lighter) && (!golden || Ready.Contains(gold)))
             {
                 yield break;
             }
 
-            List<Item> packs;
-            try
+            Ahead(pack);
+            Prepared.Start();
+            while (Prepared.Busy)
             {
-                packs = player.Inventory.GetPlayerItems(EPlayerItems.Equipment).Where(SmokePatch.IsPack)
-                    .GroupBy(i => i.TemplateId.ToString()).Select(g => g.First()).ToList();
-            }
-            catch (Exception ex)
-            {
-                SmokerPlugin.Log.LogWarning($"Smoker: warm-up: couldn't read your packs ({ex.Message}); the first cigarette makes its own look");
-                yield break;
+                yield return null;
             }
 
             var holder = new GameObject("SmokerWarmup");
             holder.SetActive(false);
-            try
+            if (Ready.Add(lighter))
             {
-                foreach (var pack in packs)
+                Step($"the {tool} lighter", () =>
                 {
-                    var brand = Ignition.BrandOf(pack, true);
-                    var variant = SmokerPlugin.ForceBrand.Value == BrandChoice.Auto ? Backend.VariantOf(pack.TemplateId.ToString()) : null;
-                    var cigarette = Object.Instantiate(PropKit.Cigarette, holder.transform, false).transform;
-                    for (var wear = 0; wear < CigaretteArt.WearVariants; wear++)
+                    var held = Object.Instantiate(PropKit.Lighter, holder.transform, false).transform;
+                    GameModels.DressLighter(held);
+                    ToolLook.Dress(held, tool, PropKit.Opaque, PropLayout.FlamePosition);
+                    return Draw(held);
+                });
+                yield return null;
+            }
+
+            if (box != null)
+            {
+                var art = CigarSmoke.ArtOf(pack, box.Cigar);
+                if (Ready.Add(look))
+                {
+                    for (var load = ClipLibrary.LoadCigarsAsync(); load.MoveNext();)
                     {
-                        var w = wear;
-                        Step($"{brand} wear {w}", () =>
-                        {
-                            ToolLook.ApplyBrand(cigarette, brand, variant, PropKit.Opaque, w);
-                            return true;
-                        }, ref worst, ref worstStep, ref steps);
-                        yield return null;
-                        if (holder == null)
-                        {
-                            yield break;
-                        }
+                        yield return load.Current;
                     }
 
+                    Step("the cigars' clips", ClipLibrary.LoadCigars);
+                    yield return null;
+                    foreach (var (what, make) in new (string, Func<Material>)[]
+                             {
+                                 ("leaf", () => CigarLook.Leaf(box.Cigar, art)), ("trim", () => CigarLook.Trim(box.Cigar, art)), ("box", () => CigarLook.Box(box, art)),
+                             })
+                    {
+                        Step($"{box.Id} {what}", () => Draw(make()));
+                        yield return null;
+                    }
+
+                    Step($"{box.Id} cigar", () =>
+                    {
+                        var cigar = Object.Instantiate(CigarSmoke.Template(box.Cigar), holder.transform, false).transform;
+                        CigarSmoke.Dress(cigar, box.Cigar, false, art);
+                        CigarSmoke.Cut(cigar, true);
+                        return Draw(cigar);
+                    });
+                    yield return null;
+                    Step($"{box.Id} box model", () => holder != null && CigarSmoke.Box(holder.transform, box, box.Capacity, art) != null);
+                    yield return null;
+                }
+
+                if (golden && Ready.Add(gold))
+                {
+                    Step("golden cigar", () => Draw(CigarLook.Gold(box.Cigar)));
+                    yield return null;
+                }
+            }
+            else
+            {
+                var variant = VariantOf(pack);
+                Transform cigarette = null;
+                foreach (var w in wears)
+                {
+                    Step($"{brand} wear {w}", () =>
+                    {
+                        cigarette = cigarette != null ? cigarette : Object.Instantiate(PropKit.Cigarette, holder.transform, false).transform;
+                        ToolLook.ApplyBrand(cigarette, brand, variant, PropKit.Opaque, w);
+                        return Draw(cigarette);
+                    });
+                    Ready.Add($"{look}|{w}");
+                    yield return null;
+                }
+
+                if (Ready.Add(look))
+                {
                     Step($"{brand} pack", () =>
                     {
-                        PackModel.Dress(holder.transform, pack, Backend.VariantOf(pack.TemplateId.ToString()), brand, variant, 0, false,
-                            PropKit.Opaque, ClipLibrary.LeftOf(pack), false, 0);
+                        PackModel.Dress(holder.transform, pack, Backend.VariantOf(template), brand, variant, 0, false, PropKit.Opaque, ClipLibrary.LeftOf(pack), false, 0);
                         return true;
-                    }, ref worst, ref worstStep, ref steps);
+                    });
                     yield return null;
-                    if (holder == null)
-                    {
-                        yield break;
-                    }
-
-                    foreach (Transform child in holder.transform)
-                    {
-                        Object.Destroy(child.gameObject);
-                    }
                 }
+
+                if (golden && Ready.Add(gold))
+                {
+                    Step("golden cigarette", () =>
+                    {
+                        cigarette = cigarette != null ? cigarette : Object.Instantiate(PropKit.Cigarette, holder.transform, false).transform;
+                        ToolLook.ApplyGolden(cigarette, true, PropKit.Opaque, next);
+                        return Draw(cigarette);
+                    });
+                    yield return null;
+                }
+            }
+
+            if (holder != null)
+            {
+                Object.Destroy(holder);
+            }
+        }
+
+        /// <summary>Every material of a model drawn once, out of sight.</summary>
+        private static bool Draw(Transform model)
+        {
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                foreach (var m in r.sharedMaterials)
+                {
+                    Draw(m);
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>A speck drawn with this material into a picture nobody sees: the graphics card takes its textures and shader now, not on
+        /// the frame it is first in view.</summary>
+        private static bool Draw(Material m)
+        {
+            if (m == null || !Drawn.Add(m))
+            {
+                return m != null;
+            }
+
+            var speck = PropKit.Cigarette.transform.Find("Tobacco").GetComponent<MeshFilter>().sharedMesh;
+            var picture = RenderTexture.GetTemporary(16, 16, 24, RenderTextureFormat.ARGB32);
+            var draw = new CommandBuffer { name = "Smoker warm-up" };
+            try
+            {
+                draw.SetRenderTarget(picture);
+                draw.ClearRenderTarget(true, true, Color.clear);
+                draw.DrawMesh(speck, Matrix4x4.identity, m, 0, 0);
+                Graphics.ExecuteCommandBuffer(draw);
             }
             finally
             {
-                if (holder != null)
-                {
-                    Object.Destroy(holder);
-                }
+                draw.Release();
+                RenderTexture.ReleaseTemporary(picture);
             }
 
-            SmokerPlugin.Log.LogInfo($"Smoker: warm-up done in {watch.Elapsed.TotalSeconds:0.0} s over {steps} steps (longest {worst:0.0} ms on one frame: {worstStep ?? "-"}): " +
-                                     $"{packs.Count} pack kind(s) x {CigaretteArt.WearVariants} wears{(GameFinish.HasDonor ? "" : ", the matchbox material never came: the game shader is made on the first cigarette")}");
+            return true;
         }
 
-        /// <summary>One piece of work on this frame, timed; a failure is logged once and ends nothing else.</summary>
-        private static bool Step(string name, Func<bool> work, ref double worst, ref string worstStep, ref int steps)
+        /// <summary>One piece of work on this frame, timed; a failure is logged and ends nothing else.</summary>
+        private static bool Step(string name, Func<bool> work)
         {
             var t = Stopwatch.StartNew();
             bool ok;
@@ -130,17 +343,17 @@ namespace Smoker.Client
             }
             catch (Exception ex)
             {
-                SmokerPlugin.Log.LogWarning($"Smoker: warm-up step failed ({ex.Message}); the first cigarette makes it instead");
+                SmokerPlugin.Log.LogWarning($"Smoker: warm-up step \"{name}\" failed ({ex.Message}); the first cigarette makes it instead");
                 ok = false;
             }
 
-            if (t.Elapsed.TotalMilliseconds > worst)
+            if (t.Elapsed.TotalMilliseconds > _worst)
             {
-                worst = t.Elapsed.TotalMilliseconds;
-                worstStep = name;
+                _worst = t.Elapsed.TotalMilliseconds;
+                _worstStep = name;
             }
 
-            steps++;
+            _steps++;
             return ok;
         }
     }

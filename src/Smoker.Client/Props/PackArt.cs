@@ -96,7 +96,7 @@ namespace Smoker.Client
         private static void HashPostfix(Item item, ref int __result)
         {
             var v = item != null ? Backend.VariantOf(item.TemplateId.ToString()) : null;
-            if (v == null || (string.IsNullOrEmpty(v.PackTexture) && string.IsNullOrEmpty(v.PackTint) && string.IsNullOrEmpty(v.PackNormal)))
+            if (v == null || (string.IsNullOrEmpty(v.PackTexture) && string.IsNullOrEmpty(v.PackTint) && string.IsNullOrEmpty(v.PackNormal) && string.IsNullOrEmpty(v.Cigar)))
             {
                 return;
             }
@@ -118,8 +118,8 @@ namespace Smoker.Client
                 }
             }
 
-            var stamp = ((v.PackTint ?? "") + "|" + (v.PackLayout ?? "") + "|" + (v.PackGloss?.ToString("0.###") ?? "")).GetHashCode();
-            var files = new[] { v.PackTexture, v.PackNormal };
+            var stamp = ((v.PackTint ?? "") + "|" + (v.PackLayout ?? "") + "|" + (v.PackGloss?.ToString("0.###") ?? "") + (string.IsNullOrEmpty(v.Cigar) ? "" : "|" + v.Cigar)).GetHashCode();
+            var files = new[] { v.PackTexture, v.PackNormal, v.CigarBoxTexture, v.CigarBoxNormal };
             foreach (var file in files)
             {
                 var path = string.IsNullOrEmpty(file) ? null : Path.Combine(ArtFolder, file);
@@ -157,6 +157,13 @@ namespace Smoker.Client
             if (faces && normal == null)
             {
                 normal = ArtFiles.FlatNormal();
+            }
+
+            var box = CigarBoxDesign.For(variant?.Cigar);
+            if (box != null)
+            {
+                (texture, normal) = CigarLook.BoxMaps(box, variant);
+                faces = false;
             }
 
             if (texture == null && tint == null && normal == null)
@@ -206,7 +213,7 @@ namespace Smoker.Client
                 r.SetPropertyBlock(Block);
             }
 
-            SetLayout(model, marker, faces && texture != null ? LayoutFaces : null);
+            SetLayout(model, marker, box != null ? LayoutBox + box.Id : faces && texture != null ? LayoutFaces : null, box);
         }
 
         /// <summary>A variant's art, tint and normal map on these renderers (the pack in the hands: its UVs already in the
@@ -257,13 +264,13 @@ namespace Smoker.Client
             }
         }
 
-        private const string LayoutFaces = "faces";
+        private const string LayoutFaces = "faces", LayoutBox = "box_";
 
         /// <summary>The layout: the pack box's mesh swapped for one with Smoker's UVs (PackLayout, "faces"), on this pooled
         /// model only; the originals go back when another layout or none is wanted.
         /// Only meshes the size of the pack box are swapped (the drawn box and its shadow mesh); colliders aren't meshes here
-        /// and stay the box.</summary>
-        private static void SetLayout(GameObject model, PackArtMarker marker, string layout)
+        /// and stay the box. `box`: the shut cigar box instead, the pack's collider then its size too.</summary>
+        private static void SetLayout(GameObject model, PackArtMarker marker, string layout, CigarBoxDesign box = null)
         {
             if (marker.Layout != layout)
             {
@@ -275,7 +282,16 @@ namespace Smoker.Client
                     }
                 }
 
+                foreach (var pair in marker.Colliders)
+                {
+                    if (pair.Key != null)
+                    {
+                        (pair.Key.center, pair.Key.size) = (pair.Value.center, pair.Value.size);
+                    }
+                }
+
                 marker.Meshes.Clear();
+                marker.Colliders.Clear();
                 marker.Layout = layout;
             }
 
@@ -293,8 +309,37 @@ namespace Smoker.Client
                 }
 
                 marker.Meshes[filter] = mesh;
-                filter.sharedMesh = FacesMesh(mesh.bounds);
+                filter.sharedMesh = box != null ? BoxMesh(box, mesh.bounds) : FacesMesh(mesh.bounds);
             }
+
+            if (box == null)
+            {
+                return;
+            }
+
+            foreach (var c in model.GetComponentsInChildren<BoxCollider>(true))
+            {
+                if (!marker.Colliders.ContainsKey(c) && PackLayout.IsPackBox(c.size.x, c.size.y, c.size.z))
+                {
+                    var was = new Bounds(c.center, c.size);
+                    marker.Colliders[c] = was;
+                    c.size = new Vector3(box.Width, box.Height, box.Length);
+                    c.center = new Vector3(was.center.x, was.min.y + box.Height * 0.5f, was.center.z);
+                }
+            }
+        }
+
+        private static readonly Dictionary<(string, Bounds), Mesh> BoxMeshes = new Dictionary<(string, Bounds), Mesh>();
+
+        private static Mesh BoxMesh(CigarBoxDesign box, Bounds b)
+        {
+            if (!BoxMeshes.TryGetValue((box.Id, b), out var mesh) || mesh == null)
+            {
+                mesh = CigaretteLook.ToMesh(CigarBoxShape.AsPack(box, b.center.x, b.min.y, b.center.z), "pack_box_" + box.Id);
+                BoxMeshes[(box.Id, b)] = mesh;
+            }
+
+            return mesh;
         }
 
         private static readonly Dictionary<Bounds, Mesh> FaceMeshes = new Dictionary<Bounds, Mesh>();
@@ -349,5 +394,6 @@ namespace Smoker.Client
         public int Property;
         public string Layout;
         public readonly Dictionary<MeshFilter, Mesh> Meshes = new Dictionary<MeshFilter, Mesh>();
+        public readonly Dictionary<BoxCollider, Bounds> Colliders = new Dictionary<BoxCollider, Bounds>();
     }
 }

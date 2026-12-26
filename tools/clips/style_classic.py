@@ -374,6 +374,15 @@ def life(t, length, amp=0.0011, edge=0.45):
                      0.5 * math.sin(2 * math.pi * t / 3.1 + 2.0)]) * amp * w
 
 
+def alive(t, span, pos, lips, amp=0.0013, edge=0.35):
+    """The smoking hand's own small drift (m, camera frame), as life() for the light-ups: between two moves it stood dead still for up to 1.2 s,
+    and for as long as it took while waiting (motion_check.py, 2026-12-25). Nothing at the ends of the segment (a, b), where the game goes from
+    one segment to any other, nor by the lips, which hold the other end."""
+    a, b = span
+    w = ease(min(max((t - a) / edge, 0.0), 1.0)) * ease(min(max((b - t) / edge, 0.0), 1.0)) * ease(min(max((np.linalg.norm(np.asarray(pos) - lips) - 0.05) / 0.10, 0.0), 1.0))
+    return np.array([math.sin(2 * math.pi * t / 1.9), 0.9 * math.sin(2 * math.pi * t / 2.7 + 1.0), 0.5 * math.sin(2 * math.pi * t / 3.3 + 2.0)]) * amp * w
+
+
 def plateau(t, a, b, edge=0.3):
     """1 between a and b, eased in and out over `edge` s inside them."""
     return ease((t - a) / edge) * (1.0 - ease((t - (b - edge)) / edge))
@@ -1335,7 +1344,7 @@ class Classic(Style):
              + drag(a, 1.1, 1.95, 3.35, 4.2, 3.75, rest=self.relax_high,
                     inhale=[(2.35, r_inhale), (2.95, r_deep)], arc_up=(0.02, 0.015, -0.01))
              + [key(a + 5.0, self.relax_high), key(a + 5.8, relax, "arm", (0.01, -0.01, 0.0))]),
-            ("double", 4.8, lambda a: [key(a + 0.3, relax), key(a + 0.66, self.near_lips(r_mouth), "pass", (0.035, 0.03, -0.01)),
+            ("double", 4.8, lambda a: [key(a + 0.08, relax), key(a + 0.58, self.near_lips(r_mouth), "pass", (0.035, 0.03, -0.01)),
                                        key(a + 0.9, r_mouth),
                                        key(a + 1.08, r_inhale), key(a + 1.25, with_(r_mouth, move=(0.004, -0.004, 0.004))),
                                        key(a + 1.45, r_inhale), key(a + 1.7, r_mouth),
@@ -1347,7 +1356,8 @@ class Classic(Style):
              + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=self.relax_low, arc_up=(0.045, 0.02, -0.01))
              + [key(a + 5.7, relax, "arm"), key(a + 6.2, relax)]),
             # quick: a short puff, straight up and straight back down
-            ("quick", 2.8, lambda a: drag(a, 0.3, 0.78, 1.18, 1.8, 1.55, arc_up=(0.03, 0.025, -0.01), arc_down=(0.03, -0.015, 0.0))
+            # (2026-12-25: from 0.3 s to the lips at 0.78 the hand came 33 cm at over 1.5 m/s, most of its turn in three frames)
+            ("quick", 2.8, lambda a: drag(a, 0.08, 0.80, 1.20, 1.85, 1.55, arc_up=(0.03, 0.025, -0.01), arc_down=(0.03, -0.015, 0.0))
              + [key(a + 2.25, with_(relax, move=(0.001, 0.003, 0.0))), key(a + 2.8, relax)]),
             # side: the hand eases out to the right first, then comes to the lips side-on, elbow out
             ("side", 5.4, lambda a: [key(a + 0.25, relax), key(a + 1.2, out_hold, "arm", (0.01, 0.008, 0.0))]
@@ -1392,7 +1402,7 @@ class Classic(Style):
         keys += [key(t0, relax), key(t0 + pad, relax)]
         table.append(("pad", t0, t0 + pad))
         t0 += pad
-        right = Track(keys)
+        right = Track(keys, flow=True)
         spec = "|".join(f"{n}:{self.kind(n)}:{a:.4f}:{b:.4f}" for n, a, b in table)
         for i, (n, a, b) in enumerate(table):
             if n != "pad":
@@ -1406,7 +1416,8 @@ class Classic(Style):
             return table[-1][1], table[-1][2]
 
         def frame(t):
-            return ({"R": right.at(t), "L": self.breathe_l(t, span(t))}, {"cigarette": ("hand", "R", CIG_GRIP)},
+            h = right.at(t)
+            return ({"R": with_(h, move=alive(t, span(t), h.pos, r_mouth.pos)), "L": self.breathe_l(t, span(t))}, {"cigarette": ("hand", "R", CIG_GRIP)},
                     {"cigarette": True, "lighter": False, "flame": False, "ember": True}, 0.0)
 
         return t0, frame, events, None, None
@@ -1487,11 +1498,11 @@ class Classic(Style):
             ("classic", 4.4, lambda a: drag(a, 0.45, 1.25, 2.25, 3.05, 2.65) + [key(a + 3.7, with_(rest_g, move=(0.0, 0.003, 0.0))), key(a + 4.4, rest_g)]),
             ("long", 6.0, lambda a: [key(a + 0.8, high_g, "arm")] + drag(a, 1.2, 2.05, 3.45, 4.3, 3.85, rest=high_g, inhale_=[(2.45, inhale), (3.05, deep)])
              + [key(a + 5.1, high_g), key(a + 6.0, rest_g, "arm", (0.01, -0.01, 0.0))]),
-            ("quick", 3.0, lambda a: drag(a, 0.3, 0.85, 1.25, 1.9, 1.65) + [key(a + 2.4, with_(rest_g, move=(0.001, 0.003, 0.0))), key(a + 3.0, rest_g)]),
+            ("quick", 3.0, lambda a: drag(a, 0.10, 0.85, 1.25, 1.95, 1.65) + [key(a + 2.4, with_(rest_g, move=(0.001, 0.003, 0.0))), key(a + 3.0, rest_g)]),
             ("deep", 6.4, lambda a: drag(a, 0.45, 1.55, 3.05, 3.95, 5.15, inhale_=[(1.95, inhale), (2.6, deep)])
              + [key(a + 4.6, with_(rest_g, move=(0.0, 0.004, 0.0))), key(a + 5.6, with_(rest_g, move=(0.0, 0.002, 0.0))), key(a + 6.4, rest_g)]),
             ("low", 6.2, lambda a: [key(a + 0.9, low_g, "arm", (0.01, -0.01, 0.0)), key(a + 2.0, with_(low_g, move=(0.0, -0.004, 0.002))), key(a + 2.7, low_g)]
-             + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=low_g) + [key(a + 5.7, rest_g, "arm"), key(a + 6.2, rest_g)]),
+             + drag(a, 2.7, 3.55, 4.25, 5.05, 4.75, rest=low_g, arc_down=(0.030, 0.004, 0.0)) + [key(a + 5.7, rest_g, "arm"), key(a + 6.2, rest_g)]),
             # roll: the thumb works at the cigarette, between two poses that both hold it (GRIP_ROCK); the pinch has none (of
             # 225 tried every one loosened it or dug in): its wrist rolls a little instead
             ("roll", 2.8, lambda a: [key(a + 0.3, rest_g), key(a + 0.9, rock[0]), key(a + 1.5, rock[1]), key(a + 2.1, rest_g),
@@ -1513,7 +1524,7 @@ class Classic(Style):
         keys += [key(t0, rest_g), key(t0 + pad, rest_g)]
         table.append(("pad", t0, t0 + pad))
         t0 += pad
-        right = Track(keys)
+        right = Track(keys, flow=True)
         spec = "|".join(f"{n}:{self.kind(n)}:{a:.4f}:{b:.4f}" for n, a, b in table)
         for i, (n, a, b) in enumerate(table):
             if n != "pad":
@@ -1527,7 +1538,8 @@ class Classic(Style):
             return table[-1][1], table[-1][2]
 
         def frame(t):
-            return ({"R": right.at(t), "L": self.breathe_l(t, span(t))}, {"cigarette": ("hand", "R", grip)},
+            h = right.at(t)
+            return ({"R": with_(h, move=alive(t, span(t), h.pos, mouth.pos)), "L": self.breathe_l(t, span(t))}, {"cigarette": ("hand", "R", grip)},
                     {"cigarette": True, "lighter": False, "flame": False, "ember": True}, 0.0)
 
         return t0, frame, events, None, None

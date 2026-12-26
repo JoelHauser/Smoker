@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Smoker.Client
@@ -122,6 +123,42 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>A painted sheet of Smoker's own (its gloss already in the colour's alpha, its normals already packed) in the game's
+        /// shader, one per name until the donor changes, or null while the matchbox isn't loaded.</summary>
+        internal static Material Sheet(string name, Func<Texture2D> colour, Func<Texture2D> normal, Color tint)
+        {
+            var donor = _failed ? null : Donor();
+            if (donor == null)
+            {
+                return null;
+            }
+
+            if (Sheets.TryGetValue(name, out var m) && m != null)
+            {
+                return m;
+            }
+
+            m = new Material(donor) { name = "smoker_" + name + "_game" };
+            foreach (var (map, texture) in new[] { ("_MainTex", colour()), ("_BumpMap", normal()) })
+            {
+                m.SetTexture(map, texture);
+                m.SetTextureScale(map, Vector2.one);
+                m.SetTextureOffset(map, Vector2.zero);
+            }
+
+            if (m.HasProperty("_Color"))
+            {
+                m.SetColor("_Color", tint);
+            }
+
+            HandsStencil.Mark(m);
+            UnityEngine.Object.DontDestroyOnLoad(m);
+            Sheets[name] = m;
+            return m;
+        }
+
+        private static readonly Dictionary<string, Material> Sheets = new Dictionary<string, Material>();
+
         /// <summary>The matchbox's material is loaded: cigarettes can be put in the game's shader (SmokeWarmup waits for it).</summary>
         public static bool HasDonor => !_failed && Donor() != null;
 
@@ -138,7 +175,7 @@ namespace Smoker.Client
             if (!ReferenceEquals(m, _donor))
             {
                 // a new raid's matchbox: the last one's clones went with its bundles
-                foreach (var old in Made.Values)
+                foreach (var old in Made.Values.Concat(Sheets.Values))
                 {
                     if (old != null)
                     {
@@ -147,6 +184,7 @@ namespace Smoker.Client
                 }
 
                 Made.Clear();
+                Sheets.Clear();
                 _donor = m;
                 SmokerPlugin.Log.LogInfo($"Smoker: cigarettes in the game's shader ({m.shader.name}, from the matchbox)");
             }

@@ -15,6 +15,7 @@ namespace Smoker.Client
         }
 
         public const float Radius = PropLayout.Radius;
+        private readonly float _r;                         // its own (a cigar's is more)
         private const float Step = 1f / 120f;
         private const float Gravity = 9.81f;
         private const float Drag = 0.25f;                  // per metre: slowed by about 0.5 m/s each second at 1.4 m/s
@@ -36,10 +37,11 @@ namespace Smoker.Client
         private float _left, _since, _quiet;
         private bool _contact;
 
-        public CigaretteFlight(Vector3 centre, Quaternion rotation, float length, Vector3 velocity, Vector3 spinDegrees)
+        public CigaretteFlight(Vector3 centre, Quaternion rotation, float length, Vector3 velocity, Vector3 spinDegrees, float radius = Radius)
         {
             Centre = centre;
             Rotation = rotation;
+            _r = radius;
             _half = length > 0.02f ? length * 0.5f : 0.01f;
             _perInertia = 3f / (_half * _half);            // 1 / (L^2 / 12), per unit of mass
             Velocity = Limit(velocity, MostSpeed);
@@ -86,9 +88,9 @@ namespace Smoker.Client
             // the middle never goes through anything: what comes after leans on that
             var ahead = to - Centre;
             var far = ahead.magnitude;
-            if (far > 1e-6f && world.Line(Centre, to + ahead * (Radius / far), out var p, out var n) && Vector3.Dot(ahead, n) < 0f)
+            if (far > 1e-6f && world.Line(Centre, to + ahead * (_r / far), out var p, out var n) && Vector3.Dot(ahead, n) < 0f)
             {
-                to = p + n * Radius;
+                to = p + n * _r;
                 Hit(Vector3.zero, n);
             }
 
@@ -127,7 +129,7 @@ namespace Smoker.Client
             // the rod itself from its middle to this end: a wall or a corner it has swung into
             if (world.Line(Centre, Centre + arm, out var p, out var n) && Vector3.Dot(arm, n) < 0f)
             {
-                var deep = Vector3.Dot(p + n * Radius - (Centre + arm), n);
+                var deep = Vector3.Dot(p + n * _r - (Centre + arm), n);
                 if (deep > 0f)
                 {
                     Centre += n * deep;
@@ -154,12 +156,12 @@ namespace Smoker.Client
         {
             var at = Centre + arm;
             // (up from the middle's side of the surface: never from inside the wall an end has crossed)
-            if (!world.Line(at + up * Probe, at - up * (Radius + 0.0005f), out var p, out var n) || Vector3.Dot(n, up) < 0.3f)
+            if (!world.Line(at + up * Probe, at - up * (_r + 0.0005f), out var p, out var n) || Vector3.Dot(n, up) < 0.3f)
             {
                 return false;
             }
 
-            var deep = Vector3.Dot(p + n * Radius - at, n);
+            var deep = Vector3.Dot(p + n * _r - at, n);
             if (deep > 0f)
             {
                 Centre += n * deep;

@@ -13,7 +13,7 @@ namespace Smoker.Client
         private readonly float _wind;                     // share of the time spent winding up
         private readonly Vector3 _back, _release, _axis;
         private readonly float _cock, _turn;              // deg about _axis: wound up, at the release
-        private readonly Vector3[] _push;                 // the fingers' own (head frame), per grip (V, pinch, cupped): m/s. Fitted so that the
+        private readonly Vector3[] _push;                 // the fingers' own (head frame), per hold (V, pinch, cupped, robusto, panetela): m/s. Fitted so that the
                                                           // cigarette never goes into the hand it leaves (2026-12-03: 2-3 mm in eight of nine)
         private readonly Vector3 _spin;                   // deg/s
 
@@ -37,13 +37,13 @@ namespace Smoker.Client
         {
             // a crisp flick ahead, the wrist snapping up
             new ArmedToss("flick", 0.36f, 0.5f, new Vector3(0f, -0.016f, -0.016f), new Vector3(-0.020f, 0.012f, 0.044f),
-                new Vector3(1f, 0f, 0f), 12f, -16f, new[] { new Vector3(-0.98f, 1.37f, 1.26f), new Vector3(0.53f, 0.53f, 1.30f), new Vector3(0.79f, 0.53f, 1.16f) }, new Vector3(-200f, 0f, 0f)),
+                new Vector3(1f, 0f, 0f), 12f, -16f, new[] { new Vector3(-0.98f, 1.37f, 1.26f), new Vector3(0.53f, 0.53f, 1.30f), new Vector3(0.79f, 0.53f, 1.16f), new Vector3(0.65f, 2.59f, 1.32f), new Vector3(0.42f, 2.14f, 1.47f) }, new Vector3(-200f, 0f, 0f)),
             // slower: the forearm rolls over and lets it tumble off the fingers
             new ArmedToss("roll", 0.50f, 0.52f, new Vector3(0f, -0.018f, -0.010f), new Vector3(-0.022f, 0.004f, 0.030f),
-                new Vector3(0f, 0f, 1f), -12f, 22f, new[] { new Vector3(0.89f, 1.20f, 0.13f), new Vector3(0.65f, 1.20f, 0.63f), new Vector3(0.34f, 1.20f, 0.83f) }, new Vector3(0f, 0f, 150f)),
+                new Vector3(0f, 0f, 1f), -12f, 22f, new[] { new Vector3(0.89f, 1.20f, 0.13f), new Vector3(0.65f, 1.20f, 0.63f), new Vector3(0.34f, 1.20f, 0.83f), new Vector3(0.67f, 1.66f, 0.64f), new Vector3(0.70f, 1.58f, 0.64f) }, new Vector3(0f, 0f, 150f)),
             // out to the left
             new ArmedToss("side", 0.43f, 0.5f, new Vector3(0f, -0.010f, -0.014f), new Vector3(-0.070f, 0.010f, 0.016f),
-                new Vector3(0f, 1f, 0f), 12f, -20f, new[] { new Vector3(0.47f, 1.42f, -0.03f), new Vector3(-0.50f, 0.98f, 1.02f), new Vector3(-0.03f, 1.20f, 0.90f) }, new Vector3(0f, -150f, 0f)),
+                new Vector3(0f, 1f, 0f), 12f, -20f, new[] { new Vector3(0.47f, 1.42f, -0.03f), new Vector3(-0.50f, 0.98f, 1.02f), new Vector3(-0.03f, 1.20f, 0.90f), new Vector3(0.14f, 1.90f, 1.16f), new Vector3(-0.35f, 1.90f, 0.94f) }, new Vector3(0f, -150f, 0f)),
         };
 
         /// <summary>The palm's offset from its place at the lips and the wrist's turn (head frame), at u (0..1) of the gesture:

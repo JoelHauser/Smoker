@@ -27,7 +27,7 @@ namespace Smoker.Client
                 return t;
             }
 
-            var img = make();
+            var img = Prepared.Take("tex_" + name, make);
             t = new Texture2D(img.Width, img.Height, TextureFormat.RGBA32, true, linear)
             {
                 name = "smoker_" + name,
@@ -43,6 +43,68 @@ namespace Smoker.Client
             UnityEngine.Object.DontDestroyOnLoad(t);
             Textures[name] = t;
             return t;
+        }
+
+        private static void Ahead(string name, Func<CigaretteArt.Image> make)
+        {
+            if (!Textures.TryGetValue(name, out var t) || t == null)
+            {
+                Prepared.Add("tex_" + name, () => make());
+            }
+        }
+
+        /// <summary>The pixels of what every smoke needs, drawn on another thread (Prepared): the names and makers are Tex's callers'.
+        /// Without it they are drawn on the frame that asks, some 300 ms in all.</summary>
+        internal static void DrawAhead()
+        {
+            Ahead("paper", CigaretteArt.Paper);
+            Ahead("filter", CigaretteArt.Filter);
+            Ahead("filter_end", CigaretteArt.FilterEnd);
+            Ahead("scorch", CigaretteArt.Scorch);
+            Ahead("ash", CigaretteArt.Ash);
+            Ahead("ash_glow", CigaretteArt.AshGlow);
+            Ahead("ember", CigaretteArt.Ember);
+            Ahead("ember_glow", CigaretteArt.EmberGlow);
+            Ahead("tobacco", CigaretteArt.Tobacco);
+            Ahead("smoke", CigaretteArt.Smoke);
+            Ahead("puff_sheet", CigaretteArt.PuffSheet);
+            Ahead("flame", CigaretteArt.Flame);
+            Ahead("spark", CigaretteArt.Spark);
+            Ahead("plastic", CigaretteArt.Plastic);
+            Ahead("hood", CigaretteArt.Hood);
+            Ahead("wheel", CigaretteArt.Wheel);
+        }
+
+        /// <summary>The same for one brand's cigarettes and every wear of them (ToolLook.ApplyBrand, GameFinish).</summary>
+        internal static void DrawAhead(Brand brand)
+        {
+            var key = brand.ToString().ToLowerInvariant();
+            Ahead("filter_" + key, () => CigaretteArt.FilterFor(brand));
+            Ahead("filter_end_" + key, () => CigaretteArt.FilterEndFor(brand));
+            if (brand != Brand.Generic)
+            {
+                Ahead("paper_" + key, () => CigaretteArt.PaperFor(brand));
+                if (brand != Brand.Malboro)
+                {
+                    Ahead("tobacco_" + key, () => CigaretteArt.TobaccoFor(brand));
+                }
+            }
+
+            for (var i = 0; i < CigaretteArt.WearVariants; i++)
+            {
+                var wear = i;
+                Ahead($"wear_paper_{wear}", () => CigaretteArt.WearNormal(wear, false));
+                Ahead($"wear_filter_{wear}", () => CigaretteArt.WearNormal(wear, true));
+            }
+        }
+
+        /// <summary>The golden cigarette's, in the game's gold (ToolLook.GameGold): 200 ms of them.</summary>
+        internal static void DrawGoldAhead()
+        {
+            Ahead("paper_gold_game", () => CigaretteArt.GoldPaper(true));
+            Ahead("paper_gold_normal", CigaretteArt.GoldPaperNormal);
+            Ahead("filter_gold_game", () => CigaretteArt.GoldFilter(true));
+            Ahead("filter_end_gold_game", () => CigaretteArt.GoldFilterEnd(true));
         }
 
         internal static Mesh ToMesh(CigaretteArt.Mesh m, string name)

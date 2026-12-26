@@ -29,7 +29,8 @@ public class SoundTests
                 Assert.True(Math.Abs(data[0]) < 0.02f && Math.Abs(data[^1]) < 0.02f, $"{kind}_{i}");
             }
 
-            Assert.True(n >= (kind == SmokeSound.CapOpen || kind == SmokeSound.CapClose || kind == SmokeSound.PackOpen ? 1 : 2), $"{kind}: {n}");
+            var once = kind is SmokeSound.CapOpen or SmokeSound.CapClose or SmokeSound.PackOpen or SmokeSound.BoxRest or SmokeSound.Spit or SmokeSound.Toast;     // (one take picked)
+            Assert.True(n >= (once ? 1 : 2), $"{kind}: {n}");
             Assert.InRange(Sounds.Of(kind).Level, 0.04f, 0.4f);
             Assert.InRange(Sounds.Of(kind).Range, 1f, 12f);
         }

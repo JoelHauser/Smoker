@@ -12,6 +12,8 @@ namespace Smoker.Client
         private Mesh _char, _coal, _ash;
         private float _burnt = -1f, _length = -1f, _bend, _next;
         private Vector3 _down;
+        private float _share = 1f;                  // of a cigar's foot alight (CigarLight)
+        private const float EveryLighting = 0.05f;  // ... which moves faster than it burns
         private int _seed = int.MinValue, _shape = -1;
         private bool _stale = true;
 
@@ -24,27 +26,29 @@ namespace Smoker.Client
         public void Stale() => _stale = true;
 
         /// <summary>length, bend in metres; down: the ground's direction in the cigarette's frame (across it).</summary>
-        public void Set(float burnt, float length, float bend, Vector3 down, int seed, int shape)
+        public void Set(float burnt, float length, float bend, Vector3 down, int seed, int shape, CigarLight? light = null)
         {
             var now = Time.time;
-            var fresh = _stale || seed != _seed || shape != _shape || _char == null || _coal == null || _ash == null;
+            var share = light?.Share ?? 1f;
+            var fresh = _stale || seed != _seed || shape != _shape || _char == null || _coal == null || _ash == null || share < _share || share >= 1f && _share < 1f;
             if (!fresh && (now < _next || (Mathf.Abs(burnt - _burnt) < 5e-4f && Mathf.Abs(length - _length) < 2e-5f && Mathf.Abs(bend - _bend) < 3e-5f &&
-                                           (down - _down).sqrMagnitude < 4e-4f)))
+                                           (down - _down).sqrMagnitude < 4e-4f && Mathf.Abs(share - _share) < 1e-4f)))
             {
                 return;
             }
 
-            (_burnt, _length, _bend, _down, _seed, _shape, _stale, _next) = (burnt, length, bend, down, seed, shape, false, now + Every);
+            (_burnt, _length, _bend, _down, _seed, _shape, _stale, _next) = (burnt, length, bend, down, seed, shape, false, now + (share < 1f ? EveryLighting : Every));
+            _share = share;
             var at = Mathf.Atan2(down.y, down.x) / (2f * Mathf.PI);
-            Fill(ref _char, CigaretteArt.BurnChar(burnt, seed, Scratch, _char == null), "Scorch");
-            Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed, Scratch, _coal == null), "Ember");
-            Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape, Scratch, _ash == null), "Ash");
+            Fill(ref _char, CigaretteArt.BurnChar(burnt, seed, Scratch, _char == null, light), "Scorch");
+            Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed, Scratch, _coal == null, light), "Ember");
+            Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape, Scratch, _ash == null, light), "Ash");
         }
 
         private static readonly CigaretteArt.Mesh Scratch = new CigaretteArt.Mesh();      // (the main thread's alone)
         private static readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
         private static readonly List<Vector2> Uv = new List<Vector2>();
-        private static readonly List<Color32> White = new List<Color32>();
+        private static readonly List<Color32> White = new List<Color32>(), Glowing = new List<Color32>();
 
         private void Fill(ref Mesh mesh, CigaretteArt.Mesh from, string part)
         {
@@ -73,7 +77,22 @@ namespace Smoker.Client
                 White.Add(new Color32(255, 255, 255, 255));        // TipGlow's additive shader multiplies by them (none read as black)
             }
 
-            mesh.SetColors(White, 0, from.Count);
+            if (from.Glows.Count == from.Count)
+            {
+                Glowing.Clear();
+                foreach (var g in from.Glows)
+                {
+                    var b = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(g));
+                    Glowing.Add(new Color32(b, b, b, 255));
+                }
+
+                mesh.SetColors(Glowing, 0, from.Count);
+            }
+            else
+            {
+                mesh.SetColors(White, 0, from.Count);
+            }
+
             if (made)
             {
                 mesh.SetTriangles(from.Submeshes[0], 0, true);

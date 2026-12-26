@@ -6,6 +6,7 @@ namespace Smoker.Client
     internal sealed class ConfigurationManagerAttributes
     {
         public bool? Browsable;
+        public int? Order;          // higher comes first in its section
     }
 #pragma warning restore 0649
 }

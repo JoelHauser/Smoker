@@ -32,7 +32,7 @@ namespace Smoker.Client
         private bool _out;
 
         /// <summary>From the filter end to the middle of what is left of a cigarette whose lit end is at tipLocal.</summary>
-        internal static float Middle(Vector3 tipLocal) => Mathf.Clamp(tipLocal.z, 0.03f, PropLayout.TipZ) * 0.5f;
+        internal static float Middle(Vector3 tipLocal, float longest = PropLayout.TipZ) => Mathf.Clamp(tipLocal.z, 0.03f, longest) * 0.5f;
 
         /// <summary>velocity: of its middle (Middle), world. lead: seconds between the pose `held` still has and the frame about to be
         /// drawn. A clip event runs before its frame's pose is written and this copy's first Update comes a frame later, so
@@ -64,7 +64,7 @@ namespace Smoker.Client
             // out in the world it casts a shadow like any dropped thing (in the hand it doesn't); the coal and its glow don't
             foreach (var r in copy.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (r.name == "Paper" || r.name == "Filter")
+                if (r.name == "Paper" || r.name == "Filter" || r.name == "Head")
                 {
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 }
@@ -74,15 +74,16 @@ namespace Smoker.Client
 
             var thrown = copy.AddComponent<ThrownCigarette>();
             Latest = copy.transform;
-            thrown._middle = Middle(tipLocal);
+            var kind = Smokable.Of(held);
+            thrown._middle = Middle(tipLocal, kind.Length);
             var start = copy.transform.position + copy.transform.rotation * new Vector3(0f, 0f, thrown._middle);
             if (eye != null && World.Line(eye.position, start, out var wall, out var away) &&
                 Vector3.Dot(start - eye.position, away) < 0f)
             {
-                start = wall + away * (CigaretteFlight.Radius + 0.002f);
+                start = wall + away * (kind.Radius + 0.002f);
             }
 
-            thrown._flight = new CigaretteFlight(start, copy.transform.rotation, thrown._middle * 2f, velocity, spinDegrees);
+            thrown._flight = new CigaretteFlight(start, copy.transform.rotation, thrown._middle * 2f, velocity, spinDegrees, kind.Radius);
             thrown._flight.Advance(Mathf.Clamp(lead, 0f, 0.05f), World);
             thrown.Place();
             thrown._skipFrame = Time.frameCount;

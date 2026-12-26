@@ -13,10 +13,11 @@ namespace Smoker.Client
     {
         // prefab layout along the cigarette (+Z from the filter end), metres
         internal const float PaperStart = PropLayout.PaperStart;
-        private const float PaperLength = PropLayout.PaperLength;
         public const float PaperEnd = PropLayout.PaperEnd;
         private const float FrontZ = CigaretteArt.FrontMm * 0.001f;          // the burn line's middle past the paper's end
         private const float AshLength = PropLayout.AshLength;
+        private readonly SmokableProfile _p;      // the cigarette, or the cigar this is
+        private readonly float _k;                // its burning end against the cigarette's
         private const float SmokeOffset = 0.0004f;
         private static readonly int MainTexSt = Shader.PropertyToID("_MainTex_ST");
         private static readonly int BumpMapSt = Shader.PropertyToID("_BumpMap_ST");
@@ -41,6 +42,12 @@ namespace Smoker.Client
         private BurnTip _tip;
         private int _shape;                     // this ash's (a new one after each fall)
         private int _burnSeed;
+
+        // a cigar's foot catches bit by bit (CigarLight); a cigarette's is alight at once
+        private float _share = 1f, _caughtAt, _leafShown = -1f;
+        private bool _drawnOn;
+
+        private CigarLight? Light => _share < 1f ? new CigarLight(_share, _caughtAt, _burnSeed) : (CigarLight?)null;
 
         /// <summary>The tip (the end of the ash, or the paper end before the light) in the cigarette's frame: where
         /// smoke starts. Off the axis when the ash droops.</summary>
@@ -76,6 +83,8 @@ namespace Smoker.Client
         {
             _cigarette = cigarette;
             _template = template;
+            _p = Smokable.Of(template);
+            _k = _p.TipScale;
             _paper = cigarette.Find("Paper");
             _scorch = cigarette.Find("Scorch");
             _ash = cigarette.Find("Ash");
@@ -146,6 +155,10 @@ namespace Smoker.Client
             b._turn = _turn;
             b._burnSeed = _burnSeed;
             b._shape = _shape;
+            b._share = _share;
+            b._caughtAt = _caughtAt;
+            b._drawnOn = _drawnOn;
+            b._leafShown = -1f;             // (its own foot to tint)
             b._coal = _coal;
             b._ashStub = _ashStub;
             b.AshCap = AshCap;
@@ -181,6 +194,9 @@ namespace Smoker.Client
             _ashFrom = 0f;
             _ashStub = -1f;
             _everLit = false;
+            _share = _p.IsCigar ? 0f : 1f;
+            _drawnOn = false;
+            _leafShown = -1f;
 
             var random = Random.state;
             Random.InitState((int)seed);
@@ -189,7 +205,7 @@ namespace Smoker.Client
             // (Joel 2026-12-04: "longer smoking sessions should give ash time to visibly accumulate". It grew 2.2 units (2.8 mm) per unit
             // burnt, ~5 mm over a whole cigarette; a real one holds about as much ash as paper burnt, a little shrunk: ~0.85 mm a mm.
             // 49 mm of paper: 14.9 units per unit burnt.)
-            _ashGrowth = Random.Range(12.5f, 16f);
+            _ashGrowth = _p.AshGrowth > 0f ? _p.AshGrowth * Random.Range(0.92f, 1.08f) : Random.Range(12.5f, 16f);
             _breakAt = BreakLength();
             _ashVariant = Random.Range(0, CigaretteArt.AshVariants);
             _canoeMax = Random.value < 0.35f ? Random.Range(0.5f, 1.5f) : Random.Range(2.5f, 5f);
@@ -208,7 +224,7 @@ namespace Smoker.Client
             var squeeze = Random.Range(0.975f, 1f);
             var warm = Random.Range(0f, 0.022f);
             var level = Random.Range(0.975f, 1f);
-            _turn = golden ? 0f : Random.Range(-0.045f, 0.045f);
+            _turn = golden || _p.IsCigar ? 0f : Random.Range(-0.045f, 0.045f);
             var tip = Random.Range(0f, 360f);
             var tobacco = Random.Range(0.82f, 1.08f);
             Random.state = random;
@@ -223,7 +239,8 @@ namespace Smoker.Client
                 }
             }
 
-            var plain = golden ? Color.white : new Color(level, level * (1f - warm * 0.4f), level * (1f - warm), 1f);
+            // (a cigar's wrapper is one leaf: no tint of its own on the part that burns)
+            var plain = golden || _p.IsCigar ? Color.white : new Color(level, level * (1f - warm * 0.4f), level * (1f - warm), 1f);
             Tint("Paper", plain, _turn);
             Tint("Filter", golden ? Color.white : new Color(level, level, level, 1f), _turn);
             Tint("FilterStain", golden ? Color.white : new Color(level, level, level, 1f), 0f);
@@ -277,13 +294,14 @@ namespace Smoker.Client
         public float AshCap { get; set; } = float.PositiveInfinity;
 
         /// <summary>Where it falls off by itself if never tapped (units; 10-17 mm: longer would hang unsupported).</summary>
-        private float BreakLength() => Mathf.Min(AshCap, Random.Range(3.6f, 6.0f));
+        private float BreakLength() => Mathf.Min(AshCap, _p.AshGrowth > 0f ? Random.Range(_p.AshBreakFrom, _p.AshBreakTo) : Random.Range(3.6f, 6.0f));
 
         /// <summary>Ash in mm past the coal, now.</summary>
-        public float AshMm => _everLit ? AshUnits * AshLength * 1000f : 0f;
+        public float AshMm => _everLit ? AshUnits * AshLength * _k * 1000f : 0f;
 
         /// <summary>Enough has built up to be worth tapping off (a gesture's cue): most of the way to where it would fall.</summary>
-        public bool AshWantsTap => _everLit && Burnt - _ashFrom > 0.1f && AshUnits >= Mathf.Max(1.6f, Mathf.Min(AshCap, _breakAt) * 0.62f);
+        public bool AshWantsTap => _everLit && Burnt - _ashFrom > 0.1f &&
+                                   AshUnits >= (_p.IsCigar ? 0.42f * _breakAt : Mathf.Max(1.6f, Mathf.Min(AshCap, _breakAt) * 0.62f));      // (a cigar's: 10-14 mm, about a minute's)
 
         /// <summary>Debug: the parts' live sizes, to compare consecutive smokes.</summary>
         public string Describe() =>
@@ -295,11 +313,26 @@ namespace Smoker.Client
         /// on its duration; drags run a little ahead.</summary>
         public void Update(float dt, bool lit, bool drawing, float secondsLeft, Vector3 handVelocity, bool lighting = false)
         {
+            if (lit && !_everLit && _share < 1f)
+            {
+                // the flame is under it and licks up the near side: there first, where the eye can follow it round
+                var eye = Camera.main;
+                var near = eye != null ? (eye.transform.position - _cigarette.TransformPoint(TipLocal)).normalized : Vector3.zero;
+                var under = _cigarette.InverseTransformDirection(Vector3.down + near);
+                _caughtAt = Mathf.Atan2(under.y, under.x) / (2f * Mathf.PI);
+            }
+
             _everLit |= lit;
+            if (lit && _share < 1f)
+            {
+                _drawnOn |= drawing;
+                _share = CigarLight.Next(_share, dt, drawing, _drawnOn);
+            }
+
             if (lit && secondsLeft > 0f && dt > 0f)
             {
                 _litTime += dt;
-                Burnt = BurnPace.Next(Burnt, MaxBurn, dt, drawing, _litTime, secondsLeft);
+                Burnt = BurnPace.Next(Burnt, _p.MaxBurn, dt, drawing, _litTime, secondsLeft);
             }
 
             // a drag flares the coal (air pulled through it) and it cools off slowly: EmberResponse's two smooth stages
@@ -378,13 +411,24 @@ namespace Smoker.Client
             }
         }
 
+        /// <summary>A cigar's foot, darker as it is warmed and catches.</summary>
+        private void Char()
+        {
+            var leaf = !_everLit ? 1f : Light?.Leaf ?? 0.2f;
+            if (Mathf.Abs(leaf - _leafShown) > 0.004f)
+            {
+                _leafShown = leaf;
+                Tint("Tobacco", new Color(leaf, leaf, leaf, 1f), 0f);
+            }
+        }
+
         private void Apply()
         {
-            var paper = PaperLength * (1f - Burnt);
-            var end = PaperStart + paper;
+            var paper = _p.BurnLength * (1f - Burnt);
+            var end = _p.BurnStart + paper;
             if (_paper != null)
             {
-                _paper.localPosition = new Vector3(0f, 0f, PaperStart + paper * 0.5f);
+                _paper.localPosition = new Vector3(0f, 0f, _p.BurnStart + paper * 0.5f);
                 _paper.localScale = new Vector3(_paperScale.x, _paperScale.y, _paperScale.z * (1f - Burnt));
             }
 
@@ -407,7 +451,12 @@ namespace Smoker.Client
                     _tip = BurnTip.On(_cigarette);
                 }
 
-                _tip.Set(Burnt, ash, bend, _down, _burnSeed, _shape);
+                _tip.Set(Burnt, ash, bend, _down, _burnSeed, _shape, Light);
+            }
+
+            if (_p.IsCigar)
+            {
+                Char();
             }
 
             var at = new Vector3(0f, 0f, end);
@@ -430,7 +479,8 @@ namespace Smoker.Client
                 _ember.localRotation = canoe * _emberRot;
             }
 
-            TipLocal = _everLit ? at + canoe * (new Vector3(0f, 0f, FrontZ + ash + SmokeOffset) + _down * bend) : at;
+            var grown = Light is CigarLight l ? l.Out : 1f;
+            TipLocal = _everLit ? at + canoe * (new Vector3(0f, 0f, (FrontZ + ash) * grown + SmokeOffset) + _down * bend) * _k : at;
             TipZ = TipLocal.z;
             if (_smokePoint != null)
             {
@@ -442,7 +492,8 @@ namespace Smoker.Client
                 _scorchRenderer.enabled = _everLit;
                 _scorchRenderer.GetPropertyBlock(_block);
                 // the char line's irregular edge creeps round as it burns, never jumping
-                _block.SetVector(MainTexSt, new Vector4(1f, 1f, _scorchU + Burnt * 0.3f, _scorchV));
+                // (its first half goes from white paper to brown: a cigar's leaf is brown already, so it takes the rest)
+                _block.SetVector(MainTexSt, _p.IsCigar ? new Vector4(1f, 0.5f, _scorchU + Burnt * 0.3f, 0.5f) : new Vector4(1f, 1f, _scorchU + Burnt * 0.3f, _scorchV));
                 _scorchRenderer.SetPropertyBlock(_block);
             }
 
@@ -451,9 +502,9 @@ namespace Smoker.Client
             if (_paperRenderer != null)
             {
                 _paperRenderer.GetPropertyBlock(_block);
-                _block.SetVector(MainTexSt, new Vector4(1f, 1f - Burnt, _turn, 0f));
+                _block.SetVector(MainTexSt, new Vector4(1f, (1f - Burnt) * _p.BurnVLength, _turn, _p.BurnV));
                 // the golden paper's engraving is in its normal map: the game's shader may tile that on its own
-                _block.SetVector(BumpMapSt, new Vector4(1f, 1f - Burnt, _turn, 0f));
+                _block.SetVector(BumpMapSt, new Vector4(1f, (1f - Burnt) * _p.BurnVLength, _turn, _p.BurnV));
                 _paperRenderer.SetPropertyBlock(_block);
             }
 
@@ -481,7 +532,7 @@ namespace Smoker.Client
                 var flicker = 1f + 0.22f * glow * (Mathf.PerlinNoise(_emberSeed + 5f, t * 9f) - 0.5f);
                 var warm = new Color(1f, Mathf.Lerp(1f, 1.35f, glow), Mathf.Lerp(1f, 1.6f, glow), 1f);
                 _emberRenderer.GetPropertyBlock(_block);
-                _block.SetColor(EmissionId, warm * (EmberResponse.Emission(_emberBase, glow, brightness) * breathe * flicker));
+                _block.SetColor(EmissionId, warm * (EmberResponse.Emission(_emberBase, glow, brightness) * breathe * flicker * (1f + 0.8f * (1f - _share))));     // (catching: hotter than it rests)
                 _block.SetVector(MainTexSt, new Vector4(1f, 1f, _emberU + Burnt * 0.6f, 0f));
                 _emberRenderer.SetPropertyBlock(_block);
             }

@@ -28,6 +28,12 @@ namespace Smoker.Client
         public string BandColor;
         public string TobaccoTexture;                // the cut tobacco in the unlit end
         public bool CigaretteGloss;                  // the cigarette's art carries its gloss in its alpha
+        public string Cigar;                         // a box of cigars: "robusto", "robusto_wide" or "panetela" (CigarBoxDesign.For); null: cigarettes
+        public string CigarLeafTexture;              // the cigar's and its box's own art, on the layout of Cigars/Art's sheets
+        public string CigarTrimTexture;
+        public string CigarTrimNormal;
+        public string CigarBoxTexture;
+        public string CigarBoxNormal;
         public string BackgroundColor;               // #RRGGBB behind the item in the inventory (ItemBackground)
         public string VariantId = "";
         public float? DurationScale;                 // x the smoke's length (burn rate)

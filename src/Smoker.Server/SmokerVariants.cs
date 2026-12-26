@@ -124,6 +124,24 @@ public sealed class VariantLook
     /// <summary>The paper, tipping and mouth end carry their gloss in their alpha (shiny print on matte paper). Off: alpha
     /// is ignored and each part has one gloss.</summary>
     public bool CigaretteGloss { get; set; }
+
+    /// <summary>The pack is a box of cigars: "robusto" (the wooden box of 10), "robusto_wide" (the same cigars, a wide box of 20) or "panetela" (the travel case of 5). It is smoked with the
+    /// cigar's own animations and its item model is that box. Empty: cigarettes.</summary>
+    public string? Cigar { get; set; }
+
+    /// <summary>Optional cigar and box art (PNG or JPG in the art folder), each on the layout of Smoker's own sheet for that cigar
+    /// (CigarBoxDesign.Sides, CigarShape's rectangles), the gloss in its alpha. Empty: Smoker's own.</summary>
+    public string? CigarLeafTexture { get; set; }
+
+    /// <summary>The band, the foot and the cut head.</summary>
+    public string? CigarTrimTexture { get; set; }
+
+    /// <summary>Its normal map (tangent space, green up). Empty with a CigarTrimTexture: flat, as Smoker's has its own band embossed.</summary>
+    public string? CigarTrimNormal { get; set; }
+    public string? CigarBoxTexture { get; set; }
+
+    /// <summary>As CigarTrimNormal, for the box.</summary>
+    public string? CigarBoxNormal { get; set; }
 }
 
 public sealed class VariantGameplay
@@ -226,6 +244,14 @@ public sealed class ResolvedVariant
     public string? TobaccoTexture { get; set; }
     public bool CigaretteGloss { get; set; }
 
+    /// <summary>"robusto", "robusto_wide" or "panetela"; null: cigarettes.</summary>
+    public string? Cigar { get; set; }
+    public string? CigarLeafTexture { get; set; }
+    public string? CigarTrimTexture { get; set; }
+    public string? CigarTrimNormal { get; set; }
+    public string? CigarBoxTexture { get; set; }
+    public string? CigarBoxNormal { get; set; }
+
     /// <summary>#RRGGBB behind the item in the inventory; null: the game's own.</summary>
     public string? BackgroundColor { get; set; }
 
@@ -245,6 +271,9 @@ public sealed class ResolvedVariant
 public static class Variants
 {
     public static readonly string[] CigaretteLooks = ["Generic", "Apollo", "Malboro", "Wilston", "Strike"];
+
+    /// <summary>The cigars there are animations for (the client's CigarBoxDesign).</summary>
+    public static readonly string[] Cigars = ["robusto", "robusto_wide", "panetela"];
 
     /// <summary>The game's own item backgrounds (TaxonomyColor). Any other word would stop the client reading the item.</summary>
     public static readonly string[] BackgroundColors = ["default", "blue", "green", "yellow", "orange", "red", "violet", "grey", "black"];
@@ -358,7 +387,9 @@ public static class Variants
                  {
                      ("packTexture", look.PackTexture), ("packNormal", look.PackNormal), ("paperTexture", look.PaperTexture),
                      ("filterTexture", look.FilterTexture), ("filterEndTexture", look.FilterEndTexture),
-                     ("tobaccoTexture", look.TobaccoTexture),
+                     ("tobaccoTexture", look.TobaccoTexture), ("cigarLeafTexture", look.CigarLeafTexture),
+                     ("cigarTrimTexture", look.CigarTrimTexture), ("cigarTrimNormal", look.CigarTrimNormal),
+                     ("cigarBoxTexture", look.CigarBoxTexture), ("cigarBoxNormal", look.CigarBoxNormal),
                  })
         {
             if (!string.IsNullOrEmpty(file) && !IsArtFile(file))
@@ -379,6 +410,19 @@ public static class Variants
         else if (string.Equals(look.PackLayout, "faces", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(look.PackTexture))
         {
             errors.Add("look.packLayout 'faces' needs a look.packTexture drawn on the faces template");
+        }
+
+        if (!string.IsNullOrEmpty(look.Cigar))
+        {
+            if (!Cigars.Contains(look.Cigar, StringComparer.OrdinalIgnoreCase))
+            {
+                errors.Add($"look.cigar '{look.Cigar}' must be one of {string.Join(", ", Cigars)}");
+            }
+        }
+        else if (new[] { look.CigarLeafTexture, look.CigarTrimTexture, look.CigarTrimNormal, look.CigarBoxTexture, look.CigarBoxNormal }
+                 .Any(f => !string.IsNullOrEmpty(f)))
+        {
+            errors.Add($"look.cigar must say which cigar the cigar art is for ({string.Join(", ", Cigars)})");
         }
 
         if (look.PackGloss is not null && (!double.IsFinite(look.PackGloss.Value) || look.PackGloss < 0 || look.PackGloss > 1))

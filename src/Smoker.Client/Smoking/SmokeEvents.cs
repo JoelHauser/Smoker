@@ -113,6 +113,111 @@ namespace Smoker.Client
 
         // --- the pack the cigarette comes out of (PackModel; pack.py's startup in every light-up places, shows and opens it) ---
         public PackModel Pack;
+
+        // --- a cigar instead (CigarSmoke): its box in the left hand, its draws and breaths from the clips ----------------
+        public CigarBoxModel Box;
+        public SmokableProfile Kind = SmokableProfile.Cigarette;
+        private bool _pull, _blow;
+
+        private bool BoxShown => Box != null && Box.Root != null && Box.Root.gameObject.activeInHierarchy;
+        private bool PackShown => Pack != null && Pack.Shown || BoxShown;
+
+        /// <summary>Clip event (cigars): a draw begins (1) or ends (0). A cigar sits in the lips between draws, so being there isn't one.</summary>
+        public void SmokerDraw(int on) => _pull = on != 0;
+
+        /// <summary>Clip event (cigars): a mouthful let go at once (1 small, 2 fuller).</summary>
+        public void SmokerPuff(int size)
+        {
+            if (isActiveAndEnabled && _exhaleFx != null && Head != null && _lit && !_ending)
+            {
+                Exhales++;
+                _exhaleFx.Breathe(Head, DefaultMouth, size > 1 ? 0.75f : 0.45f, true);
+            }
+        }
+
+        /// <summary>Clip event (cigars): blown on at the foot (1) and done (0): the coal flares to show whether it burns evenly.</summary>
+        public void SmokerBlow(int on)
+        {
+            _blow = on != 0;
+            if (_blow)
+            {
+                AtMouth(SmokeSound.CigBlow);
+            }
+            else
+            {
+                SmokeAudio.Fade(SmokeSound.CigBlow, 0.15f);
+            }
+        }
+
+        /// <summary>Clip event (cigars): the cap is bitten off.</summary>
+        public void SmokerCut()
+        {
+            CigarSmoke.Cut(Cigarette, true);
+        }
+
+        /// <summary>Clip event (cigars): 0 the cap spat out, 1 the lips let go of it (silent, as the bite: Joel, by ear), 2 the foot begins to toast.</summary>
+        public void SmokerCigarSound(int kind)
+        {
+            if (kind == 2)
+            {
+                if (_lit && !_ending && !ResumeWaiting && Cigarette != null)
+                {
+                    SmokeAudio.Play(SmokeSound.Toast, Cigarette, true, 1f, -1f, new Vector3(0f, 0f, Kind.Length));
+                }
+
+                return;
+            }
+
+            if (kind == 0)
+            {
+                AtMouth(SmokeSound.Spit);
+            }
+        }
+
+        private void AtMouth(SmokeSound kind)
+        {
+            if (isActiveAndEnabled && Head != null && !_ending && !ResumeWaiting)
+            {
+                SmokeAudio.Play(kind, Head, true, 1f, -1f, DefaultMouth);
+            }
+        }
+
+        /// <summary>The box each frame, as TickPack does the pack: by the light-up's timeline, else its lid shuts and it goes.</summary>
+        private void TickBox(ToolTimeline tl, float t, bool lighting)
+        {
+            var lid = Box.State.Lid;
+            var shown = BoxShown;
+            if (lighting && tl != null && tl.HasPackGrip && _packAway < 0f)
+            {
+                _cigOut = tl.At("Cig.out", t) > 0.5f;
+                if (_cigOut)
+                {
+                    LeftPack();
+                }
+
+                Box.Root.SetLocalPositionAndRotation(tl.PackGripPosition, tl.PackGripRotation);
+                shown = tl.At("Pack.vis", t) > 0.5f;
+                lid = tl.At("PackLid.rx", t);
+            }
+            else if (shown)
+            {
+                _packAway = _packAway < 0f ? Time.time : _packAway;
+                lid = Mathf.MoveTowards(lid, 0f, 360f * Time.deltaTime);
+                shown = Time.time - _packAway < 2.5f && !(lid <= 0f && Head != null && Vector3.Angle(Head.forward, Box.Root.position - Head.position) > 55f);
+            }
+
+            if (Box.Root.gameObject.activeSelf != shown)
+            {
+                Box.Root.gameObject.SetActive(shown);
+            }
+
+            if (shown && !Mathf.Approximately(lid, Box.State.Lid))
+            {
+                Box.State.SetLid(lid);
+                Box.Show();
+            }
+        }
+
         private bool _packBack;             // cancelled before the cigarette left the pack: it went back in, nothing is thrown
         private bool _cigOut;               // the cigarette has left the pack (the timeline's Cig.out)
         private float _packAway = -1f;      // since when the pack is being put away outside the light-up's own timeline
@@ -124,7 +229,7 @@ namespace Smoker.Client
         private int _taps;                  // taps heard since the pack came out: the mouth start's first is the soft one
 
         /// <summary>Clip event: the pack handled (pack.py SOUND_*: 0 taken out, 1 lid opened, 2 cigarette drawn, 3 lid shut, 4 put
-        /// away, 5 tapped on the other hand). The cloth handling take for taking it out and putting it away; the lid and the taps
+        /// away, 5 tapped on the other hand; a cigar box's 7 its lid at rest open). The cloth handling take for taking it out and putting it away; the lid and the taps
         /// their own (picked by Joel 2026-12-01). The draw has no recording and stays silent. The mouth start taps twice,
         /// "thump ... THUMP": its first plays softer; the pull's one clap is a full one.</summary>
         public void SmokerPackSound(int kind)
@@ -134,7 +239,13 @@ namespace Smoker.Client
                 return;                 // (weapon down mid-smoke: the light-up's first frames play on under the blend, with no pack)
             }
 
-            var at = Pack != null && Pack.Root != null ? Pack.Root : Lighter;
+            var at = Pack != null && Pack.Root != null ? Pack.Root : Box != null && Box.Root != null ? Box.Root : Lighter;
+            if (Box != null)
+            {
+                BoxSound(kind, at);
+                return;
+            }
+
             switch (kind)
             {
                 case 0:
@@ -156,6 +267,17 @@ namespace Smoker.Client
                 case 6:
                     SmokeAudio.Play(SmokeSound.PackCrush, at, true);
                     break;
+            }
+        }
+
+        /// <summary>The box taken out (0), a cigar drawn from it (2) and the box put away (4) are silent: Joel, by ear, 2026-12-25.</summary>
+        private static void BoxSound(int kind, Transform at)
+        {
+            switch (kind)
+            {
+                case 1: SmokeAudio.Play(SmokeSound.BoxOpen, at, true); break;
+                case 3: SmokeAudio.Play(SmokeSound.BoxClose, at, true); break;
+                case 7: SmokeAudio.Play(SmokeSound.BoxRest, at, true); break;
             }
         }
 
@@ -237,6 +359,12 @@ namespace Smoker.Client
         /// closes and it is hidden once off screen (or after a moment).</summary>
         private void TickPack(ToolTimeline tl, float t, bool lighting)
         {
+            if (Box != null && Box.Root != null)
+            {
+                TickBox(tl, t, lighting);
+                return;
+            }
+
             if (Pack == null || Pack.Root == null)
             {
                 return;
@@ -319,7 +447,13 @@ namespace Smoker.Client
         {
             _ending = true;
             _packBack = true;
-            Pack.PutBack(true);
+            Pack?.PutBack(true);
+            if (Box != null)
+            {
+                Box.State.Fill(Box.Design.Capacity);        // (back in its place)
+                Box.Show();
+            }
+
             Douse();
             if (Cigarette != null)
             {
@@ -535,6 +669,7 @@ namespace Smoker.Client
             _seenParts = null;
             _packAway = -1f;
             Pack?.PutBack(false);
+            _pull = _blow = false;
             // until the smoking clip measures it (it kept its initial 1.4: the first armed smoke's hands were cut off 0.24 s early)
             _speed = SmokerPlugin.Pace != null ? SmokerPlugin.Pace.Value : 0.9f;
             _inAir = false;
@@ -846,7 +981,7 @@ namespace Smoker.Client
                 _seenParts = parts.ToArray();
             }
 
-            var seen = _seenParts.Length == 0 || (Pack != null && Pack.Shown && InView(cam, Pack.Root.position, 0.12f));
+            var seen = _seenParts.Length == 0 || (Pack != null && Pack.Shown && InView(cam, Pack.Root.position, 0.12f)) || (BoxShown && InView(cam, Box.Root.position, 0.12f));
             for (var i = 0; i < _seenParts.Length && !seen; i++)
             {
                 seen = _seenParts[i] != null && InView(cam, _seenParts[i].position, 0.04f);
@@ -946,7 +1081,7 @@ namespace Smoker.Client
                     return;     // still lighting up: the use state comes next, and the discard from there
                 }
 
-                if (state.fullPathHash == LightState && Pack != null && Pack.Shown && !_cigOut)
+                if (state.fullPathHash == LightState && PackShown && !_cigOut)
                 {
                     PutBack($"the use ended, {expected:0.0}s were still left");
                     return;
@@ -1033,7 +1168,7 @@ namespace Smoker.Client
                 return false;
             }
 
-            if (state.fullPathHash == LightState && Pack != null && Pack.Shown && !_cigOut)
+            if (state.fullPathHash == LightState && PackShown && !_cigOut)
             {
                 SmokeAudio.Breathless();
                 PutBack("by the player");
@@ -1107,7 +1242,7 @@ namespace Smoker.Client
             SmokerPlugin.Log.LogInfo($"Smoker: the mouth is covered ({why}): the smoke ends");
             SmokeStart.Say("Your mouth is covered: you stop smoking.", false);
             _exhaleFx?.Hush();
-            var inPack = light && Pack != null && Pack.Shown && !_cigOut;
+            var inPack = light && PackShown && !_cigOut;
             var atLips = _lipsTarget > 0.5f || Head != null && Vector3.Distance(Cigarette.position, Head.TransformPoint(MouthNow)) < 0.06f;
             if (!inPack && atLips)
             {
@@ -1674,7 +1809,7 @@ namespace Smoker.Client
             if (SmokerPlugin.DebugLog.Value && _drawnMax > 0f)
             {
                 SmokerPlugin.Log.LogInfo($"Smoker: cigarette drawn {_drawnMin:0.00}..{_drawnMax:0.00} cm filter to tip over the smoke " +
-                                           $"(true {TrueLength.TipZ * 100f:0.00}); squash on {(_squashed != null ? _squashed.name : "nothing")}");
+                                           $"(true {Kind.Length * 100f:0.00}); squash on {(_squashed != null ? _squashed.name : "nothing")}");
                 _drawnMax = 0f;
             }
 
@@ -1728,6 +1863,11 @@ namespace Smoker.Client
             Close();
             _suspended = false;
             Pack?.Show(false);
+            if (BoxShown)
+            {
+                Box.Root.gameObject.SetActive(false);
+            }
+
             foreach (var part in new Component[] { Cigarette, Lighter, Exhale })
             {
                 if (part != null)
@@ -1776,10 +1916,10 @@ namespace Smoker.Client
             // game's FOV squash of the hands is undone on the cigarette (TrueLength), from the template's scale every
             // frame, so nothing builds up from drag to drag.
             _lips = Mathf.MoveTowards(_lips, _lipsTarget, Time.deltaTime / TrueLength.Blend);
-            TrueLength.Apply(Cigarette, _squashed != null ? _squashed : transform, _cigaretteScale, _lips);
+            TrueLength.Apply(Cigarette, _squashed != null ? _squashed : transform, _cigaretteScale, _lips, Kind.GripZ, Kind.Length);
             if (SmokerPlugin.DebugLog.Value)
             {
-                var cm = TrueLength.DrawnCm(Cigarette);
+                var cm = TrueLength.DrawnCm(Cigarette, Kind.Length);
                 _drawnMin = Mathf.Min(_drawnMin, cm);
                 _drawnMax = Mathf.Max(_drawnMax, cm);
             }
@@ -1943,7 +2083,7 @@ namespace Smoker.Client
         /// or a switch to the weapon up mid-smoke (SmokeSwitch). False when ArmedSmoke couldn't take it (the smoke goes on).</summary>
         private bool TakeOverArmed(ActiveHealthController.MedEffect med, float seconds, int abortState, string why)
         {
-            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, seconds, Grip, _armedBySwitch,
+            if (!ArmedSmoke.Start(Owner, Cigarette, _burn, Head, ParticleTemplate, seconds, Grip, _armedBySwitch || Kind.IsCigar,
                     _armedBySwitch && _lipsKnown ? _lipsInHead : (Vector3?)null, _armedBySwitch && _lipsKnown ? _lipsRotInHead : (Quaternion?)null))
             {
                 return false;
@@ -2050,7 +2190,12 @@ namespace Smoker.Client
             }
 
             var atLips = Head != null && Vector3.Distance(Cigarette.position, Head.TransformPoint(MouthNow)) < 0.05f;
-            var drawing = LightingPuffs(now, lit, atLips);
+            if (!atLips)
+            {
+                _pull = false;          // (a jump past the event that ends it)
+            }
+
+            var drawing = Kind.IsCigar ? lit && _pull : LightingPuffs(now, lit, atLips);
             if (_wasDrawing && !drawing)
             {
                 _drawEndedAt = now;
@@ -2076,7 +2221,7 @@ namespace Smoker.Client
                 toRelease = Mathf.Max(8f, ArmedSeconds());
             }
 
-            _burn.Update(dt, lit, drawing, left > 0f ? Mathf.Max(toRelease, 0.2f) : 0f, _cigaretteVelocity, _puffPhase == PuffPhase.Drawing);
+            _burn.Update(dt, lit, drawing || _blow && lit, left > 0f ? Mathf.Max(toRelease, 0.2f) : 0f, _cigaretteVelocity, _puffPhase == PuffPhase.Drawing);
         }
 
         private bool _lit;
@@ -2415,7 +2560,7 @@ namespace Smoker.Client
         /// <summary>The measured speed (of FlightPivot), at the middle of what is left.</summary>
         private Vector3 MiddleVelocity(Vector3 spin) => _cigaretteVelocity + Vector3.Cross(spin * Mathf.Deg2Rad, FromPivot);
 
-        private Vector3 FromPivot => TrueLength.DrawnRotation(Cigarette) * new Vector3(0f, 0f, ThrownCigarette.Middle(TipNow) - ThrownCigarette.FlightPivot);
+        private Vector3 FromPivot => TrueLength.DrawnRotation(Cigarette) * new Vector3(0f, 0f, ThrownCigarette.Middle(TipNow, Kind.Length) - ThrownCigarette.FlightPivot);
 
         private void Release(int kind, DiscardLaunch launch)
         {
@@ -2441,7 +2586,7 @@ namespace Smoker.Client
                 var pace = Mathf.Clamp(_speed, 0.1f, 3f);
                 var squash = Mathf.Clamp(SquashNow(), 0.4f, 1.2f) / TrueLength.AuthoredSquash;
                 var toHead = Quaternion.Inverse(Head.rotation);
-                var at = TrueLength.DrawnPosition(Cigarette) + TrueLength.DrawnRotation(Cigarette) * new Vector3(0f, 0f, ThrownCigarette.Middle(TipNow));
+                var at = TrueLength.DrawnPosition(Cigarette) + TrueLength.DrawnRotation(Cigarette) * new Vector3(0f, 0f, ThrownCigarette.Middle(TipNow, Kind.Length));
                 var body = _headVelocity + Vector3.Cross(_headTurn * Mathf.Deg2Rad, at - Head.position);
                 velocity = Head.rotation * launch.Velocity(pace, squash, toHead * FromPivot) + body;
                 spin = Head.rotation * launch.SpinAt(pace) + _headTurn;
@@ -2579,7 +2724,7 @@ namespace Smoker.Client
             try
             {
                 _flameFx.Touch(Cigarette.TransformPoint(TipNow), Cigarette.TransformDirection(Vector3.forward),
-                    Cigarette.TransformVector(new Vector3(PropLayout.Radius, 0f, 0f)).magnitude);
+                    Cigarette.TransformVector(new Vector3(Kind.Radius, 0f, 0f)).magnitude);
                 _flameFx.Drawing(_lit && _wasDrawing, !_lit && !_ignition.Caught);
                 if (SmokerPlugin.FlameCapture != null && SmokerPlugin.FlameCapture.Value && _flameFx.Near > 0.5f && _flameFx.Pull > 0.3f &&
                     _animator != null)
@@ -2719,8 +2864,8 @@ namespace Smoker.Client
                 _flameSince = Time.time;
             }
 
-            var tip = Cigarette.TransformPoint(new Vector3(0f, 0f, PropLayout.TipZ));
-            var local = Cigarette.InverseTransformPoint(flame.position) - new Vector3(0f, 0f, PropLayout.TipZ);
+            var tip = Cigarette.TransformPoint(new Vector3(0f, 0f, Kind.Length));
+            var local = Cigarette.InverseTransformPoint(flame.position) - new Vector3(0f, 0f, Kind.Length);
             var up = transform.TransformVector(BodyUp).normalized;
             var d = flame.position - tip;
             string Describe() => $"root {d.magnitude * 100f:0.0}cm from the tip " +

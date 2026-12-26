@@ -30,10 +30,11 @@ namespace Smoker.Client
         }
 
         private readonly Voice[] _voices = new Voice[Voices];
+        private static bool _playing;           // (whether any voice may be: nothing is asked of the eight otherwise)
 
         private static float Master => SmokerPlugin.SoundVolume != null ? SmokerPlugin.SoundVolume.Value : 1f;
 
-        /// <summary>The sounds loaded and the voices made now (SmokeWarmup, as a raid starts), not on the first cigarette.</summary>
+        /// <summary>The voices made now and the clips over the next frames (SmokeWarmup, as a raid starts), not on the first cigarette.</summary>
         public static void Warm() => Host();
 
         private static SmokeAudio Host()
@@ -75,41 +76,58 @@ namespace Smoker.Client
         /// <summary>The decoded samples, kept: a clip made in code is emptied when Unity's audio is reset (AudioSettings.Reset,
         /// which the game or an audio mod can do as a raid loads: 1.0.0 made its clips in the raid-start warm-up, before that,
         /// and every sound played as 0 s of silence, 2026-12-08). The clips are made again from these.</summary>
-        private static readonly Dictionary<SmokeSound, List<(float[] Data, int Rate)>> Samples = new Dictionary<SmokeSound, List<(float[], int)>>();
+        private static Dictionary<SmokeSound, List<(float[] Data, int Rate)>> _samples;
         private static bool _resetHooked, _stale;
         private static int _emptyRemakes;
 
-        private static void Load()
-        {
-            if (Samples.Count == 0)
-            {
-                foreach (SmokeSound kind in Enum.GetValues(typeof(SmokeSound)))
-                {
-                    var list = new List<(float[], int)>();
-                    for (var i = 1; i <= 8; i++)
-                    {
-                        var bytes = Sounds.Resource(kind, i);
-                        if (bytes == null)
-                        {
-                            break;
-                        }
+        /// <summary>The kinds whose clips are still to be made: one kind a frame (LateUpdate), or the moment one is played. All 60 were once
+        /// made in one frame, the frame of the first cigarette (2026-12-25: the raid's loading had reset the audio after the warm-up).</summary>
+        private static readonly List<SmokeSound> Due = new List<SmokeSound>();
+        private static string _remade;
 
-                        var data = Wav.Read(bytes, out var rate);
-                        list.Add((data, rate));
+        /// <summary>The sounds decoded on another thread (Prepared).</summary>
+        public static void DecodeAhead()
+        {
+            if (_samples == null)
+            {
+                Prepared.Add("sounds", Decode);
+            }
+        }
+
+        private static Dictionary<SmokeSound, List<(float[] Data, int Rate)>> Decode()
+        {
+            var all = new Dictionary<SmokeSound, List<(float[] Data, int Rate)>>();
+            foreach (SmokeSound kind in Enum.GetValues(typeof(SmokeSound)))
+            {
+                var list = new List<(float[] Data, int Rate)>();
+                for (var i = 1; i <= 8; i++)
+                {
+                    var bytes = Sounds.Resource(kind, i);
+                    if (bytes == null)
+                    {
+                        break;
                     }
 
-                    Samples[kind] = list;
+                    var data = Wav.Read(bytes, out var rate);
+                    list.Add((data, rate));
                 }
+
+                all[kind] = list;
             }
 
+            return all;
+        }
+
+        private static void Load()
+        {
+            _samples = _samples ?? Prepared.Take("sounds", Decode);
             if (!_resetHooked)
             {
                 _resetHooked = true;
                 AudioSettings.OnAudioConfigurationChanged += OnAudioReset;
             }
 
-            MakeClips();
-            SmokerPlugin.Log.LogInfo($"Smoker: {Count()} smoking sounds loaded");
+            MakeAll("loaded");
         }
 
         private static void OnAudioReset(bool deviceChanged) => _stale = true;
@@ -135,11 +153,35 @@ namespace Smoker.Client
             return n;
         }
 
-        private static void MakeClips()
+        /// <summary>Every kind's clips to be made (again): what plays from the old ones stops.</summary>
+        private static void MakeAll(string why)
         {
-            foreach (var list in Clips.Values)
+            _stale = false;
+            _remade = why;
+            Due.Clear();
+            Due.AddRange(_samples.Keys);
+            var host = _host;
+            if (host == null)
             {
-                foreach (var old in list)
+                return;
+            }
+
+            foreach (var v in host._voices)
+            {
+                if (v?.Source != null)
+                {
+                    v.Source.Stop();
+                    v.Source.clip = null;
+                }
+            }
+        }
+
+        private static void Make(SmokeSound kind)
+        {
+            Due.Remove(kind);
+            if (Clips.TryGetValue(kind, out var before))
+            {
+                foreach (var old in before)
                 {
                     if (old != null)
                     {
@@ -148,55 +190,52 @@ namespace Smoker.Client
                 }
             }
 
-            Clips.Clear();
-            foreach (var pair in Samples)
+            var list = new List<AudioClip>();
+            Clips[kind] = list;
+            var samples = _samples[kind];
+            for (var i = 0; i < samples.Count; i++)
             {
-                var list = new List<AudioClip>();
-                for (var i = 0; i < pair.Value.Count; i++)
-                {
-                    var (data, rate) = pair.Value[i];
-                    var clip = AudioClip.Create($"smoker_{Sounds.FileName(pair.Key)}_{i + 1}", data.Length, 1, rate, false);
-                    clip.SetData(data, 0);
-                    DontDestroyOnLoad(clip);
-                    list.Add(clip);
-                }
-
-                Clips[pair.Key] = list;
+                var (data, rate) = samples[i];
+                var clip = AudioClip.Create($"smoker_{Sounds.FileName(kind)}_{i + 1}", data.Length, 1, rate, false);
+                clip.SetData(data, 0);
+                DontDestroyOnLoad(clip);
+                list.Add(clip);
             }
 
-            _stale = false;
+            if (Due.Count == 0)
+            {
+                SmokerPlugin.Log.LogInfo($"Smoker: {Count()} smoking sounds {_remade}");
+            }
         }
 
-        /// <summary>The clips made again if Unity's audio was reset since, or one has come back empty.</summary>
-        private static void Fresh(AudioClip probe)
+        /// <summary>All made again if Unity's audio was reset since, or a clip has come back empty (looked at between smokes too, SmokeWarmup):
+        /// the one wanted now at once, the others over the next frames.</summary>
+        public static void Check(SmokeSound kind = SmokeSound.Draw)
         {
-            if (!_stale && probe != null && probe.samples > 0 && probe.length > 0f)
+            if (_samples == null || _host == null)
             {
                 return;
             }
 
-            if (!_stale && ++_emptyRemakes > 3)
+            if (_stale)
+            {
+                MakeAll("made again (the game's audio was reset)");
+                return;
+            }
+
+            if (Due.Count > 0 || !Clips.TryGetValue(kind, out var takes) || takes.Count == 0 ||
+                takes[0] != null && takes[0].samples > 0 && takes[0].length > 0f)
+            {
+                return;
+            }
+
+            if (++_emptyRemakes > 3)
             {
                 Why("the clips keep coming back empty, even made again");
-                return;             // (not all 45 made again on every sound)
+                return;             // (not all of them made again on every sound)
             }
 
-            var host = _host;
-            if (host != null)
-            {
-                foreach (var v in host._voices)
-                {
-                    if (v?.Source != null)
-                    {
-                        v.Source.Stop();
-                        v.Source.clip = null;
-                    }
-                }
-            }
-
-            MakeClips();
-            SmokerPlugin.Log.LogInfo($"Smoker: smoking sounds made again ({(_stale ? "the game's audio was reset" : "a clip had come back empty")}): " +
-                                     $"{Count()}, first {(Clips.TryGetValue(SmokeSound.Draw, out var d) && d.Count > 0 ? d[0].length : 0f):0.00} s");
+            MakeAll("made again (a clip had come back empty)");
         }
 
         /// <summary>The game's Character group, looked up per sound (the audio system can be rebuilt between raids).</summary>
@@ -224,9 +263,13 @@ namespace Smoker.Client
             }
 
             var host = Host();
-            if (host != null && Clips.TryGetValue(kind, out var before) && before.Count > 0)
+            if (host != null)
             {
-                Fresh(before[0]);
+                Check(kind);
+                if (Due.Contains(kind))
+                {
+                    Make(kind);
+                }
             }
 
             if (host == null || !Clips.TryGetValue(kind, out var takes) || takes.Count == 0)
@@ -279,6 +322,7 @@ namespace Smoker.Client
             s.transform.position = at.TransformPoint(offset);
             s.volume = Mathf.Clamp01(free.Level * Master);
             s.Play();
+            _playing = true;
             if (SmokerPlugin.DebugLog.Value)
             {
                 SmokerPlugin.Log.LogInfo($"Smoker: sound {s.clip.name} ({s.clip.length:0.00} s) at {s.volume:0.00}{(local ? "" : ", another player's")}");
@@ -345,6 +389,9 @@ namespace Smoker.Client
             Fade(SmokeSound.Draw, 0.12f);
             Fade(SmokeSound.Catch, 0.12f);
             Fade(SmokeSound.Exhale, 0.25f);
+            Fade(SmokeSound.CigPuff, 0.2f);
+            Fade(SmokeSound.CigBlow, 0.12f);
+            Fade(SmokeSound.Toast, 0.2f);
         }
 
         /// <summary>The raid is over or the plugin goes: silence, nothing held on to.</summary>
@@ -370,6 +417,22 @@ namespace Smoker.Client
 
         private void LateUpdate()
         {
+            if (_stale)
+            {
+                Check();
+            }
+
+            if (Due.Count > 0)
+            {
+                Make(Due[0]);
+            }
+
+            if (!_playing)
+            {
+                return;
+            }
+
+            _playing = false;
             var now = Time.time;
             foreach (var v in _voices)
             {
@@ -383,6 +446,8 @@ namespace Smoker.Client
                     v.Follow = null;            // (nothing held on to once it has played)
                     continue;
                 }
+
+                _playing = true;
 
                 if (v.Follow != null)
                 {

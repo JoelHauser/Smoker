@@ -85,6 +85,7 @@ namespace Smoker.Client
         {
             Log = Logger;
             OwnSettingsFrom(OldGuid);
+            CigarPreview.Bind(Config);      // (first, so its section heads the F12 page)
             Config.Remove(Config.Bind("General", "Smoke info", true).Definition);     // (2026-12-12: folded into Notifications)
             // ("Show notifications", not "Notifications": that name was the first version's tracker switch, still removed below)
             Notifications = Config.Bind("General", "Show notifications", true,
@@ -257,12 +258,13 @@ namespace Smoker.Client
             PackArt.Patch(harmony);
 
             gameObject.AddComponent<RaidTracker>();
+            gameObject.AddComponent<CigarPreview>();
             Log.LogInfo($"Smoker {Version} loaded");
         }
 
         /// <summary>A setting kept out of the F12 menu (Joel 2026-12-07: most settings hidden). It is still in the .cfg file and works
         /// as before; BetterBepInEx lists it with "Show hidden".</summary>
-        private static ConfigDescription Hidden(string text, AcceptableValueBase range = null) =>
+        internal static ConfigDescription Hidden(string text, AcceptableValueBase range = null) =>
             new ConfigDescription(text, range, new ConfigurationManagerAttributes { Browsable = false });
 
         /// <summary>The settings saved under an older GUID's file, taken over the first time this GUID has none of its own (Joel

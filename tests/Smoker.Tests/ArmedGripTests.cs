@@ -25,6 +25,10 @@ namespace Smoker.Tests
         [InlineData(0, 0.65f)]
         [InlineData(1, 0.65f)]
         [InlineData(2, 1f)]
+        [InlineData(3, 0.79f)]
+        [InlineData(4, 0.79f)]
+        [InlineData(3, 0.65f)]
+        [InlineData(4, 1f)]
         public void TheDrawnHandHoldsTheCigaretteWhereTheLipsDo(int g, float k)
         {
             // the IK's palm, squashed as the game then draws it, has the grip point and the shaft exactly on the cigarette's,
@@ -61,12 +65,65 @@ namespace Smoker.Tests
         [Fact]
         public void EveryFingerRotationIsARotation()
         {
-            for (var g = 0; g < 3; g++)
+            for (var g = 0; g < Holds; g++)
             for (var d = 0; d < 5; d++)
             for (var j = 0; j < 3; j++)
             {
-                var q = ArmedGrip.Fingers[g, d, j];
-                Assert.InRange(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 0.999f, 1.001f);
+                foreach (var q in new[] { ArmedGrip.Fingers[g, d, j], ArmedGrip.Off[g, d, j] })
+                {
+                    Assert.InRange(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 0.999f, 1.001f);
+                }
+            }
+        }
+
+        private const int Holds = 5;            // V, pinch, cupped, robusto, panetela
+
+        [Fact]
+        public void EveryHoldHasItsWayThere()
+        {
+            Assert.Equal(Holds, ArmedGrip.Fingers.GetLength(0));
+            Assert.Equal(Holds, ArmedGrip.Off.GetLength(0));
+            foreach (var a in new[] { ArmedGrip.Approach, ArmedGrip.Elbow, ArmedGrip.LookElbow, ArmedGrip.LookAt, ArmedGrip.OutAt })
+            {
+                Assert.Equal(Holds, a.Length);
+            }
+
+            Assert.Equal(Holds, ArmedGrip.Relaxed.Length);
+            foreach (var a in new[] { ArmedGrip.LookTurn, ArmedGrip.OutTurn })
+            {
+                Assert.Equal(Holds, a.Length);
+                Assert.All(a, q => Assert.InRange(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 0.999f, 1.001f));
+            }
+
+            // (out in front of the mouth, never back into the face)
+            Assert.All(ArmedGrip.LookAt, v => Assert.True(v.z > 0.09f));
+            Assert.All(ArmedGrip.OutAt, v => Assert.True(v.z > 0.09f));
+        }
+
+        [Fact]
+        public void ACigarHasItsOwnHoldWhateverTheGrip()
+        {
+            for (var grip = 0; grip < SessionGrip.Count; grip++)
+            {
+                Assert.Equal(grip, ArmedGrip.For(SmokableProfile.Cigarette, grip));
+                Assert.Equal(3, ArmedGrip.For(SmokableProfile.Robusto, grip));
+                Assert.Equal(4, ArmedGrip.For(SmokableProfile.Panetela, grip));
+            }
+
+            Assert.Equal(25f, ArmedSmoke.ExtraFor(SmokableProfile.Cigarette));
+            Assert.Null(CigarSmoke.BoxOf(SmokableProfile.Cigarette));
+            Assert.Same(CigarBoxDesign.Gavan, CigarSmoke.BoxOf(SmokableProfile.Robusto));
+            Assert.Same(CigarBoxDesign.Dozor, CigarSmoke.BoxOf(SmokableProfile.Panetela));
+        }
+
+        [Fact]
+        public void TheUseOutlastsACigarsLightUp()
+        {
+            // (13.70 s: cigar.py T_HANDOFF; the use must still be running then at any pace)
+            foreach (var pace in new[] { 0.6f, 0.9f, 1.2f })
+            {
+                Assert.True(ArmedSmoke.PlannedUseSeconds(pace, 13.70f) > 13.70f / pace + 1f);
+                Assert.Equal(ArmedSmoke.PlannedUseSeconds(pace), ArmedSmoke.PlannedUseSeconds(pace, -1f));
             }
         }
 
@@ -74,6 +131,8 @@ namespace Smoker.Tests
         [InlineData(0)]
         [InlineData(1)]
         [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
         public void TheTurnToTheMouthStartsAndEndsOnItsPosesAndNeverJumps(int g)
         {
             // a weapon's grip and one a hair off it, half a turn from the mouth: the same way round for both

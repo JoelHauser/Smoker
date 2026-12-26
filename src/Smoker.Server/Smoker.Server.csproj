@@ -9,16 +9,13 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
 
+  <!-- Built against the OLDEST 4.1.x (SPT's own NuGet package), never the install: a server mod only loads on the version it was built
+       against or a newer one (2026-12-25: built on 4.1.7, a 4.1.6 server refused it, and the profile holding its packs could not load). -->
   <ItemGroup>
-    <Reference Include="SPTarkov.Server.Core" HintPath="$(SptServerDir)\SPTarkov.Server.Core.dll" Private="false" />
-    <Reference Include="SPTarkov.DI" HintPath="$(SptServerDir)\SPTarkov.DI.dll" Private="false" />
-    <Reference Include="SPTarkov.Common" HintPath="$(SptServerDir)\SPTarkov.Common.dll" Private="false" />
-    <Reference Include="SemanticVersioning" HintPath="$(SptServerDir)\SemanticVersioning.dll" Private="false" />
+    <PackageReference Include="SPTarkov.Server.Core" Version="[4.1.0]" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="SPTarkov.DI" Version="[4.1.0]" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="SPTarkov.Common" Version="[4.1.0]" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
-
-  <Target Name="CheckSptServer" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(SptServerDir)\SPTarkov.Server.Core.dll')">
-    <Error Text="SPT server not found: no $(SptServerDir)\SPTarkov.Server.Core.dll. Pass the install with -p:SptRoot=H:/SPT4.1.X." />
-  </Target>
 
   <!-- never deploy into a running game or server (2026-12-04: a build copied an unreviewed client in while EFT was about to start).
        Build without installing: -p:DeployToSpt=false -->
