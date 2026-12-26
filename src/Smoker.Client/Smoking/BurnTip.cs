@@ -14,6 +14,8 @@ namespace Smoker.Client
         private Mesh _char, _coal, _ash;
         private float _burnt = -1f, _length = -1f, _bend, _next;
         private Vector3 _down;
+        private float _share = 1f;                  // of a cigar's foot alight (CigarLight)
+        private const float EveryLighting = 0.05f;  // ... which moves faster than it burns
         private int _seed = int.MinValue, _shape = -1;
         private bool _stale = true;
 
@@ -26,27 +28,29 @@ namespace Smoker.Client
         public void Stale() => _stale = true;
 
         /// <summary>length, bend in metres; down: the ground's direction in the cigarette's frame (across it).</summary>
-        public void Set(float burnt, float length, float bend, Vector3 down, int seed, int shape)
+        public void Set(float burnt, float length, float bend, Vector3 down, int seed, int shape, CigarLight? light = null)
         {
             var now = Time.time;
-            var fresh = _stale || seed != _seed || shape != _shape || _char == null || _coal == null || _ash == null;
+            var share = light?.Share ?? 1f;
+            var fresh = _stale || seed != _seed || shape != _shape || _char == null || _coal == null || _ash == null || share < _share || share >= 1f && _share < 1f;
             if (!fresh && (now < _next || (UMath.Abs(burnt - _burnt) < 5e-4f && UMath.Abs(length - _length) < 2e-5f && UMath.Abs(bend - _bend) < 3e-5f &&
-                                           UMath.SqrMagnitude((UMath.Sub(down, _down))) < 4e-4f)))
+                                           UMath.SqrMagnitude((UMath.Sub(down, _down))) < 4e-4f && UMath.Abs(share - _share) < 1e-4f)))
             {
                 return;
             }
 
-            (_burnt, _length, _bend, _down, _seed, _shape, _stale, _next) = (burnt, length, bend, down, seed, shape, false, now + Every);
+            (_burnt, _length, _bend, _down, _seed, _shape, _stale, _next) = (burnt, length, bend, down, seed, shape, false, now + (share < 1f ? EveryLighting : Every));
+            _share = share;
             var at = UMath.Atan2(down.y, down.x) / (2f * Mathf.PI);
-            Fill(ref _char, CigaretteArt.BurnChar(burnt, seed, Scratch, _char == null), "Scorch");
-            Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed, Scratch, _coal == null), "Ember");
-            Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape, Scratch, _ash == null), "Ash");
+            Fill(ref _char, CigaretteArt.BurnChar(burnt, seed, Scratch, _char == null, light), "Scorch");
+            Fill(ref _coal, CigaretteArt.BurnCoal(burnt, seed, Scratch, _coal == null, light), "Ember");
+            Fill(ref _ash, CigaretteArt.BurnAsh(burnt, length * 1000f, bend * 1000f, at, seed, shape, Scratch, _ash == null, light), "Ash");
         }
 
         private static readonly CigaretteArt.Mesh Scratch = new CigaretteArt.Mesh();      // (the main thread's alone)
         private static readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
         private static readonly List<Vector2> Uv = new List<Vector2>();
-        private static readonly List<Color32> White = new List<Color32>();
+        private static readonly List<Color32> White = new List<Color32>(), Glowing = new List<Color32>();
 
         private void Fill(ref Mesh mesh, CigaretteArt.Mesh from, string part)
         {
@@ -75,7 +79,22 @@ namespace Smoker.Client
                 White.Add(new Color32 { r = 255, g = 255, b = 255, a = 255 });        // TipGlow's additive shader multiplies by them (none read as black)
             }
 
-            mesh.colors32 = White.GetRange(0, from.Count).ToArray();
+            if (from.Glows.Count == from.Count)
+            {
+                Glowing.Clear();
+                foreach (var g in from.Glows)
+                {
+                    var b = (byte)UMath.RoundToInt(255f * UMath.Clamp01(g));
+                    Glowing.Add(new Color32 { r = b, g = b, b = b, a = 255 });
+                }
+
+                mesh.colors32 = Glowing.ToArray();
+            }
+            else
+            {
+                mesh.colors32 = White.GetRange(0, from.Count).ToArray();
+            }
+
             if (made)
             {
                 mesh.SetTriangles(from.Submeshes[0].ToArray(), 0, true);

@@ -11,7 +11,7 @@ namespace Smoker.Client
     /// second is logged once too, with where it is.</summary>
     internal sealed partial class ArmedSmoke
     {
-        private static readonly string[] Guarded = { "Paper", "Filter", "FilterStain", "Band" };
+        private static readonly string[] Guarded = { "Paper", "Filter", "FilterStain", "Band", "Head" };
         private readonly HashSet<string> _guardSaid = new HashSet<string>();
         private float _guardAt;
         private float _unseenSince = -1f;

@@ -24,7 +24,7 @@ namespace Smoker.Client
         private static readonly HashSet<string> Ours = new HashSet<string>
         {
             PropLayout.Cigarette, PropLayout.Lighter, PropLayout.Exhale, ObservedCigarette, ObservedExhale, ObservedTool,
-            PackModel.Name,
+            PackModel.Name, CigarBoxModel.Name,
         };
 
         // the snack prefab's bones: the props ride its pack carriers, which our clips animate
@@ -214,7 +214,25 @@ namespace Smoker.Client
             var events = instance.GetComponent<SmokeEvents>() ?? instance.AddComponent<SmokeEvents>();
             events.RememberPack(PackBones.Select(name => Hierarchy.Find(root, name)));
 
-            var cigarette = Attach(instance, cigaretteCarrier, PropKit.Cigarette, PropLayout.Cigarette, true);
+            // (the armed cigarette smoked on with the weapon down, SmokeSwitch: no pack comes out, the hands take it from the lips)
+            var resume = SmokeSwitch.For(controller.Item);
+            // (what is smoked on is what was lit, whatever is chosen for the next one)
+            var cigarBox = resume != null ? CigarSmoke.BoxOf(resume.From != null ? resume.From.Kind : null) : CigarSmoke.Wanted(controller.Item);
+            if (cigarBox != null && !(ClipLibrary.LoadCigars() && ClipLibrary.Has(CigarSmoke.Clips(cigarBox).Light)))
+            {
+                cigarBox = null;
+            }
+
+            var cigarArt = cigarBox != null ? CigarSmoke.ArtOf(controller.Item, cigarBox.Cigar) : null;
+            var template = cigarBox != null ? CigarSmoke.Template(cigarBox.Cigar) : PropKit.Cigarette;
+            // a pooled prefab may still hold the other kind
+            var held = cigaretteCarrier.Find(PropLayout.Cigarette);
+            if (held != null && Smokable.Of(held) != Smokable.Of(template.transform))
+            {
+                Hierarchy.Remove(cigaretteCarrier, name => name == PropLayout.Cigarette);
+            }
+
+            var cigarette = Attach(instance, cigaretteCarrier, template, PropLayout.Cigarette, true);
             var lighter = Attach(instance, lighterCarrier, PropKit.Lighter, PropLayout.Lighter, true);
             StartTimer.Mark("props");
             GameModels.DressLighter(lighter);
@@ -229,17 +247,31 @@ namespace Smoker.Client
             var brand = Ignition.BrandOf(controller.Item, true);
             var variant = SmokerPlugin.ForceBrand.Value == BrandChoice.Auto && controller.Item != null
                 ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null;
-            // (the armed cigarette smoked on with the weapon down, SmokeSwitch: no pack comes out, the hands take it from the lips. It is
-            // the cigarette it was lit as: the pack has already counted it, so its roll and look would now be the next one's)
-            var resume = SmokeSwitch.For(controller.Item);
+            // (a resumed one, above, is the cigarette it was lit as: the pack has already counted it, so its roll and look would now be the next one's)
             var seed = resume != null ? resume.Seed : SeedOf(controller.Item);
             var wear = WearOf(seed);
             var golden = resume != null ? resume.Golden : Ignition.IsGolden(controller.Item, true);
             StartTimer.Mark("look");
-            ToolLook.ApplyBrand(cigarette, brand, variant, opaque, wear);
+            if (cigarBox != null)
+            {
+                CigarSmoke.Dress(cigarette, cigarBox.Cigar, golden, cigarArt);
+                if (resume != null)
+                {
+                    CigarSmoke.Cut(cigarette, true);        // (its cap was bitten off at its light-up)
+                }
+            }
+            else
+            {
+                ToolLook.ApplyBrand(cigarette, brand, variant, opaque, wear);
+            }
+
             StartTimer.Mark("brand");
-            ToolLook.ApplyGolden(cigarette, golden, opaque, wear);
-            resume?.From?.DressLikeThis(cigarette);
+            ToolLook.ApplyGolden(cigarette, golden && cigarBox == null, opaque, wear);
+            if (cigarBox == null)
+            {
+                resume?.From?.DressLikeThis(cigarette);
+            }
+
             StartTimer.Mark("golden");
             StartTimer.What($"{brand}{(variant != null ? "/" + controller.Item?.TemplateId : "")}");
             if (golden)
@@ -251,9 +283,19 @@ namespace Smoker.Client
             // from the item, whatever made the hands again), dressed as the one taken; a golden one is the hands' own cigarette, gold
             // in the pack already. The last cigarette's pack is cut to crumple (ClipLibrary.Last: rolled as the use started)
             PackModel pack = null;
+            CigarBoxModel box = null;
             try
             {
-                if (resume == null)
+                if (cigarBox != null && resume == null)
+                {
+                    box = CigarSmoke.Box(Hierarchy.Find(root, LeftMarker), cigarBox, cigarBox.Shown(ClipLibrary.LeftOf(controller.Item)), cigarArt);
+                    var hands = HandsLayer(instance);
+                    if (hands >= 0)
+                    {
+                        Hierarchy.SetLayer(box.Root, hands);
+                    }
+                }
+                else if (resume == null)
                 {
                     pack = PackModel.Dress(Hierarchy.Find(root, LeftMarker), controller.Item,
                         controller.Item != null ? Backend.VariantOf(controller.Item.TemplateId.ToString()) : null, brand, variant, wear, golden, opaque,
@@ -272,6 +314,11 @@ namespace Smoker.Client
             }
 
             var (tool, why) = Ignition.Choose(player, true);
+            if (cigarBox != null)
+            {
+                (tool, why) = (Tool.Disposable, "cigars: the disposable only, so far");
+            }
+
             var toolClip = Ignition.LightClip(tool);
             if (toolClip != null && !ClipLibrary.Has(toolClip))
             {
@@ -312,6 +359,7 @@ namespace Smoker.Client
             events.ToolRig = rig;
             events.Golden = golden;
             events.Pack = pack;
+            events.Box = box;
             events.OpaqueTemplate = opaque;
             events.Lighter = lighter;
             events.Exhale = exhale != null ? exhale.GetComponent<ParticleSystem>() : null;
@@ -319,7 +367,8 @@ namespace Smoker.Client
             events.FlameScale = PropLayout.FlameScale;
             events.FlameRotation = PropLayout.FlameRotation;
             events.Cigarette = cigarette;
-            events.CigaretteTemplate = PropKit.Cigarette.transform;
+            events.CigaretteTemplate = template.transform;
+            events.Kind = Smokable.Of(template.transform);
             events.ParticleTemplate = PropKit.Particles;
             events.RightHand = player.PlayerBones != null ? player.PlayerBones.RightPalm : null;
             events.RightMarker = Hierarchy.Find(root, RightMarker);
@@ -330,7 +379,12 @@ namespace Smoker.Client
             events.Owner = player;
             events.Controller = controller;
             events.Prefab = prefab;
-            events.SmokeClipName = ClipLibrary.SmokeClips[grip];
+            if (cigarBox != null)
+            {
+                grip = 1;               // (held between finger and thumb)
+            }
+
+            events.SmokeClipName = cigarBox != null ? CigarSmoke.Clips(cigarBox).Smoke : ClipLibrary.SmokeClips[grip];
             events.Grip = grip;
             events.Armed = ArmedSmoke.IsPlanned(controller.Item);
             events.CarryBone = Hierarchy.Find(root, ItemBone);
@@ -355,12 +409,17 @@ namespace Smoker.Client
             }
 
             light = ClipLibrary.WithPackStart(light);
-            ClipLibrary.Chosen = light;
-
             var discard = SessionGrip.Clip(ClipLibrary.Discard(), grip);
+            var lower = SessionGrip.Clip(ClipLibrary.Lower, grip);
+            if (cigarBox != null)
+            {
+                (light, _, discard, lower) = CigarSmoke.Clips(cigarBox, cigarBox.Shown(ClipLibrary.LeftOf(controller.Item)), golden);
+            }
+
+            ClipLibrary.Chosen = light;
             if (SmokerPlugin.DebugLog.Value)
             {
-                SmokerPlugin.Logger.LogInfo($"Smoker: a {(golden ? "GOLDEN " : "")}{brand} cigarette, lit with the {tool} ({why}): {light}; held {events.SmokeClipName}; ends with {discard}");
+                SmokerPlugin.Logger.LogInfo($"Smoker: a {(cigarBox != null ? (golden ? "GOLDEN " : "") + cigarBox.Cigar.Id + " cigar" : (golden ? "GOLDEN " : "") + brand + " cigarette")}, lit with the {tool} ({why}): {light}; held {events.SmokeClipName}; ends with {discard}");
             }
 
             StartTimer.What($"{light}+{discard}");
@@ -370,7 +429,7 @@ namespace Smoker.Client
                 Play(prefab, animator, original, player);
             }
 
-            VirtualOverride.Begin(animator, events, ClipLibrary.RolesFor(light, discard, events.SmokeClipName, SessionGrip.Clip(ClipLibrary.Lower, grip)));
+            VirtualOverride.Begin(animator, events, ClipLibrary.RolesFor(light, discard, events.SmokeClipName, lower));
             StartTimer.Mark("play");
         }
 
@@ -568,13 +627,13 @@ namespace Smoker.Client
         }
 
         /// <summary>This cigarette's look, from its pack and number: the same when it is put out and lit again, and on every client.</summary>
-        private static uint SeedOf(Item pack)
+        internal static uint SeedOf(Item pack)
         {
             var key = Ignition.CigaretteKey(pack);
             return key != null ? CigaretteArt.WearSeed(key) : (uint)Random.Next();
         }
 
-        private static int WearOf(uint seed) =>
+        internal static int WearOf(uint seed) =>
             SmokerPlugin.ForceWear.Value >= 0 ? SmokerPlugin.ForceWear.Value : (int)(seed % CigaretteArt.WearVariants);
 
         /// <summary>The prop named `name` under parent: the one already there (pooled prefabs are reused), else a copy of

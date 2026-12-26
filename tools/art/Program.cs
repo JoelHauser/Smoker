@@ -14,6 +14,12 @@ internal static class Program
             return;
         }
 
+        if (args.Length > 1 && args[0] == "cigars")
+        {
+            CigarDump.Run(args[1]);
+            return;
+        }
+
         var dir = args.Length > 0 ? args[0] : "art-out";
         Directory.CreateDirectory(dir);
         void Tex(string name, CigaretteArt.Image img)

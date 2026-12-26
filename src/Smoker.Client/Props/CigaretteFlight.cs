@@ -15,6 +15,7 @@ namespace Smoker.Client
         }
 
         public const float Radius = PropLayout.Radius;
+        private readonly float _r;                         // its own (a cigar's is more)
         private const float Step = 1f / 120f;
         private const float Gravity = 9.81f;
         private const float Drag = 0.25f;                  // per metre: slowed by about 0.5 m/s each second at 1.4 m/s
@@ -36,10 +37,11 @@ namespace Smoker.Client
         private float _left, _since, _quiet;
         private bool _contact;
 
-        public CigaretteFlight(Vector3 centre, Quaternion rotation, float length, Vector3 velocity, Vector3 spinDegrees)
+        public CigaretteFlight(Vector3 centre, Quaternion rotation, float length, Vector3 velocity, Vector3 spinDegrees, float radius = Radius)
         {
             Centre = centre;
             Rotation = rotation;
+            _r = radius;
             _half = length > 0.02f ? length * 0.5f : 0.01f;
             _perInertia = 3f / (_half * _half);            // 1 / (L^2 / 12), per unit of mass
             Velocity = Limit(velocity, MostSpeed);
@@ -86,9 +88,9 @@ namespace Smoker.Client
             // the middle never goes through anything: what comes after leans on that
             var ahead = UMath.Sub(to, Centre);
             var far = UMath.Magnitude(ahead);
-            if (far > 1e-6f && world.Line(Centre, UMath.Add(to, UMath.Mul(ahead, (Radius / far))), out var p, out var n) && UMath.Dot(ahead, n) < 0f)
+            if (far > 1e-6f && world.Line(Centre, UMath.Add(to, UMath.Mul(ahead, (_r / far))), out var p, out var n) && UMath.Dot(ahead, n) < 0f)
             {
-                to = UMath.Add(p, UMath.Mul(n, Radius));
+                to = UMath.Add(p, UMath.Mul(n, _r));
                 Hit(UMath.Vector3Zero, n);
             }
 
@@ -127,7 +129,7 @@ namespace Smoker.Client
             // the rod itself from its middle to this end: a wall or a corner it has swung into
             if (world.Line(Centre, UMath.Add(Centre, arm), out var p, out var n) && UMath.Dot(arm, n) < 0f)
             {
-                var deep = UMath.Dot(UMath.Sub(UMath.Add(p, UMath.Mul(n, Radius)), (UMath.Add(Centre, arm))), n);
+                var deep = UMath.Dot(UMath.Sub(UMath.Add(p, UMath.Mul(n, _r)), (UMath.Add(Centre, arm))), n);
                 if (deep > 0f)
                 {
                     Centre = UMath.Add(Centre, UMath.Mul(n, deep));
@@ -154,12 +156,12 @@ namespace Smoker.Client
         {
             var at = UMath.Add(Centre, arm);
             // (up from the middle's side of the surface: never from inside the wall an end has crossed)
-            if (!world.Line(UMath.Add(at, UMath.Mul(up, Probe)), UMath.Sub(at, UMath.Mul(up, (Radius + 0.0005f))), out var p, out var n) || UMath.Dot(n, up) < 0.3f)
+            if (!world.Line(UMath.Add(at, UMath.Mul(up, Probe)), UMath.Sub(at, UMath.Mul(up, (_r + 0.0005f))), out var p, out var n) || UMath.Dot(n, up) < 0.3f)
             {
                 return false;
             }
 
-            var deep = UMath.Dot(UMath.Sub(UMath.Add(p, UMath.Mul(n, Radius)), at), n);
+            var deep = UMath.Dot(UMath.Sub(UMath.Add(p, UMath.Mul(n, _r)), at), n);
             if (deep > 0f)
             {
                 Centre = UMath.Add(Centre, UMath.Mul(n, deep));

@@ -23,10 +23,10 @@ namespace Smoker.Tests
         [Fact]
         public void AnArmedReachKeepsItsTimeOnTheCigarette()
         {
-            // from standing off it to closed: 0.36 s before the 2026-12-03 pass, and since
-            ArmedGrip.ReachAt(ArmedGrip.OnWay, out var w, out var off, out _, out _);
-            Assert.True(w > 0.99f && off < 1f);
-            Assert.InRange((1f - ArmedGrip.OnWay) * ArmedGrip.ReachSeconds, 0.34f, 0.40f);
+            // from standing off it to closed: 0.36 s before the 2026-12-03 pass; a little more since it comes in without stopping there
+            ArmedGrip.ReachAt(ArmedGrip.ComesIn, out var w, out var off, out _, out _);
+            Assert.True(w > 0.6f && off == 1f);
+            Assert.InRange((1f - ArmedGrip.ComesIn) * ArmedGrip.ReachSeconds, 0.34f, 0.44f);
         }
     }
 }

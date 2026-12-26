@@ -42,7 +42,7 @@ namespace Smoker.Client
         /// <summary>How far the glow is drawn in front of its own surface, toward the eye (m): enough depth for the soft particles' fade
         /// to leave it whole (InvFade), too little to show it through the fingers or the lips.</summary>
         private const float TowardEye = 0.0005f;
-        private static bool _hooked, _searched, _logged;
+        private static bool _hooked, _searched, _logged, _drew;
         private static CommandBuffer _buffer;
         private static Camera.CameraCallback _preCull;      // the exact delegate added (IL2CPP: combined and removed by hand)
         private static bool _failed;
@@ -78,7 +78,7 @@ namespace Smoker.Client
                 return;
             }
 
-            Parts.RemoveAll(p => p.Renderer == null);
+            Prune();
             if (Parts.Exists(p => p.Renderer == r))
             {
                 return;
@@ -103,7 +103,7 @@ namespace Smoker.Client
                 return;
             }
 
-            Parts.RemoveAll(p => p.Renderer == null);
+            Prune();
             foreach (var p in Parts.ToArray())
             {
                 if (p.Renderer.transform.parent != source)
@@ -116,6 +116,25 @@ namespace Smoker.Client
                 {
                     Parts.Add(new Part { Renderer = mine, Glow = (new Material(p.Glow)).KeepLoaded() });
                 }
+            }
+        }
+
+        /// <summary>The parts whose cigarette is gone, their materials with them.</summary>
+        private static void Prune()
+        {
+            for (var i = Parts.Count - 1; i >= 0; i--)
+            {
+                if (Parts[i].Renderer != null)
+                {
+                    continue;
+                }
+
+                if (Parts[i].Glow != null)
+                {
+                    Object.Destroy(Parts[i].Glow);
+                }
+
+                Parts.RemoveAt(i);
             }
         }
 
@@ -175,6 +194,11 @@ namespace Smoker.Client
 
         private static void PreCull(Camera cam)
         {
+            if (Parts.Count == 0 && !_drew)
+            {
+                return;                 // nothing glows (nearly always): nothing to do for any camera
+            }
+
             if (cam == null || cam != CameraManager.Instance.Camera)
             {
                 return;
@@ -249,6 +273,7 @@ namespace Smoker.Client
                 _buffer.DrawMesh(mesh, m, p.Glow, 0, 0);
             }
 
+            _drew = any;
             if (any && soft)
             {
                 _buffer.EnableShaderKeyword("SOFTPARTICLES_ON");

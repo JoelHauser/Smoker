@@ -333,31 +333,38 @@ namespace Smoker.Client
             return sum / _results.Length;
         }
 
-        private float SunAt(Vector3 position)
+        /// <summary>The scene's sun. Looked for as a raid starts (SmokeWarmup): the search goes through every light of the map.</summary>
+        public static Light FindSun()
         {
             var sun = EngineSafe.Get("RenderSettings.sun", () => RenderSettings.sun, null);
-            if (sun == null)
+            if (sun != null)
             {
-                // the scene doesn't name its sun: the strongest directional light, looked up once per scene (a search of
-                // every light is too slow to repeat)
-                var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-                if (_sun == null && _sunSearchedIn != scene)
-                {
-                    _sunSearchedIn = scene;
-                    var best = 0f;
-                    foreach (var l in Object.FindObjectsOfType<Light>())
-                    {
-                        if (l != null && l.type == LightType.Directional && l.isActiveAndEnabled && l.intensity > best)
-                        {
-                            best = l.intensity;
-                            _sun = l;
-                        }
-                    }
-                }
-
-                sun = _sun;
+                return sun;
             }
 
+            // the scene doesn't name its sun: the strongest directional light, looked up once per scene (a search of
+            // every light is too slow to repeat)
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (_sun == null && _sunSearchedIn != scene)
+            {
+                _sunSearchedIn = scene;
+                var best = 0f;
+                foreach (var l in Object.FindObjectsOfType<Light>())
+                {
+                    if (l != null && l.type == LightType.Directional && l.isActiveAndEnabled && l.intensity > best)
+                    {
+                        best = l.intensity;
+                        _sun = l;
+                    }
+                }
+            }
+
+            return _sun;
+        }
+
+        private float SunAt(Vector3 position)
+        {
+            var sun = FindSun();
             SunBlocked = false;
             if (sun == null || !sun.isActiveAndEnabled || sun.intensity <= 0f)
             {

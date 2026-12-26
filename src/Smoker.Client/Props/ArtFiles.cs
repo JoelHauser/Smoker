@@ -22,10 +22,11 @@ namespace Smoker.Client
         public const float VanillaPackGloss = 0.18f;
 
         /// <summary>Colour art (sRGB, mipmapped). gloss: null keeps the file's own alpha (a file without alpha gets
-        /// `fallbackAlpha`); a value replaces the alpha everywhere. wrapU: repeat round a cylinder (the cigarette's u).</summary>
-        public static Texture2D Colour(string file, float? gloss, float fallbackAlpha, bool wrapU = false)
+        /// `fallbackAlpha`); a value replaces the alpha everywhere. wrapU: repeat round a cylinder (the cigarette's u). compress: a quarter of the memory, for the big
+        /// cigar box sheets.</summary>
+        public static Texture2D Colour(string file, float? gloss, float fallbackAlpha, bool wrapU = false, bool compress = false)
         {
-            var key = $"c|{file}|{gloss?.ToString("0.###") ?? "file"}|{fallbackAlpha:0.###}|{wrapU}";
+            var key = $"c|{file}|{gloss?.ToString("0.###") ?? "file"}|{fallbackAlpha:0.###}|{wrapU}|{compress}";
             return Get(key, file, pixels =>
             {
                 var (px, w, h, hasAlpha) = pixels;
@@ -38,7 +39,7 @@ namespace Smoker.Client
                     }
                 }
 
-                var t = Build(px, w, h, false, "smoker_art_" + Path.GetFileNameWithoutExtension(file));
+                var t = Build(px, w, h, false, "smoker_art_" + Path.GetFileNameWithoutExtension(file), compress);
                 t.wrapModeU = wrapU ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                 t.wrapModeV = TextureWrapMode.Clamp;
                 return t;
@@ -47,9 +48,9 @@ namespace Smoker.Client
 
         /// <summary>A tangent-space normal map as painted (RGB = XYZ, green up, as Unity and most bakers write it), converted
         /// to the layout the game's shaders unpack (r 1, g = Y, b = Y, a = X; the vanilla scrap_n is stored that way).</summary>
-        public static Texture2D Normal(string file)
+        public static Texture2D Normal(string file, bool compress = false)
         {
-            return Get("n|" + file, file, pixels =>
+            return Get($"n|{file}|{compress}", file, pixels =>
             {
                 var (px, w, h, _) = pixels;
                 for (var i = 0; i < px.Length; i++)
@@ -58,7 +59,7 @@ namespace Smoker.Client
                     px[i] = new Color32 { r = 255, g = p.g, b = p.g, a = p.r };
                 }
 
-                var t = Build(px, w, h, true, "smoker_art_n_" + Path.GetFileNameWithoutExtension(file));
+                var t = Build(px, w, h, true, "smoker_art_n_" + Path.GetFileNameWithoutExtension(file), compress);
                 t.wrapMode = TextureWrapMode.Clamp;
                 return t;
             });
@@ -82,11 +83,21 @@ namespace Smoker.Client
             return _flatNormal;
         }
 
-        private static Texture2D Build(Color32[] px, int w, int h, bool linear, string name)
+        private static Texture2D Build(Color32[] px, int w, int h, bool linear, string name, bool compress = false)
         {
             var t = (new Texture2D(w, h, TextureFormat.RGBA32, true, linear) { name = name, anisoLevel = 4, filterMode = FilterMode.Trilinear }).KeepLoaded();
             t.SetPixels32(px);
-            t.Apply(true, true);
+            if (compress && w % 4 == 0 && h % 4 == 0)
+            {
+                t.Apply(true, false);
+                t.Compress(true);
+                t.Apply(false, true);
+            }
+            else
+            {
+                t.Apply(true, true);
+            }
+
             UnityEngine.Object.DontDestroyOnLoad(t);
             return t;
         }

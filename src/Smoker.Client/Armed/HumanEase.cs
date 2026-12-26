@@ -23,6 +23,9 @@ namespace Smoker.Client
             return (1f - ReachW) * u * u * (3f - 2f * u) + ReachW * (6f * u * u - 8f * u * u * u + 3f * u * u * u * u);
         }
 
+        /// <summary>Back to the lips: as Reach, without its long last settle (the hand seemed to wait there).</summary>
+        public static float Settle(float u) => 0.6f * Smooth(u) + 0.4f * Reach(u);
+
         /// <summary>Off a contact: the mirror, peak speed at 62%.</summary>
         public static float Leave(float u) => 1f - Reach(1f - u);
 

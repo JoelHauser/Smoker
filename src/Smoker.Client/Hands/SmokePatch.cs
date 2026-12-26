@@ -222,6 +222,12 @@ namespace Smoker.Client
             // the hand-off found no use: "smoking normally" on a use already cut short)
             if (ArmedSmoke.IsPlanned(food))
             {
+                if (CigarSmoke.Wanted(food) != null)
+                {
+                    // (a cigar: up to its own clip's handoff, its box and all)
+                    return ArmedSmoke.PlannedUseSeconds(pace, ClipLibrary.LastEvent(ClipLibrary.Chosen, nameof(SmokeEvents.SmokerHandoff)));
+                }
+
                 t = ArmedSmoke.PlannedUseSeconds(pace);
             }
             else
@@ -293,6 +299,13 @@ namespace Smoker.Client
             // moment after the hand-over); the smoke itself burns on in ArmedSmoke for the full length above
             if (food != null && ArmedSmoke.IsPlanned(food))
             {
+                if (CigarSmoke.Wanted(food) != null)
+                {
+                    // (a cigar is toasted and lit slowly: up to its own clip's handoff, its box and all)
+                    __result = ArmedSmoke.PlannedUseSeconds(pace, ClipLibrary.LastEvent(ClipLibrary.Chosen, nameof(SmokeEvents.SmokerHandoff))) * n;
+                    return;
+                }
+
                 __result = ArmedSmoke.PlannedUseSeconds(pace) * n;
             }
             else if (ignition > 0f)

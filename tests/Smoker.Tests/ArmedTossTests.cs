@@ -65,7 +65,7 @@ namespace Smoker.Tests
                 {
                     var a = ArmedToss.All[i];
                     var b = ArmedToss.All[j];
-                    for (var g = 0; g < 3; g++)
+                    for (var g = 0; g < 5; g++)
                     {
                         Assert.True(Len(a.LaunchVelocity(Vector3.zero, g) - b.LaunchVelocity(Vector3.zero, g)) > 0.5f, $"{a.Name} / {b.Name}, grip {g}");
                     }

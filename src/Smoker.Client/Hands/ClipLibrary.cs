@@ -89,6 +89,11 @@ namespace Smoker.Client
             yield return clips;
             var materials = bundle.LoadAllAsync<Material>();
             yield return materials;         // (PropKit.Build's own load of them is then at once)
+            while (Prepared.Busy)
+            {
+                yield return null;          // (the textures the props are built with, being drawn on another thread)
+            }
+
             if (_bundle != null)
             {
                 yield break;
@@ -96,6 +101,72 @@ namespace Smoker.Client
 
             Finish(bundle, path, Il2CppHelpers.Typed<AnimationClip>(clips.allAssets));
             SmokerPlugin.Logger.LogInfo($"Smoker: bundle read at the raid's start in {(Time.realtimeSinceStartup - started) * 1000f:0} ms (off the main thread)");
+        }
+
+        private static AssetBundle _cigars;
+        private static bool _noCigars;
+        private static AssetBundleCreateRequest _cigarsLoading;
+
+        private static string CigarsPath => Path.Combine(Path.GetDirectoryName(BundlePath) ?? ".", "smoker_cigars.bundle");
+
+
+        /// <summary>The cigars' clips (smoker_cigars.bundle beside the DLL), read now if LoadCigarsAsync hasn't. False without them.</summary>
+        public static bool LoadCigars()
+        {
+            if (_cigars != null || _noCigars || !Load())
+            {
+                return _cigars != null;
+            }
+
+            var path = CigarsPath;
+            var bundle = _cigarsLoading != null ? _cigarsLoading.assetBundle : File.Exists(path) ? AssetBundle.LoadFromFile(path) : null;
+            return FinishCigars(bundle, path, bundle != null ? bundle.LoadAllOf<AnimationClip>() : null);
+        }
+
+        /// <summary>The same off the main thread, once a pack you carry (or F12) wants cigars (SmokeWarmup).</summary>
+        public static System.Collections.IEnumerator LoadCigarsAsync()
+        {
+            var path = CigarsPath;
+            if (_cigars != null || _noCigars || _cigarsLoading != null || !Load() || !File.Exists(path))
+            {
+                yield break;
+            }
+
+            _cigarsLoading = AssetBundle.LoadFromFileAsync(path);
+            yield return _cigarsLoading;
+            if (_cigars != null || _cigarsLoading == null || _cigarsLoading.assetBundle == null)
+            {
+                yield break;            // a smoke came first and finished it (or it couldn't be read: LoadCigars says so)
+            }
+
+            var bundle = _cigarsLoading.assetBundle;
+            var clips = bundle.LoadAllAsync<AnimationClip>();
+            yield return clips;
+            if (_cigars == null)
+            {
+                FinishCigars(bundle, path, Il2CppHelpers.Typed<AnimationClip>(clips.allAssets).ToArray());
+            }
+        }
+
+        private static bool FinishCigars(AssetBundle bundle, string path, AnimationClip[] clips)
+        {
+            _cigarsLoading = null;
+            _cigars = bundle;
+            if (_cigars == null)
+            {
+                _noCigars = true;
+                SmokerPlugin.Logger.LogWarning($"Smoker: {path} missing or unreadable: no cigars, the pack's cigarette instead");
+                return false;
+            }
+
+            foreach (var clip in clips)
+            {
+                Clips[clip.name] = clip;
+                ClipEvents.Take(clip);         // (as Finish)
+            }
+
+            SmokerPlugin.Logger.LogInfo($"Smoker: loaded {path}: {clips.Length} clips ({string.Join(", ", clips.Select(c => c.name).OrderBy(k => k))})");
+            return true;
         }
 
         private static bool Finish(AssetBundle bundle, string path, IEnumerable<AnimationClip> clips)

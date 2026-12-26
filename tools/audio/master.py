@@ -52,8 +52,38 @@ PACK_EVENTS = {
                                    (334201, .04, .55, .01, .22), (345569, 30.58, .60, .01, .25), (345569, 20.96, .60, .01, .25), (235617, 2.16, .62, .01, .25)]),
 }
 EVENTS.update(PACK_EVENTS)
+# the cigars (2026-12-25): master.py SOURCES CURRENT OUT cigar [FRAMES], FRAMES a sheet of the light-up (cigar_sheet.py, 14 across, 480x270, 12 a second)
+WOOD, HOLLOW, LEAF, CRUNCH = (12, 55, 27, 6), (16, 62, 19, 3), (4, 22, 46, 28), (6, 30, 46, 18)
+MOUTH, COAL, BLOW = (8, 58, 28, 6), (4, 24, 48, 24), (8, 58, 28, 6)
+CIGAR_EVENTS = {
+    "boxopen": (WOOD, -28, .08, [(795444, 1.23, .30, .002, .14), (475294, 5.0, .92, .004, .35), (475294, 10.0, .60, .003, .28), (474173, .23, .46, .002, .22),
+                                 (573654, .18, .72, .004, .25), (573654, .92, .66, .004, .25), (547648, 1.66, .20, .002, .09), (547648, 5.98, .66, .002, .25),
+                                 (640599, 2.55, .48, .02, .18), (475294, .06, .95, .01, .35)]),
+    "boxrest": (HOLLOW, -32, .07, [(795444, 2.76, .20, .002, .10), (640602, 2.70, .16, .002, .08), (640602, 6.20, .24, .002, .12), (640602, 9.80, .24, .002, .12),
+                                   (547648, 3.42, .20, .002, .10), (640599, 8.86, .20, .002, .10)]),
+    "boxclose": (WOOD, -25, .08, [(795444, 3.41, .30, .002, .14), (475294, 3.05, .55, .004, .28), (475294, 8.02, .55, .003, .28), (475294, 12.98, .50, .003, .25),
+                                  (474173, 2.18, .46, .003, .20), (474173, 5.26, .40, .002, .18), (640602, 7.91, .28, .002, .14), (640602, 8.86, .30, .002, .15)]),
+    "boxhandle": (HOLLOW, -37, .06, [(547648, 5.13, .56, .02, .20), (547648, 3.42, .42, .003, .18), (640599, .74, .26, .03, .12), (640599, 1.19, .46, .03, .18),
+                                     (640599, 9.46, .64, .03, .22), (474173, 1.15, .42, .03, .15)]),
+    "cigtake": (LEAF, -37, .05, [(235754, .06, .42, .01, .18), (235755, .12, .55, .02, .22), (867127, .10, .55, .04, .25), (867127, .70, .60, .04, .25),
+                                 (762175, .46, .44, .01, .18), (762175, 9.31, .36, .01, .15), (688700, 7.18, .46, .02, .18), (688700, .52, .56, .02, .20)]),
+    "bite": (CRUNCH, -31, .04, [(718593, .06, .36, .003, .18), (528962, 0, .30, .002, .14), (816237, .02, .28, .002, .13), (494568, .01, .40, .003, .18),
+                                (435357, 1.77, .16, .003, .07), (435357, 2.03, .40, .003, .16)]),
+    "spit": (MOUTH, -34, .04, [(477782, 0, .085, .002, .02), (667113, .52, .22, .003, .10), (643871, 0, .24, .003, .11), (352407, 1.55, .40, .01, .18)]),
+    "toast": (COAL, -39, .04, [(787406, .20, 1.7, .35, .70), (218082, 5.05, 1.6, .35, .60), (674395, .02, 2.3, .40, .80), (637523, 5.40, 2.2, .40, .80),
+                               (637523, 9.30, 2.2, .40, .80), (853043, 2.20, 2.2, .40, .80), (422851, .46, .70, .05, .25)]),
+    "cigpuff": (MOUTH, -33, .05, [(432170, .42, .32, .02, .18), (432170, 4.44, .44, .02, .25), (432170, 7.54, .36, .03, .18), (432170, 8.37, .42, .03, .22),
+                                  (817695, .09, .55, .01, .30), (445642, 2.44, .52, .10, .25), (853043, 6.55, 1.0, .12, .50)]),
+    "cigblow": (BLOW, -34, .05, [(382667, 2.14, 1.10, .12, .35), (382667, 9.53, 1.05, .10, .35), (326047, .40, 1.05, .12, .35), (691747, .10, 1.05, .10, .35),
+                                 (689632, 1.12, 1.05, .10, .35)]),
+    "cigpop": (MOUTH, -37, .04, [(704175, .03, .20, .002, .10), (828044, .29, .16, .002, .08), (232930, 1.42, .15, .003, .07), (232930, 6.79, .08, .002, .04)]),
+}
+EVENTS.update(CIGAR_EVENTS)
 src, cur, out = sys.argv[1:4]
-ONLY = sys.argv[4].split(",") if len(sys.argv) > 4 else [e for e in EVENTS if e not in PACK_EVENTS]
+ONLY = sys.argv[4].split(",") if len(sys.argv) > 4 else [e for e in EVENTS if e not in PACK_EVENTS and e not in CIGAR_EVENTS]
+CIGAR = ONLY == ["cigar"]
+if CIGAR:
+    ONLY = list(CIGAR_EVENTS)
 EVENTS = {k: v for k, v in EVENTS.items() if k in ONLY}
 os.makedirs(out, exist_ok=True)
 rng = np.random.default_rng(7)
@@ -196,13 +226,55 @@ for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if PACK else ()):
                                        (4.56, pick("packclose", j), 1)], 5.4)
     seq[f"The pull, {nm}"] = line([(1.08, pick("packopen", j), 1), (2.30, pick("packtap", j), 1), (5.64, pick("packclose", j), 1)], 6.4)
     seq[f"Both taps only, {nm}"] = line([(.3, pick("packtap", j), .6), (.77, pick("packtap", j + 1), 1)], 1.6)
-for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if not PACK and list(EVENTS) != ["packcrush"] else ()):
+for j, nm in enumerate(("Set 1", "Set 2", "Set 3") if not PACK and not CIGAR and list(EVENTS) != ["packcrush"] else ()):
     seq[f"Zibbo light-up, {nm}"] = line([(.7, pick("handle", j), 1), (1.13, pick("lidopen", j), 1), (1.50, pick("zwheel", j), 1), (1.55, pick("ignite", j), 1),
                                          (3.1, pick("catch", j), 1), (3.15, pick("draw", j), .8), (4.0, pick("lidclose", j), 1), (5.2, pick("exhale", j), 1)], 7)
     seq[f"Disposable, two strikes, {nm}"] = line([(.9, pick("handle", j), 1), (1.42, pick("wheel", j), 1), (2.32, pick("wheel", j + 1), 1), (2.36, pick("ignite", j), 1),
                                                   (3.06, pick("catch", j), 1), (3.1, pick("draw", j), .8), (5.4, pick("exhale", j), 1)], 7)
     seq[f"A drag, {nm}"] = line([(.3, pick("draw", j), 1), (2.6, pick("exhale", j), 1)], 4.6)
-LABEL = dict(release="Gas lever released", lidopen="Zibbo lid opens", lidclose="Zibbo lid shuts", zwheel="Zibbo / SurvL wheel (also the failed flick)", wheel="Disposable wheel (also the failed flick)",
+films = {}
+
+
+def film(track, frames, name):
+    """The light-up with a sound track over it, as an mp4 (a sheet of 480x270 frames, 14 across, 12 a clip second, at the animation pace)."""
+    wav, mp4 = os.path.join(out, "film.wav"), os.path.join(out, name + ".mp4")
+    wavfile.write(wav, SR, (np.clip(track * 2, -1, 1) * 32767).astype(np.int16))
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "480x270", "-r", str(12 * PACE), "-i", "-", "-i", wav,
+                          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "26", "-c:a", "aac", "-b:a", "160k", "-shortest", mp4], stdin=subprocess.PIPE)
+    for f in frames:
+        p.stdin.write(f.tobytes())
+    p.stdin.close()
+    if p.wait():
+        raise RuntimeError("ffmpeg")
+    with open(mp4, "rb") as fh:
+        return "data:video/mp4;base64," + base64.b64encode(fh.read()).decode()
+
+
+PACE = 0.9                       # game seconds = clip seconds / PACE
+if CIGAR:
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = None
+    sheet = np.asarray(Image.open(sys.argv[5]).convert("RGB")) if len(sys.argv) > 5 else None
+    frames = [] if sheet is None else [sheet[y:y + 270, x:x + 480] for y in range(0, sheet.shape[0] - 269, 270) for x in range(0, 14 * 480, 480)][:196]
+
+    def was(ev, db):                                        # one of the sounds that stay as they are, at its own level
+        x = now[ev]
+        return x * 10 ** (db / 20) / (np.sqrt(np.convolve(x ** 2, np.ones(2205) / 2205, "same").max()) + 1e-9)
+    # cigar.py's times: the box, the cap, the toast, the puffs, the foot blown on
+    for j, nm in enumerate(("Set 1", "Set 2", "Set 3", "Set 4")):
+        q = lambda ev: pick(ev, j) if j < len(made[ev]) else made[ev][j % len(made[ev])][1]
+        cues = [(.10, q("boxhandle"), 1), (1.16, q("boxopen"), 1), (1.98, q("boxrest"), 1), (2.78, q("cigtake"), 1), (3.78, q("boxclose"), 1), (3.98, q("boxhandle"), .8),
+                (4.82, q("bite"), 1), (5.88, q("cigpop"), 1), (6.12, q("spit"), 1), (6.90, was("wheel", -26), 1), (6.94, was("ignite", -30), 1), (7.4, q("toast"), 1),
+                (10.15, was("draw", -30), .8), (10.70, q("cigpuff"), .8), (11.05, was("draw", -30), .8), (11.65, q("cigpuff"), .8), (12.0, was("draw", -30), 1),
+                (12.85, q("cigpuff"), 1), (14.10, q("cigpop"), 1), (14.86, q("cigblow"), 1)]
+        track = line([(t / PACE, x, g) for t, x, g in cues], 196 / 12 / PACE)
+        if frames:
+            films[nm] = film(track, frames, f"set{j + 1}")
+        else:
+            seq[f"The light-up, {nm}"] = track * 2
+LABEL = dict(boxopen="Box lid opens", boxrest="The lid comes to rest open", boxclose="Box lid shuts", boxhandle="Box taken out / put away", cigtake="Cigar drawn out of the box",
+             bite="The cap bitten off", spit="The cap spat out", toast="The foot toasting over the flame", cigpuff="A mouthful let go between the lighting puffs",
+             cigblow="The foot blown on", cigpop="The lips let go of the cigar", release="Gas lever released", lidopen="Zibbo lid opens", lidclose="Zibbo lid shuts", zwheel="Zibbo / SurvL wheel (also the failed flick)", wheel="Disposable wheel (also the failed flick)",
              ignite="Flame catches", capopen="SurvL cap opens", capclose="SurvL cap shuts", handle="Lighter handled", draw="Inhale", exhale="Exhale", catch="Tobacco catches",
              packtap="Pack tapped on the hand (the mouth start plays the first one softer)", packopen="Pack lid flipped open", packclose="Pack lid shut", packcrush="Empty pack crumpled in the fist")
 h = ['<!doctype html><meta charset="utf-8"><title>Smoker sounds</title><style>body{background:#16181a;color:#ddd;font:15px/1.5 Segoe UI,sans-serif;max-width:980px;margin:24px auto;padding:0 16px}'
@@ -219,6 +291,11 @@ for k, x in seq.items():
     sounds[sid] = b64(x)
     h.append(f'<button onclick="play(\'{sid}\')">&#9654; {k}</button>')
 h.append("</div>")
+if films:
+    h.append("<p>The light-up with four different sets. Set 1 uses every A below, set 2 every B, and so on.</p><div class=r>")
+    for k, v in films.items():
+        h.append(f'<div><b>{k}</b><br><video controls width=480 src="{v}"></video></div>')
+    h.append("</div>")
 for ev in EVENTS:
     if not made[ev]:
         continue
@@ -235,6 +312,7 @@ for ev in EVENTS:
 h.append('<h2>Notes for Claude</h2><textarea id=n placeholder="Anything: too sharp, too long, breathier, quieter..."></textarea><p><button onclick="copy()">Copy my picks</button> <small id=m></small></p><textarea id=o readonly></textarea>')
 h.append("<script>const S=" + json.dumps(sounds) + """;let a=null;
 function play(i){if(a){a.pause()}a=new Audio(S[i]);a.volume=+document.getElementById('v').value;a.play()}
+const V=document.getElementById('v'),vs=()=>document.querySelectorAll('video').forEach(x=>x.volume=+V.value);V.oninput=vs;vs();
 document.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{c.parentElement.classList.toggle('on',c.checked)});
 function copy(){const r={};document.querySelectorAll('input[type=checkbox]:checked').forEach(c=>(r[c.dataset.e]=r[c.dataset.e]||[]).push(c.dataset.t));
 const t=Object.keys(r).map(k=>k+': '+r[k].join(', ')).join('\\n')+'\\nnotes: '+document.getElementById('n').value;

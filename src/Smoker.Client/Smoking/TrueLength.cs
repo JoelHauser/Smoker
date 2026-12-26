@@ -47,16 +47,16 @@ namespace Smoker.Client
 
         /// <summary>The cigarette's local position along its axis (in its own units) for the anchor blend `lips`
         /// (0: the grip stays put; 1: the tip stays where the authored model put it). Pure, for tests.</summary>
-        public static float Offset(float kz, float authoredKz, float lips)
+        public static float Offset(float kz, float authoredKz, float lips, float gripZ = GripZ, float tipZ = TipZ)
         {
-            var grip = GripZ * (1f - kz);
-            var tip = GripZ + authoredKz * (TipZ - GripZ) - kz * TipZ;
+            var grip = gripZ * (1f - kz);
+            var tip = gripZ + authoredKz * (tipZ - gripZ) - kz * tipZ;
             return UMath.Lerp(grip, tip, UMath.Clamp01(lips));
         }
 
         /// <summary>Puts the cigarette at its carrier with its true length (every frame, after the animation). `root`:
         /// the squashed hands prefab (the animator's object); `baseScale`: the template's local scale.</summary>
-        public static void Apply(Transform cigarette, Transform root, Vector3 baseScale, float lips)
+        public static void Apply(Transform cigarette, Transform root, Vector3 baseScale, float lips, float gripZ = GripZ, float tipZ = TipZ)
         {
             var parent = cigarette.parent;
             var lossy = root != null ? root.lossyScale : UMath.Vector3One;
@@ -74,7 +74,7 @@ namespace Smoker.Client
             var authoredKz = Factor(inRoot * UMath.Vector3Forward, AuthoredSquash);
             cigarette.localRotation = UMath.QuaternionIdentity;
             cigarette.localScale = UMath.Scale(baseScale, k);
-            cigarette.localPosition = new Vector3 { x = 0f, y = 0f, z = baseScale.z * Offset(k.z, authoredKz, lips) };
+            cigarette.localPosition = new Vector3 { x = 0f, y = 0f, z = baseScale.z * Offset(k.z, authoredKz, lips, gripZ, tipZ) };
         }
 
         /// <summary>The held cigarette's own size: its template's scale (CigaretteBurn.Reset). Copies that leave the hands are
@@ -123,7 +123,7 @@ namespace Smoker.Client
             Quaternion.LookRotation(t.TransformVector(UMath.Vector3Forward), t.TransformVector(UMath.Vector3Up));
 
         /// <summary>Debug: the cigarette's drawn length (filter end to lit end, cm).</summary>
-        public static float DrawnCm(Transform cigarette) =>
-            UMath.Distance(cigarette.TransformPoint(UMath.Vector3Zero), cigarette.TransformPoint(new Vector3 { x = 0f, y = 0f, z = TipZ })) * 100f;
+        public static float DrawnCm(Transform cigarette, float tipZ = TipZ) =>
+            UMath.Distance(cigarette.TransformPoint(UMath.Vector3Zero), cigarette.TransformPoint(new Vector3 { x = 0f, y = 0f, z = tipZ })) * 100f;
     }
 }

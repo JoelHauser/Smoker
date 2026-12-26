@@ -58,8 +58,8 @@ namespace Smoker.Client
         }
 
         /// <summary>A breath out from `mouth` (in `head`'s frame). strength below 1: a small mouth puff (the lighting
-        /// draws), shorter, weaker, thinner.</summary>
-        public void Breathe(Transform head, Vector3 mouth, float strength = 1f)
+        /// draws), shorter, weaker, thinner. cigar: a mouthful let go, with its own sound.</summary>
+        public void Breathe(Transform head, Vector3 mouth, float strength = 1f, bool cigar = false)
         {
             _head = head;
             _mouth = mouth;
@@ -68,7 +68,15 @@ namespace Smoker.Client
                 _cloud.Cold = ColdNow();
                 _cloud.Breathe(strength);
             }
-            SmokeAudio.Play(SmokeSound.Exhale, head, true, UMath.Lerp(0.45f, 1f, strength), strength < 0.5f ? 0.3f : strength < 0.8f ? 0.65f : -1f, mouth);
+            if (cigar)
+            {
+                SmokeAudio.Play(SmokeSound.CigPuff, head, true, strength > 0.6f ? 1f : 0.75f, -1f, mouth);
+            }
+            else
+            {
+                SmokeAudio.Play(SmokeSound.Exhale, head, true, UMath.Lerp(0.45f, 1f, strength), strength < 0.5f ? 0.3f : strength < 0.8f ? 0.65f : -1f, mouth);
+            }
+
             if (head != null)
             {
                 _tint = _light.Tint(head.TransformPoint(mouth));
@@ -107,6 +115,7 @@ namespace Smoker.Client
         {
             _cloud?.Hush();
             SmokeAudio.Fade(SmokeSound.Exhale, 0.08f);
+            SmokeAudio.Fade(SmokeSound.CigPuff, 0.08f);
         }
 
         private void OnEnable() => Application.onBeforeRender += Frame;

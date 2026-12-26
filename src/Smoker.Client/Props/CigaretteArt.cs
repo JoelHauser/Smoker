@@ -439,6 +439,9 @@ namespace Smoker.Client
             public readonly List<float> Vertices = new List<float>();
             public readonly List<float> Normals = new List<float>();
             public readonly List<float> Uvs = new List<float>();
+
+            /// <summary>How much of its glow each point has (0..1); empty: all of it.</summary>
+            public readonly List<float> Glows = new List<float>();
             public readonly List<List<int>> Submeshes = new List<List<int>> { new List<int>() };
             public int Submesh;
 
@@ -450,6 +453,7 @@ namespace Smoker.Client
                 Vertices.Clear();
                 Normals.Clear();
                 Uvs.Clear();
+                Glows.Clear();
                 Submeshes.Clear();
                 Submeshes.Add(new List<int>());
                 Submesh = 0;

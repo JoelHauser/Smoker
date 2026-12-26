@@ -41,7 +41,7 @@ namespace Smoker.Client
         private Quaternion _lipsRotInHead = UMath.QuaternionIdentity;   // and at what angle
 
         /// <summary>The light-up moves to the side of the mouth (armed from its start).</summary>
-        private bool SideArmed => Armed && !_armedBySwitch;
+        private bool SideArmed => Armed && !_armedBySwitch && !Kind.IsCigar;     // (a cigar is lit in the middle too: the lips take it to the side after)
 
         /// <summary>The hands haven't taken the armed cigarette yet: nothing of the hands' own one burns or shows.</summary>
         private bool ResumeWaiting => Resume != null && _resumeStep < 2;
@@ -357,7 +357,11 @@ namespace Smoker.Client
                     }
                 }
 
-                var drag = PickResumeDrag();
+                // a cigar waits in the lips and the hand comes in from the side for it: a drag's own reach comes up through the middle of the
+                // view (Joel: "looks weird")
+                var teeth = Kind.IsCigar && _segments != null ? Array.FindIndex(_segments, x => string.Equals(x.Name, "teeth", StringComparison.OrdinalIgnoreCase)) : -1;
+                _resumeInTeeth = teeth >= 0;
+                var drag = _resumeInTeeth ? teeth : PickResumeDrag();
                 var total = _segments != null && _segments.Length > 0 ? _segments[_segments.Length - 1].End : 0f;
                 _smokeEntered = true;
                 _prevIdle = false;
@@ -369,7 +373,7 @@ namespace Smoker.Client
                     // into the drag part-way up its reach, not from its start (Joel 2026-12-06: the switch down "a bit clunky": the hand
                     // took ~1 s to come for it): the blend from off-screen is the reach
                     var seg = _segments[drag];
-                    var into = UMath.Max(0f, LipsFraction(seg.Name, out _) - ResumeReachLeft);
+                    var into = _resumeInTeeth ? TeethHandAway : UMath.Max(0f, LipsFraction(seg.Name, out _) - ResumeReachLeft);
                     _jumpedAt = Time.time;
                     VirtualOverride.CrossFade(_animator, UseState, ResumeBlend / UMath.Max(VirtualOverride.StateLength(_animator, state), 0.1f), HandsLayer, (seg.Start + into * (seg.End - seg.Start)) / total);
                 }
@@ -380,6 +384,7 @@ namespace Smoker.Client
                 }
 
                 from.ToCentre();
+                _resumeOver = 0f;
                 _resumeNearest = float.MaxValue;
                 _resumeStep = 1;
                 _resumeAt = Time.time;
@@ -389,6 +394,21 @@ namespace Smoker.Client
 
             var since = Time.time - _resumeAt;
             var d = UMath.Distance(TrueLength.DrawnPosition(Cigarette), from.LipsPosition);
+            if (_resumeInTeeth)
+            {
+                // the hands' own is in the lips already, the hand still out of view: the armed one goes over to it there
+                var over = UMath.InverseLerp(ResumeBlend, ResumeBlend + TeethTake, since);
+                from.PullToward(Cigarette, over);
+                if (over < 1f || _resumeOver < 1f)
+                {
+                    _resumeOver = over;         // (one frame drawn all the way there first)
+                    return;
+                }
+
+                TakeResumed(from, d, since);
+                return;
+            }
+
             from.PullToward(Cigarette, since > ResumeBlend * 0.5f ? UMath.InverseLerp(PullFrom, 0.012f, d) : 0f);
             // (each drag holds it its own way: one that comes no nearer than 15 mm is taken at its nearest, once it starts to leave)
             var leaving = since > ResumeBlend && _resumeNearest < 0.04f && d > _resumeNearest + 0.003f;
@@ -398,6 +418,16 @@ namespace Smoker.Client
                 return;
             }
 
+            TakeResumed(from, d, since);
+        }
+
+        private const float TeethHandAway = 0.52f;       // of the "teeth" segment (cigar.py seg_teeth): the draw done, the hand out of view and about to come
+        private const float TeethTake = 0.45f;           // real seconds the lips' cigar takes to lie as the hands' one does
+        private bool _resumeInTeeth;
+        private float _resumeOver;
+
+        private void TakeResumed(ArmedSmoke from, float d, float since)
+        {
             from.CentrePose(out var centrePos, out var centreRot);       // (before the session ends: the lips' pose, not the drag's)
             var burn = from.GiveToHands(Cigarette);
             if (burn != null)

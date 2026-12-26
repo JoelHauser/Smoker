@@ -43,6 +43,8 @@
   <!-- the smoking sounds: CC0 recordings mastered by tools/audio/master.py (tools/audio/CREDITS.md) -->
   <ItemGroup>
     <EmbeddedResource Include="Audio/*.wav" LogicalName="Smoker.Audio.%(Filename)%(Extension)" />
+    <!-- the cigars' and boxes' painted sheets (tools/art/cigar_art.py paints Cigars/Art, cigar_bake.py packs them) -->
+    <EmbeddedResource Include="Cigars/Baked/*.dxt.gz" LogicalName="Smoker.Cigars.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Icons/energy_drain.png" LogicalName="Smoker.Icons.energy_drain.png" />
   </ItemGroup>
 

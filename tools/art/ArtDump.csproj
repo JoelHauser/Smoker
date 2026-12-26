@@ -15,5 +15,11 @@
     <Compile Include="..\..\src\Smoker.Client\Effects\SmokeSim.cs" Link="SmokeSim.cs" />
     <Compile Include="..\..\src\Smoker.Client\Props\PackLayout.cs" Link="PackLayout.cs" />
     <Compile Include="..\..\src\Smoker.Client\Props\PackShape.cs" Link="PackShape.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Cigars\SmokableProfile.cs" Link="SmokableProfile.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Cigars\CigarShape.cs" Link="CigarShape.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Cigars\CigarLight.cs" Link="CigarLight.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Props\CigaretteArt.Burn.cs" Link="CigaretteArt.Burn.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Cigars\CigarBoxDesign.cs" Link="CigarBoxDesign.cs" />
+    <Compile Include="..\..\src\Smoker.Client\Cigars\CigarBoxShape.cs" Link="CigarBoxShape.cs" />
   </ItemGroup>
 </Project>

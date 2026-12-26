@@ -158,8 +158,7 @@ namespace Smoker.Client
                     return;
                 }
 
-                var game = GameMaterials.TryGetValue(Tool.GoldZibbo, out var zm) && zm != null && zm.Length > 0 && zm[0] != null
-                    && zm[0].HasProperty("_BumpMap") ? zm[0] : null;
+                var game = GoldDonor;
                 // the Zibbo's materials die with the raid's bundles: build again from this raid's
                 if (_golden == null || _golden[0] == null || (game != null && game != _goldenFrom) || (game == null && _goldenGame))
                 {
@@ -204,27 +203,34 @@ namespace Smoker.Client
             return img;
         }, true, true);
 
+        /// <summary>The Gold Zibbo's own material while this raid has it loaded, or null.</summary>
+        internal static Material GoldDonor =>
+            GameMaterials.TryGetValue(Tool.GoldZibbo, out var m) && m != null && m.Length > 0 && m[0] != null && m[0].HasProperty("_BumpMap") ? m[0] : null;
+
+        /// <summary>The Zibbo's gold on Smoker's own maps (the colour's alpha is its gloss).</summary>
+        internal static Material GoldOf(Material zibbo, string name, Texture2D main, Texture2D bump)
+        {
+            // the Zibbo's shader and every setting (_SpecColor, _ReflectColor, _Cube, _SpecVals...), Smoker's maps
+            var m = (new Material(zibbo) { name = "smoker_" + name }).KeepLoaded();
+            m.SetTexture("_MainTex", main);
+            m.SetTextureScale("_MainTex", UMath.Vector2One);
+            m.SetTextureOffset("_MainTex", UMath.Vector2Zero);
+            m.SetTexture("_BumpMap", bump);
+            m.SetTextureScale("_BumpMap", UMath.Vector2One);
+            m.SetTextureOffset("_BumpMap", UMath.Vector2Zero);
+            if (m.HasProperty("_Color"))
+            {
+                m.SetColor("_Color", UMath.ColorWhite);
+            }
+
+            HandsStencil.Mark(m);
+            UnityEngine.Object.DontDestroyOnLoad(m);
+            return m;
+        }
+
         private static Material[] GameGold(Material zibbo, Material opaque)
         {
-            Material Gold(string name, Texture2D main, Texture2D bump)
-            {
-                // the Zibbo's shader and every setting (_SpecColor, _ReflectColor, _Cube, _SpecVals...), Smoker's maps
-                var m = (new Material(zibbo) { name = "smoker_" + name }).KeepLoaded();
-                m.SetTexture("_MainTex", main);
-                m.SetTextureScale("_MainTex", UMath.Vector2One);
-                m.SetTextureOffset("_MainTex", UMath.Vector2Zero);
-                m.SetTexture("_BumpMap", bump);
-                m.SetTextureScale("_BumpMap", UMath.Vector2One);
-                m.SetTextureOffset("_BumpMap", UMath.Vector2Zero);
-                if (m.HasProperty("_Color"))
-                {
-                    m.SetColor("_Color", UMath.ColorWhite);
-                }
-
-                HandsStencil.Mark(m);
-                UnityEngine.Object.DontDestroyOnLoad(m);
-                return m;
-            }
+            Material Gold(string name, Texture2D main, Texture2D bump) => GoldOf(zibbo, name, main, bump);
 
             var flat = FlatNormal;
             return new[]
