@@ -632,7 +632,7 @@ namespace Smoker.Client
 
             // the one test of whether a look may be taken (StanceMod.BlocksLook): asked here once a frame, used when a look is picked, as it
             // begins and on every frame of it. A frame it blocks keeps the plan quiet for a while (no look the moment a stance is left).
-            _lookBlock = StanceMod.BlocksLook();
+            _lookBlock = TabletLink.Holds != 0 ? null : StanceMod.BlocksLook();
             if (_lookBlock != null)
             {
                 _plan.Quiet(now, InspectPlan.AfterBlock);
@@ -652,6 +652,11 @@ namespace Smoker.Client
             if (covered != null)
             {
                 MouthCovered(covered);
+                return;
+            }
+
+            if (StepTablet(now))
+            {
                 return;
             }
 
@@ -1729,7 +1734,7 @@ namespace Smoker.Client
                 _puffs.Cut(now);
             }
 
-            var breath = _puffs.Update(now, lit && !_inHand && _phase == ArmedPhase.None && _lipsEase >= 1f && _endsAt - now > 3f, out var started);
+            var breath = _puffs.Update(now, lit && !_inHand && _phase == ArmedPhase.None && !TabletLink.MakesRoom && _lipsEase >= 1f && _endsAt - now > 3f, out var started);
             var drawing = _puffs.Drawing;
             if (started && SmokerPlugin.DebugLog.Value)
             {
@@ -1803,7 +1808,7 @@ namespace Smoker.Client
                 ResolveHead();          // (the body has moved its head since)
             }
 
-            if (_phase == ArmedPhase.None || _head == null)
+            if (_phase == ArmedPhase.None || _head == null || _onTablet)
             {
                 GiveBackElbow();
                 GiveBackHand();
@@ -1821,7 +1826,7 @@ namespace Smoker.Client
             if (solver.IKPositionWeight < 0.95f && _phase != ArmedPhase.Abort)
             {
                 // a door's or a pickup's own hand animation: the hand can't be steered to the lips, but the cigarette isn't lost for it
-                if (_inHand && _phase != ArmedPhase.Toss && HandsWatch.Recent(player))
+                if (_inHand && _phase != ArmedPhase.Toss && (HandsWatch.Recent(player) || TabletLink.Holds != 0))
                 {
                     BackToLips();
                 }
@@ -1898,7 +1903,7 @@ namespace Smoker.Client
         private float Away()
         {
             var target = _phase == ArmedPhase.Out ? HumanEase.Leave(U) : _phase == ArmedPhase.Away || _phase == ArmedPhase.Toss ? 1f
-                : _phase == ArmedPhase.In ? 1f - Ease(U) : 0f;
+                : _phase == ArmedPhase.In ? 1f - Ease(U) : _onTablet && _discarded ? 1f : 0f;        // (thrown with the tablet in the other hand: the wrist stays straight all the way down)
             _away = UMath.MoveTowards(_away, target, Time.deltaTime * 5f);
             return _away;
         }
@@ -2667,7 +2672,7 @@ namespace Smoker.Client
         private static void Postfix(Player __instance)
         {
             var s = ArmedSmoke.Current;
-            if (s != null && s.Owns(__instance))
+            if (s != null && s.Owns(__instance) && !s.OnTablet)
             {
                 s.PoseFingers();
             }

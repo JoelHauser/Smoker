@@ -31,6 +31,9 @@ namespace Smoker.Client
         /// <summary>How far the arm is ours at blend w (0: the weapon's own).</summary>
         public static float ArmShare(float w) => Ease(0f, 0.8f, w);
 
+        /// <summary>The hold's own swing alone, at the lips and held out (`away` 1).</summary>
+        public static float HoldSwing(int g, float away) => LipsSwing[g] + (OutSwing[g] - LipsSwing[g]) * UMath.Clamp01(away);
+
         /// <summary>The elbow's swing: the weapon's `own` at its grip, the hold's at the lips and held out (`away` 1).</summary>
         public static float Swing(int g, float own, float w, float away)
         {
