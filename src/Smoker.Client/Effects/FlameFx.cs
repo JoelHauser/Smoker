@@ -658,7 +658,9 @@ namespace Smoker.Client
                     SmokerPlugin.Log.LogWarning("Smoker: the flame's shape came out invalid (NaN) this frame; kept the last one");
                 }
 
-                if (_ribbon != null && !_ribbon.enabled)
+                // every frame, even if it is on already: another mod may have switched it on, and KeepHidden would still put it out
+                // just before the frame is drawn (Total Optimization, 2026-12-29: no lighter's flame ever showed)
+                if (_ribbon != null)
                 {
                     KeepHidden.Show(_ribbon);
                 }

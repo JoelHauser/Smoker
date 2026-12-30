@@ -22,6 +22,15 @@ namespace Smoker.Tests
             return d;
         }
 
+        /// <summary>A burning flame is shown every frame, whatever its renderer says: another mod may have switched it on already, and it then
+        /// stayed on KeepHidden's list, put out just before each frame was drawn (Total Optimization, 2026-12-29: no lighter had a flame).</summary>
+        [Fact]
+        public void ABurningFlameIsAlwaysTakenOffTheHiddenList()
+        {
+            Assert.Contains(("KeepHidden", "Show"), Il.Members("FlameFx", Il.Calls, "Tick"));
+            Assert.DoesNotContain(("Renderer", "get_enabled"), Il.Members("FlameFx", Il.Calls, "Tick"));
+        }
+
         [Theory]
         [MemberData(nameof(Kinds))]
         public void ShapeStaysFiniteAndVisible(int kindValue)
