@@ -3,7 +3,6 @@
 !/.gitignore
 !/README.md
 !/LICENSE
-!/CLAUDE.md
 !/Directory.Build.props
 !/Smoker.sln
 !/src/
@@ -43,3 +42,4 @@ tools/clips/zgrip*.py
 docs/variants.md
 docs/custom-cigarettes.md
 docs/page/SHOTS.md
+/CLAUDE.md

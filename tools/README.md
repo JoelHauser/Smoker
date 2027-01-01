@@ -1,7 +1,7 @@
 # Tools
 
-Offline tools for building and checking Smoker. Full commands and what to read in their output: `CLAUDE.md`
-("Build, install, author"). Python scripts run with `python -I`; they find their neighbours by folder, so run them by path
+Offline tools for building and checking Smoker.
+Python scripts run with `python -I`; they find their neighbours by folder, so run them by path
 from anywhere.
 
 ## What to run
